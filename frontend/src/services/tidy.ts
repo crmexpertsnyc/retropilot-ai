@@ -1,17 +1,22 @@
 import { get, post, qs } from './api'
 import type { SortOrder } from './api'
 
-export type Show = 'all' | 'versions' | 'maybe' | 'questions' | 'unreadable'
+export type Show = 'all' | 'versions' | 'maybe' | 'questions' | 'answered' | 'unreadable'
 export interface TidyVersion {
   files: string[]; format: string; disks: number; region: string | null; note: string | null; ok: boolean; copies: string[][]
 }
 export interface TidyGame {
   id: number; title: string; year: number | null; publisher: string | null; state: 'ready' | 'maybe'; why: string; versions: TidyVersion[]
 }
-export interface TidyQuestion { kind: string; text: string; titles: string[]; files: string[] }
+export interface TidyQuestion {
+  id?: string; kind: string; text: string; titles: string[]; files: string[]
+  options?: { answer: string; label: string }[]          // missing in a report of an older version
+}
+export interface TidyAnswered { id: string; text: string; titles: string[]; label: string }
 export interface TidyUnreadable { path: string; why: string }
 export interface TidyReport {
-  at: string; folders: string[]; region: 'PAL' | 'NTSC' | null; files: number; games: number; ready: number; questions: number
+  at: string; folders: string[]; region: 'PAL' | 'NTSC' | null; files: number; games: number; ready: number; questions: number; answered: number
+  revised: string | null
   counts: { picked: number; copies: number; versions: number; maybe: number; unreadable: number }
   notes: Record<string, number>; pickedBytes: number
 }
@@ -42,6 +47,7 @@ export const tidy = {
   status: () => get<TidyStatus>('/api/tidy'),
   scan: (folders: string[], region: string | null) => post<TidyStatus>('/api/tidy/scan', { folders, region }),
   cancel: () => post('/api/tidy/cancel'),
+  answer: (question: string, answer: string | null) => post<TidyStatus>('/api/tidy/answer', { question, answer }),
   rows: <T>(show: Show, q: string, offset: number, sort: SortOrder = 'title') =>
     get<{ total: number; items: T[] }>(`/api/tidy/games${qs({ show, q, offset, limit: 50, sort })}`),
 }

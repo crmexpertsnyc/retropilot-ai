@@ -28,6 +28,7 @@
 .tidy-ver code { display: block; }
 .tidy-q { padding: .75rem .3rem; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .tidy-q code { display: block; }
+.tidy-q .row-actions { margin-top: .5rem; }
 @media (max-width: 640px) {
   .tidy-game > summary { grid-template-columns: minmax(0, 1fr) auto; }
   .tidy-game > summary .why { grid-column: 1 / -1; grid-row: 2; }

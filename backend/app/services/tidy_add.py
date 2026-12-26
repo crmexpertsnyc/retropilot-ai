@@ -60,6 +60,11 @@ def archive_of(game: dict[str, Any]) -> str | None:
     return outer if inside else None
 
 
+def stamp(r: dict[str, Any]) -> str:
+    """Names one state of the report. An answer makes the report again and numbers its games anew, so the scan's time is not enough."""
+    return r.get("revised") or r["at"]
+
+
 class TidyAdd:
     def __init__(self, container) -> None:  # noqa: ANN001
         self.c = container
@@ -96,7 +101,7 @@ class TidyAdd:
         if r is None:
             return {"at": None, "scanAgain": False, "inLibrary": {}, "missing": []}
         if any("sha" not in v for g in r["games"] for v in g["versions"]):      # a report from before this existed
-            return {"at": r["at"], "scanAgain": True, "inLibrary": {}, "missing": []}
+            return {"at": stamp(r), "scanAgain": True, "inLibrary": {}, "missing": []}
         by_sha, by_title, names = self._library()
         packed: dict[str, list[dict[str, Any]]] = defaultdict(list)
         for g in r["games"]:
@@ -117,7 +122,7 @@ class TidyAdd:
                             "from": Path(zip_path or v["files"][0]).name, "suggested": not other,
                             "why": f"In the same zip as {first['title']}: probably another version of it, or an extra."
                             if other else None})
-        return {"at": r["at"], "scanAgain": False, "inLibrary": inside, "missing": missing}
+        return {"at": stamp(r), "scanAgain": False, "inLibrary": inside, "missing": missing}
 
     # ------------------------------------------------------------ adding
     def start(self, at: str, ids: list[int]) -> dict[str, Any]:
@@ -126,7 +131,7 @@ class TidyAdd:
             raise NotNow("Games are being added already.")
         if self.c.tidy.state["running"]:
             raise NotNow("Wait until the scan is done.")
-        if r is None or r["at"] != at:
+        if r is None or stamp(r) != at:
             raise NotNow("There is a newer scan. Look at the list again.")
         by_id = {g["id"]: g for g in r["games"]}
         games = [by_id[i] for i in dict.fromkeys(ids) if i in by_id]

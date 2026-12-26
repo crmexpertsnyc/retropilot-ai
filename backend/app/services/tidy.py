@@ -4,7 +4,8 @@ or sent anywhere. Adding games to the library is a separate step a person asks f
     folders → files (also inside .zip) → sets (the disks of one release) → games (every version of a title) → a pick
 
 Merging two different games is worse than leaving two versions apart, so only equal titles are joined. Titles that are
-merely alike become questions for the person.
+merely alike become questions for the person. Answers are kept by title or by contents, not by path, so they still count
+after files were moved and in every later scan.
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ import threading
 import zipfile
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Iterator
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -355,8 +356,62 @@ def _other_word(a: str, b: str) -> bool:
     return len(wa) == len(wb) and any(x != y and (x[0] != y[0] or min(len(x), len(y)) < 5) for x, y in zip(wa, wb, strict=True))
 
 
-def make_games(sets: list[Set], region: str | None) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+APART = "apart"                    # the answer "leave it as it is"; every other answer is a title or JOIN
+JOIN = "join"
+
+
+def _question(kind: str, about: Iterable[str], text: str, titles: list[str], files: list[str], options: list[tuple[str, str]],
+              keys: Iterable[str] = ()) -> dict[str, Any]:
+    ident = hashlib.sha256("\0".join([kind, *sorted(about)]).encode()).hexdigest()[:20]
+    return {"id": ident, "kind": kind, "text": text, "titles": titles, "files": files, "keys": list(keys),
+            "options": [{"answer": a, "label": label} for a, label in options]}
+
+
+def _disk_pairs(sets: list[Set]) -> Iterator[tuple[Set, Set]]:
+    """"Game A.d64" + "Game B.d64" / "Game1" + "Game2" where the second can't start: two disks of one game?"""
+    singles = {(s.first.parent.lower(), s.key): s for s in sets
+               if s.first.fmt in DISK_FORMATS and not s.first.marked and len(s.files) == 1}
+    for (parent, key), s in singles.items():
+        if s.problem or key[-1:] not in ("1", "a"):
+            continue
+        other = singles.get((parent, key[:-1] + ("2" if key[-1] == "1" else "b")))
+        if other and other.problem:
+            yield s, other
+
+
+def _ask_disks(a: Set, b: Set) -> dict[str, Any]:
+    return _question("disks", [*a.content, *b.content], "Are these two disks of one game?", [a.title, b.title],
+                     [a.first.path, b.first.path], [(JOIN, "Two disks of one game"), (APART, "Two different games")])
+
+
+def _join_disks(sets: list[Set], answers: dict[str, dict[str, Any]]) -> list[Set]:
+    joined: dict[int, Set] = {}
+    gone: set[int] = set()
+    for a, b in _disk_pairs(sets):
+        if answers.get(_ask_disks(a, b)["id"], {}).get("answer") != JOIN:
+            continue
+        title = re.sub(r"(?i)[\s_\-]*[1a]$", "", a.title) or a.title
+        joined[id(a)] = Set([*a.files, *b.files], title, exact_key(title) or a.key, a.named or b.named, problem=a.problem,
+                            played=a.played or b.played, content=(*a.content, *b.content))
+        gone.add(id(b))
+    return [joined.get(id(s), s) for s in sets if id(s) not in gone]
+
+
+def make_games(sets: list[Set], region: str | None,
+               answered: Iterable[dict[str, Any]] = ()) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    answers = {a["id"]: a for a in answered}                            # in the order they were given
     questions: list[dict[str, Any]] = []
+
+    def ask(q: dict[str, Any]) -> str | None:
+        """The answer the person gave, or None and the question is put on the list."""
+        if q["id"] in answers:
+            return answers[q["id"]]["answer"]
+        old = next((x for x in questions if x["id"] == q["id"]), None)
+        if old:                                                          # the same two disks in another folder
+            old["files"] = sorted({*old["files"], *q["files"]})
+        else:
+            questions.append(q)
+        return None
 
     # the same content under a poor name takes the good name ("SUMMERGA.D64" = "Summer Games.d64")
     by_content: dict[tuple, list[Set]] = defaultdict(list)
@@ -371,12 +426,24 @@ def make_games(sets: list[Set], region: str | None) -> tuple[list[dict[str, Any]
             for s in same:
                 s.key, s.title = title.key, title.title
         elif len(good) > 1:
-            questions.append({"kind": "names", "text": "The same file has different names. Which game is it?",
-                              "titles": sorted({s.title for s in good.values()}),
-                              "files": sorted(f.path for s in same for f in s.files)})
-    for same in by_content.values():
-        for s in same:
-            s.copies = len(same)
+            titles = sorted({s.title for s in good.values()})
+            title = ask(_question("names", same[0].content, "The same file has different names. Which game is it?", titles,
+                                  sorted(f.path for s in same for f in s.files),
+                                  [*((t, t) for t in titles),
+                                   (APART, "Leave both names" if len(titles) == 2 else "Leave all names")]))
+            if title not in (None, APART):
+                for s in same:
+                    s.key, s.title, s.named = exact_key(title) or s.key, title, True
+
+    sets = _join_disks(sets, answers)
+    copies = Counter(s.content for s in sets)
+    for s in sets:
+        s.copies = copies[s.content]
+    for a in answers.values():
+        if a["kind"] == "alike" and a["answer"] != APART:
+            for s in sets:
+                if s.key in a["keys"]:
+                    s.key, s.title = exact_key(a["answer"]) or s.key, a["answer"]
 
     by_key: dict[str, list[Set]] = defaultdict(list)
     for s in sets:
@@ -393,8 +460,12 @@ def make_games(sets: list[Set], region: str | None) -> tuple[list[dict[str, Any]
             else:
                 home.append(s)
         if len(split) > 1:
-            questions.append({"kind": "same-title", "text": "Same title, but different makers and years. Kept as separate games.",
-                              "titles": [_label(g) for g in split], "files": sorted(g[0].first.path for g in split)})
+            makers = {loose_key(p) for s in members if (p := s.any("publisher"))}
+            if ask(_question("same-title", [members[0].key, *makers],
+                             "Same title, but different makers and years. They are kept as separate games. Is that right?",
+                             [_label(g) for g in split], sorted(g[0].first.path for g in split),
+                             [(APART, "Separate games"), (JOIN, "One game")])) == JOIN:
+                split = [members]
         games.extend(split)
 
     # alike but not equal: ask
@@ -410,18 +481,12 @@ def make_games(sets: list[Set], region: str | None) -> tuple[list[dict[str, Any]
                 if (a, b) in asked or not _near(a, b) or _other_word(by_key[a][0].title, by_key[b][0].title):
                     continue
                 asked.add((a, b))
-                questions.append({"kind": "alike", "text": "These titles are nearly the same. Are they one game?",
-                                  "titles": [by_key[a][0].title, by_key[b][0].title],
-                                  "files": [by_key[a][0].first.path, by_key[b][0].first.path]})
-    # "Game A.d64" + "Game B.d64" / "Game1" + "Game2" where the second can't start: two disks of one game?
-    singles = {(s.first.parent.lower(), s.key): s for s in sets if s.first.fmt in DISK_FORMATS and not s.first.marked}
-    for (parent, key), s in singles.items():
-        if s.problem or key[-1:] not in ("1", "a"):
-            continue
-        other = singles.get((parent, key[:-1] + ("2" if key[-1] == "1" else "b")))
-        if other and other.problem:
-            questions.append({"kind": "disks", "text": "Are these two disks of one game?", "titles": [s.title, other.title],
-                              "files": [s.first.path, other.first.path]})
+                titles = [by_key[a][0].title, by_key[b][0].title]
+                ask(_question("alike", (a, b), "These titles are nearly the same. Are they one game?", titles,
+                              [by_key[a][0].first.path, by_key[b][0].first.path],
+                              [*((t, f"One game: {t}") for t in titles), (APART, "Two different games")], (a, b)))
+    for a, b in _disk_pairs(sets):
+        ask(_ask_disks(a, b))
 
     out = [_game(i, g, region) for i, g in enumerate(sorted(games, key=lambda g: (_title(g).lower(), g[0].first.path)))]
     return out, questions
@@ -533,11 +598,12 @@ def count(files: list[File], games: list[dict[str, Any]]) -> dict[str, int]:
     return {k: c[k] for k in ("picked", "copies", "versions", "maybe", "unreadable")}
 
 
-def report(files: list[File], region: str | None, played: set[str]) -> dict[str, Any]:
+def report(files: list[File], region: str | None, played: set[str],
+           answered: Iterable[dict[str, Any]] = ()) -> dict[str, Any]:
     sets = make_sets(files)
     for s in sets:
         s.played = any(os.path.normcase(f.path) in played for f in s.files)
-    games, questions = make_games(sets, region)
+    games, questions = make_games(sets, region, answered)
     return {"files": len(files), "games": games, "questions": questions, "counts": count(files, games),
             "unreadable": [{"path": f.path, "why": f.unreadable} for f in files if f.unreadable]}
 
@@ -553,10 +619,68 @@ class TidyService:
         self._lock = threading.Lock()
         self._thread: threading.Thread | None = None
         self._report: dict[str, Any] | None = None
+        self._answers: list[dict[str, Any]] | None = None
 
     @property
     def file(self) -> Path:
         return self.c.settings.data_path / "tidy" / "report.json"
+
+    @staticmethod
+    def _write(path: Path, what: Any) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        part = path.with_suffix(".part")
+        part.write_text(json.dumps(what, ensure_ascii=False), encoding="utf-8")
+        part.replace(path)
+
+    # what the scan read from each file, so an answer changes the report without reading everything again
+    @property
+    def _files(self) -> Path:
+        return self.file.with_name("files.json")
+
+    def answers(self) -> list[dict[str, Any]]:
+        path = self.file.with_name("answers.json")
+        if self._answers is None:
+            try:
+                self._answers = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else []
+            except ValueError:
+                log.warning("tidy: the kept answers are damaged; the questions are asked again")
+                path.replace(path.with_suffix(".damaged"))
+                self._answers = []
+        return self._answers
+
+    def answer(self, question: str, answer: str | None) -> None:
+        """Keep an answer, or take it back (None), and make the report again."""
+        with self._lock:
+            if self.state["running"]:
+                raise RuntimeError("Wait until the scan has finished.")
+            r, old = self.report(), self.answers()
+            if r is None:
+                raise ValueError("Scan your files first.")
+            new = [a for a in old if a["id"] != question]
+            if answer is None:
+                if len(new) == len(old):
+                    raise LookupError("This answer is not there any more.")
+            else:
+                q = next((q for q in r["questions"] if q.get("id") == question), None)
+                if q is None:
+                    raise LookupError("This question is not there any more.")
+                label = next((o["label"] for o in q["options"] if o["answer"] == answer), None)
+                if label is None:
+                    raise ValueError("That is not one of the answers.")
+                new.append({k: q[k] for k in ("id", "kind", "text", "titles", "files", "keys")}
+                           | {"answer": answer, "label": label})
+            try:
+                saved = json.loads(self._files.read_text(encoding="utf-8"))
+                files = [File(**f) for f in saved["files"]] if saved["at"] == r["at"] else None
+            except (OSError, ValueError, TypeError, KeyError):
+                files = None
+            if files is None:
+                raise ValueError("Scan your files again first, then answer.")
+            out = {**r, **report(files, r["region"], self._played(), new), "revised": datetime.now(UTC).isoformat()}
+            self._write(self.file.with_name("answers.json"), new)
+            self._answers = new
+            self._write(self.file, out)
+            self._report = out
 
     def report(self) -> dict[str, Any] | None:
         if self._report is None and self.file.is_file():
@@ -602,14 +726,12 @@ class TidyService:
             self.state.update(phase="reading", total=len(paths))
             files = read_files(paths, note, self._stop.is_set, lambda n: self.state.update(done=n))
             self.state["phase"] = "matching"
-            out = report(files, region, self._played())
+            out = report(files, region, self._played(), self.answers())
             if self._stop.is_set():
                 raise Stopped
             out.update(folders=folders, region=region, notes=dict(note), at=datetime.now(UTC).isoformat())
-            self.file.parent.mkdir(parents=True, exist_ok=True)
-            part = self.file.with_suffix(".part")
-            part.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
-            part.replace(self.file)
+            self._write(self._files, {"at": out["at"], "files": [asdict(f) for f in files]})
+            self._write(self.file, out)
             self._report = out
         except Stopped:
             self.state["error"] = None
@@ -626,7 +748,8 @@ class TidyService:
         return {"scan": dict(self.state), "report": None if r is None else {
             "at": r["at"], "folders": r["folders"], "region": r["region"], "files": r["files"], "games": len(r["games"]),
             "ready": sum(g["state"] == "ready" for g in r["games"]), "counts": r["counts"], "notes": r["notes"],
-            "questions": len(r["questions"]), "pickedBytes": sum(g["size"] for g in r["games"] if g["state"] == "ready")}}
+            "questions": len(r["questions"]), "answered": len(self.answers()),
+            "revised": r.get("revised"), "pickedBytes": sum(g["size"] for g in r["games"] if g["state"] == "ready")}}
 
     def games(self, show: str, q: str, offset: int, limit: int, sort: Sort = "title") -> dict[str, Any]:
         r = self.report() or {"games": [], "questions": [], "unreadable": []}
@@ -636,6 +759,8 @@ class TidyService:
             return all(w in text.lower() for w in words)
         if show == "questions":
             rows = [x for x in r["questions"] if hit(" ".join(x["titles"]))]
+        elif show == "answered":
+            rows = [x for x in reversed(self.answers()) if hit(" ".join(x["titles"]))]
         elif show == "unreadable":
             rows = [x for x in r["unreadable"] if hit(x["path"])]
         else:

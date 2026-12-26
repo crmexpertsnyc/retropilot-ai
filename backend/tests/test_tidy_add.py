@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 from helpers import make_d64
-from test_tidy import _wait, crt, d64, prg, put
+from test_tidy import _wait, answer, crt, d64, prg, put
 
 
 def zipped(files) -> bytes:
@@ -123,6 +123,19 @@ def test_an_old_list_adds_nothing(c):
     assert c.get("/api/tidy/library").json()["scanAgain"] is True
     assert c.post("/api/tidy/library", json={"at": plan["at"], "ids": [0]}).status_code == 409
     assert _library(c) == {}
+
+
+def test_an_answer_makes_the_list_old(c):
+    """An answer numbers the games anew. A list from before it must not add whatever has that number now."""
+    put(c.src, **{"Silver Falcon.prg": prg("s1"), "Silver Falcom.prg": prg("s2"), "Zebra Run.prg": prg("z")})
+    old = _scan(c)
+    answer(c, ["Silver Falcon", "Silver Falcom"], "Silver Falcon")
+    number = next(m["id"] for m in old["missing"] if m["title"] == "Zebra Run")
+    assert c.post("/api/tidy/library", json={"at": old["at"], "ids": [number]}).status_code == 409
+    plan = c.get("/api/tidy/library").json()
+    assert plan["at"] != old["at"] and {m["title"] for m in plan["missing"]} >= {"Silver Falcon", "Zebra Run"}
+    _add(c, plan, "Zebra Run")
+    assert set(_library(c)) == {"Zebra Run"}
 
 
 def test_strangers_may_not(app_client):

@@ -11,8 +11,8 @@ export interface TidyLibrary {
   plan: TidyPlan | null; error: string | null; job: TidyAddJob | null; busy: boolean; add: (ids: number[]) => void; stop: () => void
 }
 
-/** Which games of the report are in the library, and adding the ones that are not. */
-export function useTidyLibrary(): TidyLibrary {
+/** Which games of the report are in the library, and adding the ones that are not. Looked up again when an answer changed the report. */
+export function useTidyLibrary(revised: string | null): TidyLibrary {
   const toast = useToast()
   const [plan, setPlan] = useState<TidyPlan | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -22,7 +22,7 @@ export function useTidyLibrary(): TidyLibrary {
   useEffect(() => {
     void load()
     tidy.addJob().then((j) => { if (j.running) setJob(j) }).catch(() => {})        // started before this page was opened
-  }, [load])
+  }, [load, revised])
   const running = !!job?.running
   useEffect(() => {
     if (!running) return

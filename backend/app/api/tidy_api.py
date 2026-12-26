@@ -30,6 +30,11 @@ class TidyScan(BaseModel):
     region: Literal["PAL", "NTSC"] | None = None
 
 
+class TidyAnswer(BaseModel):
+    question: str = Field(..., max_length=40)
+    answer: str | None = Field(None, max_length=300)
+
+
 @router.get("/api/tidy", summary="Tidy my games: the running scan and a summary of the last report")
 async def tidy_status(c: Container = Depends(admin)):
     return c.tidy.summary()
@@ -52,10 +57,23 @@ async def tidy_cancel(c: Container = Depends(admin)):
     return {"ok": True}
 
 
+@router.post("/api/tidy/answer", summary="Answer a question of the report, or take the answer back (null)")
+def tidy_answer(body: TidyAnswer, c: Container = Depends(admin)):
+    try:
+        c.tidy.answer(body.question, body.answer)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return c.tidy.summary()
+
+
 @router.get("/api/tidy/games", summary="The report's games, questions or unreadable files")
-def tidy_games(show: Literal["all", "versions", "maybe", "questions", "unreadable"] = "all", q: str = Query("", max_length=80),
-               offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200), sort: Sort = "title",
-               c: Container = Depends(admin)):
+def tidy_games(show: Literal["all", "versions", "maybe", "questions", "answered", "unreadable"] = "all",
+               q: str = Query("", max_length=80), offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200),
+               sort: Sort = "title", c: Container = Depends(admin)):
     return c.tidy.games(show, q, offset, limit, sort)
 
 

@@ -8,7 +8,7 @@ import { useToast } from '../components/Toasts'
 import { api, errorMessage } from '../services/api'
 import type { SortOrder } from '../services/api'
 import { tidy } from '../services/tidy'
-import type { Show, TidyGame, TidyQuestion, TidyReport, TidyStatus, TidyUnreadable } from '../services/tidy'
+import type { Show, TidyAnswered, TidyGame, TidyQuestion, TidyReport, TidyStatus, TidyUnreadable } from '../services/tidy'
 import './tidy.css'
 
 const n = (v: number) => v.toLocaleString()
@@ -86,7 +86,7 @@ export function TidyPage() {
         )}
         {s.error && <p className="error-text" role="alert">{s.error}</p>}
       </Card>
-      {st.report && !running && <Report r={st.report} key={st.report.at} />}
+      {st.report && !running && <Report r={st.report} key={st.report.at} onChange={setSt} />}
     </div>
   )
 }
@@ -99,8 +99,8 @@ const PARTS = [
   ['unreadable', 'var(--bad)', 'could not be read'],
 ] as const
 
-function Report({ r }: { r: TidyReport }) {
-  const lib = useTidyLibrary()
+function Report({ r, onChange }: { r: TidyReport; onChange: (s: TidyStatus) => void }) {
+  const lib = useTidyLibrary(r.revised)
   const left = [
     r.notes.music && many(r.notes.music, 'music file'),
     r.notes.notOpened && many(r.notes.notOpened, 'file') + ' of a kind this scan does not open, such as .rar, .7z or .tap',
@@ -126,12 +126,14 @@ function Report({ r }: { r: TidyReport }) {
           {left.length > 0 && ` Left out: ${left.join('; ')}.`}</p>
       </Card>
       {r.games > 0 && <AddGames lib={lib} />}
-      <Games r={r} lib={lib} />
+      <Games r={r} lib={lib} onChange={onChange} />
     </>
   )
 }
 
-function Games({ r, lib }: { r: TidyReport; lib: TidyLibrary }) {
+function Games({ r, lib, onChange }: { r: TidyReport; lib: TidyLibrary; onChange: (s: TidyStatus) => void }) {
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
   const [show, setShow] = useState<Show>('all')
   const [q, setQ] = useState('')
   const [sort, setSort] = useState<SortOrder>('title')
@@ -144,7 +146,12 @@ function Games({ r, lib }: { r: TidyReport; lib: TidyLibrary }) {
       tidy.rows(show, q, 0, sort).then((x) => { if (live) { setRows({ show, ...x }); setError(null) } }).catch((e) => { if (live) setError(errorMessage(e)) })
     }, q ? 250 : 0)
     return () => { live = false; window.clearTimeout(t) }
-  }, [show, q, sort])
+  }, [show, q, sort, r.revised])
+  const answer = (question: string, what: string | null) => {
+    setBusy(true)
+    tidy.answer(question, what).then((s) => { onChange(s); toast(what === null ? 'Answer taken back' : 'Answer saved', 'ok') })
+      .catch((e) => toast(errorMessage(e), 'error')).finally(() => setBusy(false))
+  }
   const next = () => {
     if (!rows) return
     setMore(true)
@@ -153,25 +160,37 @@ function Games({ r, lib }: { r: TidyReport; lib: TidyLibrary }) {
   }
   const items = rows?.show === show ? rows.items : null
   return (
-    <Card title="Games">
+    <Card title="Games" actions={r.questions > 0 && show !== 'questions'
+      ? <button className="btn btn-sm btn-primary" onClick={() => { setShow('questions'); setQ('') }}>Answer {many(r.questions, 'question')}</button> : undefined}>
       <div className="tidy-tools">
         <select value={show} onChange={(e) => setShow(e.target.value as Show)} aria-label="Show">
           <option value="all">All games ({n(r.games)})</option>
           <option value="versions">With copies or versions</option>
           <option value="maybe">May not work ({n(r.games - r.ready)})</option>
           <option value="questions">Unsure matches ({n(r.questions)})</option>
+          {(r.answered > 0 || show === 'answered') && <option value="answered">Your answers ({n(r.answered)})</option>}
           <option value="unreadable">Unreadable files ({n(r.counts.unreadable)})</option>
         </select>
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search the report" />
-        {show !== 'questions' && show !== 'unreadable' && <SortBy value={sort} onChange={setSort} />}
+        {['all', 'versions', 'maybe'].includes(show) && <SortBy value={sort} onChange={setSort} />}
         {rows && items && <span className="muted small" role="status">{n(rows.total)} found</span>}
       </div>
       {error && <p className="error-text">{error}</p>}
-      {!items ? <Spinner /> : !items.length ? <Empty>Nothing here.</Empty>
+      {show === 'questions' && r.questions > 0 && <p className="muted small">Your answers are remembered for every later scan, and you can take them back. Your files are not changed.</p>}
+      {!items ? <Spinner /> : !items.length ? <Empty>{show === 'questions' && !q ? 'No open questions.' : 'Nothing here.'}</Empty>
         : show === 'questions' ? (items as TidyQuestion[]).map((x) => (
-          <div className="tidy-q" key={x.kind + x.files.join()}><b>{x.titles.join(' / ')}</b><div className="muted">{x.text}</div>
+          <div className="tidy-q" key={x.id ?? x.kind + x.files.join()}><b>{x.titles.join(' / ')}</b><div className="muted">{x.text}</div>
             {x.files.slice(0, 6).map((f) => <code key={f} className="small">{f}</code>)}
-            {x.files.length > 6 && <span className="muted small">and {n(x.files.length - 6)} more</span>}</div>))
+            {x.files.length > 6 && <span className="muted small">and {n(x.files.length - 6)} more</span>}
+            {x.id && x.options ? (
+              <div className="row-actions" role="group" aria-label={`${x.titles.join(' / ')}: ${x.text}`}>
+                {x.options.map((o) => <button key={o.answer} className="btn btn-sm" disabled={busy} onClick={() => answer(x.id!, o.answer)}>{o.label}</button>)}
+              </div>
+            ) : <div className="muted small">Scan again to answer this.</div>}</div>))
+        : show === 'answered' ? (items as TidyAnswered[]).map((x) => (
+          <div className="tidy-q" key={x.id}><b>{x.titles.join(' / ')}</b><div className="muted">{x.text}</div>
+            <div className="row-actions"><span>Your answer: <b>{x.label}</b></span>
+              <button className="btn btn-sm" disabled={busy} onClick={() => answer(x.id, null)} aria-label={`Take back: ${x.titles.join(' / ')}`}>Take back</button></div></div>))
         : show === 'unreadable' ? (items as TidyUnreadable[]).map((x) => (
           <div className="tidy-q" key={x.path}><code>{x.path}</code><div className="muted">{x.why}</div></div>))
         : (items as TidyGame[]).map((g) => <GameRow g={g} lib={lib} key={g.id} />)}
