@@ -59,6 +59,7 @@ Launch methods: `auto, run_prg, load_prg, run_crt, mount_and_load, mount_only, d
 
 Two copies of RetroPilot on one computer or in one home network. One connects to the other with a code that works once, and then does
 the syncing. Only this computer or a signed-in device may use these; there is no MCP tool for it. Nothing is deleted on either side.
+Each copy says which kinds of files it can use. A game the other one can't use is not sent; it follows after an update.
 
 | | | |
 |---|---|---|

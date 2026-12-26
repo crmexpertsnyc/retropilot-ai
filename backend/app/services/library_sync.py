@@ -29,6 +29,7 @@ from urllib.parse import urlsplit
 import httpx
 from sqlalchemy import select
 
+from app.library.formats import AMIGA_FORMATS
 from app.library.scanner import LIBRARY_EXTENSIONS
 from app.library.titles import title_key
 from app.models.db import Game, Media, Profile, Rating, utcnow
@@ -51,6 +52,8 @@ NEARBY_PORTS = (8064, 8065, 8074, 8075, 8076)             # where a copy on this
 SHARED_NET = ipaddress.ip_network("100.64.0.0/10")        # Tailscale
 TEXTS = {"publisher": 255, "genre": 100, "players": 20}
 CATEGORIES = {"game", "music", "demo", "tool"}
+TAKES = frozenset(LIBRARY_EXTENSIONS)                      # kinds of files this copy can use; each copy tells the other
+OLD_TAKES = frozenset(x for x, fmt in LIBRARY_EXTENSIONS.items() if fmt not in AMIGA_FORMATS)   # 0.8.0 says nothing about it
 
 
 class SyncError(Exception):
@@ -193,7 +196,8 @@ class LibrarySync:
     def library(self) -> dict[str, Any]:
         with self.sf() as s:
             people = ["" if p.id == DEFAULT else p.name.casefold() for p in s.scalars(select(Profile))]
-        return {"sync": PROTOCOL, "name": self.name, "people": people, "ratings": self.ratings(), "games": [
+        return {"sync": PROTOCOL, "takes": sorted(TAKES), "name": self.name, "people": people,
+                "ratings": self.ratings(), "games": [
             {**{k: v for k, v in g.items() if k not in ("id", "shas")},
              "files": [{k: v for k, v in f.items() if k != "path"} for f in g["files"]]} for g in self.games()]}
 
@@ -230,7 +234,7 @@ class LibrarySync:
                 for n, f in enumerate(facts["files"]):
                     name = safe_name(Path(str(f["name"]).replace("\\", "/")).name[-120:])
                     if Path(name).suffix.lower() not in LIBRARY_EXTENSIONS:
-                        raise SyncError(f"{name} is not a C64 file.")
+                        raise SyncError(f"{name} is a kind of file this RetroPilot can't use.")
                     if name.casefold() in used:
                         name = f"{n + 1}-{name}"
                     used.add(name.casefold())
@@ -477,23 +481,26 @@ class LibrarySync:
             ratings = {str(k): {"title": str(r["title"]), "value": int(r["value"]), "at": float(r["at"])}
                        for k, r in there["ratings"].items()}
             people = {str(x) for x in there["people"]}
+            takes = {str(x) for x in there["takes"]} if "takes" in there else OLD_TAKES
+            for g in theirs:
+                g["kinds"] = _kinds(g)
             if there["sync"] != PROTOCOL:
                 raise SyncError("The two versions of RetroPilot do not fit together. Update the older one.")
         except (KeyError, TypeError, ValueError, AttributeError):
             raise SyncError("The other RetroPilot sent something this one does not understand. Update the older one.") from None
         here = await asyncio.to_thread(self.games)
         by_file, seen = _by_file(here), set(p.seen or [])
-        both, met, plan = [], set(), {"get": [], "put": [], "goneHere": [], "goneThere": []}
+        both, met, plan = [], set(), {"get": [], "put": [], "goneHere": [], "goneThere": [], "notHere": [], "notThere": []}
         for g in theirs:
             mine = best(g["shas"], here, by_file) if g["shas"] else None
             if mine:
                 both.append((mine, g))
                 met.add(mine["id"])
             elif g["shas"]:
-                plan["goneHere" if same_game(g["shas"], seen) else "get"].append(g)
+                plan["goneHere" if same_game(g["shas"], seen) else "get" if g["kinds"] <= TAKES else "notHere"].append(g)
         for g in here:
             if g["id"] not in met:
-                plan["goneThere" if same_game(g["shas"], seen) else "put"].append(g)
+                plan["goneThere" if same_game(g["shas"], seen) else "put" if _kinds(g) <= takes else "notThere"].append(g)
         return {**plan, "both": both, "ratings": ratings, "people": people}
 
     async def preview(self, peer_id: int) -> dict[str, Any]:
@@ -502,7 +509,7 @@ class LibrarySync:
         def part(games: list[dict[str, Any]]) -> dict[str, Any]:
             return {"count": len(games), "bytes": sum(f["size"] for g in games for f in g["files"]),
                     "titles": sorted(g["title"] for g in games)[:200]}
-        return {**{k: part(d[k]) for k in ("get", "put", "goneHere", "goneThere")}, "both": len(d["both"])}
+        return {**{k: part(d[k]) for k in ("get", "put", "goneHere", "goneThere", "notHere", "notThere")}, "both": len(d["both"])}
 
     def start(self, peer_id: int) -> None:
         self._peer(peer_id)
@@ -513,10 +520,10 @@ class LibrarySync:
 
     async def _run(self, peer_id: int) -> str:
         self.progress = {"peer": peer_id, "done": 0, "total": 0, "title": None}
-        ok, problems = True, []
+        ok, problems, waiting = True, [], {}
         try:
             async with self.c.audit.action("system", "library.sync", self._peer(peer_id).name) as rec:
-                text, problems = await self._sync(peer_id)
+                text, problems, waiting = await self._sync(peer_id)
                 rec.set_response({"result": text})
         except SyncError as exc:
             ok, text = False, str(exc)
@@ -529,13 +536,14 @@ class LibrarySync:
         with self.sf() as s:
             p = s.get(SyncPeer, peer_id)
             if p is not None:
-                p.last = {"ok": ok, "text": text, "problems": problems[:20], "at": datetime.now(UTC).isoformat()}
+                p.last = {"ok": ok, "text": text, "problems": problems[:20], **waiting, "at": datetime.now(UTC).isoformat()}
                 if ok:
                     p.last_at = utcnow()
                 s.commit()
         return text
 
-    async def _sync(self, peer_id: int) -> tuple[str, list[str]]:
+    async def _sync(self, peer_id: int) -> tuple[str, list[str], dict[str, list[str]]]:
+        """What happened, what went wrong, and the games of a kind that one of the two can't use (they are not sent)."""
         p = self._peer(peer_id)
         d = await self._compare(p)
         self.progress["total"] = len(d["get"]) + len(d["put"])
@@ -569,7 +577,7 @@ class LibrarySync:
             text += f", {_n(marks, 'favorite or rating', 'favorites and ratings')} updated"
         if problems:
             text += f", {_n(len(problems), 'game')} could not be copied"
-        return text, problems
+        return text, problems, {k: sorted(g["title"] for g in d[k])[:200] for k in ("notHere", "notThere")}
 
     def _remember(self, peer_id: int, both: list[tuple[dict[str, Any], dict[str, Any]]]) -> None:
         with self.sf() as s:
@@ -649,6 +657,10 @@ def _by_file(games: list[dict[str, Any]]) -> dict[str, list[int]]:
         for sha in g["shas"]:
             out.setdefault(sha, []).append(i)
     return out
+
+
+def _kinds(game: dict[str, Any]) -> set[str]:
+    return {Path(str(f["name"])).suffix.lower() for f in game["files"]}
 
 
 def _plain(code: str) -> str:
