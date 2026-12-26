@@ -27,6 +27,8 @@ CHOICES = {"15m": 15 * MIN, "30m": 30 * MIN, "1h": HOUR, "6h": 6 * HOUR, "12h": 
            "30d": 30 * DAY}
 JOB_TIMEOUT = 45 * MIN
 TICK = 30
+AGAIN = (HOUR, 6 * HOUR)        # a daily or weekly job that missed a site tries again after this long, then waits its turn
+MISSED = "couldn't reach "
 
 
 @dataclass
@@ -40,6 +42,7 @@ class Job:
     note: str = ""
     home: bool = False                                   # needs no internet: goes on in offline mode
     forgot: Callable[[], bool] = lambda: False           # its answer was lost with a restart: due at once, before the others
+    again: bool = True                          # False: never repeated early (it costs money)
 
 
 def summarize(result: Any) -> str:
@@ -58,7 +61,7 @@ def summarize(result: Any) -> str:
             parts.append(f"latest {result['latest']}" + (" — newer than yours" if result.get("newer") else ""))
         errors = result.get("errors")
         if errors:
-            parts.append(f"couldn't reach {', '.join(errors) if isinstance(errors, dict | list) else errors}"[:120])
+            parts.append(f"{MISSED}{', '.join(errors) if isinstance(errors, dict | list) else errors}"[:120])
         return ", ".join(parts)[:300] or "done"
     return "done"
 
@@ -72,6 +75,7 @@ class Scheduler:
         self._now_requests: list[str] = []
         self._work: asyncio.Task | None = None               # the job at work, so that offline mode can stop it
         self._started_at = time.time()
+        self._missed: dict[str, int] = {}           # job → runs in a row that missed something (since the start)
 
     def add(self, job: Job) -> None:
         self.jobs[job.key] = job
@@ -88,6 +92,15 @@ class Scheduler:
     def _aware(dt: datetime | None) -> datetime | None:
         return dt.replace(tzinfo=UTC) if dt is not None and dt.tzinfo is None else dt
 
+    @staticmethod
+    def _trouble(row: CrawlJob | None) -> bool:
+        return row is not None and (row.last_ok is False or MISSED in (row.last_summary or ""))
+
+    def _sooner(self, job: Job, row: CrawlJob | None, every: int) -> int | None:
+        """Seconds until an early repeat, or None. A site that was busy for a minute is not left out for a week."""
+        n = self._missed.get(job.key, 1)
+        return AGAIN[n - 1] if job.again and every >= DAY and self._trouble(row) and n <= len(AGAIN) else None
+
     def status(self) -> list[dict[str, Any]]:
         with self.sf() as s:
             rows = {r.key: r for r in s.query(CrawlJob).all()}
@@ -98,13 +111,15 @@ class Scheduler:
             last = self._aware(r.last_at) if r else None
             enabled = r.enabled if r else True
             blocked = net.WAITS if net.offline() and not job.home else job.available()
+            sooner = self._sooner(job, r, every)
             out.append({"key": job.key, "label": job.label, "area": job.area, "note": job.note,
                         "every": every, "everyDefault": job.every, "enabled": enabled, "blocked": blocked,
                         "running": self.running == job.key, "queued": job.key in self._now_requests,
                         "lastAt": last.isoformat() if last else None, "lastOk": r.last_ok if r else None,
                         "lastSummary": r.last_summary if r else None, "lastError": r.last_error if r else None,
                         "lastSeconds": r.last_seconds if r else None, "runs": r.runs if r else 0,
-                        "nextAt": ((last + timedelta(seconds=every)) if last else datetime.now(UTC)).isoformat()
+                        "again": sooner is not None,
+                        "nextAt": ((last + timedelta(seconds=sooner or every)) if last else datetime.now(UTC)).isoformat()
                         if enabled and not blocked else None})
         return out
 
@@ -144,10 +159,9 @@ class Scheduler:
         for j in self.status():
             if not j["enabled"] or j["blocked"]:
                 continue
-            last = datetime.fromisoformat(j["lastAt"]) if j["lastAt"] else None
             if self.jobs[j["key"]].forgot():
                 due.insert(0, j["key"])
-            elif last is None or (now - last).total_seconds() >= j["every"]:
+            elif j["lastAt"] is None or datetime.fromisoformat(j["nextAt"]) <= now:
                 due.append(j["key"])
         return due
 
@@ -174,9 +188,11 @@ class Scheduler:
             self.running = self._work = None
         with self.sf() as s:
             row = self._row(s, key)
+            before = self._missed.get(key, 1 if self._trouble(row) else 0)
             row.last_at, row.last_ok, row.last_seconds = datetime.now(UTC), ok, round(time.time() - t0, 1)
             row.last_summary, row.last_error = (summary or None), error
             row.runs = (row.runs or 0) + 1
+            self._missed[key] = 0 if not self._trouble(row) else before + 1 if before <= len(AGAIN) else 1
             s.commit()
         if self.hub:
             self.hub.publish("updates", {"job": key, "ok": ok, "summary": summary})
@@ -251,7 +267,8 @@ def build(container) -> Scheduler:  # noqa: ANN001, C901
             sch.add(Job("events-sites", "Official sites of recurring events", "events", 7 * DAY, events.check_sites,
                         note="VCF, retro gaming expos, pinball shows, Commodore shows… their next dates"))
         sch.add(Job("events-research", "Web research for retro events", "events", 7 * DAY, events.research,
-                    available=ai_web, note="Retro expos, fairs and meetups in the US and worldwide, plus Commodore shows abroad"))
+                    available=ai_web, again=False,
+                    note="Retro expos, fairs and meetups in the US and worldwide, plus Commodore shows abroad"))
     fw = getattr(c, "firmware", None)
     if fw is not None:
         sch.add(Job("firmware", "Firmware news", "firmware", DAY, fw.check,

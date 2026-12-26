@@ -101,21 +101,23 @@ One scheduler keeps every dynamic source fresh, one job at a time:
 
 | Job | Default |
 |---|---|
-| News, new releases & videos: CSDb, itch.io (C64 tag, Psytronik, Protovision), Indie Retro News, The Oasis BBS, Commodore, FREEZE64, Protovision, TPUG, Individual Computers, Reddit r/c64, VCF, demoparty.net news, 25 YouTube channels | 30 min |
+| News, new releases & videos: CSDb, itch.io (C64 tag, Psytronik, Protovision), Indie Retro News, The Oasis BBS, Commodore, FREEZE64, Protovision, TPUG, Individual Computers, VCF, demoparty.net news, 25 YouTube channels | 30 min |
 | Popularity of new releases | 6 h |
 | Events: CSDb, demoparty.net | daily |
 | Events: official sites, 🤖 web research | weekly |
 | Firmware news | daily |
 | Magazine archive (new scans; new issues of searchable magazines are indexed) | weekly |
 | Hardware catalog and product photos | daily |
-| New hardware from the makers: Commodore store, Protovision, Fusion Retro (ZZAP! issues), VideoGamePerfection, Retro Innovations | daily |
+| New hardware from the makers: Commodore store, Protovision, Fusion Retro (ZZAP! issues), VideoGamePerfection | daily |
 | 💰 eBay price watches | 6 h |
 
 - **Per job:** you can change the interval (15 min to weekly), switch it off, or press "Check now".
+- **Tried again sooner:** when a daily or weekly job failed or missed a site, it runs again after 1 hour, then after 6 hours,
+  and then waits its normal turn. AI web research is never repeated early, because it costs money.
 - **Restarts:** the last result, time and error of each job are kept, so a restart doesn't re-crawl everything.
 - **New hardware:** the first look at a shop only records what it already sells, so only products added after that are
   announced as new.
-- **Sources that block automated access:** Retro Innovations (sometimes), Midwest Gaming Classic, Classic Game Fest,
+- **Sources that block automated access:** Retro Innovations (its robots.txt says no, so it is only linked to), Midwest Gaming Classic, Classic Game Fest,
   Lemon64, forum64, Meetup and Eventbrite. The last two forbid scraping, so they aren't used at all.
 
 ## 🧩 Firmware news (notification only)

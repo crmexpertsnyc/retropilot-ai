@@ -299,8 +299,7 @@ C64_RELEVANT = re.compile(r"\b(c64|c-64|c128|commodore|1541|1571|1581|sid|vic-?2
                           r"easyflash|kernal|jiffy|petscii|breadbin|amiga)\b", re.I)
 
 PRODUCT_FEEDS: list[dict[str, Any]] = [
-    {"key": "go4retro", "seller": "Retro Innovations", "kind": "bigcommerce-rss",
-     "url": "https://store.go4retro.com/rss.php?action=newproducts&type=rss", "filter": False},
+    # Retro Innovations is not read: its robots.txt turns every automatic reader away. The Hardware shop links to it.
     {"key": "vgp", "seller": "VideoGamePerfection", "kind": "woo-store",
      "url": "https://videogameperfection.com/wp-json/wc/store/products?per_page=50&orderby=date&order=desc", "filter": True},
     {"key": "fusion", "seller": "Fusion Retro Books", "kind": "shopify",
