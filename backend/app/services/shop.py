@@ -39,10 +39,13 @@ log = logging.getLogger("c64.shop")
 
 BUILTIN = Path(__file__).resolve().parent.parent / "data" / "shop_catalog.json"
 CATEGORIES = {
-    "power": "⚡ Power", "storage": "💾 Storage & drives", "cartridges-memory": "🧩 Cartridges & memory",
+    "power": "⚡ Power", "computers": "🖥 Computers", "expansion": "🚀 Accelerators & memory",
+    "storage": "💾 Storage & drives", "cartridges-memory": "🧩 Cartridges & memory",
     "video": "📺 Video", "input": "🕹 Joysticks & input", "sound": "🎵 Sound", "repair-parts": "🔧 Repair parts",
     "diagnostics": "🩺 Diagnostics", "accessories": "🎒 Accessories", "kits": "📦 Kits",
 }
+# Which computer a product is for. A catalog entry without "systems" is for the C64.
+SYSTEMS = {"c64": "Commodore 64", "amiga": "Amiga"}
 CATALOG_TTL = 24 * 3600
 WATCH_INTERVAL = 6 * 3600
 DISCLOSURE = ("Links go to the sellers' own shops. Some links may be affiliate links (marked 🔗): the seller may pay "
@@ -101,9 +104,12 @@ def validate_catalog(data: Any) -> dict[str, Any]:
         if not links:
             continue
         cat = str(it.get("category") or "accessories")
+        systems = it.get("systems")
+        systems = [s for s in SYSTEMS if s in systems] if isinstance(systems, list) else []
         items.append({"id": str(it["id"])[:60], "name": str(it["name"])[:120],
                       "description": str(it.get("description") or "")[:400],
                       "category": cat if cat in CATEGORIES else "accessories",
+                      "systems": systems or ["c64"], "fits": str(it.get("fits") or "")[:120],
                       "tags": [str(t)[:30] for t in (it.get("tags") or []) if str(t).strip()][:20],
                       "image": _https(it.get("image")), "links": links})
     services = []
@@ -362,11 +368,15 @@ class ShopService:
     def catalog(self) -> dict[str, Any]:
         cat = self._with_images(self._remote or self.builtin())
         return {**cat, "source": "website" if self._remote else "built-in", "error": self._remote_error,
-                "categories": CATEGORIES, "ebay": {"configured": self.ebay.configured,
-                                                   "affiliate": bool(re.sub(r"\D", "", self.c.settings.EBAY_CAMPAIGN_ID or ""))}}
+                "categories": CATEGORIES, "systems": SYSTEMS,
+                "ebay": {"configured": self.ebay.configured,
+                         "affiliate": bool(re.sub(r"\D", "", self.c.settings.EBAY_CAMPAIGN_ID or ""))}}
 
-    def items(self, category: str | None = None, tags: list[str] | None = None, q: str | None = None) -> list[dict[str, Any]]:
+    def items(self, category: str | None = None, tags: list[str] | None = None, q: str | None = None,
+              system: str | None = None) -> list[dict[str, Any]]:
         out = self.catalog()["items"]
+        if system:
+            out = [i for i in out if system in i["systems"]]
         if category:
             out = [i for i in out if i["category"] == category]
         if tags:
@@ -374,7 +384,8 @@ class ShopService:
             out = sorted((i for i in out if want & set(i["tags"])), key=lambda i: -len(want & set(i["tags"])))
         if q:
             ql = q.lower()
-            out = [i for i in out if ql in (i["name"] + " " + i["description"] + " " + " ".join(i["tags"])).lower()]
+            out = [i for i in out if ql in (i["name"] + " " + i["description"] + " " + i["fits"] + " "
+                                       + " ".join(i["tags"])).lower()]
         return out
 
     def device_info(self) -> dict[str, Any]:
@@ -405,7 +416,7 @@ class ShopService:
                 reasons.append({"why": "Made for the C64 Ultimate", "tags": ["c64-ultimate"]})
             reasons.append({"why": "Essentials most C64 owners end up wanting", "tags": ["joystick", "psu", "sd-storage"]})
         for r in reasons:
-            r["items"] = self.items(tags=r["tags"])[:6]
+            r["items"] = self.items(tags=r["tags"], system="c64")[:6]       # they are about a C64 setup
         return {"context": context, "suggestions": [r for r in reasons if r["items"]],
                 "services": [s for s in self.catalog()["services"] if tags and set(tags) & set(s["tags"])]}
 
@@ -436,15 +447,18 @@ class ShopService:
         if not items:
             raise AskError("The catalog is empty")
         lines = "\n".join(
-            f"[{i['id']}] {i['name']} ({i['category']}; tags: {', '.join(i['tags'])})"
+            f"[{i['id']}] {i['name']} ({i['category']}; for: {', '.join(SYSTEMS[s] for s in i['systems'])}"
+            + (f", fits {i['fits']}" if i["fits"] else "") + f"; tags: {', '.join(i['tags'])})"
             + (f" ~{min(ln['price'] for ln in i['links'] if ln['price'])} {i['links'][0]['currency'] or ''}"
                if any(ln["price"] for ln in i["links"]) else "") for i in items)
         info = self.device_info()
         setup = f"Their machine: {info.get('product') or 'unknown'}" + (
             f", firmware {info.get('firmwareVersion')}" if info.get("firmwareVersion") else "")
-        system = ("You are a friendly, honest Commodore 64 hardware advisor. Recommend ONLY items from the catalog, by "
-                  "their [id]. Prefer fewer, genuinely useful items; say when something is optional. Never invent "
-                  "products, prices or links. Reply with one JSON object: {\"intro\": str (2 sentences), \"kit\": "
+        system = ("You are a friendly, honest Commodore 64 and Amiga hardware advisor. Recommend ONLY items from the catalog, "
+                  "by their [id], and only ones made for the computer (and model) they ask about; say when the model "
+                  "matters and they didn't name it. Prefer fewer, genuinely useful items; say when something is "
+                  "optional. Never invent products, prices or links. Reply with one JSON object: "
+                  "{\"intro\": str (2 sentences), \"kit\": "
                   "[{\"id\": str, \"why\": str (max 140 chars), \"priority\": \"must\"|\"nice\"}] (3-8 items), "
                   "\"tips\": [str] (0-4 short tips, e.g. about safe power supplies)}.")
         user = (f"{setup}\nRequest: {prompt.strip()[:400]}"

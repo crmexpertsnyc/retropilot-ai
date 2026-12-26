@@ -68,19 +68,19 @@ def app(tmp_path, monkeypatch):
 def test_added_only_when_asked_then_served_and_removed(app):
     assert app.get("/api/browser-play").json()["added"] is False
     assert app.get("/emulator/data/loader.js").status_code == 404
-    assert "browserPlayAdded" not in app.get("/library").text
+    assert '<head><script>window.browserPlay = "missing"</script>' in app.get("/library").text
     assert app.asked == []
     assert app.post("/api/browser-play").json()["added"] is True
     assert app.asked == [mod.REGISTRY + "a.tgz", mod.REGISTRY + "b.tgz"]
     assert app.get("/emulator/data/src/emulator.js").text == "one three"
     assert app.get("/emulator/data/cores/vice_x64sc-wasm.data").content == b"core"
-    assert "<head><script>window.browserPlayAdded = true</script>" in app.get("/library").text
+    assert '<head><script>window.browserPlay = "added"</script>' in app.get("/library").text
     names = sorted(p.relative_to(app.play.root).as_posix() for p in app.play.root.rglob("*") if p.is_file())
     assert names == [f"{mod.VERSION}/{n}" for n in ("ABOUT.txt", "LICENSE", "cores/reports/vice_x64sc.json",
                                                    "cores/vice_x64sc-wasm.data", "emulator.css", "loader.js", "src/emulator.js")]
     assert app.post("/api/browser-play").json()["added"] and len(app.asked) == 2       # not fetched twice
     assert app.delete("/api/browser-play").json()["added"] is False
-    assert app.get("/emulator/data/loader.js").status_code == 404 and "browserPlayAdded" not in app.get("/library").text
+    assert app.get("/emulator/data/loader.js").status_code == 404 and '"missing"' in app.get("/library").text
 
 
 def test_nothing_outside_its_folder_is_written_or_served(app):
@@ -117,7 +117,7 @@ def test_a_build_with_the_emulator_inside_downloads_nothing(app):
     (app.dist / "emulator" / "data").mkdir()
     (app.dist / "emulator" / "data" / "loader.js").write_text("own")
     assert app.post("/api/browser-play").json()["included"] is True
-    assert app.asked == [] and app.get("/emulator/data/loader.js").text == "own"
+    assert app.asked == [] and app.get("/emulator/data/loader.js").text == "own" and "browserPlay" not in app.get("/library").text
 
 
 def test_only_the_owner_may_add_or_remove(app, monkeypatch):

@@ -202,10 +202,10 @@ def _mount_frontend(app: FastAPI, config: ConfigStore) -> None:
             return FileResponse(f, headers={"Cache-Control": "no-cache"})
         if path.startswith(("emulator/", "assets/")):  # missing static file: 404, not the app shell
             return JSONResponse({"detail": "Not Found"}, status_code=404)
-        if not player.included and player.added:         # the page hides Play in browser unless this says it is there
+        if not player.included:         # frontend/src/edition.ts: the page offers to add the emulator, or to remove it
             shell = (dist / "index.html").read_text(encoding="utf-8")
-            return HTMLResponse(shell.replace("<head>", "<head><script>window.browserPlayAdded = true</script>", 1),
-                                headers={"Cache-Control": "no-cache"})
+            mark = f'<head><script>window.browserPlay = "{"added" if player.added else "missing"}"</script>'
+            return HTMLResponse(shell.replace("<head>", mark, 1), headers={"Cache-Control": "no-cache"})
         # Never cache the HTML shell, so a refresh always picks up the latest build.
         return FileResponse(dist / "index.html", headers={"Cache-Control": "no-cache"})
 

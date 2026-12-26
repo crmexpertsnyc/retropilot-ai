@@ -37,6 +37,23 @@ def test_catalog_is_validated_and_builtin_has_real_items(app_client):
         assert psu and all("overvoltage" in i["tags"] for i in psu)
 
 
+def test_amiga_gear_is_its_own_shelf_and_never_suggested_for_a_c64(app_client):
+    raw = validate_catalog({"sellers": [], "items": [
+        {"id": i, "name": i, "systems": s, "links": [{"url": "https://ok.example"}]}
+        for i, s in (("a", None), ("b", ["amiga"]), ("c", ["zx"]), ("d", "amiga"))]})
+    assert [i["systems"] for i in raw["items"]] == [["c64"], ["amiga"], ["c64"], ["c64"]]
+    with app_client() as c:
+        cat = c.get("/api/shop/catalog").json()
+        amiga = c.get("/api/shop/catalog", params={"system": "amiga"}).json()["items"]
+        assert cat["systems"]["amiga"] == "Amiga" and len(amiga) >= 12 and len(amiga) < len(cat["items"])
+        assert all(i["fits"] for i in amiga) and all(ln["sellerName"] != ln["seller"] for i in amiga for ln in i["links"])
+        ids = {i["id"] for i in amiga if i["systems"] == ["amiga"]}
+        parts = [i for ctx in ({"context": "setup"}, {"context": "controller", "using": "keyboard"},
+                               {"context": "repair", "tags": "psu,video-cable,memory,keyboard"})
+                 for s in c.get("/api/shop/suggest", params=ctx).json()["suggestions"] for i in s["items"]]
+        assert parts and not ids & {i["id"] for i in parts}
+
+
 def test_suggestions_know_the_setup(app_client):
     with app_client() as c:
         gid = _game(c, "Sonic the Hedgehog", fmt="crt")

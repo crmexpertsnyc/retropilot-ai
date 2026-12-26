@@ -26,6 +26,11 @@ jobs:
           mkdir -p "dist/$name"
           git archive HEAD | tar -x -C "dist/$name"
           cp -R frontend/dist "dist/$name/frontend/dist"
+          # The emulator is GPL and VICE contains the C64's ROMs: people add it with one button (app/services/browser_play.py).
+          rm -rf "dist/$name/frontend/dist/emulator/data"
+          if find "dist/$name" -type f \( -name '*-wasm.data' -o -name '*.wasm' -o -iname '*.rom' \) | grep .; then
+            echo "::error::emulator or ROM files are in the package"; exit 1
+          fi
           (cd dist && zip -qr "$name.zip" "$name" && tar -czf "$name.tar.gz" "$name")
       - uses: softprops/action-gh-release@v2
         with:

@@ -8,9 +8,11 @@ Seven features under **Hobby** in the menu. Each one is a self-contained plug-in
 Background checks follow the `NEWS_MONITOR` setting (Settings → Hardware shop & eBay).
 
 ## 🛒 Hardware (`/shop`): link-out only
-- **Catalog:** 39 verified products from 15 sellers, covering power supplies and over-voltage protection, REU/EasyFlash
-  cartridges, SD storage, joysticks and wireless pads, video, SID/PLA/RAM replacements, diagnostics, cases and C64 Ultimate
-  accessories.
+- **Catalog:** 54 products from 18 sellers, for the C64 and the Amiga (each has `systems`, and Amiga products say
+  which models they fit; an entry without `systems` counts as C64), covering power supplies and over-voltage protection, REU/EasyFlash
+  cartridges, SD storage, joysticks and wireless pads, video, SID/PLA/RAM replacements, diagnostics, cases, C64 Ultimate
+  accessories, and Amiga power supplies, floppy emulators, memory, accelerators, video and keyboards. Suggestions for your
+  C64 never include Amiga-only parts.
   - Built-in file: `app/data/shop_catalog.json`.
   - Your website can publish its own copy: set `SHOP_CATALOG_URL`. The catalog must be https; it is validated and refreshed
     daily.

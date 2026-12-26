@@ -19,12 +19,12 @@ function Invoke-Checked([scriptblock]$Block, [string]$What) { & $Block; if ($LAS
 $version = [regex]::Match((Get-Content (Join-Path $root 'backend\app\version.py') -Raw), 'VERSION = "([\d.]+)"').Groups[1].Value
 if (-not $version) { throw 'version not found' }
 "== web UI ($version)"
-$env:VITE_APP_NAME = 'RetroPilot AI'; $env:VITE_BROWSER_PLAY = 'off'
+$env:VITE_APP_NAME = 'RetroPilot AI'
 Push-Location (Join-Path $root 'frontend')
 try {
   Invoke-Checked { npx tsc -b } 'type check'
   Invoke-Checked { npx vite build --outDir (Join-Path $Work 'web') --emptyOutDir --logLevel warn } 'web build'
-} finally { Pop-Location; Remove-Item Env:VITE_APP_NAME, Env:VITE_BROWSER_PLAY }
+} finally { Pop-Location; Remove-Item Env:VITE_APP_NAME }
 
 '== icons, licenses, version'
 Invoke-Checked { & $Python (Join-Path $PSScriptRoot 'prepare.py') $Work $version } 'prepare'

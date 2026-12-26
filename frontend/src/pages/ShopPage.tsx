@@ -13,10 +13,10 @@ type Tab = 'new' | 'arrivals' | 'used' | 'kit' | 'setup'
 const TABS: { id: Tab; label: string }[] = [
   { id: 'new', label: '🧰 Catalog' }, { id: 'arrivals', label: '🆕 New arrivals' }, { id: 'used', label: '🔁 Used & rare' }, { id: 'kit', label: '🤖 Starter kit' }, { id: 'setup', label: '🧭 For my setup' },
 ]
-const USED_CHIPS = ['Commodore 64 breadbin', 'Commodore 64C', 'Commodore 1541 disk drive', 'Commodore 1702 monitor', 'C64 boxed game', 'C64 cartridge', 'Commodore 128', 'SX-64']
+const USED_CHIPS = ['Commodore 64 breadbin', 'Commodore 64C', 'Commodore 1541 disk drive', 'Commodore 1702 monitor', 'C64 boxed game', 'C64 cartridge', 'Commodore 128', 'SX-64', 'Amiga 500', 'Amiga 1200', 'Amiga mouse', 'Amiga boxed game']
 
 const CATEGORY_ICON: Record<string, string> = {
-  power: '⚡', storage: '💾', 'cartridges-memory': '🧩', video: '📺', input: '🕹', sound: '🎵', 'repair-parts': '🔧',
+  power: '⚡', computers: '🖥', expansion: '🚀', storage: '💾', 'cartridges-memory': '🧩', video: '📺', input: '🕹', sound: '🎵', 'repair-parts': '🔧',
   diagnostics: '🩺', accessories: '🎒', kits: '📦',
 }
 
@@ -32,6 +32,7 @@ export function ShopItemCard({ item, compact = false }: { item: ShopItem; compac
       </a>
       <strong>{item.name}</strong>
       {!compact && <span className="muted small">{item.description}</span>}
+      {item.fits && <span className="small shop-fits">Fits: {item.fits}</span>}
       <div className="shop-links">
         {item.links.map((ln) => (
           <a key={ln.url} className="btn btn-sm" href={ln.url} target="_blank" rel="noopener noreferrer sponsored"
@@ -64,16 +65,18 @@ export function ShopPage() {
   const tab = (params.get('tab') as Tab) || 'new'
   const [cat, setCat] = useState<Catalog | null>(null)
   const [category, setCategory] = useState('')
+  const system = params.get('system') ?? ''
   const [q, setQ] = useState('')
   useEffect(() => { hobbyApi.catalog().then(setCat).catch((e) => toast(errorMessage(e), 'error')) }, [toast])
-  const items = (cat?.items ?? []).filter((i) => (!category || i.category === category)
-    && (!q || `${i.name} ${i.description} ${i.tags.join(' ')}`.toLowerCase().includes(q.toLowerCase())))
+  const mine = (cat?.items ?? []).filter((i) => !system || i.systems.includes(system))
+  const items = mine.filter((i) => (!category || i.category === category)
+    && (!q || `${i.name} ${i.description} ${i.fits} ${i.tags.join(' ')}`.toLowerCase().includes(q.toLowerCase())))
   return (
     <div className="page shop-page">
       <header className="page-head">
         <div>
           <h1>🛒 Hardware</h1>
-          <p className="muted">Gear for your Commodore from the makers who build it — you buy on their sites.</p>
+          <p className="muted">Gear for your Commodore 64 and your Amiga from the makers who build it — you buy on their sites.</p>
         </div>
       </header>
       <div className="seg" role="tablist">
@@ -85,10 +88,18 @@ export function ShopPage() {
 
       {tab === 'new' && (!cat ? <Spinner /> : (
         <>
+          <div className="chips" role="group" aria-label="Which computer">
+            {[['', 'All computers'], ...Object.entries(cat.systems)].map(([id, label]) => (
+              <button key={id} className={`chip ${system === id ? 'on' : ''}`} aria-pressed={system === id} onClick={() => {
+                setCategory('')
+                setParams((p) => { const n = new URLSearchParams(p); if (id) n.set('system', id); else n.delete('system'); return n })
+              }}>{label}</button>
+            ))}
+          </div>
           <div className="news-bar">
             <div className="chips">
               <button className={`chip ${!category ? 'on' : ''}`} onClick={() => setCategory('')}>All</button>
-              {Object.entries(cat.categories).filter(([id]) => cat.items.some((i) => i.category === id)).map(([id, label]) => (
+              {Object.entries(cat.categories).filter(([id]) => mine.some((i) => i.category === id)).map(([id, label]) => (
                 <button key={id} className={`chip ${category === id ? 'on' : ''}`} onClick={() => setCategory(id)}>{label}</button>
               ))}
             </div>
@@ -200,7 +211,7 @@ function StarterKit() {
         <button className="btn btn-primary" disabled={busy}>{busy ? '🤖 Thinking…' : 'Build my kit'}</button>
       </form>
       <div className="chips">
-        {['I just got a C64 Ultimate — what else do I need?', 'I found my old breadbin C64 in the attic', 'Best way to play my old floppy disks', 'Gift ideas for a C64 fan'].map((p) => (
+        {['I just got a C64 Ultimate — what else do I need?', 'I found my old breadbin C64 in the attic', 'Best way to play my old floppy disks', 'Gift ideas for a C64 fan', 'I found my old Amiga 500 — what does it need?'].map((p) => (
           <button key={p} className="chip" onClick={() => setPrompt(p)}>{p}</button>
         ))}
       </div>
