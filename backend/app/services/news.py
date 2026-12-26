@@ -695,8 +695,9 @@ class NewsService:
                         row[k] = row[k][:n]
                 s.add(NewsItem(**row))
                 added.append(i)
+            # shop products stay while the shop lists them (shop.crawl_products): deleted here, they would come back as "new"
             s.query(NewsItem).filter(NewsItem.published_at < cutoff, NewsItem.game_id.is_(None),
-                                     NewsItem.kind != "video").delete(synchronize_session=False)
+                                     NewsItem.kind.not_in(("video", "product"))).delete(synchronize_session=False)
             s.query(NewsItem).filter(NewsItem.published_at < video_cutoff, NewsItem.kind == "video").delete(
                 synchronize_session=False)
             s.flush()

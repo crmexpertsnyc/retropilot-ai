@@ -27,7 +27,7 @@ from typing import Any
 from urllib.parse import quote_plus, urljoin, urlparse
 
 import httpx
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from app import net
 from app.models.db import Game, GameIssue, Media, NewsItem
@@ -35,6 +35,7 @@ from app.models.shop import PriceWatch
 
 from .ai_json import ask_json, strs
 from .ask import AskError
+from .news import KEEP_DAYS
 
 log = logging.getLogger("c64.shop")
 
@@ -610,6 +611,12 @@ class ShopService:
                         if not baseline:
                             added += 1
                             titles.append(f"{p['title']} ({feed['seller']})")
+                    if products:                       # what the shop stopped listing goes once it is old news
+                        listed = {p["guid"][:400] for p in products}
+                        old = s.execute(select(NewsItem.id, NewsItem.guid).where(
+                            NewsItem.source == source, NewsItem.published_at < now - timedelta(days=KEEP_DAYS))).all()
+                        gone = [i for i, g in old if g not in listed]
+                        s.execute(delete(NewsItem).where(NewsItem.id.in_(gone)))
                     s.commit()
                 await asyncio.sleep(1)
         if added and getattr(self.c, "hub", None):

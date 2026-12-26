@@ -1,6 +1,8 @@
 import asyncio
 import json
-from datetime import date
+from datetime import UTC, date, datetime
+
+from sqlalchemy import select
 
 from app.services.crawlers import find_event_dates, parse_ics, parse_products, split_location
 from app.services.geo import normalize_country, place, scope_of
@@ -160,6 +162,46 @@ def test_new_hardware_baseline_then_new(app_client, monkeypatch):
         since = (datetime.now(UTC) - timedelta(days=1)).isoformat()
         new = c.get("/api/news/new", params={"since": since}).json()
         assert new.get("product") == 1                                  # only the new one counts for the 🆕 badge
+
+
+def test_an_old_product_is_not_announced_again(app_client, monkeypatch):
+    """The news clean-up deleted products after 120 days; the shop still listed them, so they came back as new."""
+    import httpx
+
+    from app.models.db import NewsItem
+    from app.services import crawlers, shop
+    monkeypatch.setattr(crawlers, "PRODUCT_FEEDS", [
+        {"key": "fusion", "seller": "Fusion", "kind": "shopify", "url": "https://shop.example/products.json", "filter": True}])
+    old = {"published_at": "2025-01-05T10:00:00Z", "variants": [{"price": "4.99"}]}
+    products = [{"id": n, "title": f"C64 cable {n}", "handle": f"c{n}", **old} for n in (1, 2)]
+    real = httpx.AsyncClient
+    monkeypatch.setattr(shop.httpx, "AsyncClient", lambda **kw: real(
+        transport=httpx.MockTransport(lambda req: httpx.Response(200, json={"products": products})), **kw))
+    with app_client() as c:
+        cont = c.app.state.container
+        long_ago = {"guid": "n1", "source": "x", "kind": "news", "title": "Old news", "url": "https://x.example/",
+                    "published_at": datetime(2025, 1, 5, tzinfo=UTC)}
+
+        def titles():
+            with cont.sf() as s:
+                return sorted(s.scalars(select(NewsItem.title)))
+        assert asyncio.run(cont.shop.crawl_products())["added"] == 0
+        with cont.sf() as s:
+            s.add(NewsItem(**long_ago))
+            s.commit()
+        cont.news.store_items([])
+        assert titles() == ["C64 cable 1", "C64 cable 2"], "old news goes, products stay"
+        assert asyncio.run(cont.shop.crawl_products())["added"] == 0
+        gone = products.pop()
+        kept = products[:]
+        products.clear()
+        asyncio.run(cont.shop.crawl_products())
+        assert len(titles()) == 2, "an empty answer is no reason to forget the shop's range"
+        products.extend(kept)
+        asyncio.run(cont.shop.crawl_products())
+        assert titles() == ["C64 cable 1"], "no longer sold, and old"
+        products.append(gone)
+        assert asyncio.run(cont.shop.crawl_products())["added"] == 1, "back in the shop"
 
 
 def test_web_events_are_tidied(app_client):
