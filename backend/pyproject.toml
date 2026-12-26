@@ -1,12 +1,13 @@
 [project]
 name = "c64-ai-console"
-version = "0.9.0"
+version = "0.10.0"
 description = "AI-assisted remote console for the Commodore 64 Ultimate, built on the documented Ultimate REST API."
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
     "httpx>=0.27",
+    "websockets>=15",
     "pydantic>=2.7",
     "pydantic-settings>=2.3",
     "sqlalchemy>=2.0",

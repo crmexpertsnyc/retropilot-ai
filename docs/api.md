@@ -67,7 +67,9 @@ the syncing. Only this computer or a signed-in device may use these; there is no
 | POST | `/api/sync/peers/{id}/run` | sync now |
 | PATCH, DELETE | `/api/sync/peers/{id}` | `{"auto": true}` once an hour, `{"bringBack": true}` · disconnect |
 
-`/api/sync/v1/…` is for the other copy and needs the key it got when the two were connected.
+`/api/sync/v1/…` is for the other copy and needs the key it got when the two were connected. `WS /api/sync/v1/screen` carries the
+picture and sound between connected copies that use the same C64: [streaming.md](streaming.md#two-copies-of-retropilot-and-one-c64).
+`GET /api/streams` gives `via` (the copy that passes a stream on) and `notice` (why there is no picture, and where it may be open).
 
 ## Browser play (Windows app)
 

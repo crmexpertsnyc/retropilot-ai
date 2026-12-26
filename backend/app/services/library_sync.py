@@ -344,6 +344,9 @@ class LibrarySync:
         with self.sf() as s:
             return s.scalar(select(SyncPeer.id).where(SyncPeer.token_hash == _hash(token))) if token else None
 
+    def peer_name(self, peer_id: int) -> str:
+        return self._peer(peer_id).name
+
     def visited(self, peer_id: int) -> None:
         with self.sf() as s:
             p = s.get(SyncPeer, peer_id)

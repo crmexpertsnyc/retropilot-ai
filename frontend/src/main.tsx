@@ -12,6 +12,7 @@ import { PlaylistsPage } from './pages/PlaylistsPage'
 import { NewsPage } from './pages/NewsPage'
 import { ShopPage } from './pages/ShopPage'
 import { StorePage } from './pages/StorePage'
+import { AmigaGamesPage } from './pages/AmigaGamesPage'
 import { DirectoryPage } from './pages/DirectoryPage'
 import { RepairPage } from './pages/RepairPage'
 import { CollectionPage } from './pages/CollectionPage'
@@ -47,7 +48,7 @@ import { StreamView } from './pages/StreamView'
 import { AuthGate } from './components/SignIn'
 import { BROWSER_PLAY } from './edition'
 import { BrowserPlaySetup } from './components/BrowserPlaySetup'
-import { EmulatorPage } from './pages/EmulatorPage'
+import { PlayPage } from './pages/AmigaPage'
 import { EmulatorPicker } from './pages/EmulatorPicker'
 import { GalleryPage } from './pages/GalleryPage'
 import { api } from './services/api'
@@ -90,12 +91,13 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="library" element={<Library />} />
                 <Route path="catalog" element={<CatalogPage />} />
                 <Route path="emulate" element={BROWSER_PLAY ? <EmulatorPicker /> : <BrowserPlaySetup />} />
-                <Route path="emulate/:id" element={BROWSER_PLAY ? <EmulatorPage /> : <BrowserPlaySetup />} />
+                <Route path="emulate/:id" element={<PlayPage />} />
                 <Route path="gallery" element={<GalleryPage />} />
                 <Route path="games/:id" element={<GameDetail />} />
                 <Route path="playlists" element={<PlaylistsPage />} />
                 <Route path="news" element={<NewsPage />} />
                 <Route path="shop" element={<ShopPage />} />
+                <Route path="amiga-games" element={<AmigaGamesPage />} />
                 <Route path="store" element={<StorePage />} />
                 <Route path="directory" element={<DirectoryPage />} />
                 <Route path="repair" element={<RepairPage />} />

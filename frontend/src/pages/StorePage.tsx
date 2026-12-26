@@ -48,6 +48,7 @@ export function StorePage() {
   const country = params.get('country') ?? ''
   const format = params.get('format') ?? ''
   const sort = (params.get('sort') as StoreSort) || 'featured'
+  const platform = params.get('platform') ?? ''
   const soldOut = params.get('soldout') === '1'
   const sale = params.get('sale') === '1'
 
@@ -67,8 +68,8 @@ export function StorePage() {
 
   const shops = useMemo(() => Object.fromEntries((data?.shops ?? []).map((s) => [s.key, s])), [data])
   const items = useMemo(() => sortItems((data?.items ?? []).filter((i) =>
-    matchesFilters(i, { q, shop, format, soldOut, sale }) && (!country || shops[i.shop]?.country === country)), sort),
-  [data, shops, q, shop, country, format, soldOut, sale, sort])
+    matchesFilters(i, { q, shop, format, soldOut, sale, platform }) && (!country || shops[i.shop]?.country === country)), sort),
+  [data, shops, q, shop, country, format, soldOut, sale, platform, sort])
   const countries = [...new Set((data?.shops ?? []).map((s) => s.country))]
   const checked = (data?.shops ?? []).map((s) => s.checkedAt).filter(Boolean).sort().pop()
   const failed = (data?.shops ?? []).filter((s) => s.error)
@@ -78,7 +79,7 @@ export function StorePage() {
       <header className="page-head">
         <div>
           <h1>🛍 Game Store</h1>
-          <p className="muted">New Commodore 64 games from publishers and developers around the world. “Buy” opens the seller's own site, where you pay them directly.
+          <p className="muted">New Commodore 64 and Amiga games from publishers and developers around the world. “Buy” opens the seller's own site, where you pay them directly.
             {checked ? ` Prices checked ${new Date(checked).toLocaleDateString()}.` : ''}</p>
         </div>
         <button className="btn" onClick={refresh} disabled={busy}>{busy ? <Spinner /> : '↻'} {busy ? 'Checking the shops…' : 'Check prices now'}</button>
@@ -89,6 +90,9 @@ export function StorePage() {
         <select aria-label="Publisher" value={shop} onChange={(e) => set('shop', e.target.value)}>
           <option value="">All publishers</option>
           {data?.shops.map((s) => <option key={s.key} value={s.key}>{s.name} ({s.count})</option>)}
+        </select>
+        <select aria-label="Computer" value={platform} onChange={(e) => set('platform', e.target.value)}>
+          <option value="">C64 and Amiga</option><option value="c64">Commodore 64</option><option value="amiga">Amiga</option>
         </select>
         <select aria-label="Country" value={country} onChange={(e) => set('country', e.target.value)}>
           <option value="">All countries</option>

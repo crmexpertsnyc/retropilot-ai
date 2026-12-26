@@ -35,3 +35,21 @@ async def add(c: Container = Depends(admin)):
 @router.delete("", summary="Remove the downloaded emulator")
 async def remove(c: Container = Depends(admin)):
     return await c.browser_play.remove()
+
+
+@router.get("/amiga", summary="Whether the Amiga emulator is there")
+def amiga_status(c: Container = Depends(get_container)):
+    return c.amiga_play.status()
+
+
+@router.post("/amiga", summary="Download the Amiga emulator (checked, only when a person asks)")
+async def amiga_add(c: Container = Depends(admin)):
+    try:
+        return await c.amiga_play.add()
+    except PlayerError as exc:
+        raise HTTPException(502, str(exc)) from exc
+
+
+@router.delete("/amiga", summary="Remove the downloaded Amiga emulator")
+async def amiga_remove(c: Container = Depends(admin)):
+    return await c.amiga_play.remove()

@@ -10,9 +10,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from app.container import Container
-from app.library.formats import DISK_FORMATS, EMULATOR_FORMATS
+from app.library.formats import AMIGA_FORMATS, DISK_FORMATS, EMULATOR_FORMATS, platform_of
 from app.library.places import PlaceFilter, counts, places
 from app.library.repository import LibraryRepository, game_to_dict
+from app.library.rights import Platform, Rights
 from app.library.years import Sort
 
 from .deps import get_container, get_source
@@ -42,6 +43,8 @@ async def library(
     multiplayer: bool | None = None, joystick_port: int | None = Query(None, ge=1, le=2),
     place: PlaceFilter | None = Query(None, description="Where the game is, as far as the console knows"),
     fits: Literal["c64u", "teensyrom", "browser"] | None = Query(None, description="Only file types this device can start"),
+    platform: Platform | None = Query(None, description="Games for this computer"),
+    rights: Rights | None = Query(None, description="Owned by me, freeware/licensed, to buy, or link only"),
     unplayed: bool = Query(False, description="Games that were never started from the console"),
     no_joystick: bool = Query(False, description="Only games known to work from the keyboard"),
     year_from: int | None = None, year_to: int | None = None,
@@ -53,7 +56,8 @@ async def library(
         games, total = LibraryRepository(s).search(
             q, favorites=favorites, recent=recent, fmt=format, publisher=publisher, year=year, genre=genre,
             category=category, multiplayer=multiplayer, joystick_port=joystick_port, place=place, unplayed=unplayed,
-            no_joystick=no_joystick, fits=fits, year_from=year_from, year_to=year_to, sort=sort, limit=limit, offset=offset)
+            no_joystick=no_joystick, fits=fits, platform=platform, rights=rights,
+            year_from=year_from, year_to=year_to, sort=sort, limit=limit, offset=offset)
         where = places(s, games, c.device.connected)
         return {"total": total, "items": [{**game_to_dict(g, include_media=True), "places": where[g.id]} for g in games]}
 
@@ -274,10 +278,10 @@ async def emulator_files(game_id: int, c: Container = Depends(get_container)):
                   **dict(zip(("printedDisk", "side"), printed(m.label, m.disk_number), strict=True)),
                   "url": f"/api/media/{m.id}/file/{name(m)}"}
                  for m in g.media
-                 if m.storage == "local" and not m.missing and m.format.lower() in EMULATOR_FORMATS]
+                 if m.storage == "local" and not m.missing and m.format.lower() in EMULATOR_FORMATS | AMIGA_FORMATS]
         if not files:
             raise HTTPException(409, "this title has no file the browser emulator can run "
-                                     f"(formats: {', '.join(sorted(EMULATOR_FORMATS))})")
+                                     f"(formats: {', '.join(sorted(EMULATOR_FORMATS | AMIGA_FORMATS))})")
         files.sort(key=lambda f: (f["disk"], f["name"].lower()))
         # Several disks: one ZIP with an .m3u playlist, so the emulator can swap disks live.
         # ?v= changes with the files, so the emulator's own download cache never serves a stale bundle.
@@ -285,7 +289,8 @@ async def emulator_files(game_id: int, c: Container = Depends(get_container)):
         bundle = (f"/api/games/{g.id}/emulator.zip?v={BUNDLE_VERSION}-{stamp}"
                   if len([f for f in files if f["format"] in DISK_FORMATS]) > 1 else None)
         extra = g.extra or {}
-        out = {"id": g.id, "title": g.title, "category": g.category, "files": files, "bundleUrl": bundle,
+        out = {"id": g.id, "title": g.title, "category": g.category, "platform": platform_of(files[0]["format"]),
+               "files": files, "bundleUrl": bundle,
                "joystickPort": g.joystick_port, "smartStart": extra.get("smartStart"), "guide": extra.get("guide"),
                "genre": g.genre, "styleTags": (extra.get("details") or {}).get("tags") or [],
                "hangs": int((extra.get("hangs") or {}).get("count", 0))}
@@ -342,7 +347,7 @@ async def media_file(media_id: int, name: str, c: Container = Depends(get_contai
 
     with c.sf() as s:
         m = s.get(Media, media_id)
-        if not m or m.storage != "local" or m.missing or m.format.lower() not in EMULATOR_FORMATS:
+        if not m or m.storage != "local" or m.missing or m.format.lower() not in EMULATOR_FORMATS | AMIGA_FORMATS:
             raise HTTPException(404, "not found")
         path, fmt = Path(m.path), m.format.lower()
     if not path.is_file():

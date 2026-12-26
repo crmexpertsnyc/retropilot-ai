@@ -1,0 +1,11 @@
+.rights { display: inline-flex; align-items: center; padding: .08rem .45rem; border-radius: 6px; border: 1px solid; font-size: .72rem; font-weight: 700; }
+.rights-owned { color: #b3a8ff; }
+.rights-freeware { color: var(--ok); }
+.rights-buy { color: var(--warn); }
+.rights-link { color: var(--muted); }
+.platform-c64 { color: #9fb4ff; background: rgba(110, 130, 230, .14); }
+.platform-amiga { color: #ffb38a; background: rgba(230, 130, 80, .14); }
+.amiga-games .store-card .btn { margin-top: .3rem; }
+.amiga-games .store-card > :last-child { margin-top: auto; }
+.amiga-games .store-cover { cursor: default; }
+.amiga-games .proof { margin: 0; }

@@ -25,6 +25,7 @@ from urllib.parse import unquote, urlparse
 import httpx
 from sqlalchemy import select
 
+from app.library.formats import platform_of
 from app.library.media import p00_extract_prg
 from app.library.scanner import scan_root
 from app.library.titles import tidy_title, title_key
@@ -36,7 +37,7 @@ from .catalog import MAX_TOTAL_BYTES, by_number, extract_playable
 
 log = logging.getLogger("c64.imports")
 
-IMPORT_EXT = set(PLAYABLE_ORDER) | {"tap", "p00", "x64", "zip"}
+IMPORT_EXT = set(PLAYABLE_ORDER) | {"tap", "p00", "x64", "adf", "zip"}
 DOWNLOAD_HOSTS = {"csdb.dk", "www.csdb.dk"}
 
 
@@ -78,7 +79,7 @@ class ImportService:
             if not title and len(Path(name).stem) <= 8:     # PC64's shortened file name: use the real one
                 title = c64_name.capitalize() or None
         elif ext not in IMPORT_EXT:
-            raise ImportError_(f"“{name}” is not a C64 file the console can play "
+            raise ImportError_(f"“{name}” is not a C64 or Amiga file the console can play "
                                f"({', '.join(sorted(IMPORT_EXT))})")
         if not data:
             raise ImportError_("the file is empty")
@@ -94,7 +95,7 @@ class ImportService:
                     return existing
             folder.mkdir(parents=True, exist_ok=True)
             if ext == "zip":
-                why = "the archive contains no C64 file the console can play"
+                why = "the archive contains no C64 or Amiga file the console can play"
                 try:
                     extracted = await asyncio.to_thread(extract_playable, data, folder)
                 except (Assembly64Error, zipfile.BadZipFile, RuntimeError, NotImplementedError, zlib.error, EOFError) as exc:
@@ -193,23 +194,31 @@ class ImportService:
             media = list(s.scalars(select(Media).where(Media.path.like(f"{folder}%"))))
             if not media:
                 raise ImportError_("the file could not be added to the library")
-            games = {m.game_id for m in media}
-            main = s.get(Game, min(games))
-            for gid in games - {main.id}:  # several files of one release → one title
-                other = s.get(Game, gid)
-                for m in list(other.media):
-                    m.game = main
-                s.delete(other)
-            main.title, main.normalized_title = title, title_key(title)
-            main.tags = sorted(set((main.tags or []) + ["imported", source]))
-            main.extra = {**(main.extra or {}), "import": {"source": source, "url": url}}
-            ordered = sorted(main.media, key=lambda m: by_number(m.path))
-            if len({m.disk_number for m in ordered}) != len(ordered):
-                for n, m in enumerate(ordered, start=1):
-                    m.disk_number = n
-            main.num_disks = max(len(main.media), main.num_disks or 1)
+            both: dict[str, set[int]] = {}      # a release for the C64 and the Amiga is two titles, not one with mixed disks
+            for m in media:
+                both.setdefault(platform_of(m.format), set()).add(m.game_id)
+            ids = {p: self._one_title(s, games, f"{title} (Amiga)" if p == "amiga" and len(both) > 1 else title, source, url)
+                   for p, games in both.items()}
             s.commit()
-            return main.id
+            return ids.get("c64") or ids["amiga"]
+
+    @staticmethod
+    def _one_title(s, games: set[int], title: str, source: str, url: str | None) -> int:  # noqa: ANN001
+        main = s.get(Game, min(games))
+        for gid in games - {main.id}:           # several files of one release → one title
+            other = s.get(Game, gid)
+            for m in list(other.media):
+                m.game = main
+            s.delete(other)
+        main.title, main.normalized_title = title, title_key(title)
+        main.tags = sorted(set((main.tags or []) + ["imported", source]))
+        main.extra = {**(main.extra or {}), "import": {"source": source, "url": url}}
+        ordered = sorted(main.media, key=lambda m: by_number(m.path))
+        if len({m.disk_number for m in ordered}) != len(ordered):
+            for n, m in enumerate(ordered, start=1):
+                m.disk_number = n
+        main.num_disks = max(len(main.media), main.num_disks or 1)
+        return main.id
 
 
 # ------------------------------------------------------------- other sources

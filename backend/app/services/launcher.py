@@ -26,6 +26,7 @@ from typing import Any
 
 from sqlalchemy.orm import sessionmaker
 
+from app.library.formats import AMIGA_FORMATS
 from app.library.media import DiskImage, p00_extract_prg, t64_extract_prg
 from app.library.repository import LibraryRepository, game_to_dict
 from app.models.db import Game, Media
@@ -208,6 +209,8 @@ class Launcher:
             if media is None:
                 raise LaunchError(f"{game.title} has no disk {disk} here (available: "
                                   f"{', '.join(str(m.disk_number) for m in startable)}).")
+            if media.format in AMIGA_FORMATS:
+                raise LaunchError(f"{game.title} is an Amiga game, so a C64 can't run it. Use Play in browser.")
             chosen = method or resolve_method(game, media)
             snapshot = game_to_dict(game)
             media_snapshot = {"id": media.id, "path": media.path, "storage": media.storage, "format": media.format,

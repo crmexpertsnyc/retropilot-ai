@@ -39,6 +39,7 @@ def icon(size: int) -> Image.Image:
 def web(work: Path) -> None:
     dist = work / "web"
     shutil.rmtree(dist / "emulator" / "data", ignore_errors=True)       # GPL player, VICE core and the C64 ROMs
+    shutil.rmtree(dist / "emulator" / "amiga", ignore_errors=True)      # never there, unless someone put it in public/
     left = [p for p in dist.rglob("*") if p.is_file() and re.search(r"vice|emulatorjs|\.(wasm|rom)$", p.name, re.I)]
     if left:
         raise SystemExit(f"emulator files are still in the web UI: {left[:3]}")

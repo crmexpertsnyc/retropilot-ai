@@ -1,3 +1,4 @@
+import type { Platform, Rights } from '../services/rights'
 export type CapState = 'supported' | 'unsupported' | 'unverified' | 'unknown'
 
 export interface CapabilityDetail {
@@ -150,6 +151,8 @@ export interface GamePlace { place: 'app' | 'c64' | 'teensyrom'; connected: bool
 
 export interface Game {
   id: number
+  platform?: Platform
+  rights?: Rights
   places?: GamePlace[]
   title: string
   details?: GameDetails | null

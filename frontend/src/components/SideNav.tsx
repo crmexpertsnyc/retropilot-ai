@@ -13,6 +13,7 @@ const GROUPS: Group[] = [
     { to: '/on-this-pc', label: 'Games on this PC', icon: '🔎', hint: 'Find folders with C64 games and add the ones you want' },
     { to: '/tidy', label: 'Tidy my games', icon: '🧹', hint: 'See what is in your folders: copies, versions, gaps' },
     { to: '/catalog', label: 'Find games', icon: '⌕', hint: 'The online catalog', also: ['/assembly64'] },
+    { to: '/amiga-games', label: 'Amiga games', icon: '◨', hint: 'Amiga games to add, buy or look at' },
     { to: '/downloads', label: 'Auto downloads', icon: '⤓', hint: 'Wish list and rules: new games come to your library by themselves' },
     { to: '/sync', label: 'Library sync', icon: '⇄', hint: 'Share one library between two copies of RetroPilot at home' },
     { to: '/emulate', label: 'Browser Play', icon: '◧', hint: 'Play in the emulator, anywhere' },
@@ -32,7 +33,7 @@ const GROUPS: Group[] = [
   ] },
   { id: 'discover', label: 'Discover', icon: '🌐', items: [
     { to: '/news', label: "What's new", icon: '🆕', hint: 'News, releases, videos, new hardware' },
-    { to: '/store', label: 'Game Store', icon: '🛍', hint: 'Buy new C64 games from publishers worldwide' },
+    { to: '/store', label: 'Game Store', icon: '🛍', hint: 'Buy new C64 and Amiga games from publishers worldwide' },
     { to: '/directory', label: 'Web directory', icon: '🧭', hint: 'Sites, communities and archives; load popular titles' },
     { to: '/events', label: 'Events', icon: '📅' },
     { to: '/magazines', label: 'Magazines', icon: '📚' },

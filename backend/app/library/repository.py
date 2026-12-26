@@ -11,9 +11,11 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.models.db import Game, LibraryRoot, Media
 
-from .formats import FITS
+from .formats import AMIGA_FORMATS, FITS, platform_of
 from .places import PlaceFilter
 from .places import condition as place_condition
+from .rights import Platform, Rights, rights_of
+from .rights import condition as rights_condition
 from .scanner import SAVE_DISK, normalize_key
 from .titles import loose_key
 from .years import Sort
@@ -36,7 +38,9 @@ def game_to_dict(g: Game, include_media: bool = True) -> dict[str, Any]:
     d: dict[str, Any] = {
         "id": g.id, "title": g.title, "alternateNames": g.alternate_names or [], "publisher": g.publisher,
         "year": g.year, "releaseYear": (g.extra or {}).get("releaseYear"),  # of the version they have, when it is a later one
-        "genre": g.genre, "category": g.category, "format": g.format, "numDisks": g.num_disks,
+        "genre": g.genre, "category": g.category, "format": g.format, "platform": platform_of(g.format),
+        "rights": rights_of(g.extra),
+        "numDisks": g.num_disks,
         "joystickPort": g.joystick_port, "players": g.players, "preferredLaunch": g.preferred_launch,
         "loadCommand": g.load_command, "runAfterLoad": g.run_after_load, "resetBeforeLoad": g.reset_before_load,
         "startupDelay": g.startup_delay, "loadTimeout": g.load_timeout, "needsFire": g.needs_fire,
@@ -93,6 +97,7 @@ class LibraryRepository:
                category: str | None = None, multiplayer: bool | None = None, joystick_port: int | None = None,
                place: PlaceFilter | None = None, unplayed: bool = False, no_joystick: bool = False,
                year_from: int | None = None, year_to: int | None = None, fits: str | None = None,
+               platform: Platform | None = None, rights: Rights | None = None,
                sort: Sort | Literal["added"] | None = None, limit: int = 60, offset: int = 0) -> tuple[list[Game], int]:
         stmt = select(Game).options(selectinload(Game.media))
         if q:
@@ -113,6 +118,11 @@ class LibraryRepository:
             stmt = stmt.where(Game.format == fmt)
         if fits:
             stmt = stmt.where(Game.format.in_(sorted(FITS[fits])))
+        if platform:
+            amiga = func.lower(Game.format).in_(sorted(AMIGA_FORMATS))
+            stmt = stmt.where(amiga if platform == "amiga" else ~amiga)
+        if rights:
+            stmt = stmt.where(rights_condition(rights))
         if publisher:
             stmt = stmt.where(func.lower(Game.publisher) == publisher.lower())
         if year:
@@ -146,7 +156,7 @@ class LibraryRepository:
             order = [Game.created_at.desc(), Game.id.desc()]
         games = list(self.s.scalars(stmt.order_by(*order).limit(limit).offset(offset)).unique())
         no_filters = not (favorites or recent or fmt or publisher or year or genre or category or joystick_port or place
-                          or multiplayer is not None or unplayed or no_joystick or year_from or year_to)
+                          or multiplayer is not None or unplayed or no_joystick or year_from or year_to or platform or rights)
         if q and not games and offset == 0 and no_filters:
             # nothing contains the text literally: fall back to forgiving title matching
             games = [g for g, sc in self.find_best(q, limit=min(limit, 20)) if sc >= 0.7]

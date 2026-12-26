@@ -130,7 +130,7 @@ async def find_cover(game_id: int, force: bool = True, c: Container = Depends(ge
 @router.get("/api/art/file/{name}", include_in_schema=False)
 async def art_file(name: str, c: Container = Depends(get_container)):
     import re
-    if not re.fullmatch(r"libretro-(boxart|title|snap)-[a-z0-9-]{1,90}\.png", name):
+    if not re.fullmatch(r"libretro-(boxart|title|snap)-[a-z0-9-]{1,90}\.png|itch-[0-9a-f]{20}\.png", name):
         raise HTTPException(404, "not found")
     path = c.boxart.folder / name
     if not path.is_file():

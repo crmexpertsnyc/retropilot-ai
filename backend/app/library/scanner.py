@@ -33,8 +33,8 @@ EXTENSIONS = {".d64": "d64", ".d71": "d71", ".d81": "d81", ".g64": "g64", ".g71"
               # PC64 numbers programs whose shortened names collide: GAME.P00, GAME.P01 … are different programs.
               **{f".p{n:02d}": "p00" for n in range(100)}}
 DISK_FORMATS = {"d64", "d71", "d81", "g64", "g71"}
-# Kept in the library although the C64 Ultimate has no way to start them from here; the browser can.
-LIBRARY_EXTENSIONS = {**EXTENSIONS, ".tap": "tap", ".x64": "x64"}
+# Kept in the library although the C64 Ultimate has no way to start them from here; the browser can. .adf is an Amiga disk.
+LIBRARY_EXTENSIONS = {**EXTENSIONS, ".tap": "tap", ".x64": "x64", ".adf": "adf"}
 # C64 files the app can't open: counted and named after a scan, so nothing disappears silently.
 UNSUPPORTED = {".nib", ".nbz", ".lnx", ".dnp", ".d80", ".d82", ".ef", ".reu", ".lha", ".lzh", ".arc", ".7z", ".rar", ".gz"}
 SAVE_DISK = 90          # the number of a save disk: after every disk of the game, never the one it starts from
@@ -424,7 +424,7 @@ def scan_root(session: Session, root_path: str, progress=None, moves: bool = Tru
                 year=parsed.year or _year_from(info.get("released")),
                 category=CATEGORY_BY_FORMAT.get(fmt, "game"), format=fmt, tags=parsed.tags,
                 source_root=str(root), num_disks=0,
-                joystick_port=2 if fmt in DISK_FORMATS | {"prg", "crt", "t64", "p00", "tap", "x64"} else None,
+                joystick_port=2 if fmt in DISK_FORMATS | {"prg", "crt", "t64", "p00", "tap", "x64", "adf"} else None,
                 media=[], extra={"version": shown} if (shown := version_text(path.name, parsed)) else {},
             )
             session.add(game)

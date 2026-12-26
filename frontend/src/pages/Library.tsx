@@ -4,6 +4,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Card, Empty, SortBy, Spinner } from '../components/common'
 import { CoverArt } from '../components/CoverArt'
 import { Places } from '../components/Places'
+import { TitleLabels } from '../components/Rights'
+import { PLATFORMS, RIGHTS, isPlatform, isRights } from '../services/rights'
 import { PlayChoice, PlayModesHint, canPlayInBrowser } from '../components/PlayChoice'
 import { importFile } from '../components/Elsewhere'
 import { useToast } from '../components/Toasts'
@@ -66,6 +68,8 @@ export function Library() {
     no_joystick: params.get('keyboard') === '1',
     joystick_port: params.get('port') ? Number(params.get('port')) : undefined,
     fits: params.get('fits') ?? undefined,
+    platform: isPlatform(params.get('platform')) ? params.get('platform')! : undefined,
+    rights: isRights(params.get('rights')) ? params.get('rights')! : undefined,
     sort: sort === 'played' ? undefined : sort,
     place: isFilter(params.get('place')) ? params.get('place') as keyof typeof FILTERS : undefined,
     offset: Number(params.get('offset') ?? 0),
@@ -213,7 +217,7 @@ export function Library() {
         <button className="btn" onClick={() => picker.current?.click()}
           title="Add a game you downloaded (itch.io, CSDb, Lemon64, a developer's site…): .prg .d64 .crt .t64 .p00 .g64 .zip — or drop the file on this page">
           ⬆ Add game file</button>
-        <input ref={picker} type="file" hidden multiple accept=".prg,.d64,.d71,.d81,.g64,.t64,.tap,.crt,.p00,.x64,.sid,.zip"
+        <input ref={picker} type="file" hidden multiple accept=".prg,.d64,.d71,.d81,.g64,.t64,.tap,.crt,.p00,.x64,.sid,.adf,.zip"
           onChange={(e) => { addFiles(e.target.files); e.target.value = '' }} />
         <button className="btn btn-ghost" onClick={() => navigate('/compatibility')} title="Games that did not work in Browser Play, with diagnostics">🐞 Compatibility log</button>
         <span className="muted">{total} title{total === 1 ? '' : 's'}</span>
@@ -228,6 +232,14 @@ export function Library() {
         <button className={`chip ${query.multiplayer ? 'on' : ''}`} onClick={() => toggle('multiplayer')}>👥 Multiplayer</button>
         <button className={`chip ${query.unplayed ? 'on' : ''}`} onClick={() => toggle('unplayed')}>Never played</button>
         <button className={`chip ${query.no_joystick ? 'on' : ''}`} onClick={() => toggle('keyboard')} title="Games whose details say they work from the keyboard">No joystick needed</button>
+        <select value={params.get('platform') ?? ''} onChange={(e) => set('platform', e.target.value || null)} aria-label="Computer">
+          <option value="">C64 and Amiga</option>
+          {Object.entries(PLATFORMS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+        <select value={params.get('rights') ?? ''} onChange={(e) => set('rights', e.target.value || null)} aria-label="Rights">
+          <option value="">Any rights</option>
+          {Object.entries(RIGHTS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+        </select>
         <select value={params.get('format') ?? ''} onChange={(e) => set('format', e.target.value || null)} aria-label="Format">
           <option value="">All formats</option>
           {facets?.formats.map((f) => <option key={f} value={f}>{f.toUpperCase()}</option>)}
@@ -314,6 +326,7 @@ export function Library() {
                   {[g.publisher, g.year, g.format.toUpperCase(), g.numDisks > 1 ? `${g.numDisks} disks` : null, g.version, g.releaseYear && g.releaseYear !== g.year ? `this version ${g.releaseYear}` : null].filter(Boolean).join(' · ')}
                 </div>
                 {sort === 'added' && !understood && g.addedAt && <div className="muted small">{added(g.addedAt)}</div>}
+                <TitleLabels platform={g.platform} rights={g.rights} />
                 <Places places={g.places} />
               </div>
               <div className="game-actions">

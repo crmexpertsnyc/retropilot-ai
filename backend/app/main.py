@@ -200,6 +200,9 @@ def _mount_frontend(app: FastAPI, config: ConfigStore) -> None:
         player = app.state.container.browser_play
         if path.startswith("emulator/data/") and (f := player.file(path.removeprefix("emulator/data/"))):   # added on request
             return FileResponse(f, headers={"Cache-Control": "no-cache"})
+        if path.startswith("emulator/amiga/") and (f := app.state.container.amiga_play.file(path[15:])):
+            return FileResponse(f, headers={"Cache-Control": "no-cache"},
+                                media_type={".js": "text/javascript", ".wasm": "application/wasm"}.get(f.suffix))
         if path.startswith(("emulator/", "assets/")):  # missing static file: 404, not the app shell
             return JSONResponse({"detail": "Not Found"}, status_code=404)
         if not player.included:         # frontend/src/edition.ts: the page offers to add the emulator, or to remove it

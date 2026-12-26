@@ -109,6 +109,9 @@ class Container:
             if svc is not None:
                 svc.rest = self.rest
         self.boxart = BoxArtService(lambda: self.config.settings.data_path)
+        self.boxart_amiga = BoxArtService(lambda: self.config.settings.data_path, "amiga")
+        from app.services.itch_art import ItchArt
+        self.itch_art = ItchArt(self)
         self.launcher.after_launch.append(self._auto_cover)
         self.launcher.after_launch.append(self._taste_play)
         self.catalog.cover_hook = self.ensure_cover
@@ -129,6 +132,7 @@ class Container:
         await self.device.connect()
         self.device.start()
         await self.device.configure_bridge()
+        self.screen_share.start()
         self.platform.on_start()
         self.scheduler.start()                  # news, events, magazines, hardware, firmware… (follows NEWS_MONITOR)
 
@@ -243,9 +247,11 @@ class Container:
         return state
 
     # ------------------------------------------------------------ cover art
-    # Cover priority: a cover the user chose > box art > title screen (libretro thumbnails) >
+    # Cover priority: a cover the user chose > the picture of the itch.io page it came from > box art >
+    # title screen (libretro thumbnails) >
+    # an itch.io game with the same title >
     # CSDB screenshot that passes the quality check > best in-game frame captured while playing.
-    STRONG_SOURCES = ("user", "boxart", "title")
+    STRONG_SOURCES = ("user", "boxart", "title", "itch")
 
     def _set_cover(self, game_id: int, url: str | None, source: str | None) -> None:
         from app.models.db import Game
@@ -258,10 +264,16 @@ class Container:
             db.commit()
         self.hub.publish("cover", {"gameId": game_id, "coverUrl": url, "source": source})
 
+    def _itch_cover(self, game_id: int, path) -> dict[str, Any]:  # noqa: ANN001
+        url = f"/api/art/file/{path.name}"
+        self._set_cover(game_id, url, "itch")
+        return {"gameId": game_id, "source": "itch", "coverUrl": url}
+
     async def ensure_cover(self, game_id: int, force: bool = False) -> dict[str, Any]:
         """Find the best available cover for one title. Returns {"gameId", "source", "coverUrl"}."""
         from PIL import Image
 
+        from app.library.formats import platform_of
         from app.models.db import Game
         from app.services.screenshots import CSDB_CATEGORIES, image_quality
         with self.sf() as db:
@@ -271,12 +283,17 @@ class Container:
             title, alts = g.title, list(g.alternate_names or [])
             extra = dict(g.extra or {})
             current, source = g.cover_url, extra.get("coverSource")
+            platform = platform_of(g.format)
         if current and source in self.STRONG_SOURCES and not force:
             return {"gameId": game_id, "source": source, "coverUrl": current}
         online = self.settings.COVER_ART_ONLINE
+        # The game's own page knows best: a new game can share its title with an old one.
+        path = await self.itch_art.linked(game_id, extra) if online else None
+        if path:
+            return self._itch_cover(game_id, path)
         # 1-2. Box art / title screen.
         try:
-            art = await self.boxart.art_for(title, alts) if online else None
+            art = await (self.boxart_amiga if platform == "amiga" else self.boxart).art_for(title, alts) if online else None
         except Exception as exc:  # noqa: BLE001 - network art is optional
             log.info("box art lookup failed for %s: %s", title, exc)
             art = None
@@ -285,6 +302,9 @@ class Container:
             url = f"/api/art/file/{path.name}"
             self._set_cover(game_id, url, kind)
             return {"gameId": game_id, "source": kind, "coverUrl": url}
+        path = await self.itch_art.by_title([title, *alts], platform) if online else None
+        if path:
+            return self._itch_cover(game_id, path)
         # 3. CSDB screenshot, only if it is a real picture (not a directory listing).
         a64 = extra.get("assembly64") or {}
         if online and a64 and int(a64.get("category", -1)) in CSDB_CATEGORIES:
