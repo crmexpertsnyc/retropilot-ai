@@ -189,4 +189,7 @@ def test_finding_product_photos():
     assert find_product_image(ld, "https://shop.example/p/1") == "https://cdn.example/a.png"
     rel = '<base href="https://shop.example/"><img src="assets/logo.png"><img src="assets/images/d/smart supply.jpg">'
     assert find_product_image(rel, "https://shop.example/index.php/x.html") == "https://shop.example/assets/images/d/smart%20supply.jpg"
+    presta = ('<img src="https://s.example/themes/x/img/disk.gif"><img src="https://s.example//modules/head/a1200.png">'
+              '<img src="https://s.example/35-large_default/cf.jpg" id="bigpic">')
+    assert find_product_image(presta, "https://s.example/p") == "https://s.example/35-large_default/cf.jpg"
     assert find_product_image('<img src="javascript:x.jpg"><img src="/icon.png">', "https://s.example/") is None

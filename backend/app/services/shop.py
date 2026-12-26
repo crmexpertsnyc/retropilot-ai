@@ -130,6 +130,7 @@ BROWSER_HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Appl
 IMAGE_EXT = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"}
 _MAGIC = ((b"\xff\xd8\xff", ".jpg"), (b"\x89PNG", ".png"), (b"GIF8", ".gif"), (b"RIFF", ".webp"))
 _NOT_PRODUCT = re.compile(r"logo|icon|flag|banner|sprite|payment|paypal|cart|placeholder|avatar|badge|loading", re.I)
+_SHOP_DECOR = re.compile(r"/(?:themes|modules)/", re.I)       # PrestaShop: menus and banners come before the product
 
 
 def find_product_image(page: str, page_url: str) -> str | None:
@@ -145,7 +146,7 @@ def find_product_image(page: str, page_url: str) -> str | None:
             candidates += re.findall(pat, page, re.I)
     candidates += re.findall(r'"image"\s*:\s*\[?\s*"(https?:[^"]+)"', page)
     candidates += [u for u in re.findall(r'<img[^>]+(?:data-src|src)=["\']([^"\']+\.(?:jpe?g|png|webp)(?:\?[^"\']*)?)["\']',
-                                         page, re.I) if not _NOT_PRODUCT.search(u)]
+                                         page, re.I) if not _NOT_PRODUCT.search(u) and not _SHOP_DECOR.search(u)]
     for c in candidates:
         url = urljoin(base, html.unescape(c.strip()).replace(" ", "%20"))
         if urlparse(url).scheme in ("http", "https") and not _NOT_PRODUCT.search(urlparse(url).path):
