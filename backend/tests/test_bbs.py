@@ -605,7 +605,11 @@ def _dialer(fake):
     async def release(reason=""):
         fake.released += 1
     device = SimpleNamespace(connected=True, simulator=None, inputs=fake, client=fake, release_all_inputs=release)
-    d = C64Dialer(SimpleNamespace(device=device, launcher=SimpleNamespace(launch=launch, session=SimpleNamespace(game_id=21))))
+    async def start(*args, **kw):
+        return SimpleNamespace(job=await launch(*args, **kw))
+
+    d = C64Dialer(SimpleNamespace(device=device, launcher=SimpleNamespace(session=SimpleNamespace(game_id=21)),
+                                  targets=SimpleNamespace(c64u=SimpleNamespace(start=start))))
     d.terminal_game_id = lambda: 21
 
     async def instant(s):

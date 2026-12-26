@@ -34,6 +34,7 @@ from app.services.site_rest import SLOW_DOWN, SiteRest
 
 from .assembly64 import PLAYABLE_ORDER, Assembly64Error, safe_cache_path
 from .catalog import MAX_TOTAL_BYTES, by_number, extract_playable
+from .tidy import one_version
 
 log = logging.getLogger("c64.imports")
 
@@ -88,6 +89,7 @@ class ImportService:
         digest = hashlib.sha1(data).hexdigest()[:10]
         display = tidy_title(title or Path(name).stem.replace("_", " "))
         folder = self.root / f"{_slug(display)}-{digest}"
+        left_out = 0
         async with self._lock:
             for earlier in self.root.glob(f"*-{digest}"):  # the same file, imported before (any name)
                 existing = self._game_in(earlier)
@@ -105,9 +107,19 @@ class ImportService:
                     if not any(folder.iterdir()):
                         folder.rmdir()
                     raise ImportError_(why)
+                if best := await asyncio.to_thread(one_version, folder, extracted, name):
+                    for other in best[0]:                               # just unpacked here; the zip itself is not touched
+                        (folder / other).unlink()
+                        left_out += 1
+                    display = display if title else best[1]
             else:
                 safe_cache_path(folder, name).write_bytes(data)
             game_id = await asyncio.to_thread(self._index, folder, display, source, url)
+            if left_out:
+                with self.sf() as s:
+                    g = s.get(Game, game_id)
+                    g.extra = {**g.extra, "import": {**g.extra["import"], "leftOut": left_out}}
+                    s.commit()
         if self.cover_hook is not None:
             try:
                 await self.cover_hook(game_id)

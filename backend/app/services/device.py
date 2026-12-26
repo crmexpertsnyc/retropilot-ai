@@ -417,6 +417,19 @@ class DeviceService:
         return dict(self._viewers)
 
     # ----------------------------------------------------------------- status
+    @property
+    def problem(self) -> str | None:
+        """Why the C64 can't be used now, for the person. None: it is connected. The exact error is ``last_error``."""
+        if self.connected:
+            return None
+        if not self.settings.device_configured:
+            return "No C64 Ultimate is set up yet. Settings has a setup wizard for it."
+        error = self.last_error or ""
+        if "403" in error or "authentication" in error:
+            return "The C64 refused: its network password is missing or wrong. Correct it in Settings."
+        return ("The C64 Ultimate is not connected. Check that it is on and on the same network. "
+                "RetroPilot connects by itself, within about half a minute.")
+
     def status(self) -> dict[str, Any]:
         s = self.settings
         return {
@@ -427,6 +440,7 @@ class DeviceService:
             "host": "simulator" if s.SIMULATE_C64 else s.C64_ULTIMATE_HOST,
             "baseUrl": self.client.transport.base_url if self.client else None,  # type: ignore[attr-defined]
             "lastError": self.last_error,
+            "problem": self.problem,
             "lastContact": self.last_contact or None,
             "apiVersion": self.api_version,
             "info": _info_dict(self.info) if self.info else None,

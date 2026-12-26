@@ -19,6 +19,7 @@ from app.services.device import DeviceService
 from app.services.events import EventHub
 from app.services.launcher import Launcher
 from app.services.live import LiveService
+from app.services.play_targets import PlayTargets
 from app.services.screenshots import ScreenshotService
 
 log = logging.getLogger("c64.container")
@@ -42,6 +43,7 @@ class Container:
         self.audit = AuditService(self.sf, self.hub)
         self.device = DeviceService(config, self.hub, self.audit)
         self.launcher = Launcher(self.device, self.sf, self.hub, self.audit)
+        self.targets = PlayTargets(self)        # where a game can run; every start goes through one of them
         self.device.session_provider = lambda: self.launcher.session.to_dict()
         from app.services.softpatch import SoftPatch
         self.softpatch = SoftPatch(self.device, lambda: self.config.settings,
@@ -50,6 +52,7 @@ class Container:
         self.engine = CommandEngine(self.provider)
         self.catalog = CatalogService(lambda: self.config.settings, self.sf)
         self.router = CommandRouter(self.device, self.launcher, self.engine, self.sf, self.audit, self.catalog)
+        self.router.targets = self.targets
         from app.logging_setup import register_secret
         from app.services.ask import AskService
         register_secret(s.BRAVE_API_KEY)

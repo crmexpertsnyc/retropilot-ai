@@ -7,7 +7,6 @@ import { Places } from '../components/Places'
 import { TitleLabels } from '../components/Rights'
 import { PLATFORMS, RIGHTS, isPlatform, isRights } from '../services/rights'
 import { PlayChoice, PlayModesHint, canPlayInBrowser } from '../components/PlayChoice'
-import { importFile } from '../components/Elsewhere'
 import { useToast } from '../components/Toasts'
 import { useLive } from '../hooks/useLive'
 import { api, errorMessage } from '../services/api'
@@ -189,8 +188,9 @@ export function Library() {
   const addFiles = async (files: FileList | File[] | null | undefined) => {
     for (const f of Array.from(files ?? [])) {
       try {
-        const id = await importFile(f)
+        const { gameId: id, leftOut } = await api.importFile(f)
         toast(`⬆ ${f.name} added — play it 📺 on your C64${BROWSER_PLAY ? ' or 💻 in the browser' : ''}`, 'ok')
+        if (leftOut) toast(`${f.name} holds this game in several versions. The best one was added; ${leftOut} other ${leftOut === 1 ? 'file was' : 'files were'} left out. To choose yourself, unzip it and use Tidy my games.`, 'info')
         navigate(`/games/${id}`)
       } catch (e) {
         toast(errorMessage(e), 'error')

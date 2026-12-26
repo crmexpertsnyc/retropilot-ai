@@ -30,6 +30,7 @@ class PlayBody(BaseModel):
     disk: int | None = Field(None, ge=1, le=20)
     method: str | None = None
     wait: bool = False
+    target: Literal["c64u", "browser"] = Field("c64u", description="browser: answers with the page of this app that plays it")
 
 
 class MountGameBody(BaseModel):
@@ -167,21 +168,35 @@ async def cancel_start(job_id: str, c: Container = Depends(get_container)):
         raise HTTPException(404, str(exc)) from exc
 
 
-@router.post("/api/games/{game_id}/play", summary="Launch a game (returns a launch job)")
+@router.get("/api/games/{game_id}/targets", summary="Where this game can run, whether that is ready now, and why not")
+async def play_targets(game_id: int, c: Container = Depends(get_container)):
+    with c.sf() as s:
+        g = LibraryRepository(s).get(game_id)
+        if not g:
+            raise HTTPException(404, "game not found")
+        return c.targets.for_game(g)
+
+
+@router.post("/api/games/{game_id}/play", summary="Launch a game (returns a launch job, or the page to open)")
 async def play(game_id: int, body: PlayBody | None = None, c: Container = Depends(get_container),
                source: str = Depends(get_source)):
     body = body or PlayBody()
-    if not c.device.connected:
-        raise HTTPException(503, f"C64 Ultimate not connected: {c.device.last_error or 'offline'}")
-    job = await c.launcher.launch(game_id, disk=body.disk, method=body.method, source=source, wait=body.wait)
-    return job.to_dict()
+    if body.target == "browser":
+        with c.sf() as s:
+            g = LibraryRepository(s).get(game_id)
+            if not g:
+                raise HTTPException(404, "game not found")
+            target = c.targets.browser_for(g)
+        started = await target.start(game_id, disk=body.disk, source=source)
+        return {"target": started.target, "open": started.open}
+    started = await c.targets.c64u.start(game_id, disk=body.disk, method=body.method, source=source, wait=body.wait)
+    return started.job.to_dict()
 
 
 @router.post("/api/games/{game_id}/mount", summary="Mount a disk of this game without launching")
 async def mount_game(game_id: int, body: MountGameBody, c: Container = Depends(get_container),
                      source: str = Depends(get_source)):
-    if not c.device.connected:
-        raise HTTPException(503, "C64 Ultimate not connected")
+    c.targets.c64u.need()
     job = await c.launcher.insert_only(game_id, body.disk, source)
     if job and job.status == "failed":
         raise HTTPException(409, job.error or "mount failed")
@@ -219,7 +234,7 @@ async def current_session(c: Container = Depends(get_container)):
 @router.post("/api/session/disk/{number}", summary="Insert disk N of the current game")
 async def session_disk(number: int, drive: Literal["a", "b"] | None = None, confirm: bool = False,
                        c: Container = Depends(get_container), source: str = Depends(get_source)):
-    return await c.launcher.mount_disk(number, source, drive=drive, confirm=confirm)
+    return await c.targets.c64u.insert_disk(number, source, drive=drive, confirm=confirm)
 
 
 class PrintedDisk(BaseModel):
@@ -232,16 +247,19 @@ class PrintedDisk(BaseModel):
 async def session_printed(body: PrintedDisk, c: Container = Depends(get_container), source: str = Depends(get_source)):
     if body.disk is None and body.side is None:
         raise HTTPException(422, "Say which disk or side.")
+    c.targets.c64u.need()
     return await c.launcher.mount_named(body.disk, body.side, source, confirm=body.confirm)
 
 
 @router.post("/api/session/next-disk")
 async def session_next(confirm: bool = False, c: Container = Depends(get_container), source: str = Depends(get_source)):
+    c.targets.c64u.need()
     return await c.launcher.next_disk(source, confirm=confirm)
 
 
 @router.post("/api/session/previous-disk")
 async def session_prev(confirm: bool = False, c: Container = Depends(get_container), source: str = Depends(get_source)):
+    c.targets.c64u.need()
     return await c.launcher.previous_disk(source, confirm=confirm)
 
 
@@ -492,7 +510,10 @@ async def import_file(request: Request, filename: str = Query(..., max_length=20
             rec.set_response({"gameId": game_id})
     except ImportError_ as exc:
         raise HTTPException(400, str(exc)) from exc
-    return {"gameId": game_id}
+    with c.sf() as s:
+        g = LibraryRepository(s).get(game_id)
+        left_out = ((g.extra or {}).get("import") or {}).get("leftOut", 0) if g else 0
+    return {"gameId": game_id, "leftOut": left_out}
 
 
 class ImportUrlBody(BaseModel):

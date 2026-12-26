@@ -34,6 +34,7 @@ from app.config import ConfigStore
 from app.container import Container
 from app.logging_setup import setup_logging
 from app.services.launcher import LaunchError
+from app.services.play_targets import TargetNotReady
 from app.services.storage import NeedsReset, StorageError
 from app.ultimate.client import (
     UltimateAuthError,
@@ -102,6 +103,10 @@ def create_app(config: ConfigStore | None = None, start_device: bool = True) -> 
     @app.exception_handler(LegacyStateError)
     async def _legacy(_: Request, exc: LegacyStateError):
         return err(409, exc, "unsafe_state")
+
+    @app.exception_handler(TargetNotReady)
+    async def _not_ready(_: Request, exc: TargetNotReady):
+        return err(503, exc, "not_ready")
 
     @app.exception_handler(LaunchError)
     async def _launch(_: Request, exc: LaunchError):

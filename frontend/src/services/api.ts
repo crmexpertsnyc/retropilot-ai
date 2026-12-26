@@ -1,6 +1,7 @@
 import type { PlaceCounts, PlaceFilter } from './places'
 import type { InputProfileInfo } from './startAnalyzer'
 import { currentProfile } from './profile'
+import type { PlayTargets } from './playTargets'
 import type {
   AuditEntry, CatalogItem, Capabilities, CoverState, LiveStatus, Recording, Screenshot, CommandResult, DeviceStatus, Game, JoyBridgeStatus, LaunchJob, MenuScreen, Session, Settings,
 } from '../shared/types'
@@ -136,6 +137,7 @@ export const api = {
   game: (id: number) => get<Game>(`/api/games/${id}`),
   editGame: (id: number, changes: Partial<Game>) => request<Game>('PATCH', `/api/games/${id}`, changes),
   favorite: (id: number) => post<{ favorite: boolean }>(`/api/games/${id}/favorite`),
+  playTargets: (id: number) => get<PlayTargets>(`/api/games/${id}/targets`),
   play: (id: number, disk?: number, method?: string) => post<LaunchJob>(`/api/games/${id}/play`, { disk, method }),
   mountGame: (id: number, disk: number) => post<{ session: Session }>(`/api/games/${id}/mount`, { disk }),
 
@@ -194,7 +196,7 @@ export const api = {
     const res = await fetch(`/api/library/import?${qs}`, { method: 'POST', body: file, headers: { 'X-C64-Source': 'ui', 'X-C64-Profile': currentProfile() } })
     const data = await res.json().catch(() => ({}))
     if (!res.ok) throw new ApiError(res.status, data?.detail || res.statusText)
-    return data as { gameId: number }
+    return data as { gameId: number; leftOut?: number }
   },
   searchSources: (q: string) => get<import('../components/ArchiveSearch').ArchiveSearchResult>(`/api/sources/search?q=${encodeURIComponent(q)}`),
   importSource: (source: string, id: string, title?: string) => post<{ gameId: number }>('/api/library/import-source', { source, id, title }),

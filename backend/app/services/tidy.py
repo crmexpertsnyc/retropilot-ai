@@ -1,5 +1,5 @@
-"""Tidy my games: read folders full of C64 files and say what is in them. Reads only; nothing is moved, renamed, deleted,
-added to the library or sent anywhere.
+"""Tidy my games: read folders full of C64 files and say what is in them. Reads only; nothing is moved, renamed, deleted
+or sent anywhere. Adding games to the library is a separate step a person asks for (tidy_add.py), and it makes copies.
 
     folders → files (also inside .zip) → sets (the disks of one release) → games (every version of a title) → a pick
 
@@ -473,7 +473,8 @@ def _game(n: int, g: list[Set], region: str | None) -> dict[str, Any]:
         if row:
             row["copies"].append(paths)
             continue
-        seen[s.content] = {"files": paths, "format": s.first.fmt, "disks": len(s.files), "region": s.any("region"),
+        seen[s.content] = {"files": paths, "sha": [f.sha for f in s.files], "format": s.first.fmt,
+                           "disks": len(s.files), "region": s.any("region"),
                            "note": s.missing or s.problem or ("Its contents could not be checked" if s.first.unchecked else None),
                            "ok": not (s.missing or s.problem), "copies": []}
     trouble = pick.missing or pick.problem
@@ -481,6 +482,38 @@ def _game(n: int, g: list[Set], region: str | None) -> dict[str, Any]:
             "publisher": next((p for s in ranked if (p := s.any("publisher"))), None),
             "state": "maybe" if trouble else "ready", "why": trouble or why, "versions": list(seen.values()),
             "size": sum(f.size for f in pick.files)}
+
+
+def archive_main(archive: str, games: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The game a zip is named after: "Moss Garden - C64 - game files.zip" is about "Moss Garden", not "Moss Garden EF"."""
+    name = exact_key(Path(archive).stem.replace("_", " "))
+    hits = [g for g in games if len(k := exact_key(g["title"])) >= 4 and name.startswith(k)]
+    return max(hits, key=lambda g: len(exact_key(g["title"])), default=None)
+
+
+def one_version(folder: Path, names: list[str], archive: str) -> tuple[list[str], str] | None:
+    """A zip often holds one game several times: as disks, as a cartridge, for other drives. → the files to leave out, so
+    that the best version stays, and the game's title. None: nothing to choose, or not clear, so everything stays together."""
+    files = []
+    for n in names:
+        fmt = EXTENSIONS.get(Path(n).suffix.lower())
+        if fmt is None or fmt in MUSIC:
+            continue
+        f = inspect(str(folder / n), str(folder), n, fmt, (folder / n).read_bytes())
+        if f is None or f.unreadable:
+            return None
+        files.append(f)
+    sets = make_sets(files)
+    if len({s.first.fmt for s in sets}) < 2:
+        return None                                                     # PAL and NTSC, or a program in parts
+    if any(s.first.fmt in DISK_FORMATS and s.problem for s in sets):
+        return None                                                     # a disk with only data belongs to another file
+    games, _ = make_games(sets, None)
+    main = games[0] if len(games) == 1 else archive_main(archive, games)
+    if main is None or main["state"] != "ready":
+        return None
+    keep = {Path(p).name for p in main["versions"][0]["files"]}
+    return [f.name for f in files if f.name not in keep], main["title"]
 
 
 def count(files: list[File], games: list[dict[str, Any]]) -> dict[str, int]:

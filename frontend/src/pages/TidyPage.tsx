@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Card, Empty, SortBy, Spinner, formatBytes } from '../components/common'
+import { AddGames, useTidyLibrary } from '../components/TidyAdd'
+import type { TidyLibrary } from '../components/TidyAdd'
 import { FolderPicker } from '../components/FolderPicker'
 import { useToast } from '../components/Toasts'
 import { api, errorMessage } from '../services/api'
@@ -52,7 +55,7 @@ export function TidyPage() {
       <div className="page-head"><h1>Tidy my games</h1></div>
       <Card title="Your folders">
         <p className="muted">Add every folder with C64 files, even the messy ones, and see what's really in there. Your files are only read:
-          nothing is moved, renamed, deleted or sent anywhere.</p>
+          nothing is moved, renamed, deleted or sent anywhere. Games join your library only when you press <b>Add to my library</b>.</p>
         {folders.map((f) => (
           <div className="tidy-folder" key={f}><b>{f}</b>
             <button className="btn btn-sm" disabled={running} onClick={() => setFolders(folders.filter((x) => x !== f))} aria-label={`Remove ${f}`}>Remove</button>
@@ -97,6 +100,7 @@ const PARTS = [
 ] as const
 
 function Report({ r }: { r: TidyReport }) {
+  const lib = useTidyLibrary()
   const left = [
     r.notes.music && many(r.notes.music, 'music file'),
     r.notes.notOpened && many(r.notes.notOpened, 'file') + ' of a kind this scan does not open, such as .rar, .7z or .tap',
@@ -121,12 +125,13 @@ function Report({ r }: { r: TidyReport }) {
         <p className="muted small">One good version of each of the {n(r.ready)} ready games takes {formatBytes(r.pickedBytes)}. Scanned {new Date(r.at).toLocaleString()}.
           {left.length > 0 && ` Left out: ${left.join('; ')}.`}</p>
       </Card>
-      <Games r={r} />
+      {r.games > 0 && <AddGames lib={lib} />}
+      <Games r={r} lib={lib} />
     </>
   )
 }
 
-function Games({ r }: { r: TidyReport }) {
+function Games({ r, lib }: { r: TidyReport; lib: TidyLibrary }) {
   const [show, setShow] = useState<Show>('all')
   const [q, setQ] = useState('')
   const [sort, setSort] = useState<SortOrder>('title')
@@ -169,13 +174,14 @@ function Games({ r }: { r: TidyReport }) {
             {x.files.length > 6 && <span className="muted small">and {n(x.files.length - 6)} more</span>}</div>))
         : show === 'unreadable' ? (items as TidyUnreadable[]).map((x) => (
           <div className="tidy-q" key={x.path}><code>{x.path}</code><div className="muted">{x.why}</div></div>))
-        : (items as TidyGame[]).map((g) => <GameRow g={g} key={g.id} />)}
+        : (items as TidyGame[]).map((g) => <GameRow g={g} lib={lib} key={g.id} />)}
       {rows && items && items.length < rows.total && <div className="row-actions"><button className="btn" disabled={more} onClick={next}>Show more</button></div>}
     </Card>
   )
 }
 
-function GameRow({ g }: { g: TidyGame }) {
+function GameRow({ g, lib }: { g: TidyGame; lib: TidyLibrary }) {
+  const has = lib.plan?.inLibrary[g.id]
   const copies = g.versions.reduce((sum, v) => sum + v.copies.length, 0)
   const extra = [g.versions.length > 1 && many(g.versions.length, 'version'), copies > 0 && many(copies, 'copy', 'copies')].filter(Boolean).join(', ')
   return (
@@ -184,8 +190,15 @@ function GameRow({ g }: { g: TidyGame }) {
         <span><b>{g.title}</b>{g.year && <span className="muted"> {g.year}</span>}{extra && <span className="muted small"> · {extra}</span>}</span>
         <span className="muted why">{g.why}</span>
         <span className={g.state === 'ready' ? 'tidy-ok' : 'tidy-maybe'}>{g.state === 'ready' ? 'Ready' : 'May not work'}</span>
+        {/* a click here must not open or close the row */}
+        <span className="tidy-add" onClick={(e) => { if (!(e.target as HTMLElement).closest('a')) e.preventDefault() }}>
+          {has ? <Link to={`/games/${has.gameId}`} title={has.how === 'same' ? 'The same files are in your library' : 'Your library has another version of this title'}>✓ In library</Link>
+            : lib.plan && !lib.plan.scanAgain && <button className="btn btn-sm" disabled={lib.busy} onClick={() => lib.add([g.id])}>Add to my library</button>}
+        </span>
       </summary>
       <div className="tidy-vers">
+        {has?.how === 'title' && <div className="row-actions small"><span>Your library has another version of this title: <Link to={`/games/${has.gameId}`}>{has.title}</Link></span>
+          <button className="btn btn-sm" disabled={lib.busy} onClick={() => lib.add([g.id])}>Add this version too</button></div>}
         {g.versions.map((v, i) => (
           <div className={`tidy-ver ${i === 0 ? 'pick' : ''}`} key={v.files.join()}>
             <b className="small">{i === 0 ? 'Picked' : 'Other version'}</b>

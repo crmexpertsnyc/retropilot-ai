@@ -438,15 +438,14 @@ async def catalog_fetch(body: CatalogEntryBody, c: Container = Depends(get_conta
 
 @router.post("/api/catalog/play", tags=["catalog"], summary="Download (if needed) and launch a catalog entry")
 async def catalog_play(body: CatalogEntryBody, c: Container = Depends(get_container), source: str = Depends(get_source)):
-    if not c.device.connected:
-        raise HTTPException(503, f"C64 Ultimate not connected: {c.device.last_error or 'offline'}")
+    c.targets.c64u.need()                   # before the download: nothing is fetched for a C64 that is off
     try:
         async with c.audit.action(source, "catalog.fetch", body.name, body.model_dump()) as rec:
             game_id = await c.catalog.fetch(body.id, body.category, body.model_dump())
             rec.set_response({"gameId": game_id})
     except a64.Assembly64Error as exc:
         raise HTTPException(502, str(exc)) from exc
-    job = await c.launcher.launch(game_id, disk=body.disk, source=source, user_command=body.name)
+    job = (await c.targets.c64u.start(game_id, disk=body.disk, source=source, user_command=body.name)).job
     return {"gameId": game_id, "job": job.to_dict()}
 
 

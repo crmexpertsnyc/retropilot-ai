@@ -75,6 +75,7 @@ class CommandRouter:
         self.engine = engine
         self.sf = session_factory
         self.audit = audit
+        self.targets = None  # PlayTargets, set by the container
         self.ask = None  # AskService, set by the container
         self.storage = None  # StorageCommands, set by the container
         self.releases = None  # Releases, set by the container (versions, sentences with filters)
@@ -116,9 +117,11 @@ class CommandRouter:
         if intent.intent == IntentType.POWER_OFF and not confirm:
             return CommandResult(False, "Power off needs confirmation — this switches the C64 Ultimate off.",
                                  idict, needs_confirmation=True)
-        if not self.device.connected and intent.intent not in (IntentType.SEARCH_GAME, IntentType.SHOW_DEVICE_INFO,
-                                                                 IntentType.SHOW_CURRENT_GAME):
-            return CommandResult(False, f"C64 Ultimate is not connected ({self.device.last_error or 'offline'}).", idict)
+        without_c64 = (IntentType.SEARCH_GAME, IntentType.SHOW_DEVICE_INFO, IntentType.SHOW_CURRENT_GAME, IntentType.ASK)
+        in_browser = intent.intent == IntentType.PLAY_GAME and intent.target == "browser"
+        if not self.device.connected and intent.intent not in without_c64 and not in_browser:
+            hint = " Or say “play it in the browser”." if intent.intent == IntentType.PLAY_GAME else ""
+            return CommandResult(False, f"{self.device.problem}{hint}", idict)
         try:
             async with self.audit.action(source, f"command.{intent.intent.value}", user_command, idict) as rec:
                 result = await self._dispatch(intent, source, user_command, context)
@@ -310,7 +313,7 @@ class CommandRouter:
                 if self.releases is not None and (better := self.releases.preferred(top.id)) != top.id:
                     game = repo.get(better) or top          # the version a person chose
             game_id, title = game.id, game.title
-        job = await self.launcher.launch(game_id, source=source, user_command=cmd)
+        job = (await self.targets.c64u.start(game_id, source=source, user_command=cmd)).job
         verb = "Playing" if i.intent != IntentType.PLAY_GAME else "Launching"
         return CommandResult(True, f"{verb} {title} ({job.method.replace('_', ' ')}).", data={"job": job.to_dict()})
 
@@ -447,7 +450,7 @@ class CommandRouter:
         except Assembly64Error as exc:
             return CommandResult(False, f"Found “{pick['name']}” on Assembly64 but could not fetch it: {exc}",
                                  online_candidates=others)
-        job = await self.launcher.launch(game_id, source=source, user_command=cmd)
+        job = (await self.targets.c64u.start(game_id, source=source, user_command=cmd)).job
         by = f" by {pick['group'].replace('_', ' ')}" if pick.get("group") else ""
         return CommandResult(True, f"{prefix}Playing {pick['name']}{by} from Assembly64 ({pick['source']}, "
                                    f"{job.method.replace('_', ' ')}).", data={"job": job.to_dict(), "gameId": game_id},

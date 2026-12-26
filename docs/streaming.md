@@ -69,6 +69,8 @@ would still end it for all.
 
 ### Checklist for a real C64 Ultimate
 
+Step 5 was confirmed on a real C64 Ultimate for the picture (2026-12-25). Sound on both and steps 6 and 7 were not reported yet.
+
 Both computers run this version, the C64 is on its network cable, and both copies show it as connected.
 
 1. Not connected to each other: open C64 Screen on the desktop, then start RetroPilot on the laptop without opening its screen.

@@ -108,6 +108,8 @@ export interface DeviceStatus {
   simulated: boolean
   simulatorProfile: string | null
   connected: boolean
+  /** Why the C64 can't be used now, in words for the person. */
+  problem?: string | null
   host: string
   baseUrl: string | null
   lastError: string | null

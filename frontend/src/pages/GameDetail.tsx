@@ -23,6 +23,7 @@ import { DiskEditor } from '../components/Disks'
 import { CompatCard } from '../components/CompatCard'
 import { Places } from '../components/Places'
 import { RightsCard, TitleLabels } from '../components/Rights'
+import { WhereItRuns } from '../components/WhereItRuns'
 import { PlayChoice, canPlayInBrowser, isAmiga } from '../components/PlayChoice'
 import { ChallengesCard, ReviewsCard } from '../components/CommunityCards'
 
@@ -144,6 +145,7 @@ export function GameDetail() {
             <PlayChoice size="lg"
               onC64={() => run(`📺 Loading ${game.title} on your C64`, async () => { await api.play(game.id, disk); navigate('/stream') })}
               onBrowser={() => navigate(`/emulate/${game.id}`)} format={game.format} noFile={!!game.places && !game.places.some((p) => p.place === 'app')} browserOk={canPlayInBrowser(game.format, game.category)} />
+            <WhereItRuns gameId={game.id} />
             <button className="btn btn-lg" onClick={() => navigate(`/troubleshooting?game=${game.id}`)}>Fix</button>
             <button className="btn btn-lg" title="Ask about this game: controls, saving, what to do"
               onClick={() => document.querySelector<HTMLInputElement>('.detail [data-command-input]')?.focus()}>Ask</button>

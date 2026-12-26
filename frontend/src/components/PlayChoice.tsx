@@ -40,7 +40,7 @@ export function PlayChoice({ onC64, onBrowser, browserOk = true, busy = false, n
   return (
     <div className={`play-choice ${size}`} role="group" aria-label="How to play">
       <button className={`btn ${cls} ${c64Primary ? 'btn-primary' : ''}`} disabled={busy || !c64Ok} onClick={onC64}
-        title={noFile ? NO_FILE : isAmiga(format) ? "This is an Amiga game. A C64 can't run it." : noStart ? `This app can't start ${format!.toUpperCase()} files on the C64.` : c64Ok ? C64_TIP : `Your C64 Ultimate is not connected — use 💻 Play in browser, or turn the C64 on`}>
+        title={noFile ? NO_FILE : isAmiga(format) ? "This is an Amiga game. A C64 can't run it." : noStart ? `This app can't start ${format!.toUpperCase()} files on the C64.` : c64Ok ? C64_TIP : `${status?.problem ?? 'Your C64 Ultimate is not connected.'}${browserOk ? ' Or use 💻 Play in browser.' : ''}`}>
         📺 {size === 'lg' ? 'Play on my C64' : 'Play on C64'}
       </button>
       <button className={`btn ${cls} ${browserPrimary ? 'btn-primary' : ''}`} disabled={busy || !browserOk} onClick={onBrowser}
