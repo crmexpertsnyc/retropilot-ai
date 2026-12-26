@@ -55,6 +55,9 @@ AT_ONCE = 10                # feeds read at the same time
 VIDEO_EVERY = 3 * 3600      # a YouTube channel is read at most this often: YouTube refuses frequent readers
 VIDEO_GAP = 0.7             # seconds between two channels
 VIDEO_STOP = 3              # this many refusals in a row: leave YouTube alone until the next check
+CLOSED = (401, 403, 404, 410)   # a site that answers like this has no feed for us; it is not a passing problem
+CLOSED_AFTER = 2            # that many times in a row, so one slip of a site does not count
+CLOSED_EVERY = 23 * 3600    # then it is asked once a day whether the feed is back
 KEEP_DAYS = 120             # older items are pruned
 KEEP_DAYS_VIDEO = 365       # videos stay worth watching longer (a channel's feed only lists its latest 15)
 UA = {"User-Agent": "C64UltimateAIConsole/1.0 (+news monitor)"}
@@ -100,7 +103,6 @@ FEEDS: list[dict[str, Any]] = [
      "url": "https://www.tpug.ca/feed/"},
     {"source": "icomp", "label": "Individual Computers", "kind": "news", "country": "Germany",
      "url": "https://shop.icomp.de/share/rss_icomp_english.xml"},
-    {"source": "reddit-c64", "label": "Reddit r/c64", "kind": "news", "url": "https://www.reddit.com/r/c64/new/.rss"},
     {"source": "vcf", "label": "Vintage Computer Federation", "kind": "news", "url": "https://vcfed.org/feed/"},
     {"source": "demoparty-news", "label": "demoparty.net", "kind": "news", "country": "Worldwide",
      "url": "https://www.demoparty.net/news.xml"},
@@ -469,6 +471,7 @@ class NewsService:
         self.state: dict[str, Any] = {"checkedAt": None, "running": False, "errors": {}, "added": 0}
         self.digest: dict[str, Any] | None = None
         self.last_ok: dict[str, str] = {}                            # source → when it last answered
+        self.closed: dict[str, dict[str, Any]] = {}                  # feed address → {times, since, at}: see CLOSED
         self.hidden = None                                           # Hidden, set by itself
         self._data_path = data_path
         self._remember()
@@ -489,13 +492,17 @@ class NewsService:
         if isinstance(d, dict):
             self.state["checkedAt"], self.digest = d.get("checkedAt"), d.get("digest")
             self.last_ok = {str(k): str(v) for k, v in (d.get("lastOk") or {}).items()}
+            closed = d.get("closed")
+            self.closed = {k: v for k, v in closed.items() if isinstance(v, dict) and {"times", "since", "at"} <= v.keys()} \
+                if isinstance(closed, dict) else {}
 
     def _keep(self) -> None:
         if not self._state_file:
             return
         try:
             part = self._state_file.with_suffix(".part")
-            part.write_text(json.dumps({"checkedAt": self.state["checkedAt"], "lastOk": self.last_ok, "digest": self.digest},
+            part.write_text(json.dumps({"checkedAt": self.state["checkedAt"], "lastOk": self.last_ok,
+                                        "closed": self.closed, "digest": self.digest},
                                        ensure_ascii=False), encoding="utf-8")
             part.replace(self._state_file)
         except OSError as exc:
@@ -616,10 +623,25 @@ class NewsService:
     async def refresh_directory(self) -> dict[str, Any]:
         return await self.refresh(self.directory_feeds())
 
+    # ------------------------------------------------------------ sites that stopped offering their news
+    def is_closed(self, feed: dict[str, Any]) -> bool:
+        return self.closed.get(feed["url"], {}).get("times", 0) >= CLOSED_AFTER
 
-    async def refresh(self, feeds: list[dict[str, Any]] | None = None) -> dict[str, Any]:
-        """Check these feeds now (the main ones unless told otherwise). Returns {added, errors, checkedAt}."""
-        feeds = FEEDS if feeds is None else feeds
+    def _resting(self, feed: dict[str, Any]) -> bool:
+        return self.is_closed(feed) and 0 <= time.time() - self.closed[feed["url"]]["at"] < CLOSED_EVERY
+
+    def _note_answer(self, feed: dict[str, Any], answer: Any) -> None:
+        if not isinstance(answer, BaseException):
+            self.closed.pop(feed["url"], None)
+        elif isinstance(answer, httpx.HTTPStatusError) and answer.response.status_code in CLOSED:
+            was = self.closed.get(feed["url"]) or {"times": 0, "since": datetime.now(UTC).isoformat(timespec="seconds")}
+            self.closed[feed["url"]] = {**was, "times": was["times"] + 1, "at": time.time()}
+
+    async def refresh(self, feeds: list[dict[str, Any]] | None = None, by_person: bool = False) -> dict[str, Any]:
+        """Check these feeds now (the main ones unless told otherwise). Returns {added, errors, checkedAt}.
+        A feed that its site closed is left alone for a day, unless a person asks for a check."""
+        wanted = FEEDS if feeds is None else feeds
+        feeds = [f for f in wanted if by_person or not self._resting(f)]
         async with self._lock:
             self.state["running"] = True
             try:
@@ -630,6 +652,7 @@ class NewsService:
                 items: list[dict[str, Any]] = []
                 ranks: dict[str, int] | None = None
                 for feed, r in zip(sites + channels, [*results, *videos], strict=True):
+                    self._note_answer(feed, r)
                     if isinstance(r, BaseException):
                         errors[feed["label"]] = f"{type(r).__name__}: {str(r)[:120]}"
                         log.info("news feed %s failed: %s", feed["label"], errors[feed["label"]])
@@ -639,7 +662,7 @@ class NewsService:
                         if feed.get("ranked"):
                             ranks = {i["guid"]: n for n, i in enumerate(r, 1)}
                 added = self.store_items(items, ranks)
-                asked = {f["label"] for f in feeds} | {"YouTube"}
+                asked = {f["label"] for f in wanted} | {"YouTube"}
                 kept = {k: v for k, v in self.state["errors"].items() if k not in asked}
                 self.state.update(checkedAt=datetime.now(UTC).isoformat(), errors={**kept, **errors}, added=len(added))
                 self._keep()
@@ -832,10 +855,14 @@ class NewsService:
             at = self.last_ok.get(source)
             return bool(at) and datetime.now(UTC) - datetime.fromisoformat(at) > timedelta(days=3)
         checked = self.state["checkedAt"]
-        return {**self.state, "intervalMinutes": INTERVAL // 60,
+        closed = {f["label"]: {"label": f["label"], "since": self.closed[f["url"]]["since"], "url": directory.site_of(f)}
+                  for f in self.all_feeds() if self.is_closed(f)}
+        return {**self.state, "closed": list(closed.values()),
+                "errors": {k: v for k, v in self.state["errors"].items() if k not in closed},
+                "intervalMinutes": INTERVAL // 60,
                 "stale": bool(checked) and datetime.now(UTC) - datetime.fromisoformat(checked) > timedelta(days=1),
                 "feeds": [{"source": f["source"], "label": f["label"], "kind": f["kind"], "country": f.get("country"),
-                           "lastOk": self.last_ok.get(f["source"]), "old": old(f["source"])}
+                           "lastOk": self.last_ok.get(f["source"]), "old": old(f["source"]), "closed": self.is_closed(f)}
                           for f in self.all_feeds()]
                 + [{"source": f"store:{x['key']}", "label": x["name"], "kind": "release", "country": x["country"]}
                    for x in SHOPS if x["key"] != "itch"]}

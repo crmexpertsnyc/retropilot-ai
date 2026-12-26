@@ -2,13 +2,25 @@
 import asyncio
 import json
 import re
+import time
 from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime, parsedate_to_datetime
 
+import httpx
 import pytest
 from test_ask import FakeModel
 
-from app.services.news import parse_csdb, parse_csdb_page, parse_itch_page, parse_rss, parse_youtube, raw_score
+from app.services import directory
+from app.services.news import (
+    FEEDS,
+    NewsService,
+    parse_csdb,
+    parse_csdb_page,
+    parse_itch_page,
+    parse_rss,
+    parse_youtube,
+    raw_score,
+)
 
 CSDB = """<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0"><channel><title>CSDb - Latest Releases</title>
@@ -241,3 +253,54 @@ def test_sorting_releases_by_popularity_and_trend(app_client):
         newest = c.get("/api/news", params={"kind": "release"}).json()["items"]
         assert newest[0]["title"] == "Ithaka [2sid]"
         assert c.get("/api/news", params={"sort": "loudest"}).status_code == 422
+
+
+def test_a_site_that_closed_its_feed_is_asked_once_a_day(app_client, monkeypatch):
+    irn = next(f for f in FEEDS if f["source"] == "indieretronews")
+    asked, answer = [], {"status": 404}
+    good = _fake_fetch()
+
+    async def fetch(url):
+        if url != irn["url"]:
+            return await good(url)
+        asked.append(url)
+        if answer["status"] != 200:
+            r = httpx.Response(answer["status"], request=httpx.Request("GET", url))
+            raise httpx.HTTPStatusError("no", request=r.request, response=r)
+        return '<rss version="2.0"><channel></channel></rss>'
+
+    now = [time.time()]
+    monkeypatch.setattr("app.services.news.time.time", lambda: now[0])
+    with app_client() as c:
+        svc = c.app.state.container.news
+        svc._fetch, svc.retry_after = fetch, 0
+
+        def check(**kw):
+            asyncio.run(svc.refresh([irn], **kw))
+            return svc.status()
+
+        answer["status"] = 503                                             # passing trouble never counts
+        for _ in range(3):
+            st = check()
+        assert st["closed"] == [] and "Indie Retro News" in st["errors"]
+        answer["status"] = 404
+        assert check()["closed"] == [], "one slip is not enough"
+        st = check()
+        assert [(x["label"], x["url"]) for x in st["closed"]] == [("Indie Retro News", "https://www.indieretronews.com/")]
+        assert st["errors"] == {} and next(f for f in st["feeds"] if f["source"] == "indieretronews")["closed"]
+
+        n = len(asked)
+        assert check()["closed"] and len(asked) == n, "left alone"
+        again = NewsService(None, svc.sf, data_path=svc._data_path)         # a restart remembers it
+        assert again.is_closed(irn) and again._resting(irn)
+        check(by_person=True)
+        assert len(asked) == n + 1, "a person's own check goes through"
+        now[0] += 24 * 3600
+        answer["status"] = 200                                              # the site offers it again
+        st = check()
+        assert len(asked) == n + 2 and st["closed"] == [] and st["errors"] == {}
+
+
+def test_reddit_is_a_link_only():
+    """Its robots.txt turns every automatic reader away."""
+    assert not [f for f in FEEDS + directory.feeds() if "reddit.com" in f["url"]]
