@@ -17,7 +17,7 @@ python packaging\windows\smoke.py "build\windows\dist\RetroPilot AI\RetroPilot A
 | File | What it does |
 |---|---|
 | `launcher.py` | the small window, one copy at a time, port choice, clean stop |
-| `prepare.py` | product name, icons, version info, license folder; removes the emulator |
+| `prepare.py` | product name, icons, version info, license folder; removes the emulator (people add it themselves, see below) |
 | `retropilot.spec` | PyInstaller recipe |
 | `installer.nsi` | per-user install, upgrade in place, uninstall |
 | `smoke.py` | starts the built app with a simulated C64 and checks it |
@@ -36,6 +36,14 @@ python packaging\windows\smoke.py "build\windows\dist\RetroPilot AI\RetroPilot A
 
 The two switches are `C64_PACKAGED` / `C64_APP_NAME` (backend, set by the launcher) and `VITE_BROWSER_PLAY` / `VITE_APP_NAME`
 (web UI, set by `build.ps1`). A normal install sets none of them and is unchanged.
+
+## Play in browser
+
+The installer has no emulator inside: EmulatorJS and VICE are GPL programs, and the VICE file contains the C64's system ROMs.
+*Play in browser* opens a page that says what would be downloaded; one button then gets the two npm packages a normal build uses
+(6.8 MB from registry.npmjs.org, fixed version, SHA-512 checked) into `data/browser-play/<version>`. The same fixes are applied as
+in a normal build (`frontend/public/emulator/fixes.json`). *Settings → Game library* removes it again. When the EmulatorJS version
+in `package-lock.json` changes, change `PACKAGES` in `browser_play.py` too: a test compares them.
 
 ## Not done
 

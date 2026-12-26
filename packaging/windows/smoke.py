@@ -108,6 +108,9 @@ try:
     check("a BASIC program runs in the test", code == 200 and b"HI" in out, (code, out[:200]))
     code, _, _ = call("/emulator/data/loader.js")
     check("no emulator inside", code == 404, code)
+    play = json.loads(call("/api/browser-play")[1])
+    check("browser play can be added", not play["included"] and not play["added"] and call("/emulator/play.html")[0] == 200
+          and call("/emulator/fixes.json")[0] == 200, play)
     lan = [s for s in subprocess.run(["netstat", "-ano", "-p", "TCP"], capture_output=True, text=True).stdout.splitlines()
            if f":{port} " in s and "LISTENING" in s]
     check("listens on this computer only", len(lan) == 1 and "127.0.0.1" in lan[0], lan)

@@ -69,6 +69,11 @@ the syncing. Only this computer or a signed-in device may use these; there is no
 
 `/api/sync/v1/…` is for the other copy and needs the key it got when the two were connected.
 
+## Browser play (Windows app)
+
+`GET /api/browser-play` says whether the emulator is `included` in this build or `added` by a person. `POST` downloads and checks it,
+`DELETE` removes it (only on the computer RetroPilot runs on, or signed in). Games and saves are not touched. No MCP tool.
+
 ## Commands
 
 | Method | Path | Notes |

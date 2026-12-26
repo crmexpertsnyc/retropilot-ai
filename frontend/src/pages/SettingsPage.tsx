@@ -1,3 +1,5 @@
+import { BROWSER_PLAY_OPTIONAL } from '../edition'
+import { BrowserPlayRemove } from '../components/BrowserPlaySetup'
 import { ArchivesNote } from '../components/ArchivesNote'
 import { useEffect, useState } from 'react'
 import { AiPrivacy } from '../components/AiPrivacy'
@@ -259,6 +261,7 @@ export function SettingsPage() {
         )}
         <ArchivesNote running={scan?.running} />
         <p className="small"><Link to="/on-this-pc">Find folders with C64 games on this PC</Link> · <Link to="/sync">Sync with another RetroPilot</Link></p>
+        {BROWSER_PLAY_OPTIONAL && <BrowserPlayRemove />}
         <FolderPicker onPick={addPath} />
       </Card>
 

@@ -5,7 +5,7 @@ import { useLive } from '../hooks/useLive'
 export const BROWSER_FORMATS = new Set(['d64', 'd71', 'd81', 'g64', 'x64', 't64', 'tap', 'prg', 'p00', 'crt'])
 
 export const canPlayInBrowser = (format?: string | null, category?: string | null) =>
-  BROWSER_PLAY && !!format && BROWSER_FORMATS.has(format.toLowerCase()) && category !== 'music'
+  !!format && BROWSER_FORMATS.has(format.toLowerCase()) && category !== 'music'
 
 export const C64_TIP = 'Loads on your real Commodore 64 Ultimate. Watch on your TV, or on the C64 Screen page with sound.'
 export const BROWSER_TIP = 'Runs in an emulator on this device — your C64 is not used. Works anywhere, even away from home.'
@@ -38,13 +38,13 @@ export function PlayChoice({ onC64, onBrowser, browserOk = true, busy = false, n
   return (
     <div className={`play-choice ${size}`} role="group" aria-label="How to play">
       <button className={`btn ${cls} ${c64Primary ? 'btn-primary' : ''}`} disabled={busy || !c64Ok} onClick={onC64}
-        title={noFile ? NO_FILE : noStart ? `This app can't start ${format!.toUpperCase()} files on the C64.` : c64Ok ? C64_TIP : `Your C64 Ultimate is not connected — ${BROWSER_PLAY ? 'use 💻 Play in browser, or ' : ''}turn the C64 on`}>
+        title={noFile ? NO_FILE : noStart ? `This app can't start ${format!.toUpperCase()} files on the C64.` : c64Ok ? C64_TIP : `Your C64 Ultimate is not connected — use 💻 Play in browser, or turn the C64 on`}>
         📺 {size === 'lg' ? 'Play on my C64' : 'Play on C64'}
       </button>
-      {BROWSER_PLAY && <button className={`btn ${cls} ${browserPrimary ? 'btn-primary' : ''}`} disabled={busy || !browserOk} onClick={onBrowser}
-        title={noFile ? NO_FILE : browserOk ? BROWSER_TIP : 'This file type cannot run in the browser emulator'}>
+      <button className={`btn ${cls} ${browserPrimary ? 'btn-primary' : ''}`} disabled={busy || !browserOk} onClick={onBrowser}
+        title={noFile ? NO_FILE : browserOk ? (BROWSER_PLAY ? BROWSER_TIP : `${BROWSER_TIP} It needs a one-time download first.`) : 'This file type cannot run in the browser emulator'}>
         💻 Play in browser
-      </button>}
+      </button>
     </div>
   )
 }

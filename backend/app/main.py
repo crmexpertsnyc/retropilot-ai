@@ -12,7 +12,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api import auth as auth_api
@@ -61,6 +61,7 @@ def create_app(config: ConfigStore | None = None, start_device: bool = True) -> 
         from contextlib import AsyncExitStack
         container = Container(config)
         app.state.container = container
+        container.browser_play.dist = getattr(app.state, "frontend_dist", None)
         async with AsyncExitStack() as stack:
             if mcp_sessions is not None:
                 await stack.enter_async_context(mcp_sessions.run())
@@ -177,6 +178,8 @@ def _mount_frontend(app: FastAPI, config: ConfigStore) -> None:
     if (dist / "assets").is_dir():
         app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
 
+    app.state.frontend_dist = dist
+
     def build_id() -> str:
         # The hashed bundle name changes with every `npm run build`; browsers compare it to reload stale tabs.
         names = sorted(p.name for p in (dist / "assets").glob("index-*.js"))
@@ -194,8 +197,15 @@ def _mount_frontend(app: FastAPI, config: ConfigStore) -> None:
             # (browsers revalidate; unchanged files are cheap to confirm).
             fresh = f.suffix == ".html" or path.startswith("emulator/") or path in ("sw.js", "manifest.json")
             return FileResponse(f, headers={"Cache-Control": "no-cache"} if fresh else None)
+        player = app.state.container.browser_play
+        if path.startswith("emulator/data/") and (f := player.file(path.removeprefix("emulator/data/"))):   # added on request
+            return FileResponse(f, headers={"Cache-Control": "no-cache"})
         if path.startswith(("emulator/", "assets/")):  # missing static file: 404, not the app shell
             return JSONResponse({"detail": "Not Found"}, status_code=404)
+        if not player.included and player.added:         # the page hides Play in browser unless this says it is there
+            shell = (dist / "index.html").read_text(encoding="utf-8")
+            return HTMLResponse(shell.replace("<head>", "<head><script>window.browserPlayAdded = true</script>", 1),
+                                headers={"Cache-Control": "no-cache"})
         # Never cache the HTML shell, so a refresh always picks up the latest build.
         return FileResponse(dist / "index.html", headers={"Cache-Control": "no-cache"})
 

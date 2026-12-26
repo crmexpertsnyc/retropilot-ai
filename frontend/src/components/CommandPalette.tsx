@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { BROWSER_PLAY } from '../edition'
 import { useDialog } from '../hooks/useDialog'
 import { useLive } from '../hooks/useLive'
 import { api, errorMessage } from '../services/api'
@@ -75,7 +74,7 @@ export function CommandPalette({ canInput }: { canInput: boolean }) {
     }
     add('fixes', 'Known fixes', 'games that had a problem', say('known fixes'))
     if (status?.connected) add('release', 'Release all keys and joysticks', '', say('release all'))
-    const pages: Entry[] = PAGES.filter((p) => (!p.needsInput || canInput) && (BROWSER_PLAY || !p.browserPlay))
+    const pages: Entry[] = PAGES.filter((p) => !p.needsInput || canInput)
       .map((p) => ({ id: p.to, label: p.label, hint: p.hint, kind: 'Page', run: go(p.to) }))
     const found = [...actions, ...pages].map((e) => ({ e, score: rank(q, e.label, e.hint) })).filter((x) => x.score > 0)
       .sort((a, b) => b.score - a.score).map((x) => x.e)
