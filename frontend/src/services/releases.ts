@@ -15,7 +15,7 @@ export interface Found {
   items: (Game & { why?: string })[]; total: number; filters: Record<string, unknown> | null; text: string | null
   duplicates?: { id: number; title: string }[][]
 }
-export interface ArchiveState { running: boolean; waiting: number; done: number; added: number; problems: { file: string; why: string }[] }
+export interface ArchiveState { running: boolean; waiting: number; done: number; added: number; already: number; problems: { file: string; why: string }[] }
 
 export const releases = {
   versions: (id: number) => get<Versions>(`/api/games/${id}/versions`),

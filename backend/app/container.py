@@ -125,7 +125,9 @@ class Container:
         self.cover_state: dict[str, Any] = {"running": False, "total": 0, "done": 0, "found": 0, "problem": None}
         self._cover_task: asyncio.Task | None = None
         self._archives: list[str] = []
-        self.archive_state: dict[str, Any] = {"running": False, "waiting": 0, "done": 0, "added": 0, "problems": []}
+        self.archive_state: dict[str, Any] = {"running": False, "waiting": 0, "done": 0, "added": 0, "already": 0, "problems": []}
+        from app.services.zips import Handled
+        self.zips = Handled(s.data_path / "library" / "zips.json")
         self._archive_task: asyncio.Task | None = None
         self.scan_state: dict[str, Any] = {"running": False, "results": [], "error": None}
         self._scan_task: asyncio.Task | None = None
@@ -204,15 +206,16 @@ class Container:
         return self.provider.describe()
 
     # ------------------------------------------------------------------ scan
-    def start_scan(self, paths: list[str]) -> dict[str, Any]:
+    def start_scan(self, paths: list[str], zips_too: bool = False) -> dict[str, Any]:
+        """``zips_too``: the person said yes to the ZIP files in these folders as well, so they follow by themselves."""
         if self._scan_task and not self._scan_task.done():
             raise RuntimeError("a scan is already running")
         self.scan_state = {"running": True, "results": [], "error": None, "paths": paths}
-        self._scan_task = asyncio.create_task(self._scan(paths), name="library-scan")
+        self._scan_task = asyncio.create_task(self._scan(paths, zips_too), name="library-scan")
         self.hub.publish("scan", self.scan_state)
         return self.scan_state
 
-    async def _scan(self, paths: list[str]) -> None:
+    async def _scan(self, paths: list[str], zips_too: bool = False) -> None:
         def run() -> list[ScanResult]:
             out = []
             for p in paths:
@@ -221,12 +224,18 @@ class Container:
             return out
         try:
             results = await asyncio.to_thread(run)
-            self._archives = [a for r in results for a in r.archives]
-            self.archive_state = {"running": False, "waiting": len(self._archives), "done": 0, "added": 0, "problems": []}
+            found = [a for r in results for a in r.archives]
+            self._archives = found if zips_too else await asyncio.to_thread(self.zips.waiting, found)
+            busy = bool(self._archive_task and not self._archive_task.done())
+            if not busy:
+                self.archive_state = {"running": False, "waiting": len(self._archives), "done": 0, "added": 0, "already": 0,
+                                      "problems": []}
             self.scan_state["results"] = [{**r.__dict__, "archives": len(r.archives)} for r in results]
             await asyncio.to_thread(self.releases.refresh)
             if any(r.games_created for r in results) and not (self._cover_task and not self._cover_task.done()):
                 self.start_cover_refresh()
+            if zips_too and self._archives and not busy:
+                self.start_archives()
         except Exception as exc:  # noqa: BLE001
             log.exception("scan failed")
             self.scan_state["error"] = str(exc)
@@ -241,24 +250,39 @@ class Container:
         if not self._archives:
             raise RuntimeError("the last scan found no ZIP files that still wait")
         todo, self._archives = self._archives, []
-        state = self.archive_state = {"running": True, "waiting": len(todo), "done": 0, "added": 0, "problems": []}
+        state = self.archive_state = {"running": True, "waiting": len(todo), "done": 0, "added": 0, "already": 0,
+                                      "problems": []}
 
         async def run() -> None:
             from pathlib import Path
+
+            from app.services.imports import ImportError_
+            from app.services.zips import all_here, only_in_cloud
+            handled: list[str] = []
             try:
                 for path in todo:
                     name = Path(path).name
                     try:
+                        if only_in_cloud(path):
+                            raise ValueError("only in the cloud, not on this PC")
                         if Path(path).stat().st_size > 40 * 1024 * 1024:
                             raise ValueError("too large")
-                        await self.imports.import_bytes(name, await asyncio.to_thread(Path(path).read_bytes), source="archive")
-                        state["added"] += 1
+                        data = await asyncio.to_thread(Path(path).read_bytes)
+                        if await asyncio.to_thread(all_here, self.sf, data):
+                            state["already"] += 1
+                        else:
+                            await self.imports.import_bytes(name, data, source="archive")
+                            state["added"] += 1
+                        handled.append(path)
                     except Exception as exc:  # noqa: BLE001 - one bad archive must not stop the others
                         log.info("archive not added: %s", exc)
                         state["problems"] = [*state["problems"], {"file": name, "why": str(exc)[:160]}][:100]
+                        if isinstance(exc, ImportError_):           # nothing for a C64 in it, or damaged: no use asking again
+                            handled.append(path)
                     state["done"] += 1
                 await asyncio.to_thread(self.releases.refresh)
             finally:
+                self.zips.add(handled)
                 state.update(running=False, waiting=0)
                 self.hub.publish("archives", dict(state))
 

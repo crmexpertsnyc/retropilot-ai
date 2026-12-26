@@ -5,9 +5,11 @@ from __future__ import annotations
 import builtins
 import os
 import time
+import zipfile
 from pathlib import Path
 
 import pytest
+from helpers import make_d64
 
 from app.services import finder
 from app.services.finder import Place, Walk, places, suggest
@@ -190,3 +192,77 @@ def test_stopping_keeps_the_last_list(pc, monkeypatch):
     pc.app.state.container.finder._thread.join(5)
     r = pc.get("/api/finder").json()
     assert r["found"] == first and r["search"]["error"] is None and not r["search"]["running"]
+
+
+# ---------------------------------------------------------------- zip files
+def disk(seed: str) -> bytes:
+    return make_d64(seed, [("GAME", b"\x01\x08" + seed.encode() * 40)])
+
+
+def zipped(path, **files):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(path, "w") as z:
+        for name, data in files.items():
+            z.writestr(name, data)
+
+
+def idle(client):
+    for _ in range(200):
+        if not client.get("/api/library/scan").json()["running"]:       # first: the zips start before the scan ends
+            z = client.get("/api/library/archives").json()
+            if not z["running"]:
+                return z
+        time.sleep(.05)
+    raise AssertionError("not finished")
+
+
+def test_a_folder_with_only_zips_can_be_added(app_client, tmp_path, monkeypatch):
+    src = tmp_path / "pc" / "C64 zips"
+    zipped(src / "Alpha.zip", **{"alpha.d64": disk("ALPHA")})
+    zipped(src / "Bravo.zip", **{"sub/bravo 1.d64": disk("B1"), "sub/bravo 2.d64": disk("B2"), "readme.txt": b"hi"})
+    zipped(src / "Papers.zip", **{"letter.txt": b"no game"})
+    (src / "Broken.zip").write_bytes(b"PK")
+    zipped(src / "Cloud.zip", **{"cloud.d64": disk("CLOUD")})
+    before = {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in src.iterdir()}
+    monkeypatch.setattr("app.api.tidy_api.is_admin", lambda scope, c: True)
+    monkeypatch.setattr(finder, "places", lambda: [Place(str(tmp_path / "pc"))])
+    monkeypatch.setattr("app.services.zips.only_in_cloud", lambda p: p.endswith("Cloud.zip"))
+    with app_client() as c:
+        c.post("/api/finder/search")
+        for _ in range(100):
+            if not (st := c.get("/api/finder").json())["search"]["running"]:
+                break
+            time.sleep(.05)
+        row = next(f for f in st["found"] if f["path"] == str(src))
+        assert (row["files"], row["zips"]) == (0, 5)
+        assert c.post("/api/finder/add", json={"path": str(src)}).status_code == 200
+        z = idle(c)
+        assert (z["added"], z["already"]) == (2, 0)
+        assert {p["file"] for p in z["problems"]} == {"Papers.zip", "Broken.zip", "Cloud.zip"}
+        lib = c.get("/api/library").json()["items"]
+        assert sorted(g["title"] for g in lib) == ["Alpha", "Bravo"]
+        assert next(f for f in c.get("/api/finder").json()["found"] if f["path"] == str(src))["added"]
+
+        # a later scan offers only what is new, changed or was in the cloud
+        zipped(src / "Delta.zip", **{"delta.d64": disk("DELTA")})
+        c.post("/api/library/scan", json={"paths": [str(src)]})
+        assert idle(c)["waiting"] == 2                                   # Delta and Cloud
+        assert len(c.get("/api/library").json()["items"]) == 2, "nothing is added by a scan alone"
+        assert {n: (p.read_bytes(), p.stat().st_mtime_ns) for n in before if (p := src / n)} == before
+
+
+def test_a_zip_whose_games_are_here_already_is_not_added_twice(app_client, tmp_path):
+    src = tmp_path / "Downloads"
+    zipped(src / "Alpha.zip", **{"alpha.d64": disk("ALPHA"), "readme.txt": b"hi"})
+    zipped(src / "Bravo.zip", **{"bravo 1.d64": disk("B1"), "bravo 2.d64": disk("B2")})
+    put(src, "Alpha/alpha.d64", data=disk("ALPHA"))                      # unpacked before
+    put(src, "Bravo/bravo 1.d64", data=disk("B1"))                       # only half of it
+    with app_client() as c:
+        c.post("/api/library/scan", json={"paths": [str(src)]})
+        assert idle(c)["waiting"] == 2
+        c.post("/api/library/archives")
+        z = idle(c)
+        assert (z["added"], z["already"], z["problems"]) == (1, 1, [])
+        assert sorted(g["title"] for g in c.get("/api/library").json()["items"]).count("Alpha") == 1
+        c.post("/api/library/scan", json={"paths": [str(src)]})
+        assert idle(c)["waiting"] == 0

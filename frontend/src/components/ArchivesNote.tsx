@@ -20,7 +20,7 @@ export function ArchivesNote({ running }: { running?: boolean }) {
       {s.running ? `Adding ZIP files: ${s.done} of ${s.waiting}…` : s.waiting > 0 ? <>
         {s.waiting} ZIP {s.waiting === 1 ? 'file' : 'files'} in your folders can be added too. Your files stay as they are.{' '}
         <button className="btn btn-sm" onClick={() => releases.addArchives().then(setS).catch((e) => toast(errorMessage(e), 'error'))}>Add them</button></>
-        : `${s.added} of ${s.done} ZIP files added.`}
+        : `${s.added} of ${s.done} ZIP ${s.done === 1 ? 'file' : 'files'} added.${s.already ? ` The games in ${s.already} were in your library already.` : ''}`}
       {s.problems.length > 0 && <details><summary>{s.problems.length} not added</summary>
         <ul>{s.problems.map((p) => <li key={p.file}>{p.file}: {p.why}</li>)}</ul></details>}
     </div>
