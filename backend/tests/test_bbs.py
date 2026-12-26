@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import io
 import json
 import socket
 import threading
 import time
+import zipfile
 
+import httpx
 import pytest
 
 from app.services import bbs_net
@@ -28,7 +31,16 @@ from app.services.bbs_net import (
     is_public_address,
     resolve_destination,
 )
-from app.services.bbs_sources import Record, normalize_host, parse_syncterm, parse_tbg_csv, petscii_hint
+from app.services.bbs_sources import (
+    SOURCES,
+    Record,
+    SourceError,
+    normalize_host,
+    parse_syncterm,
+    parse_tbg_csv,
+    petscii_hint,
+    read_tbg_zip,
+)
 
 SYNCTERM_SAMPLE = """; Exported from Synchronix
 
@@ -134,7 +146,7 @@ def test_setup_pending_until_a_source_imports(svc, monkeypatch):
 
     monkeypatch.setattr(bbs, "sources", {"syncterm": Down()})
     res = asyncio.run(bbs.refresh())
-    assert res["errors"] == ["syncterm"] and bbs.status()["setupPending"] is True
+    assert res["errors"] == ["Down"] and bbs.status()["setupPending"] is True
 
 
 def test_favorites_and_notes(svc):
@@ -662,3 +674,128 @@ def test_dial_waits_while_the_c64_resets():
         return None if calls["n"] <= 2 else await real()     # unreadable while CCGMS is being loaded
     fake.read_text_screen = flaky
     assert asyncio.run(_dialer(fake).dial("bbs.example.org", 23))["ok"] is True
+
+
+# The Telnet BBS Guide's monthly ZIP since autumn 2026 (made-up boards, same layout)
+TBG_FULL = """              The BBS Corner TELNET BBS GUIDE
+                          Telnet: guide.example.org:24
+============================================================================
+--------------------------------------------------------------------------
+
+   *IMAGE BOARD
+   Last Updated: March 22, 2025
+
+   Telnet: image.example.org:6400
+      SSH:
+      WEB: http://image.example.org
+    Email:
+ Location: Oak Ridge, TN, USA
+  Dial-Up:
+ Software: Image BBS           Total Nodes: 1     Login: new
+
+A private story about the board that is not copied.
+
+--------------------------------------------------------------------------
+
+   PLAIN PLACE
+   Last Updated: March 22, 2025
+
+   Telnet: plain.example.org
+      SSH: plain.example.org:22
+      WEB: www.plain.example.org
+ Location:
+ Software: Mystic              Total Nodes:       Login: NEW
+
+Now with PETSCII menus!
+
+--------------------------------------------------------------------------
+
+   ONLY SSH
+
+   Telnet:
+      SSH: ssh.example.org:22
+ Software: Mystic              Total Nodes:       Login: NEW
+
+--------------------------------------------------------------------------
+
+   BAD PORT
+
+   Telnet: bad.example.org:99999
+ Software: Mystic              Total Nodes:       Login: NEW
+"""
+TBG_LST = """[Image Board]
+        Address        =image.example.org
+        Port           =6400
+        ConnectionType =Telnet
+"""
+
+
+def _zip(**files):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for name, text in files.items():
+            z.writestr(name.replace("__", "."), text)
+    return buf.getvalue()
+
+
+def _answering(answers):
+    """A pretend web: the part of the address → (status, body, headers)."""
+    asked = []
+
+    def handler(req):
+        asked.append(str(req.url))
+        status, body, headers = next((v for k, v in answers.items() if k in str(req.url)), (404, b"", {}))
+        return httpx.Response(status, content=body, headers=headers)
+    return httpx.AsyncClient(transport=httpx.MockTransport(handler)), asked
+
+
+def test_the_guides_new_monthly_file():
+    recs = read_tbg_zip(_zip(full_Dec_26__txt=TBG_FULL, syncterm__lst=TBG_LST, readme__txt="x"), "2026-12")
+    by = {r.host: r for r in recs}
+    assert set(by) == {"image.example.org", "plain.example.org"} and recs.skipped == 1      # SSH only is not a bad row
+    a, b = by["image.example.org"], by["plain.example.org"]
+    assert (a.name, a.port, a.location, a.software, a.website) == \
+        ("Image Board", 6400, "Oak Ridge, TN, USA", "Image BBS", "http://image.example.org")
+    assert (b.name, b.port, b.location, b.software, b.website) == ("PLAIN PLACE", 23, None, "Mystic", "http://www.plain.example.org")
+    assert a.petscii == b.petscii == "unverified" and "PETSCII" in b.compat_note
+    assert all(r.source == "tbg" and r.listing_updated == "2026-12" and r.description is None for r in recs)
+    assert [r.name for r in read_tbg_zip(_zip(bbslist__csv=TBG_SAMPLE), "2026-10")] == ["Image Board", "Mystic Board"]
+
+
+def test_the_guide_names_the_real_problem():
+    """A changed layout this month was reported as last month's missing file."""
+    web, asked = _answering({".zip": (200, _zip(other__txt="x"), {})})
+    with pytest.raises(SourceError, match="layout changed"):
+        asyncio.run(SOURCES["tbg"].fetch(web))
+    assert len(asked) == 1
+    web, asked = _answering({})
+    with pytest.raises(SourceError, match="answered 404"):
+        asyncio.run(SOURCES["tbg"].fetch(web))
+    assert len(asked) == 2, "early in the month the older list is tried too"
+
+
+def test_a_list_that_turns_readers_away_is_not_an_outage(svc):
+    client, bbs = svc
+    bbs.settings.BBS_SOURCE_SYNCTERM, bbs.settings.BBS_SOURCE_TBG, bbs.settings.BBS_SOURCE_OASIS = False, True, True
+    bbs.http, _ = _answering({"theoasisbbs": (403, b"Just a moment...", {"cf-mitigated": "challenge"}),
+                              ".zip": (503, b"", {})})
+    res = asyncio.run(bbs.refresh())
+    assert res["refused"] == ["The Oasis BBS Commodore listing"] and res["errors"] == ["Telnet BBS Guide"]
+    assert "turns automatic readers away" in res["results"]["oasis"]["error"] and "503" in res["results"]["tbg"]["error"]
+
+
+def test_commodore_boards_are_checked_first(svc, monkeypatch):
+    _client, bbs = svc
+    bbs.settings.BBS_CHECKS = True
+    monkeypatch.setattr(bbs, "why_no_checks", lambda: None)
+    bbs.import_records([Record(name=n, host=f"{n}.example.org", port=23, source="tbg", source_label="g", source_url="", petscii=p)
+                        for n, p in (("a", "unknown"), ("b", "unknown"), ("c", "unverified"), ("d", "unverified"))])
+    asked = []
+
+    async def probe(host, port):
+        asked.append(host[0])
+        return True, None
+    monkeypatch.setattr(bbs, "_probe", probe)
+    asyncio.run(bbs.check_due(limit=3, spacing=0))
+    asyncio.run(bbs.check_due(limit=3, spacing=0))
+    assert asked == ["c", "d", "a", "b"]

@@ -575,8 +575,8 @@ class ShopService:
     async def crawl_products(self) -> dict[str, Any]:
         """🆕 New hardware in the C64 makers' shops (feeds, store APIs, sitemaps — see crawlers.PRODUCT_FEEDS).
         The first time a shop is read, its current range is the baseline (not announced as new)."""
-        from .crawlers import PRODUCT_FEEDS, parse_products
-        added, errors = 0, {}
+        from .crawlers import PRODUCT_FEEDS, parse_products, refuses
+        added, errors, refused = 0, {}, []
         titles: list[str] = []
         async with httpx.AsyncClient(timeout=25, follow_redirects=True,
                                      headers={"User-Agent": "C64UltimateAIConsole/1.0 (+new hardware)"}) as client:
@@ -586,6 +586,9 @@ class ShopService:
                     r.raise_for_status()
                     products = parse_products(feed, r.content.decode(r.charset_encoding or "utf-8", "replace")[:5_000_000])
                 except (httpx.HTTPError, ValueError) as exc:
+                    if refuses(exc):
+                        refused.append(feed["seller"])
+                        continue
                     errors[feed["seller"]] = f"{type(exc).__name__}: {str(exc)[:100]}"
                     continue
                 source = f"shop:{feed['key']}"
@@ -611,7 +614,7 @@ class ShopService:
                 await asyncio.sleep(1)
         if added and getattr(self.c, "hub", None):
             self.c.hub.publish("news", {"added": added, "titles": [f"🛒 {t}" for t in titles[:3]]})
-        return {"added": added, "errors": errors}
+        return {"added": added, "errors": errors, "refused": refused}
 
     def deals(self, limit: int = 40) -> list[dict[str, Any]]:
         since = datetime.now(UTC) - timedelta(days=30)

@@ -176,3 +176,29 @@ def test_web_events_are_tidied(app_client):
         assert svc.tidy_web() == 2
         with svc.sf() as s:
             assert [e.name for e in s.query(Event).all()] == ["Utah Retro GameXpo"]
+
+
+def test_sites_that_refuse_are_named_and_not_asked_early(app_client):
+    import httpx
+
+    from app.services.crawlers import refuses
+    from app.services.scheduler import MISSED, summarize
+
+    def answer(status, **headers):
+        req = httpx.Request("GET", "https://site.example/")
+        return httpx.HTTPStatusError("no", request=req, response=httpx.Response(status, headers=headers, request=req))
+
+    assert refuses(answer(403)) and refuses(answer(503, **{"cf-mitigated": "challenge"}))
+    assert not any(refuses(e) for e in (answer(429), answer(500), httpx.ConnectError("x"), OSError()))
+    with app_client() as c:
+        svc = c.app.state.container.events
+        svc.detail_gap = 0
+
+        async def fetch(url):
+            raise answer(403) if "classicgamefest" in url else OSError("down") if "liretro" in url else answer(200)
+        svc._fetch = fetch
+        r = asyncio.run(svc.check_sites())
+    assert r["refused"] == ["Classic Game Fest"] and "Long Island Retro Gaming Expo" in r["errors"]
+    assert "Classic Game Fest" not in r["errors"]
+    text = summarize({"checked": 27, "errors": {}, "refused": ["Classic Game Fest"]})
+    assert text == "27 checked, Classic Game Fest turns automatic readers away" and MISSED not in text

@@ -113,7 +113,7 @@ One scheduler keeps every dynamic source fresh, one job at a time:
 
 - **Per job:** you can change the interval (15 min to weekly), switch it off, or press "Check now".
 - **Tried again sooner:** when a daily or weekly job failed or missed a site, it runs again after 1 hour, then after 6 hours,
-  and then waits its normal turn. AI web research is never repeated early, because it costs money.
+  and then waits its normal turn. A site that turns automatic readers away is named as such and not asked again early. AI web research is never repeated early, because it costs money.
 - **Restarts:** the last result, time and error of each job are kept, so a restart doesn't re-crawl everything.
 - **New hardware:** the first look at a shop only records what it already sells, so only products added after that are
   announced as new.

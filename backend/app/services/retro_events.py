@@ -36,7 +36,16 @@ from app.services.geo import FLAGS, normalize_country, place, region_name, scope
 
 from .ai_json import ask_json
 from .ask import AskError
-from .crawlers import EVENT_CALENDARS, EVENT_SITES, find_event_dates, near_month, page_text, parse_ics, split_location
+from .crawlers import (
+    EVENT_CALENDARS,
+    EVENT_SITES,
+    find_event_dates,
+    near_month,
+    page_text,
+    parse_ics,
+    refuses,
+    split_location,
+)
 from .news import NewsService, _parse, _plain, _text
 from .site_rest import SiteRest
 
@@ -733,14 +742,17 @@ class EventService:
         """🏛 The official sites of recurring retro events (VCF, retro gaming expos, Commodore shows…): their next
         dates, read from the page — or by the AI from the page's text when the dates are written unusually."""
         today = self.today()
-        found, errors, items = 0, {}, []
+        found, errors, refused, items = 0, {}, [], []
         for n, site in enumerate(EVENT_SITES):
             if n and self.detail_gap:                         # (0 in tests)
                 await asyncio.sleep(SITE_GAP)
             try:
                 page = await self._fetch(site["url"])
             except Exception as exc:  # noqa: BLE001 - blocked or down: next week
-                errors[site["name"]] = f"{type(exc).__name__}"
+                if refuses(exc):
+                    refused.append(site["name"])
+                else:
+                    errors[site["name"]] = f"{type(exc).__name__}"
                 continue
             dates = find_event_dates(page, today, months=site.get("months"))
             if dates is None and self.ask.provider.configured:
@@ -758,7 +770,8 @@ class EventService:
         self.tidy_web()
         if a or u:
             self._publish("sites", added=a)
-        return {"checked": len(EVENT_SITES), "found": found, "added": a, "updated": u, "errors": errors}
+        return {"checked": len(EVENT_SITES), "found": found, "added": a, "updated": u, "errors": errors,
+                "refused": refused}
 
     async def _ai_dates(self, site: dict[str, Any], page: str, today: date) -> tuple[date, date] | None:
         """The AI reads the dates off the page text (the page is ours to fetch; the model only returns dates)."""

@@ -66,7 +66,7 @@ export const bbsApi = {
   setMine: (id: number, body: { favorite?: boolean; notes?: string }) =>
     request<{ favorite: boolean; notes: string; lastConnectedAt: string | null }>('PUT', `/api/bbs/boards/${id}/me`, body),
   hardware: () => get<BbsHardware>('/api/bbs/hardware'),
-  refresh: () => post<{ added: number; updated: number; results: Record<string, unknown>; errors?: string[] }>('/api/bbs/refresh'),
+  refresh: () => post<{ added: number; updated: number; results: Record<string, unknown>; errors?: string[]; refused?: string[] }>('/api/bbs/refresh'),
   review: (id: number, decision: 'approve' | 'reject' | 'pending') => post<Bbs>(`/api/bbs/boards/${id}/${decision}`),
   edit: (id: number, body: Partial<{ name: string; description: string; location: string; website: string; protocol: 'telnet' | 'raw'; petscii: Compat; ansi: Compat; compat_note: string }>) =>
     request<Bbs>('PATCH', `/api/bbs/boards/${id}`, body),
