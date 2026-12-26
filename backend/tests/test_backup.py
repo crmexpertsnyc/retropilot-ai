@@ -35,3 +35,30 @@ def test_backup_and_rotation(app_client, tmp_path):
         st = c.get("/api/backups").json()
         assert [b["full"] for b in st["backups"]].count(False) == 2 and [b["full"] for b in st["backups"]].count(True) == 1
         assert "backup" in {j["key"] for j in c.get("/api/updates").json()["jobs"]}
+
+
+def test_every_place_in_the_data_folder_is_decided():
+    """Tidy's answers and three other folders were added to the app and forgotten here."""
+    import re
+    from pathlib import Path
+
+    from app.services import backup
+    decided = {*backup.FOLDERS, *backup.FILES, *backup.DATABASES, *backup.FULL_ONLY, *backup.LEFT_OUT}
+    code = "\n".join(p.read_text(encoding="utf-8") for p in (Path(backup.__file__).parents[1]).rglob("*.py"))
+    used = set(re.findall(r"""(?:data_path(?:\(\))?\)?|DATA_DIR\)) / ['"]([^'"]+)['"]""", code))
+    assert {"tidy", "library", "finder", "rights", "settings.json"} <= used
+    assert used - decided == set(), "add it to the backup, or to LEFT_OUT with the reason"
+    assert not set(backup.LEFT_OUT) & {*backup.FOLDERS, *backup.FILES}
+
+
+def test_your_answers_are_in_the_backup(app_client, tmp_path):
+    dest = tmp_path / "backups"
+    kept = {"tidy/answers.json", "library/zips.json", "finder/found.json", "rights/note.txt"}
+    with app_client(BACKUP_DIR=str(dest)) as c:
+        cont = c.app.state.container
+        for name in (*kept, "auth.key"):
+            (cont.settings.data_path / name).parent.mkdir(exist_ok=True)
+            (cont.settings.data_path / name).write_text("{}", encoding="utf-8")
+        with zipfile.ZipFile(dest / cont.backup.run(full=False)["backup"]) as z:
+            names = set(z.namelist())
+        assert kept <= names and "auth.key" not in names
