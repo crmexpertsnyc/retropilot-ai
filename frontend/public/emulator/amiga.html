@@ -135,7 +135,9 @@ function pull() {
 }
 async function sound() {
   if (audio) return
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch { /* older iOS: silent mode also silences games */ }
   audio = new AudioContext()
+  audio.resume().catch(() => {})                         // now, while the tap still counts: iPhones refuse it after a wait
   gain = audio.createGain(); gain.gain.value = volume; gain.connect(audio.destination)
   Module._wasm_set_sample_rate(audio.sampleRate)
   if (audio.audioWorklet) {
@@ -153,6 +155,9 @@ async function sound() {
     node.connect(gain); sound.keep = node
   }
 }
+
+// iPhones may stop the sound (a call, another app) and give it back only on a tap.
+for (const ev of ['touchend', 'click', 'keydown']) addEventListener(ev, () => { if (running && audio && audio.state !== 'running') audio.resume().catch(() => {}) }, true)
 
 // ---------------------------------------------------------------- joystick, mouse, keyboard
 const joy = (cmd) => Module.ccall('wasm_joystick', null, ['string'], [opt.port + cmd])

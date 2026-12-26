@@ -51,13 +51,23 @@
       } catch (e) { /* streaming sound is optional */ }
       return out
     }
+    // iPhones and iPads: play like a video does, also when the phone is set to silent.
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch (e) { /* older iOS */ }
     let gestured = false
+    // 'interrupted' is iOS after a call or another app took the sound.
+    const soundOff = () => audioContexts.some((c) => c.state !== 'running' && c.state !== 'closed')
+    const showTap = (on) => { document.getElementById('tap').style.display = on ? 'grid' : 'none' }
     const resumeAudio = () => {
       gestured = true
-      document.getElementById('tap')?.remove() // the "Tap to start" overlay, if it is showing
-      for (const ctx of audioContexts) if (ctx.state === 'suspended') ctx.resume().catch(() => {})
+      for (const ctx of audioContexts) {
+        if (ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().then(() => { if (!soundOff()) showTap(false) }).catch(() => {})
+      }
     }
-    for (const ev of ['pointerdown', 'touchstart', 'keydown', 'mousedown']) window.addEventListener(ev, resumeAudio, true)
+    // iPhones allow sound when the finger is lifted (touchend, click), not when it lands. So the "Tap to start"
+    // overlay must stay until then: once it is taken away, the rest of that tap never reaches this page.
+    for (const ev of ['pointerdown', 'touchstart', 'keydown', 'mousedown', 'pointerup', 'touchend', 'click']) window.addEventListener(ev, resumeAudio, true)
+    // A tap always lets the player through, also where sound stays off.
+    window.addEventListener('click', (e) => { if (e.target.closest?.('#tap')) setTimeout(() => showTap(false), 400) }, true)
     window.__audioState = () => audioContexts.map((c) => c.state)
 
     // 👪 Who is playing (family profiles): their own saves.
@@ -127,6 +137,9 @@
       window.EJS_startOnLoaded = true
       window.EJS_threads = false
       window.EJS_gameID = id
+      // On iPhones EmulatorJS opens its own box while sound is held back, with "undefined" as its title and a button
+      // that does nothing. "Tap to start" below does that job.
+      window.EJS_ready = () => { window.EJS_emulator.checkStarted = () => {} }
       // Saved player settings override our defaults: reset them once whenever the defaults change.
       try {
         if (localStorage.getItem('c64.emu.defaults') !== '8') {
@@ -341,7 +354,6 @@
       }, 1000)
       // Browsers hold the emulator (and its sound) until the user interacts with the page. If it is being
       // held back, say so with a big "Tap to start" instead of showing a frozen or black screen.
-      const tap = document.getElementById('tap')
       const watchStart = setInterval(() => {
         const e = window.EJS_emulator
         if (!e || !e.started) return
@@ -349,10 +361,14 @@
         const f1 = e.gameManager.getFrameNum()
         setTimeout(() => {
           const stalled = e.gameManager.getFrameNum() - f1 < 10
-          const muted = audioContexts.some((c) => c.state === 'suspended')
-          if (!gestured && (stalled || muted)) tap.style.display = 'grid'
+          if (soundOff() || (!gestured && stalled)) showTap(true)
         }, 1200)
       }, 300)
+      // Back from another app or a call: iOS may keep the sound off until the next tap.
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) return
+        setTimeout(() => { if (window.EJS_emulator?.started && !document.hidden && soundOff()) showTap(true) }, 1200)
+      })
       // Gamepads → players (player 1 = joystick port 2, player 2 = port 1). Windows often lists extra
       // "controllers" (joystick adapters show up as two devices, idle pads, virtual devices), and assigning
       // them in list order could put your actual controller on player 2 — i.e. the wrong joystick port.
