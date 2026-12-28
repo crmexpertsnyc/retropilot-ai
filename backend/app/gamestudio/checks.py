@@ -7,6 +7,7 @@ from typing import Any
 
 from . import logic
 from .build import Build
+from .engines.space_shooter import levels
 from .spec import GameSpec
 
 
@@ -14,9 +15,10 @@ def check(ident: str, label: str, ok: bool, seen: str) -> dict[str, Any]:
     return {"id": ident, "label": label, "ok": bool(ok), "seen": seen}
 
 
-def logic_test(build: Build, spec: GameSpec, frames: int = 4000) -> dict[str, Any]:
+def logic_test(build: Build, spec: GameSpec) -> dict[str, Any]:
     """The game's rules on both television standards: starts, controls, a full level by a simple pilot, the end of a game."""
     out, facts = [], {}
+    longest = [min(30000, max(4000, x["longest"] * 5 // 4 + 500)) for x in levels(spec)]
     began = time.perf_counter()
     for pal in (True, False):
         tv = "PAL" if pal else "NTSC"
@@ -35,7 +37,7 @@ def logic_test(build: Build, spec: GameSpec, frames: int = 4000) -> dict[str, An
                     f"{t.state}, {t.lives} lives",
                 )
             )
-            for _ in range(140):
+            for _ in range(10):  # before the first enemy comes
                 t = m.frame()
             x0 = t.x
             for _ in range(20):
@@ -46,7 +48,7 @@ def logic_test(build: Build, spec: GameSpec, frames: int = 4000) -> dict[str, An
             out.append(check(f"move-{tv}", f"The ship follows the joystick ({tv})", x1 < x0 and t.x > x1, f"{x0}, {x1}, {t.x}"))
             since = len(m.used)
             ends = set()
-            for _ in range(frames):
+            for _ in range(longest[0]):
                 m.memory[build.symbols["lives"]] = max(m.memory[build.symbols["lives"]], 2)
                 t = m.frame(logic.pilot(m))
                 ends.add(t.state)
@@ -63,7 +65,7 @@ def logic_test(build: Build, spec: GameSpec, frames: int = 4000) -> dict[str, An
             if pal and spec.levels > 1:  # the hardest level, to measure the time for one picture
                 m.memory[build.symbols["level"]] = spec.levels - 2
                 m.memory[build.symbols["state"]], m.memory[build.symbols["timer"]] = 3, 1
-                for _ in range(frames):
+                for _ in range(longest[-1]):
                     m.memory[build.symbols["lives"]] = max(m.memory[build.symbols["lives"]], 2)
                     t = m.frame(logic.pilot(m))
                     if t.state == "win":

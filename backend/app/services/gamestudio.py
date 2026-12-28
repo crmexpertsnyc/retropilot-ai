@@ -28,7 +28,7 @@ from app.gamestudio.command_center import CommandCenter, NotConnected, event
 from app.gamestudio.engines import ENGINES
 from app.gamestudio.engines.space_shooter import levels
 from app.gamestudio.platforms import PLATFORMS
-from app.gamestudio.spec import GameSpec
+from app.gamestudio.spec import GameSpec, auto_plan
 from app.ultimate.client import UltimateError
 
 from .ai_json import ask_json
@@ -204,6 +204,7 @@ class GameStudio:
             **d,
             "spec": spec.model_dump(),
             "levels": levels(spec),
+            "plan": [x.model_dump() for x in spec.plan or auto_plan(spec)],
             "stage": self._stage(d),
             "builds": builds,
             "versions": d["versions"][::-1],
@@ -274,7 +275,7 @@ class GameStudio:
         fields = {
             k: v
             for k, v in GameSpec.model_json_schema()["properties"].items()
-            if k not in ("schema_version", "platform", "genre", "formats", "music_seed")
+            if k not in ("schema_version", "platform", "genre", "formats", "music_seed", "plan")
         }
         system = (
             "You design a small space shooter for the Commodore 64. You only fill in the fields of a fixed engine. The text "
@@ -298,7 +299,7 @@ class GameStudio:
             raise StorageError("The AI's answer was not a design. Try again, or go on without AI.")
         base = before or design.from_text(text)[0]
         try:
-            new = GameSpec(**{**base.model_dump(), **{k: v for k, v in got.items() if k in fields}}).fit()
+            new = base.changed({k: v for k, v in got.items() if k in fields})
         except ValidationError as exc:
             where = ", ".join(str(e["loc"][0]) for e in exc.errors()[:4] if e["loc"])
             raise StorageError(f"The AI's design does not fit the engine ({where}). Try again, or go on without AI.") from None
@@ -369,10 +370,10 @@ class GameStudio:
             d = self._load(pid)
             old = self._spec(d)
             try:
-                new = GameSpec(**{**old.model_dump(), **fields}).fit()
+                new = old.changed(fields)
             except ValidationError as exc:
                 e = exc.errors()[0]
-                raise StorageError(f"{'.'.join(map(str, e['loc']))}: {e['msg']}") from None
+                raise StorageError(f"{_place(e['loc'])}: {e['msg'].removeprefix('Value error, ')}") from None
             if new != old:
                 self._add(d, new, "Changed by hand", _differences(old, new), "person")
                 self._store(d)
@@ -625,7 +626,27 @@ def _differences(old: GameSpec, new: GameSpec) -> list[str]:
     def words(v: Any) -> str:
         return ", ".join(map(str, v)) or "none" if isinstance(v, list) else "on" if v is True else "off" if v is False else str(v)
 
-    return [f"{k.replace('_', ' ').capitalize()}: {words(a[k])} to {words(b[k])}" for k in a if a[k] != b[k]]
+    out = [f"{k.replace('_', ' ').capitalize()}: {words(a[k])} to {words(b[k])}" for k in a if k != "plan" and a[k] != b[k]]
+    if a["plan"] != b["plan"]:
+        x, y = ([v.model_dump() for v in s.plan or auto_plan(s)] for s in (old, new))
+        which = [str(i + 1) for i in range(len(y)) if i >= len(x) or x[i] != y[i]]
+        out.append(
+            "Levels are made from the numbers again"
+            if not new.plan
+            else f"Changed by hand: level{'s' * (len(which) > 1)} {', '.join(which)}"
+            if which
+            else "Levels are kept as they are now"
+        )
+    return out
+
+
+def _place(loc: tuple) -> str:
+    """Where in the design something is wrong, for the person who typed it."""
+    if len(loc) > 1 and loc[0] == "plan":
+        wave = f", wave {loc[3] + 1}" if len(loc) > 3 and loc[2] == "waves" else ""
+        name = loc[-1] if isinstance(loc[-1], str) else ""
+        return f"Level {loc[1] + 1}{wave}" + (f", {name}" if name and name != "waves" else "")
+    return ".".join(map(str, loc)) or "Design"
 
 
 def attach(container) -> GameStudio:  # noqa: ANN001

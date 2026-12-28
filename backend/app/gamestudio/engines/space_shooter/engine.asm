@@ -1,4 +1,4 @@
-; RetroPilot engine: space shooter, version 1.1.0. Copyright (c) the RetroPilot authors, MIT license.
+; RetroPilot engine: space shooter, version 1.2.0. Copyright (c) the RetroPilot authors, MIT license.
 ; Vertical shooter for the Commodore 64: 8 sprites, character shots, smooth stars, SID music and effects.
 ; The part below "GENERATED" (settings, levels, art, music, texts) is written for each game from its design.
 ; It uses KERNAL routines only to read and write the high score on its own disk. Written for the assembler in app/library/asm6502.py;
@@ -104,6 +104,10 @@ esd     = $C8
 esp     = $CE
 esn     = $D4
 stc     = $DA           ; stars: column
+wave    = $EE           ; the wave that comes now
+whold   = $EF           ; not 0: it waits until no enemy is left
+wx      = $F0           ; where its next enemy starts, and the step to the one after
+wstep   = $F1           ; $80: anywhere
 str     = $0370         ; stars: row and phase
 stp     = $0388
 
@@ -754,10 +758,10 @@ gr1:    STA est,X
         STA pdead
         STA bosshp
         LDX level
-        LDA lvcount,X
-        STA tospawn
-        LDA #40
-        STA spawntm
+        LDA lvfirst,X
+        STA wave
+        JSR setwave
+        LDX level
         LDA lvfire,X
         STA firetm
         LDA #1
@@ -1260,23 +1264,31 @@ spawn:  LDA tospawn
         BEQ sw9
         DEC spawntm
         BNE sw9
+        LDA whold
+        BEQ sw0
         LDX #6
+swh:    LDA est,X
+        BNE swfull
+        DEX
+        BNE swh
+        STA whold
+sw0:    LDX #6
 sw1:    LDA est,X
         BEQ sw2
         DEX
         BNE sw1
-        INC spawntm             ; no sprite is free: look again next time
-        RTS
-sw2:    DEC tospawn
-        LDY level
-        LDA lvint,Y
+swfull: LDA #1                  ; no sprite is free: look again next time
         STA spawntm
-        JSR random              ; one of the four kinds in the level's mix
+sw9:    RTS
+sw2:    LDY wave
+        LDA wvgap,Y
+        STA spawntm
+        JSR random              ; one of the four kinds in the wave's mix
         AND #3
         TAY
         STY tmp
-        LDY level
-        LDA lvmix,Y
+        LDY wave
+        LDA wvmix,Y
         LDY tmp
         BEQ sw4
 sw3:    LSR A
@@ -1293,18 +1305,79 @@ sw4:    AND #3
         LDA #0
         STA etm,X
         STA eyf,X
+        STA sp,X
         LDA #30
         STA sy,X
-        JSR random
+        LDA wstep
+        CMP #$80
+        BEQ sw5
+        LDA #0                  ; a formation: all swing in the same way
+        STA eph,X
+        LDA wx
+        STA ebx,X
+        STA sx,X
+        JSR nextx
+        JMP sw6
+sw5:    JSR random
         STA eph,X
         AND tyrand,Y
         CLC
         ADC tybase,Y
         STA ebx,X
         STA sx,X
-        LDA #0
-        STA sp,X
-sw9:    RTS
+sw6:    DEC tospawn
+        BNE sw7
+        INC wave                ; the wave is complete
+        LDX level
+        LDA wave
+        CMP lvfirst+1,X
+        BCC setwave
+        RTS
+sw7:    LDA spawntm             ; 0: all of them at once
+        BNE sw8
+        JMP sw0
+sw8:    RTS
+
+; makes the wave with the number in wave ready
+setwave:
+        LDY wave
+        LDA wvcount,Y
+        AND #$7F
+        STA tospawn
+        LDA wvcount,Y
+        AND #$80
+        STA whold
+        LDA wvwait,Y
+        STA spawntm
+        LDA wvx,Y
+        STA wx
+        LDA wvstep,Y
+        STA wstep
+        RTS
+
+; one step to the side; at the rim it turns round
+nextx:  LDY wave
+        LDA wx
+        CLC
+        ADC wstep
+        BIT wstep
+        BMI nx1
+        BCS nx2                 ; past 255
+        CMP wvhi,Y
+        BCC nx3
+        BEQ nx3
+        BCS nx2
+nx1:    BCC nx2                 ; below 0
+        CMP wvlo,Y
+        BCS nx3
+nx2:    LDA #0
+        SEC
+        SBC wstep
+        STA wstep
+        CLC
+        ADC wx
+nx3:    STA wx
+        RTS
 
 moveenemies:
         LDX #6

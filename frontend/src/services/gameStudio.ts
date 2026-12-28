@@ -1,4 +1,5 @@
 import { get, post, request } from './api'
+import type { Level } from './levelPlan'
 
 export interface Check { id: string; label: string; ok: boolean; seen: string }
 export interface TestReport { ok: boolean; at: string; checks: Check[]; screenshots?: string[] }
@@ -16,7 +17,7 @@ export type TestKind = 'logic' | 'emulator-pal' | 'emulator-ntsc'
 export type Design = Record<string, string | number | boolean | string[]>
 export interface GameProject {
   id: string; request: string; notes: string[]; version: number; approved: number | null; stage: string; usd: number; limit: number
-  nameChecked: string | null; spec: Design; builds: GameBuild[]; understood?: boolean; answer?: string[]
+  nameChecked: string | null; spec: Design; plan: Level[]; builds: GameBuild[]; understood?: boolean; answer?: string[]
   versions: { n: number; at: string; why: string; changes: string[]; by: string }[]
   runs: { agent: string; at: string; state: string; seconds: number; tries: number; why?: string }[]
 }
@@ -40,6 +41,7 @@ export const gameStudio = {
   game: (id: string) => get<GameProject>(at(id)),
   change: (id: string, text: string, ai: boolean) => post<GameProject>(`${at(id)}/change`, { text, ai }),
   edit: (id: string, fields: Design) => request<GameProject>('PUT', `${at(id)}/design`, fields),
+  saveLevels: (id: string, plan: Level[]) => request<GameProject>('PUT', `${at(id)}/design`, { plan }),
   revert: (id: string, version: number) => post<GameProject>(`${at(id)}/revert`, { version }),
   approveDesign: (id: string, version: number) => post<GameProject>(`${at(id)}/approve-design`, { version }),
   nameChecked: (id: string, title: string) => post<GameProject>(`${at(id)}/name-checked`, { title }),

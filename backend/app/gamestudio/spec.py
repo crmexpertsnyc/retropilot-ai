@@ -8,7 +8,7 @@ import re
 import zlib
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from . import assets
 
@@ -17,6 +17,46 @@ Difficulty = Literal["easy", "normal", "hard"]
 Mood = Literal["heroic", "dark", "tense", "calm"]
 Palette = Literal["ocean", "ember", "toxic", "violet", "ice"]
 PowerUp = Literal["weapon", "shield", "ship", "bomb"]
+
+Kind = Literal["drifter", "weaver", "hunter", "bruiser"]
+Formation = Literal["scattered", "left", "middle", "right", "stairs-right", "stairs-left", "sides", "row"]
+ROW = 6  # as many enemies as there are sprites for them
+SKILL = {"easy": 0.8, "normal": 1.0, "hard": 1.25}
+MAX_BOSSES = 10
+
+
+class Wave(BaseModel):
+    """Enemies that belong together. Times are in pictures (1/50 second) of a game of normal difficulty."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enemies: list[Kind] = Field(["drifter"], min_length=1, max_length=4, description="drawn by lot for each one")
+    count: int = Field(6, ge=1, le=99)
+    formation: Formation = "scattered"
+    gap: int = Field(35, ge=5, le=250, description="between two enemies; a row comes all at once")
+    pause: int = Field(50, ge=1, le=250, description="before the first one")
+    wait: bool = Field(False, description="wait until no enemy is left; a row always does")
+
+    @model_validator(mode="after")
+    def _row(self) -> Wave:
+        if self.formation == "row" and self.count > ROW:
+            raise ValueError(f"a row has at most {ROW} enemies")
+        return self
+
+
+class Level(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    speed: int = Field(100, ge=40, le=200, description="percent, on top of the game's enemy speed")
+    fire: int = Field(100, ge=30, le=250, description="percent, on top of the game's enemy fire")
+    boss: bool = False
+    waves: list[Wave] = Field(min_length=1, max_length=12)
+
+    @model_validator(mode="after")
+    def _length(self) -> Level:
+        if sum(w.pause + (0 if w.formation == "row" else w.gap * (w.count - 1)) for w in self.waves) > 9000:
+            raise ValueError("a level lasts at most 3 minutes; use fewer enemies or shorter times")
+        return self
 
 
 class GameSpec(BaseModel):
@@ -50,6 +90,7 @@ class GameSpec(BaseModel):
     mood: Mood = "heroic"
     music_seed: int = Field(1, ge=0, le=0xFFFFFFFF)
     formats: list[Literal["prg", "d64"]] = Field(["prg", "d64"], min_length=1, max_length=2)
+    plan: list[Level] = Field([], max_length=20, description="levels made by hand; empty: made from the numbers above")
 
     @field_validator("title", "tagline", "author")
     @classmethod
@@ -68,9 +109,59 @@ class GameSpec(BaseModel):
     def _once(cls, v: list[str]) -> list[str]:
         return list(dict.fromkeys(v))
 
+    @model_validator(mode="after")
+    def _planned(self) -> GameSpec:
+        """With levels made by hand, their number and that of the bosses follow from them."""
+        if self.plan:
+            bosses = sum(x.boss for x in self.plan)
+            if bosses > MAX_BOSSES:
+                raise ValueError(f"a game has at most {MAX_BOSSES} bosses")
+            self.levels, self.bosses = len(self.plan), bosses
+        return self
+
     def fit(self) -> GameSpec:
         """A boss at most once in a level."""
         return self.model_copy(update={"bosses": min(self.bosses, self.levels)})
+
+    def changed(self, fields: dict[str, Any]) -> GameSpec:
+        """With other values. Levels made by hand are kept: a new number of levels, bosses or enemies is worked into them."""
+        old = self.model_dump()
+        v = {**old, **fields}
+        if not self.plan or v["plan"] != old["plan"]:
+            return GameSpec(**v).fit()
+        GameSpec(**{**v, "plan": []})  # checks the numbers first
+        plan = v["plan"]
+        if v["levels"] != self.levels:
+            more = auto_plan(GameSpec(**{**v, "plan": [], "bosses": 0}))
+            plan = plan[: v["levels"]] + [x.model_dump() for x in more[len(plan) :]]
+        if v["bosses"] != self.bosses:
+            at = boss_levels(len(plan), min(v["bosses"], len(plan)))
+            plan = [{**x, "boss": i in at} for i, x in enumerate(plan)]
+        if v["enemies_per_level"] != self.enemies_per_level:
+            by = v["enemies_per_level"] / self.enemies_per_level
+            for x in plan:
+                for w in x["waves"]:
+                    w["count"] = max(1, min(ROW if w["formation"] == "row" else 99, round(w["count"] * by)))
+        return GameSpec(**{**v, "plan": plan})
+
+
+def boss_levels(levels: int, bosses: int) -> set[int]:
+    """Evenly spread, one at the end."""
+    return {round((b + 1) * levels / bosses) - 1 for b in range(bosses)}
+
+
+def auto_plan(spec: GameSpec) -> list[Level]:
+    """The levels as the numbers of the design give them: one long wave each, faster and with harder enemies every time."""
+    d, w, h, b = "drifter", "weaver", "hunter", "bruiser"
+    mixes = [(d, d, d, w), (d, d, w, h), (d, w, w, h), (d, w, h, b), (w, h, h, b), (w, h, b, b)]
+    bosses, out = boss_levels(spec.levels, spec.bosses), []
+    for i in range(spec.levels):
+        t = i / max(spec.levels - 1, 1)
+        wave = Wave(
+            enemies=list(mixes[min(5, int(t * 5.99))]), count=spec.enemies_per_level + i * 2, gap=round(48 - 26 * t), pause=40
+        )
+        out.append(Level(speed=round(55 + 85 * t), fire=round(5500 / (80 - 45 * t)), boss=i in bosses, waves=[wave]))
+    return out
 
 
 _WORDS = (
@@ -180,7 +271,7 @@ def from_text(text: str) -> tuple[GameSpec, list[str]]:
 def change(spec: GameSpec, text: str) -> tuple[GameSpec, list[str]]:
     """A changed design and what changed, in words. An empty list: nothing in the text was understood."""
     low = " ".join(text.lower().split())
-    v = spec.model_dump()
+    v = spec.model_dump(exclude={"plan"})
     much = 40 if re.search(r"\b(much|a lot|way|far)\b", low) else 10 if re.search(r"\b(slightly|a bit|a little)\b", low) else 25
     done: list[str] = []
 
@@ -266,7 +357,7 @@ def change(spec: GameSpec, text: str) -> tuple[GameSpec, list[str]]:
         put("tagline", "Line under the title", GameSpec(tagline=m[1][:32]).tagline)
     if m := re.search(r"port (1|2|one|two)\b", low):
         put("joystick_port", "Joystick port", _number(m[1]))
-    new = GameSpec(**v).fit() if done else spec
+    new = spec.changed(v) if done else spec
     if done and new.bosses < v["bosses"]:
         done.append(f"There is one boss at most in each level, so there are {new.bosses}")
     return new, done

@@ -26,7 +26,7 @@ something from outside). The state is the one after this phase.
 | CRT, TAP, D71, D81 | New | Not offered anywhere in the app |
 | Test in VICE, pictures | Implemented | Needs Node.js and Playwright on the server |
 | Test on a C64 | Partial | Built, not proven on real hardware |
-| Picture, level and SID editors | Partial | AI Studio draws sprites and characters; the engine takes text files; no level editor |
+| Picture, level and SID editors | Partial | AI Studio draws sprites and characters; the engine takes text files; the Game Studio has a level and wave editor |
 | Agents: design, code, build, tests, package | Implemented | `gamestudio/agents.py` |
 | Agents: market, revenue, improvement | Blocked | No sales or usage data exist |
 | Team roles, projects of several customers | New | Needs accounts first |

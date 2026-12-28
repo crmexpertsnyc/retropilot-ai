@@ -1,6 +1,6 @@
 # Hardware compatibility
 
-For games of the space shooter engine 1.1.0. States are the ones the app uses.
+For games of the space shooter engine 1.2.0. States are the ones the app uses.
 
 | Target | State | Evidence |
 |---|---|---|

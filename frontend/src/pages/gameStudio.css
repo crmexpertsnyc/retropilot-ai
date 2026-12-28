@@ -21,3 +21,13 @@
 .gs-step details, .card > details { margin: .6rem 0; }
 .gs-back { justify-self: start; align-self: start; }
 .gs-stages { align-items: center; }
+.gs-tabs { display: flex; flex-wrap: wrap; gap: .35rem; margin: .5rem 0; }
+.gs-levels h3 { margin: .75rem 0 0; }
+.gs-waves { list-style: none; padding: 0; margin: 1rem 0 0; }
+.gs-waves > li { display: flex; gap: 1rem; border-top: 1px solid var(--line); padding: .9rem 0; }
+.gs-wave-pic { width: 7rem; flex: none; align-self: start; background: #000; border: 1px solid var(--line); border-radius: 8px; }
+.gs-drifter { fill: #70e0e8; }
+.gs-weaver { fill: #9ff08a; }
+.gs-hunter { fill: #f08a80; }
+.gs-bruiser { fill: #e0b060; }
+@media (max-width: 560px) { .gs-waves > li { flex-direction: column; } }

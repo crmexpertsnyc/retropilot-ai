@@ -7,6 +7,7 @@ import { BROWSER_PLAY } from '../edition'
 import { api, errorMessage } from '../services/api'
 import { gameStudio } from '../services/gameStudio'
 import type { Design, GameBuild, GameProject, StudioOverview, TestKind } from '../services/gameStudio'
+import { LevelEditor } from './LevelEditor'
 import './platform.css'
 import './gameStudio.css'
 
@@ -165,6 +166,7 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
   const [wish, setWish] = useState('')
   const [ai, setAi] = useState(false)
   const [form, setForm] = useState<Design | null>(null)
+  const [drawn, setDrawn] = useState<number | null>(null)
   const { busy, run } = useJob()
   const reload = useCallback(() => gameStudio.game(id).then(setG, (e) => setProblem(errorMessage(e))), [id])
   useEffect(() => { void reload() }, [reload])
@@ -173,6 +175,8 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
 
   if (!g) return <div className="page"><button className="btn btn-ghost gs-back" onClick={back}>← All games</button>{problem ? <Empty>{problem}</Empty> : <p className="muted">Loading…</p>}</div>
   const s = form ?? g.spec
+  const drawing = drawn === g.version
+  const own = Array.isArray(g.spec.plan) && g.spec.plan.length > 0
   const stage = studio.stages.indexOf(g.stage)
   const approved = g.approved === g.version
   const build = g.builds[0]
@@ -201,7 +205,7 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
             {([['title', 'Title', 21], ['tagline', 'Line under the title', 32], ['author', 'Made by', 28]] as const).map(([k, label, max]) => (
               <label key={k} className="field">{label}<input value={String(s[k])} maxLength={max} onChange={(e) => setForm({ ...s, [k]: e.target.value })} /></label>))}
             {NUMBERS.map(([k, label, min, max]) => (
-              <label key={k} className="field">{label}<input type="number" min={min} max={max} value={String(s[k])} onChange={(e) => setForm({ ...s, [k]: e.target.value === '' ? '' : Number(e.target.value) })} /></label>))}
+              <label key={k} className="field">{own && k === 'enemies_per_level' ? 'Enemies (changes all waves)' : label}<input type="number" min={min} max={max} value={String(s[k])} onChange={(e) => setForm({ ...s, [k]: e.target.value === '' ? '' : Number(e.target.value) })} /></label>))}
             {CHOICES.map(([k, label, options]) => (
               <label key={k} className="field">{label}<select value={String(s[k])} onChange={(e) => setForm({ ...s, [k]: e.target.value })}>{options.map((o) => <option key={o}>{o}</option>)}</select></label>))}
             <label className="field">Joystick port<select value={String(s.joystick_port)} onChange={(e) => setForm({ ...s, joystick_port: Number(e.target.value) })}><option>1</option><option>2</option></select></label>
@@ -209,9 +213,14 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
           {([['music', 'Music'], ['sound_effects', 'Sound effects'], ['extra_life', 'An extra ship every 10,000 points']] as const).map(([k, label]) => (
             <label key={k} className="gs-check"><input type="checkbox" checked={!!s[k]} onChange={(e) => setForm({ ...s, [k]: e.target.checked })} />{label}</label>))}
           <div className="row-actions">
-            <button className="btn" disabled={!!busy || !form} onClick={() => act('edit', async () => { const r = await gameStudio.edit(id, form!); setForm(null); return r })}>Save fields</button>
+            <button className="btn" disabled={!!busy || !form} onClick={() => act('edit', async () => { const r = await gameStudio.edit(id, Object.fromEntries(Object.entries(form!).filter(([k, v]) => v !== g.spec[k]))); setForm(null); return r })}>Save fields</button>
             {form && <button className="btn btn-ghost" onClick={() => setForm(null)}>Undo</button>}
           </div>
+        </details>
+        <details>
+          <summary>Levels and waves</summary>
+          <LevelEditor plan={g.plan} version={g.version} own={own} busy={!!busy} onDirty={setDrawn}
+            save={(plan) => new Promise((done, failed) => { void act('levels', async () => { try { const r = await gameStudio.saveLevels(id, plan); setForm(null); done(); return r } catch (e) { failed(e); throw e } }) })} />
         </details>
         <details>
           <summary>Versions</summary>
@@ -223,8 +232,8 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
           </ul>
         </details>
         <div className="row-actions">
-          {!approved && <button className="btn btn-primary" disabled={!!busy || !!form} onClick={() => act('ok', () => gameStudio.approveDesign(id, g.version))}>Approve design</button>}
-          {approved && <button className={`btn ${build?.version === g.version ? '' : 'btn-primary'}`} disabled={!!busy || !!form} onClick={() => act('build', () => gameStudio.build(id))}>{busy === 'build' ? 'Building…' : build?.version === g.version ? 'Build again' : 'Build'}</button>}
+          {!approved && <button className="btn btn-primary" disabled={!!busy || !!form || drawing} onClick={() => act('ok', () => gameStudio.approveDesign(id, g.version))}>Approve design</button>}
+          {approved && <button className={`btn ${build?.version === g.version ? '' : 'btn-primary'}`} disabled={!!busy || !!form || drawing} onClick={() => act('build', () => gameStudio.build(id))}>{busy === 'build' ? 'Building…' : build?.version === g.version ? 'Build again' : 'Build'}</button>}
         </div>
       </Card>
 

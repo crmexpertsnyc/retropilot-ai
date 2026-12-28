@@ -1,6 +1,6 @@
 # Space shooter engine for the C64
 
-Version 1.1.0, MIT license, original code. One player, stars that scroll down, waves of four kinds of enemies, bosses, things to
+Version 1.2.0, MIT license, original code. One player, stars that scroll down, waves of four kinds of enemies, bosses, things to
 catch, SID music and effects. `generate(spec)` gives one 6502 source text for `app/library/asm6502.py`.
 
 ## Files
@@ -13,12 +13,31 @@ catch, SID music and effects. `generate(spec)` gives one 6502 source text for `a
 | `engine.json` | Facts for the Engine Registry |
 | `example.json` | The design of the example game: 10 levels, 3 bosses |
 
-To change a picture, edit `art.txt` and keep its size. To add a level rule, change `levels()` and nothing else.
+To change a picture, edit `art.txt` and keep its size. `auto_plan()` in `spec.py` makes the levels of a design
+without `plan`; `levels()` turns either kind into numbers for the engine.
 
 ## Parameters
 
 The fields of `GameSpec` in `app/gamestudio/spec.py`, with their limits. Speeds, fire and strength are percentages of the normal game.
 A boss comes at most once in a level.
+
+## Levels and waves
+
+`plan` is a list of levels made by hand: speed and fire in percent, a boss or not, and 1 to 12 waves. A wave has its enemies (one to
+four kinds, drawn by lot), how many, a formation, the time between two enemies, the time before the first, and whether it waits until
+the screen is empty. Times are in pictures (1/50 second) of a normal game; a hard game is faster. An empty `plan` means: levels from
+the numbers, one long scattered wave each.
+
+| Formation | Start | Step |
+|---|---|---|
+| `scattered` | by lot | |
+| `left`, `middle`, `right` | that place | 0 |
+| `stairs-right`, `stairs-left` | one rim | a fifth of the width; turns round at the rim |
+| `sides` | left rim | the whole width, so left and right take turns |
+| `row` | centered, at most 6 | all in one picture, after the screen is empty |
+
+Weavers swing far, so waves with them use the middle half of the screen. New enemies of one level may come for at most 3 minutes.
+The tables `lvfirst` and `wv...` stand at the end of the program: 8 bytes for each wave.
 
 ## Memory
 

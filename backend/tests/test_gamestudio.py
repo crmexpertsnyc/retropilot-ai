@@ -16,8 +16,9 @@ from app.gamestudio import checks, emulator, logic, release
 from app.gamestudio.agents import AGENTS, Agent, AgentStopped, Runner
 from app.gamestudio.build import BuildError, assemble, build, sha256
 from app.gamestudio.engines import ENGINES
+from app.gamestudio.engines.space_shooter import levels
 from app.gamestudio.platforms import PLATFORMS
-from app.gamestudio.spec import GameSpec, Unsupported, change, from_text
+from app.gamestudio.spec import GameSpec, Unsupported, auto_plan, change, from_text
 from app.library.media import DiskImage
 
 ASK = (
@@ -535,3 +536,88 @@ def test_only_the_games_own_disk_is_written(small):
     m = logic.Machine(prg, b.symbols, disk=disk)
     _finish(m, b.symbols, 99990)
     assert disk == {name: first} and m.memory[b.symbols["hsok"]] == 2
+
+
+# ------------------------------------------------------------------ levels made by hand
+WAVES = [
+    {"enemies": ["drifter"], "count": 6, "formation": "row", "pause": 5},
+    {"enemies": ["hunter"], "count": 5, "formation": "sides", "gap": 10, "pause": 10},
+    {"enemies": ["weaver"], "count": 7, "formation": "stairs-right", "gap": 12},
+    {"enemies": ["bruiser"], "count": 8, "formation": "stairs-left", "gap": 12, "wait": True},
+    {"enemies": ["drifter", "bruiser"], "count": 4, "formation": "left", "gap": 5},
+    {"enemies": ["weaver"], "count": 3, "formation": "right", "gap": 20, "pause": 250},
+    {"enemies": ["drifter", "weaver", "hunter", "bruiser"], "count": 5, "gap": 5},
+]
+STARTS = [  # in steps of 2 dots
+    [23, 48, 73, 98, 123, 148],
+    [22, 149, 22, 149, 22],
+    [54, 66, 78, 90, 102, 114, 102],
+    [149, 124, 99, 74, 49, 24, 49, 74],
+    [22] * 4,
+    [117] * 3,
+]
+
+
+def test_waves_come_as_they_were_drawn():
+    spec = GameSpec(plan=[{"waves": [{"count": 1}]}, {"boss": True, "waves": WAVES}, {"waves": WAVES[::-1]}])
+    assert (spec.levels, spec.bosses) == (3, 1)
+    b = build(spec)
+    y, m = b.symbols, logic.Machine(b.prg, b.symbols)
+    for _ in range(5):
+        m.frame()
+    m.frame(logic.FIRE)
+    m.memory[y["level"]], m.memory[y["state"]], m.memory[y["timer"]] = 0, 3, 1  # on to the second level
+    seen, before = [], [0] * 7
+    for n in range(4000):
+        m.memory[y["pinv"]] = 100  # nothing hits the ship
+        wave = m.memory[y["wave"]]
+        t = m.frame()
+        now = list(m.memory[y["est"] : y["est"] + 7])
+        for i in range(6, 0, -1):
+            if now[i] and not before[i]:
+                seen.append((wave, m.memory[y["ebx"] + i], m.memory[y["ety"] + i], n))
+        if n % 3 == 0 and sum(map(bool, now)) == 6 or n > 1200:  # makes room, as a good player would
+            m.memory[y["est"] + 1 : y["est"] + 7] = bytes(6)
+            now = [0] * 7
+        before = now
+        if t.state != "play" and seen:
+            break
+    waves = [[s for s in seen if s[0] == w + 1] for w in range(7)]  # the first level has wave 0
+    assert [len(w) for w in waves] == [w["count"] for w in WAVES]
+    for w, starts in zip(waves, STARTS, strict=False):  # a hunter has already made its first step to the ship
+        assert all(abs(s[1] - x) <= (s[2] == 2) for s, x in zip(w, starts, strict=True)), (w, starts)
+    assert {s[2] for s in waves[0]} == {0} and {s[2] for s in waves[1]} == {2} and {s[2] for s in waves[4]} <= {0, 3}
+    assert len({s[3] for s in waves[0]}) == 1  # a row comes all at once
+    assert m.memory[y["bossst"]]  # and then the boss
+
+
+def test_levels_made_by_hand_are_kept_when_numbers_change():
+    auto = GameSpec(levels=4, bosses=1)
+    spec = GameSpec(**{**auto.model_dump(), "plan": [x.model_dump() for x in auto_plan(auto)]})
+    assert levels(spec) == levels(auto)  # written down, they are the same levels
+    longer = change(spec, "add 2 levels")[0]
+    assert longer.levels == len(longer.plan) == 6 and longer.plan[:4] == spec.plan
+    assert change(spec, "add 2 bosses")[0].bosses == 3
+    assert [x.waves[0].count for x in change(spec, "more enemies")[0].plan] == [22, 25, 28, 30]
+    assert change(spec, "make the enemies faster")[0].plan == spec.plan
+    assert spec.changed({"levels": 2, "bosses": 0}).levels == 2 and spec.changed({"plan": []}).plan == []
+
+
+def test_a_level_has_limits(studio):
+    c = studio
+    g = ok(c.post(f"{URL}/games", json={"text": "a space shooter with 2 levels"}))
+    at = f"{URL}/games/{g['id']}/design"
+    wave = {"count": 3}
+    for plan, words in (
+        ([{"waves": []}], "Level 1"),
+        ([{"waves": [wave]}, {"waves": [wave, {"count": 7, "formation": "row"}]}], "Level 2, wave 2: a row has at most 6"),
+        ([{"waves": [{"count": 99, "gap": 250}]}], "Level 1: a level lasts at most 3 minutes"),
+        ([{"waves": [wave], "boss": True}] * 11, "at most 10 bosses"),
+        ([{"waves": [{"count": 3, "shell": "x"}]}], "Level 1, wave 1, shell"),
+    ):
+        r = c.put(at, json={"plan": plan})
+        assert r.status_code == 400 and words in r.json()["detail"], r.text
+    g2 = ok(c.put(at, json={"plan": [g["plan"][0], {"boss": True, "waves": [wave]}]}))
+    assert g2["version"] == 2 and "Changed by hand: level 2" in g2["versions"][0]["changes"]
+    assert g2["levels"][1]["enemies"] == 3 and g2["plan"] == g2["spec"]["plan"]
+    assert ok(c.put(at, json={"plan": []}))["plan"] == g["plan"]

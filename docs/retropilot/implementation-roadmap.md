@@ -5,7 +5,7 @@ Order matters more than dates. A phase starts when the one before it meets its e
 | Phase | Content | Exit rule | State |
 |---|---|---|---|
 | 1 | C64 toolchain, first engine, tests, package | All milestone criteria below | Built; two criteria need a person |
-| 2 | Fixes from playtests, high score on disk (built), level editor | Free demo approved | In work |
+| 2 | Fixes from playtests, high score on disk (built), level editor (built) | Free demo approved | In work |
 | 3 | Platformer engine, then puzzle | Same tests and gates as the first engine | |
 | 4 | First free demo on itch.io, uploaded by a person | 30 days of real numbers | Needs an account |
 | 5 | Adventure and racing engines, second and third game | Demo has shown interest | |

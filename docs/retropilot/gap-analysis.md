@@ -6,7 +6,7 @@ What stands between today and the goal, with the size of the work. S is days, M 
 |---|---|---|---|
 | Proof on real hardware | S | The game may show faults VICE hides | A person with a C64 Ultimate |
 | High score on disk | Done | Built and tried in VICE; not on a real drive | |
-| Level and wave editor | M | Low | |
+| Level and wave editor | Done | On the Game Studio page. No landscape, no paths drawn by hand | |
 | Platformer engine | M to L | Scrolling and level data are new work | A proven first engine |
 | Puzzle, adventure and racing engines | M each | Racing is the hardest on a C64 | One after the other |
 | CRT format | M | Needs a bank layout and tests on a cartridge | |

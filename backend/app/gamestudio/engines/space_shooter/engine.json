@@ -1,17 +1,17 @@
 {
   "id": "c64-space-shooter",
   "name": "Space shooter",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "platforms": ["c64"],
   "genres": ["space-shooter"],
   "license": "MIT",
   "source": "original, written for RetroPilot",
   "summary": "One-player vertical shooter: waves of four kinds of enemies, bosses, power-ups, SID music and effects.",
-  "features": ["player movement", "enemy movement", "projectiles", "collision detection", "enemy waves", "scoring", "lives",
+  "features": ["player movement", "enemy movement", "projectiles", "collision detection", "enemy waves", "formations", "scoring", "lives",
     "extra lives", "power-ups", "boss battles", "sound effects", "music", "pause", "high score, saved on the game's disk", "PAL and NTSC"],
   "parameters": ["title", "tagline", "author", "difficulty", "levels", "bosses", "lives", "enemies_per_level", "enemy_speed",
     "enemy_fire", "player_speed", "fire_rate", "boss_strength", "power_ups", "extra_life", "palette", "joystick_port",
-    "music", "sound_effects", "mood", "music_seed"],
+    "music", "sound_effects", "mood", "music_seed", "plan"],
   "limitations": ["The high score is saved only when the game was started from its own disk", "One player", "No scrolling landscape, only stars",
     "At most 6 enemies, 8 shots of the player and 6 enemy shots at once", "One SID chip"]
 }

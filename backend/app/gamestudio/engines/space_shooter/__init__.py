@@ -4,12 +4,14 @@ from __future__ import annotations
 
 from hashlib import sha256
 from pathlib import Path
+from typing import Any
 
 from ... import assets, music
-from ...spec import GameSpec
+from ...spec import ROW, SKILL, GameSpec, Wave, auto_plan
 
 HERE = Path(__file__).resolve().parent
-SKILL = {"easy": 0.8, "normal": 1.0, "hard": 1.25}
+KINDS = ("drifter", "weaver", "hunter", "bruiser")
+ANYWHERE = 0x80  # a step that no formation has
 # border, shared dark, shared light, ship, four kinds of enemies, two bosses, logo colors (dark to light)
 PALETTES = {
     "ocean": (0, 6, 1, 14, (3, 13, 10, 8), (14, 10), (6, 14, 3, 1)),
@@ -36,23 +38,52 @@ def _within(v: float, low: int, high: int) -> int:
     return max(low, min(high, round(v)))
 
 
-def levels(spec: GameSpec) -> list[dict[str, int]]:
+def _course(wave: Wave) -> tuple[int, int, int, int]:
+    """Start and step to the side for a formation, and the rims. In steps of 2 dots, as the engine counts."""
+    lo, hi = (54, 117) if "weaver" in wave.enemies else (22, 149)  # weavers swing far to both sides
+    mid, step = (lo + hi) // 2, (hi - lo) // 5
+    start, step = {
+        "scattered": (mid, ANYWHERE),
+        "left": (lo, 0),
+        "middle": (mid, 0),
+        "right": (hi, 0),
+        "stairs-right": (lo, step),
+        "stairs-left": (hi, -step),
+        "sides": (lo, hi - lo),
+        "row": (mid - step * (wave.count - 1) // 2, step),
+    }[wave.formation]
+    return start, step, lo, hi
+
+
+def levels(spec: GameSpec) -> list[dict[str, Any]]:
     """What each level asks of the player. Also used to describe the game in its design."""
-    skill, out = SKILL[spec.difficulty], []
-    bosses = {round((b + 1) * spec.levels / spec.bosses) - 1: b + 1 for b in range(spec.bosses)}
-    mixes = [(0, 0, 0, 1), (0, 0, 1, 2), (0, 1, 1, 2), (0, 1, 2, 3), (1, 2, 2, 3), (1, 2, 3, 3)]
-    for i in range(spec.levels):
-        t = i / max(spec.levels - 1, 1)
-        hard = t * skill
+    skill, boss, out = SKILL[spec.difficulty], 0, []
+    for level in spec.plan or auto_plan(spec):
+        boss += level.boss
+        speed = _within(256 * skill * spec.enemy_speed / 100 * level.speed / 100, 40, 900)
+        fire = _within(5500 / (skill * spec.enemy_fire / 100 * level.fire / 100), 12, 250)
+        hard = max(0.0, min(1.0, (80 - 5500 / level.fire) / 45)) * skill
+        waves, time, there = [], 0.0, 221 * 256 / speed  # pictures from the top to the bottom
+        for w in level.waves:
+            start, step, lo, hi = _course(w)
+            row = w.formation == "row"
+            pause, gap = _within(w.pause / skill, 1, 250), 0 if row else _within(w.gap / skill, 3, 250)
+            kinds = [KINDS.index(w.enemies[n % len(w.enemies)]) for n in range(4)]
+            waves.append(
+                {"count": w.count, "wait": w.wait or row, "gap": gap, "pause": pause, "mix": kinds}
+                | {"x": start, "step": step, "lo": lo, "hi": hi}
+            )
+            # at most six at once: if nobody shoots them, the next one waits until one has left at the bottom
+            time += pause + (there if w.wait or row else 0) + max(gap * (w.count - 1), (w.count - 1) // ROW * there)
         out.append(
             {
-                "enemies": _within(spec.enemies_per_level + i * 2, 1, 200),
-                "pause": _within((48 - 26 * t) / skill, 10, 90),
-                "speed": _within(256 * (0.55 + 0.85 * t) * skill * spec.enemy_speed / 100, 40, 900),
-                "fire": _within((80 - 45 * t) / (skill * spec.enemy_fire / 100), 12, 250),
+                "enemies": sum(w.count for w in level.waves),
+                "speed": speed,
+                "fire": fire,
                 "shots": 3 if hard < 0.3 else 2 if hard < 0.95 else 1,
-                "mix": mixes[min(5, int(t * 5.99))],
-                "boss": bosses.get(i, 0),
+                "boss": boss if level.boss else 0,
+                "waves": waves,
+                "longest": round(time + there),
             }
         )
     return out
@@ -190,12 +221,9 @@ def generate(spec: GameSpec) -> str:
     ]
     # ---- levels
     out += [
-        _bytes("lvcount", [x["enemies"] for x in lv]),
-        _bytes("lvint", [x["pause"] for x in lv]),
         _split("lvsplo", "lvsphi", [x["speed"] for x in lv]),
         _bytes("lvfire", [x["fire"] for x in lv]),
         _bytes("lvesd", [x["shots"] for x in lv]),
-        _bytes("lvmix", [sum(k << 2 * n for n, k in enumerate(x["mix"])) for x in lv]),
         _bytes("lvboss", [x["boss"] for x in lv]),
         _bytes("lvtens", [48 + (i + 1) // 10 for i in range(spec.levels)]),
         _bytes("lvones", [48 + (i + 1) % 10 for i in range(spec.levels)]),
@@ -286,5 +314,19 @@ def generate(spec: GameSpec) -> str:
     out += [
         _split("fpallo", "fpalhi", music.frequencies(music.PAL_HZ)),
         _split("fntslo", "fntshi", music.frequencies(music.NTSC_HZ)),
+    ]
+    # ---- waves: they can be many, so they stand at the very end
+    wv = [w for x in lv for w in x["waves"]]
+    first = [sum(len(x["waves"]) for x in lv[:i]) for i in range(len(lv) + 1)]
+    out += [
+        _bytes("lvfirst", first),
+        _bytes("wvcount", [w["count"] | (0x80 if w["wait"] else 0) for w in wv]),
+        _bytes("wvwait", [w["pause"] for w in wv]),
+        _bytes("wvgap", [w["gap"] for w in wv]),
+        _bytes("wvmix", [sum(k << 2 * n for n, k in enumerate(w["mix"])) for w in wv]),
+        _bytes("wvx", [w["x"] for w in wv]),
+        _bytes("wvstep", [w["step"] for w in wv]),
+        _bytes("wvlo", [w["lo"] for w in wv]),
+        _bytes("wvhi", [w["hi"] for w in wv]),
     ]
     return "".join(out)

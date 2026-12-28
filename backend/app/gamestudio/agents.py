@@ -74,7 +74,7 @@ AGENTS = {
             "PRG",
             "test report",
             ("logic check",),
-            90,
+            180,
         ),
         Agent(
             "emulator",
