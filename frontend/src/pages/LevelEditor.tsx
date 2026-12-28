@@ -16,7 +16,7 @@ function Picture({ v }: { v: Wave }) {
   )
 }
 
-function Num({ label, value, min, max, step = 1, set }: { label: string; value: number; min: number; max: number; step?: number; set: (n: number) => void }) {
+export function Num({ label, value, min, max, step = 1, set }: { label: string; value: number; min: number; max: number; step?: number; set: (n: number) => void }) {
   const [text, setText] = useState<string | null>(null)
   const done = () => {
     if (text !== null && text !== '' && Number.isFinite(Number(text))) set(Math.min(max, Math.max(min, Number(text))))
@@ -31,8 +31,10 @@ export interface LevelEditorProps<L> {
 }
 
 /** What every kind of level has: tabs, copy, move, delete, try, save. A drawing belongs to one version of the design. When that changes in another way, it is dropped. */
-function Levels<L extends object>({ plan, version, own, busy, save, tryLevel, onDirty, max, time, mark, fresh, children }: LevelEditorProps<L> & {
+export function Levels<L extends object>({ plan, version, own, busy, save, tryLevel, onDirty, max, time, mark, fresh, wrong, children }: LevelEditorProps<L> & {
   max: number; time: (level: L) => number; mark: (level: L) => string; fresh: (copy: L) => L
+  /** What has to be put right before this level can be saved. */
+  wrong?: (level: L) => string
   children: (level: L, n: number, put: (values: Partial<L>) => void, levels: L[]) => ReactNode
 }) {
   const [drawn, setDrawn] = useState<{ version: number; levels: L[] } | null>(null)
@@ -45,6 +47,8 @@ function Levels<L extends object>({ plan, version, own, busy, save, tryLevel, on
   const undo = () => { setDrawn(null); onDirty(null) }
   const put = (values: Partial<L>) => change(levels.map((l, i) => i === n ? { ...l, ...values } : l))
   const tooLong = levels.findIndex((l) => time(l) > 180)
+  const bad = levels.findIndex((l) => wrong?.(l))
+  const stop = tooLong >= 0 || bad >= 0
   return (
     <div className="gs-levels">
       <p className="muted">{own ? 'These levels are made by hand.' : 'These levels are made from the numbers of the design. Change one, and all of them are kept as you see them here.'}</p>
@@ -53,7 +57,7 @@ function Levels<L extends object>({ plan, version, own, busy, save, tryLevel, on
       </div>
       <h3>Level {n + 1}</h3>
       <div className="row-actions">
-        {tryLevel && <button type="button" className="btn btn-sm" disabled={busy || tooLong >= 0} onClick={() => tryLevel(n + 1, levels)}>Try level {n + 1}</button>}
+        {tryLevel && <button type="button" className="btn btn-sm" disabled={busy || stop} onClick={() => tryLevel(n + 1, levels)}>Try level {n + 1}</button>}
         <button type="button" className="btn btn-sm" disabled={levels.length >= max} onClick={() => { change([...levels.slice(0, n + 1), fresh(structuredClone(level)), ...levels.slice(n + 1)]); setAt(n + 1) }}>Copy level</button>
         <button type="button" className="btn btn-sm" disabled={n === 0} onClick={() => { change(moved(levels, n, -1)); setAt(n - 1) }}>Move earlier</button>
         <button type="button" className="btn btn-sm" disabled={n === levels.length - 1} onClick={() => { change(moved(levels, n, 1)); setAt(n + 1) }}>Move later</button>
@@ -61,8 +65,9 @@ function Levels<L extends object>({ plan, version, own, busy, save, tryLevel, on
       </div>
       {children(level, n, put, levels)}
       {tooLong >= 0 && <p role="alert">Level {tooLong + 1} is too long. A level lasts at most 3 minutes: use fewer {'waves' in level ? 'enemies' : 'people'} or shorter times.</p>}
+      {bad >= 0 && <p role="alert">Level {bad + 1}: {wrong?.(levels[bad])}</p>}
       <div className="row-actions">
-        <button type="button" className="btn btn-primary" disabled={busy || !draft || tooLong >= 0} onClick={() => void save(levels).then(undo, () => undefined)}>Save levels</button>
+        <button type="button" className="btn btn-primary" disabled={busy || !draft || stop} onClick={() => void save(levels).then(undo, () => undefined)}>Save levels</button>
         {draft && <button type="button" className="btn btn-ghost" onClick={undo}>Undo</button>}
         {own && !draft && <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void save([]).catch(() => undefined)}>Make them from the numbers again</button>}
       </div>

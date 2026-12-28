@@ -24,6 +24,16 @@ const KINDS: Record<string, GameKind> = {
     extraLife: 'An extra ship every 10,000 points', wish: 'Level 3 should be all hunters from both sides',
     hint: '“add 2 levels”, “make it easier” or “add a row of 5 weavers to level 2”', levels: 'Levels and waves',
   },
+  'platformer': {
+    texts: [...TITLE, ['presents', 'Line above the title', 38]],
+    lists: [['win_lines', (i) => `When you win, line ${i + 1}`, 4, 38]],
+    numbers: [
+      ['levels', 'Levels', 1, 12], ['screens_per_level', 'Screens in a level', 1, 5], ['lives', 'Lives', 1, 9], ['enemies', 'Enemies %', 0, 200],
+      ['enemy_speed', 'Enemy speed %', 40, 250],
+    ],
+    extraLife: 'An extra life every 10,000 points', wish: 'Level 2 should be an ice cave',
+    hint: '“add 2 levels”, “fewer enemies”, “make level 3 look like snow”, “new layout for level 2” or “call level 1 The Old Mine”', levels: 'Levels',
+  },
   'service-lanes': {
     texts: [...TITLE, ['presents', 'Line above the title', 38], ['guest', 'One of the people is a…', 10], ['gives', 'You send a…', 10], ['gets', 'You catch a…', 10], ['level_word', 'A level is called', 8], ['logo_line', 'Line under the logo', 38], ['boss_name', 'The boss is called', 18]],
     lists: [
@@ -43,6 +53,7 @@ export const gameKind = (genre: unknown): GameKind => KINDS[String(genre)] ?? KI
 
 export const EXAMPLES: [string, string][] = [
   ['Space shooter', 'Create a Commodore 64 space shooter with ten levels, joystick support, original SID music, three boss battles, power-ups and a high-score system.'],
+  ['Platform game', 'A platform game with five levels of three screens in an old castle: run, jump, find the keys and reach the door. 4 lives.'],
   ['Lane game', 'A lane game about running a small business: serve customers at four counters called Sales, Support, Success and Billing, and catch their contracts. Five levels and 3 lives.'],
 ]
 

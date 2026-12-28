@@ -1,0 +1,482 @@
+"""The design of a platform game: levels of up to five screens, drawn as 20 by 11 blocks, one letter for each.
+
+``from_text`` reads a wish in words, ``build.py`` beside this file makes levels from numbers. What the engine can't do is said
+in the remarks. No AI is needed.
+"""
+
+from __future__ import annotations
+
+import re
+import zlib
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from ... import assets
+from ...spec import (
+    _ABOUT,
+    _LEVEL,
+    _N,
+    _NUM,
+    MOOD_WORDS,
+    OTHER_PLATFORMS,
+    PALETTE_WORDS,
+    Difficulty,
+    Mood,
+    Palette,
+    Unsupported,
+    Wishes,
+    _by_word,
+    _clauses,
+    _number,
+    _which,
+)
+from ..common.words import fits, level_names, plain, sections_of, title_of
+from .layout import make
+from .model import COLS, ROWS
+
+GENRE = "platformer"
+WORDS = r"\bplatform(?:er|ers|ing|s)?\b|\bjump(?:s|ing)?\b|\brun and jump\b|\bjump and run\b|\bjump'?n'?run\b|\bspikes?\b"
+WORDS += r"|\bsprings?\b|\bcoins?\b|\bkeys?\b|\bcaves?\b|\bcastles?\b|\bside.?view\b"
+SURE = r"\bplatform(?:er|ers| games?)\b|\b(?:run and jump|jump and run|jump'?n'?run)\b"
+MAX_LEVELS, MAX_ROOMS, MAX_FOES, MAX_COINS, MAX_KEYS = 12, 5, 6, 99, 9
+TILES = ".#=^oKESLPwjfs"
+Theme = Literal["auto", "woods", "cave", "castle", "snow", "works"]
+THEMES: tuple[Theme, ...] = ("woods", "cave", "castle", "snow", "works")
+THEME_WORDS = (
+    ("snow", r"\bsnow\w*|\bice\b|\bicy\b|\bfrozen\b|\bfrost\w*|\bwinter\b|\bglacier\b|\barctic\b"),
+    ("cave", r"\bcav(?:e|es|ern|erns)\b|\bmines?\b|\bunderground\b|\btunnels?\b|\bcrystals?\b"),
+    ("castle", r"\bcastles?\b|\bdungeons?\b|\btowers?\b|\bknights?\b|\bfortress\b|\btemples?\b"),
+    ("works", r"\bfactor(?:y|ies)\b|\bmachines?\b|\brobots?\b|\bworks\b|\bsteel\b|\bpipes?\b|\bcity\b|\boffices?\b|\bspace\b"),
+    ("woods", r"\bwoods?\b|\bforests?\b|\bjungle\b|\bgarden\b|\bhills?\b|\bmeadows?\b|\btrees?\b"),
+)
+NAMES = {
+    "woods": ("FIRST STEPS", "THE OLD FOREST", "GREEN HILLS"),
+    "cave": ("DOWN BELOW", "CRYSTAL CAVE", "THE DEEP MINE"),
+    "castle": ("THE GATE", "THE EMPTY HALLS", "THE HIGH TOWER"),
+    "snow": ("FIRST SNOW", "THIN ICE", "THE COLD PEAK"),
+    "works": ("THE NIGHT SHIFT", "STEEL AND STEAM", "THE LAST MACHINE"),
+}
+NOT_YET = (
+    (r"\bscroll\w*", "scrolling (the screen changes when the player walks out at its side)"),
+    (r"\bladders?\b|\bclimb\w*|\bropes?\b", "ladders and climbing"),
+    (r"\bmoving platforms?\b|\belevators?\b|\blifts?\b", "platforms that move"),
+    (r"\bboss(?:es)?\b", "a boss"),
+    (r"\bpower.?ups?\b|\bweapons?\b|\bshoot\w*|\bguns?\b|\bswords?\b", "weapons and power-ups"),
+    (r"\bwater\b|\bswim\w*", "water to swim in"),
+    (r"two.?player|2.?player|co-?op\b|multiplayer", "two players"),
+    (r"leader.?boards?", "online leaderboards"),
+)
+
+
+class PlatformLevel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field("", max_length=24, description="shown above the level, for example THE OLD FOREST")
+    theme: Theme = Field("auto", description="how it looks")
+    time: int = Field(150, ge=30, le=250, description="seconds")
+    speed: int = Field(100, ge=40, le=220, description="percent, on top of the game's enemy speed")
+    rooms: list[list[str]] = Field(
+        min_length=1,
+        max_length=MAX_ROOMS,
+        description="screens from left to right, each 11 rows of 20 letters: . nothing, # ground, = platform to jump through "
+        "from below, ^ spikes, o coin, K key, E door (last screen), S spring, L life, P start (first screen), "
+        "w walker, j jumper, f flyer, s spiky",
+    )
+
+    @field_validator("name")
+    @classmethod
+    def _letters(cls, v: str) -> str:
+        return " ".join(assets.clean(v).split())
+
+    @field_validator("rooms")
+    @classmethod
+    def _drawn(cls, v: list[list[str]]) -> list[list[str]]:
+        for n, room in enumerate(v, 1):
+            if len(room) != ROWS or any(len(x) != COLS for x in room):
+                raise ValueError(f"screen {n} is not {COLS} by {ROWS} blocks")
+            if set("".join(room)) - set(TILES):
+                raise ValueError(f"screen {n} has letters that mean nothing")
+            if sum(x in "wjfs" for x in "".join(room)) > MAX_FOES:
+                raise ValueError(f"screen {n} has more than {MAX_FOES} enemies")
+        everything = ["".join(x) for x in v]
+        if [x.count("P") for x in everything] != [1] + [0] * (len(v) - 1):
+            raise ValueError("a level needs one start, in its first screen")
+        if [x.count("E") for x in everything] != [0] * (len(v) - 1) + [1]:
+            raise ValueError("a level needs one door, in its last screen")
+        if sum(x.count("K") for x in everything) > MAX_KEYS:
+            raise ValueError(f"a level has at most {MAX_KEYS} keys")
+        if sum(x.count("o") for x in everything) > MAX_COINS:
+            raise ValueError(f"a level has at most {MAX_COINS} coins")
+        return v
+
+
+ART = Path(__file__).with_name("art.txt")
+COLORS = ("dark", "light", "player", "walker", "jumper", "flyer", "spiky")
+
+
+class PlatformSpec(BaseModel):
+    """Version 1 of the design. Unknown fields are refused, so a model can't smuggle anything along."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_version: Literal[1] = 1
+    title: str = Field("KEY QUEST", min_length=1, max_length=21)
+    tagline: str = Field("RUN, JUMP, FIND THE KEYS", max_length=32)
+    presents: str = Field("", max_length=38, description="a line above the title")
+    author: str = Field("RETROPILOT STUDIOS", max_length=28)
+    platform: Literal["c64"] = "c64"
+    genre: Literal["platformer"] = GENRE
+    use: Literal["personal", "commercial"] = "personal"
+    difficulty: Difficulty = "normal"
+    levels: int = Field(5, ge=1, le=MAX_LEVELS)
+    screens_per_level: int = Field(3, ge=1, le=MAX_ROOMS)
+    lives: int = Field(4, ge=1, le=9)
+    enemies: int = Field(100, ge=0, le=200, description="percent; 0: none")
+    enemy_speed: int = Field(100, ge=40, le=250, description="percent")
+    theme: Theme = Field("auto", description="how the levels look; auto: another one each time")
+    extra_life: bool = True
+    palette: Palette = "ocean"
+    joystick_port: Literal[1, 2] = 2
+    music: bool = True
+    sound_effects: bool = True
+    mood: Mood = "heroic"
+    music_seed: int = Field(1, ge=0, le=0xFFFFFFFF)
+    layout_seed: int = Field(1, ge=0, le=0xFFFFFFFF, description="another number makes other levels")
+    formats: list[Literal["prg", "d64"]] = Field(["prg", "d64"], min_length=1, max_length=2)
+    win_lines: list[str] = Field(["WELL DONE!", "EVERY DOOR IS OPEN"], min_length=1, max_length=4)
+    sprites: dict[str, str] = Field({}, description="pictures drawn again by a person")
+    colors: dict[str, int] = Field({}, description="colors chosen by a person instead of those of the palette")
+    plan: list[PlatformLevel] = Field([], max_length=MAX_LEVELS, description="levels made by hand; empty: from the numbers above")
+
+    @field_validator("title", "tagline", "presents", "author")
+    @classmethod
+    def _letters(cls, v: str) -> str:
+        return " ".join(assets.clean(v).split())
+
+    @field_validator("title")
+    @classmethod
+    def _some(cls, v: str) -> str:
+        if not v:
+            raise ValueError("this needs letters or digits")
+        return v
+
+    @field_validator("win_lines")
+    @classmethod
+    def _list(cls, v: list[str]) -> list[str]:
+        v = [" ".join(assets.clean(x).split()) for x in v]
+        if any(len(x) > 38 for x in v):
+            raise ValueError("at most 38 letters each")
+        return v
+
+    @field_validator("sprites")
+    @classmethod
+    def _own(cls, v: dict[str, str]) -> dict[str, str]:
+        return assets.check_own(ART, None, v)
+
+    @field_validator("colors")
+    @classmethod
+    def _colored(cls, v: dict[str, int]) -> dict[str, int]:
+        return assets.check_colors(COLORS, v)
+
+    @field_validator("formats")
+    @classmethod
+    def _once(cls, v: list[str]) -> list[str]:
+        return list(dict.fromkeys(v))
+
+    @model_validator(mode="after")
+    def _planned(self) -> PlatformSpec:
+        if self.plan:
+            self.levels = len(self.plan)
+        return self
+
+    def changed(self, fields: dict[str, Any]) -> PlatformSpec:
+        """With other values. Levels made by hand are kept: a new look, a new number of levels and fewer enemies are worked
+        into them. Screens in a level, more enemies and another layout only count for levels made after that."""
+        old = self.model_dump()
+        v = {**old, **fields}
+        if not self.plan or v["plan"] != old["plan"]:
+            return PlatformSpec(**v)
+        fresh = PlatformSpec(**{**v, "plan": []})  # checks the numbers first
+        plan = v["plan"]
+        if v["levels"] != self.levels:
+            plan = plan[: v["levels"]] + [x.model_dump() for x in auto_plan(fresh)[len(plan) :]]
+        if v["theme"] != self.theme:
+            for x in plan:
+                x["theme"] = v["theme"]
+        if v["enemies"] < self.enemies:
+            for x in plan:
+                x["rooms"] = _fewer(x["rooms"], v["enemies"] / self.enemies)
+        return PlatformSpec(**{**v, "plan": plan})
+
+
+def _fewer(rooms: list[list[str]], part: float) -> list[list[str]]:
+    """The same screens with only this part of their enemies, evenly taken out."""
+    seen = 0
+
+    def keep(m: re.Match[str]) -> str:
+        nonlocal seen
+        seen += 1
+        return m[0] if int(seen * part) > int((seen - 1) * part) else "."
+
+    return [[re.sub("[wjfs]", keep, line) for line in room] for room in rooms]
+
+
+def theme_of(spec: PlatformSpec, level: PlatformLevel, i: int) -> str:
+    """The look of a level: the chosen one, else one that fits its name, else the game's, else another one each time."""
+    if level.theme != "auto":
+        return level.theme
+    if x := next((n for n, p in THEME_WORDS if re.search(p, level.name, re.I)), None):
+        return x
+    return THEMES[i % len(THEMES)] if spec.theme == "auto" else spec.theme
+
+
+def auto_level(spec: PlatformSpec, i: int, seed: int | None = None) -> PlatformLevel:
+    """Level ``i`` from the numbers of the design: every one a little harder."""
+    t = i / max(spec.levels - 1, 1)
+    theme = THEMES[i % len(THEMES)] if spec.theme == "auto" else spec.theme
+    turn = i // len(THEMES) if spec.theme == "auto" else i
+    hard = {"easy": 0.0, "normal": 0.15, "hard": 0.35}[spec.difficulty] + 0.65 * t
+    return PlatformLevel(
+        name=NAMES[theme][turn] if turn < 3 else "",
+        theme=theme,
+        time=min(250, 60 + 30 * spec.screens_per_level),
+        speed=round(85 + 45 * t),
+        rooms=[
+            list(x)
+            for x in make(spec.layout_seed if seed is None else seed, i, spec.screens_per_level, round(hard, 2), spec.enemies)
+        ],
+    )
+
+
+def auto_plan(spec: PlatformSpec) -> list[PlatformLevel]:
+    return [auto_level(spec, i) for i in range(spec.levels)]
+
+
+# ------------------------------------------------------------------ words
+def matches(text: str) -> int:
+    """How much a text sounds like this kind of game."""
+    found = len({m.lower().rstrip("s") for m in re.findall(WORDS, text, re.I)})
+    return found + (3 if re.search(SURE, text, re.I) else 0)
+
+
+def _theme(text: str) -> str | None:
+    found = [(m.start(), n) for n, p in THEME_WORDS if (m := re.search(p, text, re.I))]
+    return min(found)[1] if found else None
+
+
+def from_text(text: str) -> tuple[PlatformSpec, list[str]]:
+    """A design from a sentence or a long description, and remarks about what was left out."""
+    text = plain(text)
+    low = " ".join(text.lower().split())
+    long = len(text) > 600 or len(sections_of(text)) > 1
+    if not long and (m := re.search(OTHER_PLATFORMS, low)):
+        raise Unsupported(f"Games for the {m[1]} can't be made yet. The Commodore 64 is the first platform.")
+    notes: list[str] = []
+    seed = zlib.crc32(low.encode())
+    v: dict[str, Any] = {"music_seed": seed, "layout_seed": seed}
+    title, full = title_of(text)
+    if title:
+        v["title"] = title
+        if title != full:
+            v["tagline"] = full if len(full) <= 32 else PlatformSpec.model_fields["tagline"].default
+            notes.append(f"A title has at most 21 letters, so “{full}” became “{title}”. You can change it under All fields.")
+    if m := re.search(r"(?mi)\b(?:tagline|slogan|subtitle)\s*(?:is|:)\s*[\"“]?([^\"”\n]+)", text):
+        v["tagline"] = fits(m[1], 32) or v.get("tagline", PlatformSpec.model_fields["tagline"].default)
+    if m := re.search(r"(?i)\bpresented by ([A-Z][^\n.,;]{2,36})", text):
+        v["presents"] = fits("PRESENTED BY " + m[1], 38)
+    names = level_names(text, MAX_LEVELS)
+    if names:
+        v["levels"] = max(names)
+    elif m := re.search(rf"\b{_NUM}[ -]+(?:\w+ ){{0,3}}(?:levels?|stages?|worlds?)\b", low):
+        v["levels"] = max(1, min(MAX_LEVELS, _number(m[1])))
+        if _number(m[1]) > MAX_LEVELS:
+            notes.append(f"A platform game has at most {MAX_LEVELS} levels.")
+    if m := re.search(rf"\b{_NUM}[ -]+(?:screens?|rooms?)\b", low):
+        v["screens_per_level"] = max(1, min(MAX_ROOMS, _number(m[1])))
+        if _number(m[1]) > MAX_ROOMS:
+            notes.append(f"A level has at most {MAX_ROOMS} screens.")
+    if m := re.search((r"\b(?:starts?|begins?|has|have|with) (?:with )?" if long else "") + _NUM + r"[ -]+(?:lives|life)\b", low):
+        v["lives"] = max(1, min(9, _number(m[1])))
+    if m := re.search(r"\b(easy|hard|difficult)\b" if not long else r"\b(easy|hard|difficult) (?:game|difficulty)\b", low):
+        v["difficulty"] = "easy" if m[1] == "easy" else "hard"
+    if m := re.search(r"(?:joystick )?port (1|2|one|two)\b", low):
+        v["joystick_port"] = _number(m[1])
+    if re.search(r"\b(no|without)( any)? (music|soundtrack)", low):
+        v["music"] = False
+    if re.search(r"\b(no|without)( any)? (sound|sfx|effects)", low):
+        v["sound_effects"] = False
+    if re.search(r"\b(no|without)( any)? (enem\w+|monsters?|baddies)\b", low):
+        v["enemies"] = 0
+    if not long:
+        # one look for all levels only when the text is not about single ones
+        about = re.sub(r"[\"“][^\"”]*[\"”]", " ", low)
+        single = re.search(_ABOUT, about)
+        if not single and (theme := _theme(about)):
+            v["theme"] = theme
+        if x := _by_word(low, PALETTE_WORDS):
+            v["palette"] = x
+        if x := _by_word(low, MOOD_WORDS):
+            v["mood"] = x
+    if re.search(r"\b(for sale|sell (it|the game))\b", low):
+        v["use"] = "commercial"
+    spec = PlatformSpec(**v)
+    if names:
+        plan = [x.model_dump() for x in auto_plan(spec)]
+        for n, name in names.items():
+            plan[n - 1] |= {"name": name, "theme": _theme(name) or plan[n - 1]["theme"]}
+        spec = spec.changed({"plan": plan})
+    if not long:
+        for part in _clauses(text):
+            about = re.search(_ABOUT, part, re.I)
+            if about and not about["all"] and not re.search(rf"\b{_N} (?:\w+ )?{_LEVEL}\b", part[: about.start()], re.I):
+                new = level_wish(spec, part)
+                if new is None:
+                    notes.append(f"Not understood: “{part[:80]}”. Levels can be changed later.")
+                spec = new or spec
+    if missing := [
+        what for p, what in NOT_YET if re.search(p, low) and not re.search(rf"\b(?:no|without)(?: any| an?)? (?:{p})", low)
+    ]:
+        notes.append(f"This engine can't do these yet, so they are not in the game: {'; '.join(missing)}.")
+    if re.search(r"high.?scores?", low):
+        notes.append("The high score is saved on the game's disk (D64). A game started as a PRG keeps it until the C64 is off.")
+    return spec, notes
+
+
+# ------------------------------------------------------------------ levels in words
+def _s(n: int, word: str) -> str:
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+def describe(x: PlatformLevel) -> str:
+    cells = "".join("".join(r) for r in x.rooms)
+    foes = sum(cells.count(c) for c in "wjfs")
+    return f"{_s(len(x.rooms), 'screen')}, {_s(cells.count('K'), 'key')}, {_s(cells.count('o'), 'coin')}, " + (
+        "no enemies" if not foes else f"{foes} enemies" if foes > 1 else "1 enemy"
+    )
+
+
+def level_changes(old: PlatformSpec, new: PlatformSpec) -> list[str]:
+    a, b, out = old.plan or auto_plan(old), new.plan or auto_plan(new), []
+    if len(b) < len(a):
+        return [f"Levels: {len(a)} to {len(b)}"]
+    for i, x in enumerate(b):
+        before, more = a[i] if i < len(a) else None, []
+        if x == before:
+            continue
+        if before is None or x.rooms != before.rooms:
+            more.append(describe(x))
+        if x.name and (before is None or x.name != before.name):
+            more.append(f"called {x.name}")
+        if before and x.theme != before.theme:
+            more.append(f"looks like {x.theme}")
+        if before and x.time != before.time:
+            more.append(f"time {before.time} to {x.time}")
+        if before and x.speed != before.speed:
+            more.append(f"enemy speed {before.speed} to {x.speed}")
+        out.append(f"Level {i + 1}: {'; '.join(more) or 'changed'}")
+    return out if len(out) <= 6 else [*out[:5], f"and {len(out) - 5} more levels"]
+
+
+def short(spec: PlatformSpec) -> str:
+    """The levels in few words for a model."""
+    return "; ".join(
+        f"{n}: {x.name or 'no name'}, theme {x.theme}, time {x.time}, speed {x.speed}, {describe(x)}"
+        for n, x in enumerate(spec.plan or auto_plan(spec), 1)
+    )
+
+
+def level_wish(spec: PlatformSpec, text: str) -> PlatformSpec | None:  # noqa: C901
+    """A sentence about certain levels. None: it is not about that."""
+    low = " ".join(text.lower().split())
+    m = re.search(_ABOUT, low)
+    if not m:
+        return None
+    rest = " ".join((low[: m.start()] + " " + low[m.end() :]).split())
+    plan = [x.model_dump() for x in spec.plan or auto_plan(spec)]
+    at, done = _which(m, len(plan)), False
+    if re.fullmatch(r"(please )?(remove|delete|drop)( the)?", rest) and not m["all"]:
+        plan = [x for i, x in enumerate(plan) if i not in at]
+        if not plan:
+            raise Unsupported("A game needs at least one level.")
+        return spec.changed({"plan": plan})
+    name = re.search(r"\b(?:called|named|rename(?:d)?(?: it)? to|name it|call(?: it)?)\s+[\"“']?([^\"”]+?)[\"”']?$", rest)
+    about = rest[: name.start()] if name else rest
+    lot = 1.4 if re.search(r"\b(much|a lot|way|far)\b", about) else 1.2
+    for i in at:
+        x = plan[i]
+        if name:
+            x["name"], done = fits(name[1], 24) or name[1][:24], True
+        if theme := _theme(about):
+            x["theme"], done = theme, True
+        if re.search(r"\b(no|without|remove)\b.*\b(enem\w+|monsters?)\b", about):
+            x["rooms"], done = [[re.sub("[wjfs]", ".", r) for r in room] for room in x["rooms"]], True
+        elif re.search(r"\b(new|another|different|other|redesign|change)\b(?! (?:name|color))", about) and not name and not theme:
+            seed = zlib.crc32(repr(x["rooms"]).encode())
+            x["rooms"], done = auto_level(spec, i, seed).rooms, True
+        if c := re.search(r"\b(more|less) time\b", about):
+            x["time"], done = max(30, min(250, x["time"] + (30 if c[1] == "more" else -30))), True
+        elif c := re.search(r"\b(\d{2,3}) seconds\b", about):
+            x["time"], done = max(30, min(250, int(c[1]))), True
+        elif c := re.search(r"\b(faster|quicker|harder|tougher|too easy)\b|\b(slower|easier|too hard)\b", about):
+            x["speed"], done = max(40, min(220, round(x["speed"] * (lot if c[1] else 1 / lot)))), True
+            if c[0] in ("harder", "tougher", "too easy", "easier", "too hard"):
+                x["time"] = max(30, min(250, x["time"] + (-20 if c[1] else 20)))
+    return spec.changed({"plan": plan}) if done else None
+
+
+def change(spec: PlatformSpec, text: str) -> tuple[PlatformSpec, list[str]]:
+    """A changed design and what changed, in words. An empty list: nothing in the text was understood."""
+    now, rest = spec, []
+    for part in _clauses(text):
+        new = level_wish(now, part)
+        if new is None:
+            rest.append(part)
+        now = new or now
+    if now != spec:
+        after, more = change(now, ". ".join(rest)) if rest else (now, [])
+        return after, [*level_changes(spec, now), *more]
+    low = " ".join(text.lower().split())
+    v = spec.model_dump(exclude={"plan"})
+    w = Wishes(PlatformSpec, v, low)
+    who = r"(?:enem\w+|monsters?|baddies)"
+    if way := re.search(r"\b(faster|quicker|speed up)\b|\b(slower|slow down)\b", low):
+        w.nudge("enemy_speed", "Enemy speed", bool(way[1]))
+    if re.search(rf"\b(no|without|remove)( the| all| any)* {who}\b", low):
+        w.put("enemies", "Enemies", 0)
+    elif m := re.search(rf"\b(more|fewer|less) {who}\b", low):
+        w.nudge("enemies", "Enemies", m[1] == "more", 50)
+    unit = r"(levels?|stages?|li[fv]es?|screens?|rooms?)"
+    fields = {"l": ("levels", "Levels"), "i": ("lives", "Lives"), "r": ("screens_per_level", "Screens in a level")}
+
+    def field(word: str) -> tuple[str, str]:
+        return fields["i" if word.startswith("li") else "r" if re.match("scr|roo", word) else "l"]
+
+    if m := re.search(rf"\b(add|remove|drop)\s+{_NUM}\s+(?:more |extra )?(?:new )?{unit}\b", low):
+        w.nudge(*field(m[3]), m[1] == "add", _number(m[2]))
+    elif m := re.search(rf"\b(?:to|have|make it|set|use|with)\b.*?{_NUM}\s+{unit}", low):
+        name = field(m[2])
+        most = {"levels": MAX_LEVELS, "lives": 9, "screens_per_level": MAX_ROOMS}[name[0]]
+        w.put(*name, max(1, min(most, _number(m[1]))))
+    if re.search(r"\b(new|other|different|another) (?:set of )?(layouts?|levels|maps?|screens)\b", low):
+        v["layout_seed"], v["plan"] = (v["layout_seed"] * 1103515245 + 12345) & 0xFFFFFFFF, []
+        w.done.append("All levels were made anew")
+    named = re.search(r"\b(?:rename|call it|title|tagline|subtitle|slogan)\b", low)
+    if not named and (theme := _theme(low)):
+        w.put("theme", "Look of the levels", theme)
+    if (
+        spec.plan
+        and "plan" not in v
+        and (v["screens_per_level"], max(v["enemies"], spec.enemies))
+        != (
+            spec.screens_per_level,
+            spec.enemies,
+        )
+    ):
+        w.done.append("The levels you have stay as they are; this counts for new ones")
+    w.basics(text)
+    return (spec.changed(v) if w.done else spec), w.done
+
+
+__all__ = ["GENRE", "PlatformLevel", "PlatformSpec", "auto_plan", "change", "from_text", "matches"]

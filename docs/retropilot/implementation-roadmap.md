@@ -6,7 +6,7 @@ Order matters more than dates. A phase starts when the one before it meets its e
 |---|---|---|---|
 | 1 | C64 toolchain, first engine, tests, package | All milestone criteria below | Built; two criteria need a person |
 | 2 | Fixes from playtests, high score on disk (built), level editor (built) | Free demo approved | In work |
-| 3 | Lane game engine (built, on the owner's wish before the platformer; see [crm-the-game.md](crm-the-game.md)), platformer, then puzzle | Same tests and gates as the first engine | In work |
+| 3 | Lane game engine (built, on the owner's wish before the platformer; see [crm-the-game.md](crm-the-game.md)), platformer (built), then puzzle | Same tests and gates as the first engine | In work |
 | 4 | First free demo on itch.io, uploaded by a person | 30 days of real numbers | Needs an account |
 | 5 | Adventure and racing engines, second and third game | Demo has shown interest | |
 | 6 | Hosted service: accounts, plans, credits | Decision by the owner, security review | |

@@ -156,6 +156,8 @@ def build(spec: GameSpec) -> Build:
     log, began = [], time.perf_counter()
     engine = choose(spec.platform, spec.genre)
     log.append(f"Engine: {engine.info['name']} {engine.version}")
+    if wrong := getattr(engine.studio, "problems", lambda spec: [])(spec):
+        raise BuildError([{"row": 0, "message": f"{w}.", "warning": False} for w in wrong[:20]])
     source = engine.generate(spec)
     log.append(f"Source: {source.count(chr(10)):,} rows")
     prg, symbols = assemble(source)

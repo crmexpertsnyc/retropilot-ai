@@ -53,3 +53,9 @@
 .gs-swatches { display: grid; grid-template-columns: repeat(8, 2rem); gap: .3rem; }
 .gs-swatches button { height: 2rem; border: 2px solid var(--line); border-radius: 6px; cursor: pointer; }
 .gs-swatches .on { outline: 2px solid var(--accent); outline-offset: 2px; }
+.gs-room { display: block; width: 100%; max-width: 800px; image-rendering: pixelated; touch-action: none; cursor: crosshair; border: 1px solid var(--line); border-radius: 6px; }
+.gs-room:focus-visible { outline: 2px solid var(--accent); }
+.gs-blocks { display: flex; flex-wrap: wrap; gap: .4rem; margin: .75rem 0; }
+.gs-blocks button { display: flex; align-items: center; gap: .4rem; padding: .3rem .6rem .3rem .3rem; background: none; color: var(--text); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.gs-blocks canvas { width: 36px; height: 36px; image-rendering: pixelated; border-radius: 4px; }
+.gs-blocks .on { border-color: var(--accent); background: var(--accent-2); }

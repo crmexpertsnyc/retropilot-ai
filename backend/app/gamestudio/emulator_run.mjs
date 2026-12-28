@@ -6,6 +6,7 @@ import { createServer } from 'node:http'
 import { readFileSync, writeFileSync, existsSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { execSync } from 'node:child_process'
+import { createInterface } from 'node:readline'
 import { extname, join, resolve, sep } from 'node:path'
 
 const job = JSON.parse(readFileSync(process.argv[2], 'utf8'))
@@ -16,6 +17,12 @@ function playwright() {
   return require(join(execSync('npm root -g', { encoding: 'utf8' }).trim(), 'playwright'))
 }
 const { chromium } = playwright()
+// a question to emulator.py, one line each way
+const answers = createInterface({ input: process.stdin })[Symbol.asyncIterator]()
+const ask = async (what) => {
+  process.stdout.write(JSON.stringify(what) + '\n')
+  return JSON.parse((await answers.next()).value)
+}
 
 const PAGE = `<!doctype html><meta charset="utf-8"><style>html,body,#game{margin:0;width:768px;height:544px;background:#000}</style>
 <div id="game"></div><script>
@@ -153,6 +160,38 @@ try {
         t = await read()
       }
       await press([])
+    } else if (s.do === 'play' && s.pilot === 'plan') {
+      // The game's own test player (Python) looks at the C64's memory while the emulator stands still, and gives the joystick for
+      // each of the next steps. The page then moves the joystick from picture to picture, by the counter the game keeps.
+      const until = Math.min(stop, Date.now() + s.ms)
+      const loop = (on) => page.evaluate((v) => window.EJS_emulator.gameManager.functions.toggleMainLoop(v), on)
+      let t = await read()
+      while (Date.now() < until && t && t.state === 2 && !(s.least && Object.entries(s.least).every(([k, v]) => t[k] >= v))) {
+        await loop(0)
+        const memory = await page.evaluate(() => {
+          let out = ''
+          const h = heap().slice(ram, ram + 65536)
+          for (let i = 0; i < 65536; i += 8192) out += String.fromCharCode(...h.subarray(i, i + 8192))
+          return btoa(out)
+        })
+        const plan = await ask({ plan: memory })
+        const done = page.evaluate(([plan, count, ms]) => new Promise((ok) => {
+          const h = heap, gm = window.EJS_emulator.gameManager, from = h()[ram + count], end = performance.now() + ms
+          const BITS = [[1, 4], [2, 5], [4, 6], [8, 7], [16, 0]]
+          let was = 0
+          const set = (now) => { for (const [bit, n] of BITS) if ((was ^ now) & bit) gm.simulateInput(0, n, now & bit ? 1 : 0); was = now }
+          const go = () => {
+            const n = (h()[ram + count] - from + 256) & 255
+            if (n >= plan.length || look()[5] !== 2 || performance.now() > end) { set(0); return ok(n) }
+            set(plan[n])
+            requestAnimationFrame(go)
+          }
+          go()
+        }), [plan, job.symbols[s.count], Math.max(500, until - Date.now())])
+        await loop(1)
+        await done
+        t = await read()
+      }
     } else if (s.do === 'play') {
       // a simple pilot: goes left and right and keeps firing
       const until = Math.min(stop, Date.now() + s.ms)
@@ -189,3 +228,4 @@ try {
   server.close()
 }
 writeFileSync(join(job.out, 'report.json'), JSON.stringify(report, null, 1))
+process.stdin.destroy()

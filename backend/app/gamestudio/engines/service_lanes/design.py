@@ -35,6 +35,7 @@ from ...spec import (
     _number,
     _which,
 )
+from ..common.words import fits, level_names, plain, sections_of, title_of
 
 GENRE = "service-lanes"
 Kind = Literal["easy", "hurried", "demanding", "vip"]
@@ -363,38 +364,6 @@ def matches(text: str) -> int:
     return len({m.lower().rstrip("s") for m in re.findall(WORDS, text, re.I)})
 
 
-def _fits(text: str, size: int) -> str:
-    text = " ".join(assets.clean(text.replace("—", " ").replace("–", " ")).split()).strip(" -:.,")
-    return text if len(text) <= size else ""
-
-
-def _plain(text: str) -> str:
-    return re.sub(r"[*_`]+", "", text)
-
-
-def _sections(text: str) -> list[tuple[int, str, str]]:
-    """Headings of a long text (depth, heading, what stands below it)."""
-    parts = re.split(r"(?m)^(#{1,6})[ \t]+(.+)$", text)
-    return [(len(parts[i]), parts[i + 1].strip(), parts[i + 2]) for i in range(1, len(parts), 3)]
-
-
-def _title(text: str) -> tuple[str, str]:
-    """(title, the same without a limit)."""
-    found = (
-        re.search(r"(?mi)^#*\s*(?:project|title|game|name of the game)\s*:\s*(.+)$", text)
-        or re.search(r"(?:called|named|titled|title is)\s+[\"“”'‘]([^\"“”\n]+?)[\"“”'’](?=[\s,.;!?]|$)", text, re.I)
-        or re.search(r"(?:called|named|titled|title is)\s+((?:[A-Z0-9][\w'-]*[ ]?){1,4})", text)
-        or re.search(r"[\"“]([^\"“”\n]{2,40})[\"”]", text)
-    )
-    if not found:
-        return "", ""
-    full = " ".join(assets.clean(found[1]).split()).strip(" -:.,")
-    if len(full) <= 21:
-        return full, full
-    short = "".join(w[0] for w in full.split() if w[0].isalnum())
-    return (f"{short}: THE GAME" if 2 <= len(short) <= 11 else full[:21].rsplit(" ", 1)[0]), full
-
-
 def _kinds(sections: list[tuple[int, str, str]]) -> tuple[dict[int, str], list[str]]:
     """Names for the four kinds from a part about customers, and the ones there is no room for."""
     at = next(
@@ -414,7 +383,7 @@ def _kinds(sections: list[tuple[int, str, str]]) -> tuple[dict[int, str], list[s
     for depth, head, body in sections[at + 1 :]:
         if depth <= sections[at][0]:
             break
-        name = _fits(re.sub(r"(?i)^the |\bcustomers?$|\bguests?$", "", head).strip(), 10)
+        name = fits(re.sub(r"(?i)^the |\bcustomers?$|\bguests?$", "", head).strip(), 10)
         kind = next((k for k, pattern in tests if re.search(pattern, f"{head} {body}", re.I)), None)
         if name and kind is not None and kind not in names:
             names[kind] = name
@@ -449,7 +418,7 @@ def _names(
     for depth, head, body in sections[at + 1 :]:
         if depth <= sections[at][0]:
             break
-        name = _fits(re.split(r"\s+[—–-]\s+|:", head)[0], most)
+        name = fits(re.split(r"\s+[—–-]\s+|:", head)[0], most)
         found.append((head, name, [len(re.findall(p, f"{head} {body}", re.I)) if name else 0 for p in tests]))
     # the way to give them out that fits best for all together
     found = found[:8]
@@ -465,18 +434,13 @@ def _lanes(text: str) -> list[str]:
     m = re.search(r"(?i)\b(?:counters|lanes|desks)\b[^\n]*:\s*\n((?:\s*(?:\d[.)]|[-*])\s+[^\n]+\n?){4})", text)
     if m:
         items = re.findall(r"(?m)^\s*(?:\d[.)]|[-*])\s+(.+)$", m[1])
-        names = [_fits(re.split(r"\s+[—–-]\s+|:", x)[0], 12) for x in items]
+        names = [fits(re.split(r"\s+[—–-]\s+|:", x)[0], 12) for x in items]
         return names if all(names) else []
     m = re.search(r"(?i)\b(?:counters|lanes|desks)\s+(?:are\s+)?(?:called|named|for|:)\s*([^.\n]+)", text)
     if m:
-        names = [_fits(x, 12) for x in re.split(r",\s*(?:and\s+)?|\s+and\s+", m[1])][:LANES]
+        names = [fits(x, 12) for x in re.split(r",\s*(?:and\s+)?|\s+and\s+", m[1])][:LANES]
         return names if len(names) == LANES and all(names) else []
     return []
-
-
-def _level_names(text: str) -> dict[int, str]:
-    found = re.findall(r"(?mi)^#*\s*(?:level|stage|day|quarter|world)\s+(\d{1,2})\s*[:.–—-]\s*(.+)$", text)
-    return {int(n): _fits(name, 24) or _fits(name, 60)[:24].rsplit(" ", 1)[0] for n, name in found if 1 <= int(n) <= MAX_LEVELS}
 
 
 def _rounds(sections: list[tuple[int, str, str]]) -> list[dict[str, str]]:
@@ -486,7 +450,7 @@ def _rounds(sections: list[tuple[int, str, str]]) -> list[dict[str, str]]:
     for depth, head, body in sections[at + 1 :] if at is not None else []:
         if depth <= sections[at or 0][0]:
             break
-        if name := _fits(re.split(r"\s+[—–-]\s+|:", head)[0], 24):
+        if name := fits(re.split(r"\s+[—–-]\s+|:", head)[0], 24):
             about = f"{head} {body}"
             hit = re.search(r"\b(identify|duplicate|clean|remove|repair|rescue|fix|serve|shoot|hit|deploy)", about, re.I)
             catch = re.search(r"\b(catch|collect|gather)", about, re.I)
@@ -501,28 +465,28 @@ def _effects(names: list[str]) -> str:
 
 def from_text(text: str) -> tuple[LaneSpec, list[str]]:
     """A design from a sentence or a long description, and remarks about what was left out."""
-    text = _plain(text)
+    text = plain(text)
     low = " ".join(text.lower().split())
-    long = len(text) > 600 or len(_sections(text)) > 1  # there a single word says little about the whole game
+    long = len(text) > 600 or len(sections_of(text)) > 1  # there a single word says little about the whole game
     if not long and (m := re.search(OTHER_PLATFORMS, low)):
         raise Unsupported(f"Games for the {m[1]} can't be made yet. The Commodore 64 is the first platform.")
     notes: list[str] = []
     counts = [(len(re.findall(p, low)), -i, t) for i, (t, p) in enumerate(THEMES)]
     best = max(counts, key=lambda c: c[:2])
     v: dict[str, Any] = {"music_seed": zlib.crc32(low.encode()), **(best[2] if best[0] else {})}
-    title, full = _title(text)
+    title, full = title_of(text)
     if title:
         v["title"], v["tagline"] = title, v.get("tagline", "SERVE THEM ALL")
         if title != full:
             v["tagline"] = full if len(full) <= 32 else v["tagline"]
             notes.append(f"A title has at most 21 letters, so “{full}” became “{title}”. You can change it under All fields.")
     if title == full and (m := re.search(r"(?mi)\b(?:tagline|slogan|subtitle)\s*(?:is|:)\s*[\"“]?([^\"”\n]+)", text)):
-        v["tagline"] = _fits(m[1], 32) or _fits(re.split(r"(?<=[.!?])\s", m[1])[0], 32) or v.get("tagline", "")
+        v["tagline"] = fits(m[1], 32) or fits(re.split(r"(?<=[.!?])\s", m[1])[0], 32) or v.get("tagline", "")
     if m := re.search(r"(?i)\bpresented by ([A-Z][^\n.,;]{2,36})", text):
-        v["presents"] = _fits("PRESENTED BY " + m[1], 38)
+        v["presents"] = fits("PRESENTED BY " + m[1], 38)
     if m := re.search(r"\b(?:A|An|a|an) ((?:[A-Z][\w']*[ ]){1,3})[Pp]roduction\b", text):
-        v["author"] = _fits(m[1], 28) or "RETROPILOT STUDIOS"
-    names = _level_names(text)
+        v["author"] = fits(m[1], 28) or "RETROPILOT STUDIOS"
+    names = level_names(text, MAX_LEVELS)
     if names:
         v["levels"] = max(names)
     elif m := re.search(rf"\b{_NUM}[ -]+(?:\w+ ){{0,3}}(?:levels?|stages?|environments?|quarters?|days?)\b", low):
@@ -549,11 +513,11 @@ def from_text(text: str) -> tuple[LaneSpec, list[str]]:
         v["use"] = "commercial"
     if lanes := _lanes(text):
         v["lane_names"] = lanes
-    kinds, left = _kinds(_sections(text))
+    kinds, left = _kinds(sections_of(text))
     if kinds:
         base = v.get("guest_names", LaneSpec.model_fields["guest_names"].default)
         v["guest_names"] = [kinds.get(i, base[i]) for i in range(4)]
-    boosts, more = _names(_sections(text), r"\bpower.?ups?\b", BOOST_WORDS, 18)
+    boosts, more = _names(sections_of(text), r"\bpower.?ups?\b", BOOST_WORDS, 18)
     if boosts:
         base = LaneSpec.model_fields["boost_names"].default
         v["boost_names"] = [boosts.get(i, base[i]) for i in range(5)]
@@ -561,7 +525,7 @@ def from_text(text: str) -> tuple[LaneSpec, list[str]]:
             f"There are five power-ups with fixed effects; yours got the one that fits best: {_effects(v['boost_names'])}."
             + (f" Left out: {', '.join(more)}." if more else "")
         )
-    hazards, more = _names(_sections(text), r"\bhazards?\b|\bdisruptions?\b", HAZARD_WORDS, 20)
+    hazards, more = _names(sections_of(text), r"\bhazards?\b|\bdisruptions?\b", HAZARD_WORDS, 20)
     if hazards:
         base = LaneSpec.model_fields["hazard_names"].default
         v["hazard_names"] = [hazards.get(i, base[i]) for i in range(4)]
@@ -574,7 +538,7 @@ def from_text(text: str) -> tuple[LaneSpec, list[str]]:
     if re.search(r"\bboss(es)?\b", low) and not re.search(r"\b(no|without)( an?y?)? boss(es)?\b", low):
         v["boss"] = True
         if m := re.search(r"(?i)\bboss (?:is |battle |fight )?(?:called |named )[\"“*]*([^\n.,;\"”*]+)", text):
-            v["boss_name"] = _fits(m[1], 18) or LaneSpec.model_fields["boss_name"].default
+            v["boss_name"] = fits(m[1], 18) or LaneSpec.model_fields["boss_name"].default
         if re.search(r"\bbosses\b|\b(two|three|four|five|[2-9]) boss", low):
             notes.append("A lane game has one boss, in its last level.")
     if not long and re.search(r"\b(no|without)( any)? (hazards?|disruptions?)\b", low):
@@ -584,7 +548,7 @@ def from_text(text: str) -> tuple[LaneSpec, list[str]]:
     if not long and re.search(r"\b(no|without)( any)? bonus (rounds?|games?|levels?)\b", low):
         v["bonus"] = False
     spec = LaneSpec(**v)
-    rounds = _rounds(_sections(text))
+    rounds = _rounds(sections_of(text))
     if names or (rounds and spec.levels > 1):
         plan = [x.model_dump() for x in auto_plan(spec)]
         for n, name in names.items():
@@ -705,7 +669,7 @@ def level_wish(spec: LaneSpec, text: str) -> LaneSpec | None:
     for i in at:
         x = plan[i]
         if name:
-            x["name"], done = _fits(name[1], 24) or name[1][:24], True
+            x["name"], done = fits(name[1], 24) or name[1][:24], True
         if c := re.search(rf"\b{_NUM} (?:open )?(?:lanes|counters)\b", about):
             x["lanes"], done = max(2, min(LANES, _number(c[1]))), True
         elif c := re.search(
@@ -767,7 +731,7 @@ def change(spec: LaneSpec, text: str) -> tuple[LaneSpec, list[str]]:
         r"[\"“']?(.+?)[\"”']?$",
         text,
     ):
-        if name := _fits(m[2], 12):
+        if name := fits(m[2], 12):
             names = list(v["lane_names"])
             names[_number(m[1].lower()) - 1] = name
             w.put("lane_names", "Counters", names)
@@ -778,7 +742,7 @@ def change(spec: LaneSpec, text: str) -> tuple[LaneSpec, list[str]]:
         r"[\"“']?(.+?)[\"”']?$",
         text,
     ):
-        if name := _fits(m[2], 18):
+        if name := fits(m[2], 18):
             names = list(v["boost_names"])
             names[_number(m[1].lower()) - 1] = name
             w.put("boost_names", "Power-ups", names)
@@ -787,11 +751,11 @@ def change(spec: LaneSpec, text: str) -> tuple[LaneSpec, list[str]]:
     elif m := re.search(
         r"(?i)\b(?:rename |call )(?:the )?(?:boss|hazard ([1-4]|one|two|three|four))(?: to| is)? [\"“']?(.+?)[\"”']?$", text
     ):
-        if m[1] and (name := _fits(m[2], 20)):
+        if m[1] and (name := fits(m[2], 20)):
             names = list(v["hazard_names"])
             names[_number(m[1].lower()) - 1] = name
             w.put("hazard_names", "Hazards", names)
-        elif not m[1] and (name := _fits(m[2], 18)):
+        elif not m[1] and (name := fits(m[2], 18)):
             w.put("boss_name", "Boss", name)
         text = low = ""
         w.low = low

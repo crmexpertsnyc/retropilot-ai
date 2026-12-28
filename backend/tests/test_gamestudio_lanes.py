@@ -106,7 +106,7 @@ def test_the_studio_knows_which_kind_of_game_is_meant():
     assert from_text("a waiter serves plates in a busy diner")[0].gives == "PLATE"
     assert from_text("Shoot aliens who attack the coffee shop")[0].genre == "space-shooter"
     # an idea without an engine is never turned into something else in silence
-    for text in ("a business simulation", "a racing game with lanes", "a platformer", "serve customers on the Amiga"):
+    for text in ("a business simulation", "a racing game with lanes", "serve customers on the Amiga"):
         with pytest.raises(Unsupported):
             from_text(text)
     assert "no puzzle engine" in from_text("a puzzle in space")[1][0]

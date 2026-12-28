@@ -1,7 +1,11 @@
 /** Pictures of a game as rows of dots: "." see-through, "1" and "3" colors that all pictures share, "2" the picture's own. */
 export interface Picture { id: string; label: string; mirror: boolean; color: string; below?: string | null; rows: string[]; original: string[] }
 export interface PaintColor { id: string; label: string; color: number; fixed?: boolean }
-export interface Drawings { palette: string[]; shared: [string, string]; colors: PaintColor[]; pictures: Picture[] }
+export interface Drawings {
+  palette: string[]; shared: [string, string]; colors: PaintColor[]; pictures: Picture[]
+  /** Only platform games: the blocks of a level, 8 by 16 dots, and their colors. */
+  tiles?: Record<string, string[]>; looks?: Record<string, { ground: number; one: number; two: number; own: number[] }>; things?: Record<string, number>
+}
 export type Dot = '.' | '1' | '2' | '3'
 
 export const COLOR_NAMES = ['black', 'white', 'red', 'cyan', 'purple', 'green', 'blue', 'yellow', 'orange', 'brown', 'light red', 'dark grey', 'grey', 'light green', 'light blue', 'light grey']

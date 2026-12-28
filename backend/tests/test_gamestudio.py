@@ -52,7 +52,7 @@ def test_a_sentence_becomes_a_design():
 
 
 def test_what_can_not_be_made_is_said():
-    for text in ("a platformer for the C64", "a puzzle game", "a racing game", "a space shooter for the Amiga"):
+    for text in ("a puzzle game", "a racing game", "a space shooter for the Amiga"):
         with pytest.raises(Unsupported):
             from_text(text)
     assert any("20 levels" in n for n in from_text("space shooter with 50 levels")[1])

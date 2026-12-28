@@ -1,0 +1,134 @@
+import { useEffect, useRef, useState } from 'react'
+import type { KeyboardEvent, PointerEvent } from 'react'
+import { BLOCKS, COLS, FOE, LOOKS, MAX_PLATFORM_LEVELS, MAX_ROOMS, ROWS, lookOf, mistake, plainRoom, summary, tidy, withBlock } from '../services/platformPlan'
+import type { PlatformLevel } from '../services/platformPlan'
+import { line } from '../services/sprites'
+import type { Drawings } from '../services/sprites'
+import { Levels, Num } from './LevelEditor'
+import type { LevelEditorProps } from './LevelEditor'
+
+const THINGS: Record<string, string> = { '^': 'spikes', o: 'coin', K: 'key', E: 'door', S: 'spring', L: 'heart' }
+
+/** Draws one block, 16 by 16 dots, as the game shows it. */
+function block(pen: CanvasRenderingContext2D, art: Drawings, look: string, room: string[], x: number, y: number) {
+  const { one, two, own } = art.looks![look]
+  const letter = room[y][x]
+  const tile = (name: string, color: number, row = y) => art.tiles![name].forEach((r, i) => [...r].forEach((dot, j) => {
+    if (dot === '.') return
+    pen.fillStyle = art.palette[dot === '1' ? one : dot === '2' ? two : color]
+    pen.fillRect(x * 16 + j * 2, row * 16 + i, 2, 1)
+  }))
+  if (letter === '#') tile(look + (y > 0 && room[y - 1][x] === '#' ? 1 : 0), own[0])
+  else if (letter === '=') tile(`${look}2`, own[2])
+  else if (THINGS[letter]) {
+    tile(THINGS[letter], art.things![THINGS[letter]])
+    if (letter === 'E' && y > 0) tile('doortop', art.things!.doortop, y - 1)
+  } else if (letter === 'P' || FOE[letter]) {
+    const pic = art.pictures.find((p) => p.id === (FOE[letter] ?? 'hero0'))!
+    const color = (id: string) => art.palette[art.colors.find((c) => c.id === id)!.color]
+    pic.rows.forEach((r, i) => [...r].forEach((dot, j) => {
+      if (dot === '.') return
+      pen.fillStyle = color(dot === '1' ? art.shared[0] : dot === '3' ? art.shared[1] : pic.color)
+      pen.fillRect(x * 16 - 4 + j * 2, y * 16 - 5 + i, 2, 1)
+    }))
+  }
+}
+
+function Block({ art, look, letter }: { art: Drawings; look: string; letter: string }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const pen = ref.current?.getContext('2d')
+    if (!pen) return
+    pen.setTransform(1, 0, 0, 1, 0, 0)
+    pen.fillStyle = art.palette[art.looks![look].ground]
+    pen.fillRect(0, 0, 24, 24)
+    pen.setTransform(1, 0, 0, 1, 4, -8)
+    block(pen, art, look, ['.', letter], 0, 1)
+  })
+  return <canvas ref={ref} width={24} height={24} aria-hidden="true" />
+}
+
+function Screen({ art, look, rooms, n, letter, put }: {
+  art: Drawings; look: string; rooms: string[][]; n: number; letter: string; put: (change: (rooms: string[][]) => string[][]) => void
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const last = useRef<[number, number] | null>(null)
+  const [at, setAt] = useState<[number, number]>([0, 0])
+  const [keys, setKeys] = useState(false)
+  const room = rooms[n]
+  useEffect(() => {
+    const pen = canvas.current?.getContext('2d')
+    if (!pen) return
+    pen.fillStyle = art.palette[art.looks![look].ground]
+    pen.fillRect(0, 0, COLS * 16, ROWS * 16)
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) block(pen, art, look, room, x, y)
+    pen.fillStyle = 'rgba(255,255,255,.13)'
+    for (let x = 1; x < COLS; x++) pen.fillRect(x * 16, 0, 1, ROWS * 16)
+    for (let y = 1; y < ROWS; y++) pen.fillRect(0, y * 16, COLS * 16, 1)
+    if (keys) { pen.strokeStyle = '#fff'; pen.lineWidth = 2; pen.strokeRect(at[0] * 16 + 1, at[1] * 16 + 1, 14, 14) }
+  })
+  const where = (e: PointerEvent<HTMLCanvasElement>): [number, number] => {
+    const box = e.currentTarget.getBoundingClientRect()
+    return [Math.floor((e.clientX - box.left) / box.width * COLS), Math.floor((e.clientY - box.top) / box.height * ROWS)]
+  }
+  const draw = (way: [number, number][]) => put((r) => way.reduce((now, [x, y]) => withBlock(now, n, x, y, letter), r))
+  const key = (e: KeyboardEvent) => {
+    const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]
+    if (step) setAt(([x, y]) => [Math.max(0, Math.min(COLS - 1, x + step[0])), Math.max(0, Math.min(ROWS - 1, y + step[1]))])
+    else if (e.key === ' ' || e.key === 'Enter') draw([at])
+    else return
+    setKeys(true)
+    e.preventDefault()
+  }
+  return <canvas ref={canvas} className="gs-room" width={COLS * 16} height={ROWS * 16} tabIndex={0} role="img"
+    aria-label={`Screen ${n + 1}, ${COLS} by ${ROWS} blocks. Arrow keys move, space draws.${keys ? ` Column ${at[0] + 1}, row ${at[1] + 1}: ${BLOCKS.find(([l]) => l === room[at[1]][at[0]])?.[1]}.` : ''}`}
+    onPointerDown={(e) => { setKeys(false); e.currentTarget.setPointerCapture(e.pointerId); last.current = where(e); draw([last.current]) }}
+    onPointerMove={(e) => { if (last.current) { const to = where(e); draw(line(...last.current, ...to)); last.current = to } }}
+    onPointerUp={() => { last.current = null }} onPointerCancel={() => { last.current = null }} onKeyDown={key} />
+}
+
+function Rooms({ art, look, level, put }: { art: Drawings; look: string; level: PlatformLevel; put: (values: Partial<PlatformLevel>) => void }) {
+  const [at, setAt] = useState(0)
+  const [letter, setLetter] = useState('#')
+  const [past, setPast] = useState<string[][][]>([])
+  const rooms = level.rooms, n = Math.min(at, rooms.length - 1)
+  const change = (next: string[][]) => { if (next !== rooms) { setPast((p) => [...p.slice(-99), rooms]); put({ rooms: next }) } }
+  const here = letter === 'P' && n > 0 ? 'The start is always in the first screen.' : letter === 'E' && n < rooms.length - 1 ? 'The door is always in the last screen.' : ''
+  return <>
+    <div className="gs-tabs" role="group" aria-label="Screen">
+      {rooms.map((_, i) => <button key={i} type="button" className={`btn btn-sm ${i === n ? 'btn-primary' : ''}`} aria-pressed={i === n} onClick={() => setAt(i)}>Screen {i + 1}</button>)}
+    </div>
+    <Screen art={art} look={look} rooms={rooms} n={n} letter={letter} put={(f) => change(f(rooms))} />
+    <div className="gs-blocks" role="group" aria-label="Draw with">
+      {BLOCKS.map(([l, label]) => <button key={l} type="button" className={l === letter ? 'on' : ''} aria-pressed={l === letter} onClick={() => setLetter(l)}><Block art={art} look={look} letter={l} />{label}</button>)}
+    </div>
+    {here && <p className="muted small" role="status">{here}</p>}
+    <div className="row-actions">
+      <button type="button" className="btn btn-sm" disabled={!past.length} onClick={() => { put({ rooms: past[past.length - 1] }); setPast(past.slice(0, -1)) }}>Undo last step</button>
+      <button type="button" className="btn btn-sm" disabled={rooms.length >= MAX_ROOMS} onClick={() => { change(tidy([...rooms.slice(0, n + 1), plainRoom(), ...rooms.slice(n + 1)])); setAt(n + 1) }}>Add a screen</button>
+      <button type="button" className="btn btn-sm" disabled={rooms.length >= MAX_ROOMS} onClick={() => { change(tidy([...rooms.slice(0, n + 1), rooms[n], ...rooms.slice(n + 1)])); setAt(n + 1) }}>Copy screen</button>
+      <button type="button" className="btn btn-sm btn-ghost" disabled={rooms.length === 1} onClick={() => { change(tidy(rooms.filter((_, i) => i !== n))); setAt(Math.max(0, n - 1)) }}>Delete screen</button>
+    </div>
+  </>
+}
+
+/** Levels of a platform game, drawn block by block. */
+export function PlatformEditor({ art, theme, ...props }: LevelEditorProps<PlatformLevel> & { art: Drawings | null; theme: string }) {
+  return (
+    <Levels {...props} max={MAX_PLATFORM_LEVELS} time={() => 0} mark={() => ''} fresh={(l) => l} wrong={mistake}>
+      {(level, n, put) => {
+        const look = lookOf(level, n, theme)
+        return <>
+          <p className="muted small">{level.rooms.length === 1 ? 'One screen' : `${level.rooms.length} screens`} with {summary(level)}. A jump is 2 blocks high and 3 wide; a spring throws you 5 blocks up.</p>
+          <div className="gs-form" key={n}>
+            <label className="field">Name<input value={level.name} maxLength={24} onChange={(e) => put({ name: e.target.value })} /></label>
+            <label className="field">Look<select value={level.theme} onChange={(e) => put({ theme: e.target.value })}>{LOOKS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></label>
+            <Num label="Time in seconds" value={level.time} min={30} max={250} set={(v) => put({ time: Math.round(v) })} />
+            <Num label="Enemy speed %" value={level.speed} min={40} max={220} set={(v) => put({ speed: Math.round(v) })} />
+          </div>
+          {art?.tiles ? <Rooms key={`${props.version} ${n}`} art={art} look={look} level={level} put={put} /> : <p className="muted">Loading…</p>}
+        </>
+      }}
+    </Levels>
+  )
+}
