@@ -19,4 +19,5 @@ For games of the space shooter engine 1.1.0. States are the ones the app uses.
 4. Look for flicker, torn sprites near the score line, and wrong colors.
 5. Press RUN/STOP twice. Lose all ships. Start again.
 6. Save a playtest for "Commodore 64 Ultimate", also when it was bad.
-7. With a real drive: copy the D64 to a disk and load it with `LOAD"*",8,1`.
+7. With a real drive: copy the D64 to a disk and load it with `LOAD"*",8,1`. Make a new high score, wait until SAVING is gone,
+   switch off, load again: the score is still there. On an Ultimate, mount the D64 so that it can be written.

@@ -48,7 +48,8 @@ switch, and the page `/game-studio`. It is behind the setting `GAME_STUDIO_ENABL
 1. A person plays the example game in the browser and on a real C64, and saves a playtest for each.
 2. Fix what they find. Then check a title for trademarks and approve a release.
 3. Done on 2026-12-28 (engine 1.1.0): high score on disk. In VICE with the original KERNAL and 1541 ROM it was saved in 2.2 seconds and
-   was there after a reset; another disk was not touched. To try: a real drive, the drive of an Ultimate, a write-protected disk.
+   was there after a reset; another disk was not touched. On a disk that refuses writing (error 73) the game went on.
+   To try: a real drive and the drive of an Ultimate. The app's library mounts disks read-only, so scores are not saved from there.
 4. Only then the platformer engine (see [implementation-roadmap.md](implementation-roadmap.md)).
 
 ## How to go on
