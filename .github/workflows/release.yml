@@ -1,14 +1,43 @@
-# Tag a version (git tag v0.6.0 && git push --tags) to publish a release that the installer and the
-# in-app updater use. The archive includes the built web UI, so users don't need Node.js.
+# Publishes a release that the installer and the in-app updater use. The archive includes the built web UI, so
+# users don't need Node.js. It runs when a new version number (backend/app/version.py) reaches main, and creates the
+# tag itself; a pushed tag (git tag v0.6.0 && git push --tags) works too. A version is published once only.
 name: release
 on:
   push:
+    branches: [main]
     tags: ["v*"]
+    paths: [backend/app/version.py, .github/workflows/release.yml]   # not looked at for tags
 permissions:
   contents: write
+concurrency: release   # one after the other
 jobs:
-  release:
+  version:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      new: ${{ steps.version.outputs.new }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -nE 's/^VERSION = "([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' backend/app/version.py)
+          [ -n "$version" ] || { echo "No version in backend/app/version.py"; exit 1; }
+          tag="v$version"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "$tag" ]; then
+            echo "The tag is $GITHUB_REF_NAME, but the version is $version"; exit 1
+          fi
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft | not) | .tag_name')
+          if grep -qxF "$tag" <<< "$releases"; then new=false; else new=true; fi
+          echo "$tag, new: $new"
+          { echo "tag=$tag"; echo "new=$new"; } >> "$GITHUB_OUTPUT"
+  release:
+    needs: version
+    if: needs.version.outputs.new == 'true'
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -22,13 +51,15 @@ jobs:
           cd backend && pip install -e ".[dev,mcp]" && python -m ruff check app tests && python -m pytest -q
       - name: Package
         run: |
-          name="c64-ai-console-${GITHUB_REF_NAME}"
+          name="c64-ai-console-$TAG"
           mkdir -p "dist/$name"
           git archive HEAD | tar -x -C "dist/$name"
           cp -R frontend/dist "dist/$name/frontend/dist"
           (cd dist && zip -qr "$name.zip" "$name" && tar -czf "$name.tar.gz" "$name")
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ env.TAG }}
+          target_commitish: ${{ github.sha }}
           files: |
             dist/*.zip
             dist/*.tar.gz

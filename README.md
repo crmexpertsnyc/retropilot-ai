@@ -36,7 +36,7 @@ start it at sign-in, and open `http://localhost:8064`. From a copy of this proje
 `scripts/install.sh` instead. **Updates:** Settings → About & updates shows when a newer version is out
 (checked daily); "Update now" on Windows, or `scripts/update.ps1` / `scripts/update.sh`. Your settings,
 library and saves (`backend/data`) are kept. Releases are built by `.github/workflows/release.yml` when a
-`v*` tag is pushed.
+new version number (`backend/app/version.py`) reaches `main`, or a `v*` tag is pushed.
 
 ## Quick start (Docker)
 
