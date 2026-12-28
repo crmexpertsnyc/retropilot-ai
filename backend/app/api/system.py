@@ -276,6 +276,7 @@ async def troubleshooting(c: Container = Depends(get_container)):
                                       "lastContact", "apiVersion", "info", "inputMode")},
         "capabilities": st["capabilities"],
         "streams": st["streams"],
+        "connectionGaps": list(c.device.gaps),
         "recentCalls": list(c.audit.recent_calls)[-100:],
         "recentFailures": c.audit.list(20, 0, True),
         "ai": c.ai_status(),

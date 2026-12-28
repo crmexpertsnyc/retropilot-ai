@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from collections import deque
 from typing import Any
 
 from app.config import ConfigStore, Settings
@@ -26,6 +27,9 @@ from .events import EventHub
 
 log = logging.getLogger("c64.device")
 
+SILENT_FOR = 12         # seconds without any answer before the machine counts as gone (and two failed checks)
+AGAIN_AFTER = (2, 5, 10, 15, 20, 25, 30)        # seconds before each new try to reach it
+
 
 class DeviceService:
     def __init__(self, config: ConfigStore, hub: EventHub, audit: AuditService):
@@ -43,6 +47,7 @@ class DeviceService:
         self.client: UltimateClient | None = None
         self.streams = StreamService(config.settings.STREAM_VIDEO_PORT, config.settings.STREAM_AUDIO_PORT)
         self._poll_task: asyncio.Task | None = None
+        self.gaps: deque[dict[str, Any]] = deque(maxlen=20)     # times the machine was gone, for the diagnostics report
         self._viewers: dict[str, int] = {"video": 0, "audio": 0}
         self._stream_asked: dict[str, float] = {}       # when the device was last asked to send
         self._stoppers: dict[str, asyncio.Task] = {}
@@ -174,13 +179,15 @@ class DeviceService:
         failures = 0
         while True:
             try:
-                await asyncio.sleep(5 if self.connected else min(30, 5 + failures * 5))
+                await asyncio.sleep(5 if self.connected else AGAIN_AFTER[min(failures, len(AGAIN_AFTER) - 1)])
                 if not self.settings.device_configured:
                     continue
                 await self.inputs.expire_stale_holds()
                 if not self.connected:
                     await self.connect()
                     failures = 0 if self.connected else failures + 1
+                    if self.connected:
+                        self._back()
                     continue
                 before = [drive_to_dict(d) for d in self.drive_list]
                 if self.caps.usable("driveStatus"):
@@ -195,12 +202,23 @@ class DeviceService:
                 raise
             except UltimateError as exc:
                 failures += 1
-                if failures >= 2 and self.connected:
-                    self.connected = False
-                    self.last_error = f"lost contact: {exc}"
-                    self._publish_status()
+                if failures >= 2 and self.connected and time.time() - self.last_contact >= SILENT_FOR:
+                    failures = 0                # count the tries to reach it again from here: the first one comes soon
+                    self._gone(str(exc))
             except Exception:  # pragma: no cover
                 log.exception("poll loop error")
+
+    def _gone(self, why: str) -> None:
+        self.connected = False
+        self.last_error = f"lost contact: {why}"
+        self.gaps.append({"from": self.last_contact, "to": None, "why": why})
+        log.warning("lost contact with the C64: no answer for %.0f s (%s)", time.time() - self.last_contact, why)
+        self._publish_status()
+
+    def _back(self) -> None:
+        if self.gaps and self.gaps[-1]["to"] is None:
+            self.gaps[-1]["to"] = time.time()
+            log.info("the C64 answers again after %.0f s", self.gaps[-1]["to"] - self.gaps[-1]["from"])
 
     async def shutdown(self) -> None:
         if self._poll_task:
