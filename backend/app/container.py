@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from app import net
@@ -350,8 +352,9 @@ class Container:
             return self._itch_cover(game_id, path)
         # 3. CSDB screenshot, only if it is a real picture (not a directory listing).
         a64 = extra.get("assembly64") or {}
-        if online and a64 and int(a64.get("category", -1)) in CSDB_CATEGORIES:
-            release = str(a64.get("id"))
+        from_csdb = a64 and int(a64.get("category", -1)) in CSDB_CATEGORIES
+        release = str(a64.get("id")) if from_csdb else await asyncio.to_thread(self._csdb_release, game_id)
+        if online and release:
             path = await self.screenshots.csdb_art(release)
             if path is not None:
                 q = await asyncio.to_thread(lambda: image_quality(Image.open(path)))
@@ -367,6 +370,39 @@ class Container:
                 self._set_cover(game_id, None, None)
                 return {"gameId": game_id, "source": None, "coverUrl": None}
         return {"gameId": game_id, "source": source, "coverUrl": current}
+
+    def _csdb_release(self, game_id: int) -> str | None:
+        """The CSDb release this game was got from in What's new, or None."""
+        from sqlalchemy import select
+
+        from app.models.db import NewsItem
+        with self.sf() as db:
+            urls = db.scalars(select(NewsItem.url).where(NewsItem.game_id == game_id)).all()
+        return next((m[1] for u in urls if (m := re.match(r"https://csdb\.dk/release/\?id=(\d+)$", u))), None)
+
+    async def find_missing_covers(self, gap: float = 1.0) -> dict[str, Any]:
+        """The daily look for games without a real cover: new ones (two weeks) every day, the others once a week.
+        A picture that wasn't there when a game was added is found later, without anyone pressing "Find covers"."""
+        from sqlalchemy import select
+
+        from app.models.db import Game
+        if self._cover_task and not self._cover_task.done():
+            return {"found": 0, "checked": 0}
+        now = datetime.now(UTC)
+        with self.sf() as db:
+            rows = db.execute(select(Game.id, Game.cover_url, Game.extra, Game.created_at).order_by(Game.id.desc())).all()
+        day = now.toordinal() % 7
+        ids = [i for i, url, extra, at in rows if not (url and (extra or {}).get("coverSource") in self.STRONG_SOURCES)
+               and (i % 7 == day or now - at.replace(tzinfo=UTC) < timedelta(days=14))]
+        had = {i: url for i, url, *_ in rows}
+        found = 0
+        for n, gid in enumerate(ids):
+            if n and gap:
+                await asyncio.sleep(gap)
+            got = (await self.ensure_cover(gid)).get("coverUrl")
+            found += bool(got and got != had[gid])
+        lost = ids and (self.boxart.out_of_reach or self.boxart_amiga.out_of_reach)
+        return {"found": found, "checked": len(ids), **({"errors": ["the cover collection"]} if lost else {})}
 
     def start_cover_refresh(self, game_ids: list[int] | None = None, force: bool = False) -> dict[str, Any]:
         from sqlalchemy import select

@@ -290,3 +290,57 @@ def test_covers_only_come_from_itch_and_must_be_pictures(app, art):
     asked = len(app.asked)
     art(gid)
     assert len(app.asked) == asked, "itch.io asked for a pause"
+
+
+def test_missing_covers_are_looked_for_again_by_themselves(app, art, monkeypatch):
+    """A picture was looked for once, when a game was added. Not there yet: the game stayed bare for good."""
+    from datetime import UTC, datetime, timedelta
+
+    from app.models.db import Game
+    box = app.box
+    late, bare, old, mine = (_add(app, f"{n}.prg", PRG + n.encode()) for n in ("Late Bird", "No Picture", "Old Timer", "My Own"))
+    _set(app, late, **{"import": {"source": "itch", "url": "https://dev.itch.io/late"}})
+    _set(app, mine, coverSource="user")
+    with box.sf() as s:
+        s.get(Game, mine).cover_url = "/api/screenshots/x.png"
+        s.get(Game, old).created_at = datetime.now(UTC) - timedelta(days=90)
+        s.commit()
+    asked, real = [], box.ensure_cover
+
+    async def ensure(gid, force=False):
+        asked.append(gid)
+        return await real(gid, force)
+    monkeypatch.setattr(box, "ensure_cover", ensure)
+    first = asyncio.run(box.find_missing_covers(gap=0))
+    assert first["found"] == 0 and {late, bare} <= set(asked) and mine not in asked
+    assert (old in asked) == (old % 7 == datetime.now(UTC).toordinal() % 7), "older games once a week"
+    app.web["https://dev.itch.io/late"] = b'<meta property="og:image" content="https://img.itch.zone/late.png"/>'
+    app.web["https://img.itch.zone/late.png"] = _png()
+    assert asyncio.run(box.find_missing_covers(gap=0))["found"] == 1
+    asked.clear()
+    assert asyncio.run(box.find_missing_covers(gap=0))["found"] == 0 and late not in asked
+
+
+def test_a_csdb_game_gets_the_picture_of_its_release(app, art, monkeypatch, tmp_path):
+    from datetime import UTC, datetime
+
+    from PIL import Image
+
+    from app.models.db import NewsItem
+    gid = _add(app, "Demo Game.prg", PRG + b"csdb")
+    with app.box.sf() as s:
+        s.add(NewsItem(guid="c1", source="csdb", kind="release", title="Demo Game", game_id=gid,
+                       url="https://csdb.dk/release/?id=4711", published_at=datetime.now(UTC)))
+        s.commit()
+    picture = tmp_path / "csdb-4711.png"
+    im = Image.new("RGB", (320, 200))
+    im.putdata([((x * 7) % 256, (y * 13) % 256, (x * y) % 256) for y in range(200) for x in range(320)])
+    im.save(picture)
+    wanted = []
+
+    async def csdb(release):
+        wanted.append(release)
+        return picture
+    monkeypatch.setattr(app.box.screenshots, "csdb_art", csdb)
+    r = art(gid)
+    assert wanted == ["4711"] and (r["source"], r["coverUrl"]) == ("csdb", "/api/art/csdb/4711")

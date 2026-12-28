@@ -331,6 +331,10 @@ def build(container) -> Scheduler:  # noqa: ANN001, C901
             return (await asyncio.to_thread(backup.run))["summary"]
         sch.add(Job("backup", "💾 Backup of your data", "system", DAY, run_backup, home=True,
                     note="Library, saves, imports, screenshots, art and settings — to your backup folder"))
+    if hasattr(c, "find_missing_covers"):
+        sch.add(Job("covers", "Covers for games without one", "library", DAY, c.find_missing_covers,
+                    available=lambda: None if c.settings.COVER_ART_ONLINE else "looking for covers online is switched off",
+                    note="New games every day, older ones once a week: box art, itch.io and CSDb pictures"))
     sync = getattr(c, "library_sync", None)
     if sync is not None:
         sch.add(Job("library-sync", "Library sync with your other RetroPilot", "library", HOUR, sync.run_auto, sync.why_not,

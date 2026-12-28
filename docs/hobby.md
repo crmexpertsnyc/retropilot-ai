@@ -110,6 +110,7 @@ One scheduler keeps every dynamic source fresh, one job at a time:
 | Hardware catalog and product photos | daily |
 | New hardware from the makers: Commodore store, Protovision, Fusion Retro (ZZAP! issues), VideoGamePerfection | daily |
 | 💰 eBay price watches | 6 h |
+| Covers for games without one (new games daily, older ones once a week) | daily |
 
 - **Per job:** you can change the interval (15 min to weekly), switch it off, or press "Check now".
 - **Tried again sooner:** when a daily or weekly job failed or missed a site, it runs again after 1 hour, then after 6 hours,
