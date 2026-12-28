@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import re
 import zlib
+from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -59,6 +60,10 @@ class Level(BaseModel):
         return self
 
 
+ART = Path(__file__).with_name("engines") / "space_shooter" / "art.txt"
+COLORS = ("dark", "light", "ship", "drifter", "weaver", "hunter", "bruiser", "bossA", "bossB")
+
+
 class GameSpec(BaseModel):
     """Version 1 of the design. Unknown fields are refused, so a model can't smuggle anything along."""
 
@@ -90,7 +95,19 @@ class GameSpec(BaseModel):
     mood: Mood = "heroic"
     music_seed: int = Field(1, ge=0, le=0xFFFFFFFF)
     formats: list[Literal["prg", "d64"]] = Field(["prg", "d64"], min_length=1, max_length=2)
+    sprites: dict[str, str] = Field({}, description="pictures drawn again by a person")
+    colors: dict[str, int] = Field({}, description="colors chosen by a person instead of those of the palette")
     plan: list[Level] = Field([], max_length=20, description="levels made by hand; empty: made from the numbers above")
+
+    @field_validator("sprites")
+    @classmethod
+    def _drawn(cls, v: dict[str, str]) -> dict[str, str]:
+        return assets.check_own(ART, (6, 21), v)
+
+    @field_validator("colors")
+    @classmethod
+    def _colored(cls, v: dict[str, int]) -> dict[str, int]:
+        return assets.check_colors(COLORS, v)
 
     @field_validator("title", "tagline", "author")
     @classmethod

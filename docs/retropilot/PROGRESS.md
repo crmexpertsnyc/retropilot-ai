@@ -92,6 +92,8 @@ Engine `service-lanes` 1.2.0. The owner asked for all of the suggested additions
    hunters from both sides") work by rule (`level_wish` in `spec.py`) and with AI (`set_levels` in its answer, checked like the rest).
    Engine 1.3.0: "Try level" plays one level in the browser, also before it is saved. It makes `try.prg`, not a build.
 5. Lane games: play "CRM: THE GAME" and decide from that what stage 2 gets first.
+   Done on 2026-12-28: hazards, boss, bonus rounds and a background for each level. For all games: a picture and color editor, a
+   tune picker, and a button that copies a game. The copy gets a number in its title, because a game finds its high scores by title.
 6. Then the platformer engine (see [implementation-roadmap.md](implementation-roadmap.md)).
 
 ## How to go on

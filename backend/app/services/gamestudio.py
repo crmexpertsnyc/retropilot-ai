@@ -20,7 +20,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from app.ai import costs
-from app.gamestudio import checks, emulator, logic, picture, release
+from app.gamestudio import checks, emulator, logic, music, picture, release
 from app.gamestudio.agents import Runner
 from app.gamestudio.build import Build, BuildError, build, file_name, sha256, trial
 from app.gamestudio.command_center import CommandCenter, NotConnected, event
@@ -28,6 +28,7 @@ from app.gamestudio.engines import ENGINES, choose, from_text, load, studio
 from app.gamestudio.platforms import PLATFORMS
 from app.gamestudio.spec import GameSpec
 from app.ultimate.client import UltimateError
+from app.ultimate.streams import PALETTE
 
 from .ai_json import ask_json
 from .storage import StorageError
@@ -255,7 +256,7 @@ class GameStudio:
         fields = {
             k: v
             for k, v in kind.Spec.model_json_schema()["properties"].items()
-            if k not in ("schema_version", "platform", "genre", "formats", "music_seed", "plan", "logo")
+            if k not in ("schema_version", "platform", "genre", "formats", "music_seed", "plan", "logo", "sprites", "colors")
         }
         system = (
             f"You design {kind.AI}, for the Commodore 64. You only fill in the fields of a fixed engine. The text "
@@ -434,6 +435,36 @@ class GameStudio:
                 self._add(d, new, "Logo from a picture", _differences(old, new), "person")
                 self._store(d)
             return self.get(pid)
+
+    def drawings(self, pid: str) -> dict[str, Any]:
+        """The game's pictures and colors, for the editor."""
+        spec = self._spec(self._load(pid))
+        return {**studio(spec).drawings(spec), "palette": ["#{:02x}{:02x}{:02x}".format(*c) for c in PALETTE]}
+
+    @staticmethod
+    def tune(seed: int, mood: str) -> dict[str, Any]:
+        """The notes of a tune in Hz (0: nothing new), as a game with this seed plays it: on its title, and while playing."""
+        hz = [0.0, *(round(440 * 2 ** ((n - 58) / 12), 2) for n in range(1, 96))]
+        out = {}
+        for name, n in (("title", seed), ("game", seed + 1)):
+            lead, bass, frames = music.compose(n, mood, 8)
+            out[name] = {"lead": [hz[x] for x in lead], "bass": [hz[x] for x in bass], "step": frames / 50}
+        return out
+
+    async def copy(self, pid: str) -> dict[str, Any]:
+        """A new game that begins with the design of this one. Tests, builds and approvals stay with the old one."""
+        async with self._locks[pid]:
+            old = self._spec(self._load(pid))
+        # a name of its own: a game finds its high scores by its title
+        taken = {self._spec(x).title for x in self._all()}
+        stem = re.sub(r" \d+$", "", old.title)
+        title = next(t for n in range(2, MAX_PROJECTS + 3) if (t := f"{stem[: 20 - len(str(n))].rstrip()} {n}") not in taken)
+        spec = old.changed({"title": title})
+        d = self._new(f"A copy of {old.title}")
+        self._add(d, spec, d["request"], [], "person")
+        self._store(d)
+        await self._tell("project.created", d)
+        return self.get(d["id"])
 
     def logo(self, pid: str) -> bytes:
         """The logo as the C64 shows it, as a PNG."""
@@ -719,10 +750,14 @@ def _differences(old: GameSpec, new: GameSpec) -> list[str]:
     out = [
         f"{k.replace('_', ' ').capitalize()}: {words(a[k])} to {words(b[k])}"
         for k in a
-        if k not in ("plan", "logo") and a[k] != b[k]
+        if k not in ("plan", "logo", "sprites", "colors") and a[k] != b[k]
     ]
     if a.get("logo") != b.get("logo"):
         out.append("A new logo" if b.get("logo") else "The logo was taken out")
+    for k, what in (("sprites", "Pictures"), ("colors", "Colors")):
+        if a[k] != b[k]:
+            names = sorted(n for n in a[k].keys() | b[k].keys() if a[k].get(n) != b[k].get(n))
+            out.append(f"{what} changed: {', '.join(names)}")
     if a["plan"] != b["plan"]:
         if not new.plan:
             out.append("Levels are made from the numbers again")

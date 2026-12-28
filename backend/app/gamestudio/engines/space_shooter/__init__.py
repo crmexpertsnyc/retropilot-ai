@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from ... import assets, music
-from ...spec import ROW, SKILL, GameSpec, Wave, auto_plan
+from ...spec import COLORS, ROW, SKILL, GameSpec, Wave, auto_plan
 from ..common import FIRST_SCORE, score_file, score_id, source
 from ..common import rows as _bytes
 from ..common import split as _split
@@ -23,6 +23,45 @@ PALETTES = {
     "violet": (0, 6, 1, 4, (14, 10, 3, 7), (4, 14), (6, 4, 14, 1)),
     "ice": (0, 11, 1, 15, (3, 14, 12, 10), (3, 15), (11, 12, 15, 1)),
 }
+
+
+def colors(spec: GameSpec) -> tuple[Any, ...]:
+    """The palette with the colors a person chose."""
+    border, dark, light, ship, kinds, bosses, logo = PALETTES[spec.palette]
+    own = spec.colors
+    return (
+        border,
+        own.get("dark", dark),
+        own.get("light", light),
+        own.get("ship", ship),
+        tuple(own.get(k, c) for k, c in zip(KINDS, kinds, strict=True)),
+        tuple(own.get(k, c) for k, c in zip(("bossA", "bossB"), bosses, strict=True)),
+        logo,
+    )
+
+
+def drawings(spec: GameSpec) -> dict[str, Any]:
+    """What a person can draw again: pictures as rows of dots, and the colors."""
+    _, dark, light, ship, kinds, bosses, _ = colors(spec)
+    names = ("Shared dark", "Shared light", "Your ship", *(k.capitalize() for k in KINDS), "Boss 1", "Boss 2")
+    values = (dark, light, ship, *kinds, *bosses)
+    first = assets.read_art(HERE / "art.txt")
+    now = assets.with_own(HERE / "art.txt", (6, 21), spec.sprites)
+    label = {"ship": "Your ship", "bang": "Explosion", "bossA": "Boss 1", "bossB": "Boss 2"}
+    out = []
+    for name, rows in now.items():
+        stem = name.rstrip("0123456789")
+        count = f", picture {int(name[len(stem) :]) + 1}" if stem != name else ""
+        color = stem if stem in COLORS else "light"
+        about = {"id": name, "label": label.get(stem, stem.capitalize()) + count, "mirror": True, "color": color}
+        out.append({**about, "rows": rows, "original": first[name]})
+    return {
+        "colors": [{"id": i, "label": n, "color": v} for i, n, v in zip(COLORS, names, values, strict=True)],
+        "shared": ["dark", "light"],
+        "pictures": out,
+    }
+
+
 POWER = {"weapon": 0, "shield": 1, "ship": 2, "bomb": 3}
 
 
@@ -106,11 +145,11 @@ def disk_files(spec: GameSpec) -> list[tuple[str, bytes]]:
 
 def generate(spec: GameSpec, first: int = 0) -> str:
     """The whole source. ``first``: the level a game begins with, only for trying it."""
-    border, dark, light, ship, kinds, boss_colors, logo = PALETTES[spec.palette]
+    border, dark, light, ship, kinds, boss_colors, logo = colors(spec)
     skill = SKILL[spec.difficulty]
     lv, bo = levels(spec), _bosses(spec)
     # ---- sprites at $2800: numbers from 160
-    art = assets.read_art(HERE / "art.txt")
+    art = assets.with_own(HERE / "art.txt", (6, 21), spec.sprites)
     pictures: list[bytes] = []
     number: dict[str, int] = {}
     for name in (

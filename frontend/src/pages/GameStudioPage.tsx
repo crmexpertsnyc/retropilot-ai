@@ -9,15 +9,17 @@ import { gameStudio } from '../services/gameStudio'
 import { EXAMPLES, gameKind, listWith } from '../services/gameKinds'
 import type { LaneLevel } from '../services/lanePlan'
 import type { Level } from '../services/levelPlan'
+import type { Drawings } from '../services/sprites'
 import type { Design, GameBuild, GameProject, StudioOverview, TestKind } from '../services/gameStudio'
 import { LaneEditor, LevelEditor } from './LevelEditor'
+import { SpriteEditor } from './SpriteEditor'
+import { TunePicker } from './TunePicker'
 import './platform.css'
 import './gameStudio.css'
 
 const TESTS: [TestKind, string][] = [['logic', 'Rules'], ['emulator-pal', 'VICE, PAL'], ['emulator-ntsc', 'VICE, NTSC']]
 const CHOICES: [string, string, string[]][] = [
   ['difficulty', 'Difficulty', ['easy', 'normal', 'hard']], ['palette', 'Colors', ['ocean', 'ember', 'toxic', 'violet', 'ice']],
-  ['mood', 'Music', ['heroic', 'dark', 'tense', 'calm']],
 ]
 const TONE: Record<string, string> = {
   'emulator validated': 'supported', 'hardware validated': 'supported', 'human playtested': 'supported', failed: 'unsupported', 'not tested': 'unknown',
@@ -98,6 +100,7 @@ function Overview({ all, reload, open }: { all: StudioOverview; reload: () => Pr
           {all.projects.map((p) => (
             <li key={p.id}>
               <button className="btn btn-ghost grow" onClick={() => open(p.id)}>{p.title}</button>
+              <button className="btn btn-sm" disabled={!!busy} aria-label={`Copy ${p.title}`} onClick={() => run(p.id, async () => { const g = await gameStudio.copy(p.id); await reload(); open(g.id) })}>Copy</button>
               <span className="badge badge-unknown">{p.stage}</span>
               <span className="muted small">{when(p.updatedAt)}</span>
             </li>
@@ -174,8 +177,13 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
   const [white, setWhite] = useState(false)
   const [form, setForm] = useState<Design | null>(null)
   const [drawn, setDrawn] = useState<number | null>(null)
+  const [art, setArt] = useState<{ version: number; data: Drawings } | null>(null)
+  const [artOpen, setArtOpen] = useState(false)
+  const [painted, setPainted] = useState<number | null>(null)
   const [trial, setTrial] = useState<{ level: number; src: string } | null>(null)
   const { busy, run } = useJob()
+  const version = g?.version
+  useEffect(() => { if (artOpen && version) gameStudio.drawings(id).then((data) => setArt({ version, data }), (e) => setProblem(errorMessage(e))) }, [artOpen, id, version])
   const reload = useCallback(() => gameStudio.game(id).then(setG, (e) => setProblem(errorMessage(e))), [id])
   useEffect(() => { void reload() }, [reload])
   /** Runs a job and shows the game it gives back. After an error the page is read again: a failed run is written down too. */
@@ -187,7 +195,7 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
   const lanes = g.spec.genre === 'service-lanes'
   const showLevel = (level: number, plan: unknown[]) => run('try', async () => { const r = await gameStudio.tryLevel(id, level, plan); setTrial({ level, src: `/emulator/play.html?try=${id}&v=${r.sha256}&port=${r.joystickPort}` }) })
   const own = Array.isArray(g.spec.plan) && g.spec.plan.length > 0
-  const drawing = drawn === g.version
+  const drawing = drawn === g.version || painted === g.version
   const levelProps = <L,>() => ({
     plan: g.plan as L[], version: g.version, own, busy: !!busy, onDirty: setDrawn, tryLevel: BROWSER_PLAY ? (level: number, plan: L[]) => void showLevel(level, plan) : undefined,
     save: (plan: L[]) => new Promise<void>((done, failed) => { void act('levels', async () => { try { const r = await gameStudio.saveLevels(id, plan); setForm(null); done(); return r } catch (e) { failed(e); throw e } }) }),
@@ -248,6 +256,20 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
           </div>
           {(form || drawing) && <p className="muted small">Save your other changes first.</p>}
         </details>}
+        <details onToggle={(e) => setArtOpen(e.currentTarget.open)}>
+          <summary>Pictures and colors</summary>
+          <p className="muted small">Draw the people and things of your game yourself, and choose their colors. Draw only what is yours or may be used.</p>
+          {art && <SpriteEditor key={art.version} from={art.data} busy={!!busy || !!form || drawn === g.version} onDirty={(dirty) => setPainted(dirty ? g.version : null)}
+            save={(sprites, colors) => act('pictures', async () => { const r = await gameStudio.edit(id, { sprites, colors: { ...(g.spec.colors as Record<string, number>), ...colors } }); setPainted(null); return r })} />}
+          {Object.keys(g.spec.colors ?? {}).length > 0 && <button className="btn btn-ghost" disabled={!!busy || !!form || drawing} onClick={() => act('colors', () => gameStudio.edit(id, { colors: {} }))}>Use the colors of the palette again</button>}
+          {(form || drawn === g.version) && <p className="muted small">Save your other changes first.</p>}
+        </details>
+        <details>
+          <summary>Music</summary>
+          <TunePicker mood={String(g.spec.mood)} seed={Number(g.spec.music_seed)} busy={!!busy || !!form || drawing}
+            choose={(mood, seed) => act('tune', () => gameStudio.edit(id, { mood, music_seed: seed, music: true }))} />
+          {(form || drawing) && <p className="muted small">Save your other changes first.</p>}
+        </details>
         <details>
           <summary>{kind.levels}</summary>
           {lanes ? <LaneEditor {...levelProps<LaneLevel>()} guests={g.spec.guest_names as string[]} hazards={g.spec.hazard_names as string[]} /> : <LevelEditor {...levelProps<Level>()} />}

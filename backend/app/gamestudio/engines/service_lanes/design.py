@@ -10,6 +10,7 @@ import re
 import zlib
 from itertools import product
 from math import ceil
+from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -89,6 +90,10 @@ def _texts(size: int, count: int, default: list[str], about: str) -> Any:
     return Field(default, min_length=count, max_length=count, description=f"{about}; at most {size} letters each")
 
 
+ART = Path(__file__).with_name("art.txt")
+COLORS = ("dark", "skin", "player", *KINDS, "give", "get", "boss")
+
+
 class LaneSpec(BaseModel):
     """Version 1 of the design. Unknown fields are refused, so a model can't smuggle anything along."""
 
@@ -145,6 +150,8 @@ class LaneSpec(BaseModel):
     bonus: bool = Field(True, description="bonus rounds between levels, with nothing to lose")
     boss: bool = Field(False, description="the last level is against a big machine")
     boss_name: str = Field("THE BROKEN MACHINE", min_length=1, max_length=18)
+    sprites: dict[str, str] = Field({}, description="pictures drawn again by a person")
+    colors: dict[str, int] = Field({}, description="colors chosen by a person instead of those of the palette")
     logo: str = Field("", max_length=picture.MOST_TEXT, description="a picture made by the studio from an image file")
     logo_line: str = Field("", max_length=38, description="under the logo")
     plan: list[LaneLevel] = Field([], max_length=MAX_LEVELS, description="levels made by hand; empty: from the numbers above")
@@ -153,6 +160,16 @@ class LaneSpec(BaseModel):
     @classmethod
     def _letters(cls, v: str) -> str:
         return " ".join(assets.clean(v).split())
+
+    @field_validator("sprites")
+    @classmethod
+    def _drawn(cls, v: dict[str, str]) -> dict[str, str]:
+        return assets.check_own(ART, None, v)
+
+    @field_validator("colors")
+    @classmethod
+    def _colored(cls, v: dict[str, int]) -> dict[str, int]:
+        return assets.check_colors(COLORS, v)
 
     @field_validator("title", "guest", "gives", "gets", "level_word", "boss_name")
     @classmethod

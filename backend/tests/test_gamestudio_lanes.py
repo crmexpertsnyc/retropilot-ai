@@ -734,3 +734,66 @@ def test_trying_a_level_begins_there():
     m.frame()
     m.frame(logic.FIRE)
     assert m.frame().level == 3
+
+
+# ------------------------------------------------------------------ pictures, colors, tunes and copies
+@pytest.mark.parametrize("engine", list(engines.ENGINES))
+def test_a_person_draws_a_picture_again(web, engine):
+    g = web.post(f"/api/gamestudio/examples/{engine}").json()
+    at = f"/api/gamestudio/games/{g['id']}"
+    d = web.get(f"{at}/drawings").json()
+    assert len(d["palette"]) == 16 and all(x["rows"] == x["original"] for x in d["pictures"])
+    known = {x["id"] for x in d["colors"]}
+    assert all(x["color"] in known and (x.get("below") or x["id"]) in {p["id"] for p in d["pictures"]} for x in d["pictures"])
+    pic, own = d["pictures"][0], next(x for x in d["colors"] if x["id"] == d["pictures"][0]["color"])
+    square = "/".join("2" * len(r) for r in pic["rows"])
+    other = d["pictures"][1]
+    sent = {"sprites": {pic["id"]: square, other["id"]: "/".join(other["original"])}, "colors": {own["id"]: 5}}
+    r = web.put(f"{at}/design", json=sent)
+    assert r.status_code == 200, r.text
+    new = r.json()
+    assert new["spec"]["sprites"] == {pic["id"]: square} and new["version"] == 2  # what is like the original is not kept
+    assert any(pic["id"] in c for c in new["versions"][-1]["changes"] + new["versions"][0]["changes"])
+    before, after = (assemble(engines.ENGINES[engine].generate(engines.load(x["spec"])))[0] for x in (g, new))
+    assert before != after and bytes([0xAA] * 3) * 3 in after
+    assert release.cover(engines.load(g["spec"])) != release.cover(engines.load(new["spec"]))
+    again = web.get(f"{at}/drawings").json()
+    assert again["pictures"][0]["rows"] == square.split("/")
+    assert next(x for x in again["colors"] if x["id"] == own["id"])["color"] == 5
+    for bad in (
+        {"sprites": {"nobody": square}},
+        {"sprites": {pic["id"]: square[:-1]}},
+        {"sprites": {pic["id"]: square.replace("2", "9")}},
+        {"colors": {own["id"]: 16}},
+        {"colors": {"nothing": 1}},
+    ):
+        assert web.put(f"{at}/design", json=bad).status_code >= 400, bad
+    b = build(engines.load(new["spec"]))
+    m = logic.Machine(b.prg, b.symbols)
+    for _ in range(5):
+        t = m.frame()
+    assert t.state == "title"
+
+
+def test_a_tune_can_be_heard_before_it_is_chosen(web):
+    a = web.get("/api/gamestudio/tunes", params={"seed": 4, "mood": "calm"}).json()
+    b = web.get("/api/gamestudio/tunes", params={"seed": 5, "mood": "calm"}).json()
+    assert a["game"] == b["title"] != a["title"]  # as the engines number them
+    assert len(a["title"]["lead"]) == len(a["title"]["bass"]) == 128 and a["title"]["step"] == 0.18
+    assert any(a["title"]["lead"]) and max(a["title"]["lead"]) < 4000
+    assert web.get("/api/gamestudio/tunes", params={"seed": -1}).status_code == 422
+    assert web.get("/api/gamestudio/tunes", params={"seed": 1, "mood": "loud"}).status_code == 422
+
+
+def test_a_copy_begins_with_the_same_design_and_nothing_else(web):
+    g = web.post("/api/gamestudio/examples/c64-service-lanes").json()
+    r = web.post(f"/api/gamestudio/games/{g['id']}/copy")
+    assert r.status_code == 200, r.text
+    c = r.json()
+    assert c["id"] != g["id"] and c["spec"] == g["spec"] | {"title": "CRM: THE GAME 2"}
+    assert (c["version"], c["approved"], c["builds"]) == (1, None, [])
+    assert web.post(f"/api/gamestudio/games/{c['id']}/copy").json()["spec"]["title"] == "CRM: THE GAME 3"
+    web.put(f"/api/gamestudio/games/{c['id']}/design", json={"title": "SECOND SHOP"})
+    assert web.get(f"/api/gamestudio/games/{g['id']}").json()["spec"]["title"] == "CRM: THE GAME"
+    assert web.post("/api/gamestudio/examples/c64-service-lanes").json()["id"] == g["id"]  # a copy is not the example
+    assert web.post("/api/gamestudio/games/000000000000/copy").status_code == 400

@@ -7,7 +7,7 @@ from typing import Any
 from ... import assets, picture
 from ...logic import DOWN, UP
 from ..common.cover import Cover, about_score, start
-from . import GET, GIVE, HERE, PALETTES, POINTS, SKIN, THEMES, effects, levels
+from . import HERE, PALETTES, POINTS, THEMES, colors, drawings, effects, levels
 from .design import LaneLevel, LaneSpec, auto_plan, change, from_text, level_changes, matches, short
 from .pilot import pilot
 
@@ -38,19 +38,20 @@ def emulator_steps() -> list[dict[str, Any]]:
 
 
 def cover(spec: LaneSpec) -> bytes:
-    _, dark, player, kinds, logo = PALETTES[spec.palette]
+    logo, paint = PALETTES[spec.palette][4], colors(spec)
+    dark, player, skin = paint["dark"], paint["player"], paint["skin"]
     counter, front, _, _ = THEMES[0]
-    c, art = Cover((10, 10, 20)), assets.read_art(HERE / "art.txt", None)
+    c, art = Cover((10, 10, 20)), assets.with_own(HERE / "art.txt", None, spec.sprites)
     for lane, y in enumerate((230, 366)):
         c.box(0, y + 84, c.width, y + 95, counter)
         c.box(0, y + 100, c.width, y + 122, front)
         who = ("easy", "demanding") if lane else ("hurried", "vip")
         for n, x in enumerate((330, 490)):
-            color = kinds[("easy", "hurried", "demanding", "vip").index(who[n])]
-            c.sprite(art[who[n]] + art[f"legs{n}"], x, y, 4, {"1": dark, "2": color, "3": SKIN})
-    c.sprite(art["throw"] + art["playerlegs"], 40, 230, 4, {"1": dark, "2": player, "3": SKIN})
-    c.sprite(art["give"], 180, 226, 4, {"1": dark, "2": GIVE, "3": SKIN})
-    c.sprite(art["get0"], 130, 366, 4, {"1": dark, "2": GET, "3": SKIN})
+            color = paint[who[n]]
+            c.sprite(art[who[n]] + art[f"legs{n}"], x, y, 4, {"1": dark, "2": color, "3": skin})
+    c.sprite(art["throw"] + art["playerlegs"], 40, 230, 4, {"1": dark, "2": player, "3": skin})
+    c.sprite(art["give"], 180, 226, 4, {"1": dark, "2": paint["give"], "3": skin})
+    c.sprite(art["get0"], 130, 366, 4, {"1": dark, "2": paint["get"], "3": skin})
     c.logo(spec.title, logo)
     if spec.logo:
         own = picture.read(spec.logo)
@@ -131,4 +132,16 @@ def listing(spec: LaneSpec) -> dict[str, str]:
     }
 
 
-__all__ = ["Level", "Spec", "auto_plan", "change", "from_text", "level_changes", "levels", "matches", "pilot", "short"]
+__all__ = [
+    "Level",
+    "Spec",
+    "auto_plan",
+    "change",
+    "drawings",
+    "from_text",
+    "level_changes",
+    "levels",
+    "matches",
+    "pilot",
+    "short",
+]

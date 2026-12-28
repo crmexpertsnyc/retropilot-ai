@@ -1,6 +1,8 @@
 import { get, post, request, send } from './api'
 import type { LaneLevel } from './lanePlan'
 import type { Level } from './levelPlan'
+import type { Drawings } from './sprites'
+import type { Tune } from './tune'
 
 export interface Check { id: string; label: string; ok: boolean; seen: string }
 export interface TestReport { ok: boolean; at: string; checks: Check[]; screenshots?: string[] }
@@ -15,7 +17,7 @@ export interface GameBuild {
   gates: Gate[]; compatibility: { id: string; name: string; state: string; at: string }[]
 }
 export type TestKind = 'logic' | 'emulator-pal' | 'emulator-ntsc'
-export type Design = Record<string, string | number | boolean | string[]>
+export type Design = Record<string, string | number | boolean | string[] | Record<string, string | number>>
 export interface GameProject {
   id: string; request: string; notes: string[]; version: number; approved: number | null; stage: string; usd: number; limit: number
   nameChecked: string | null; spec: Design; plan: Level[] | LaneLevel[]; builds: GameBuild[]; understood?: boolean; answer?: string[]
@@ -46,6 +48,9 @@ export const gameStudio = {
   edit: (id: string, fields: Design) => request<GameProject>('PUT', `${at(id)}/design`, fields),
   /** The picture as the C64 shows it. The version is in the address, so a new logo is seen at once. */
   logo: (id: string, version: number) => `${at(id)}/logo.png?v=${version}`,
+  drawings: (id: string) => get<Drawings>(`${at(id)}/drawings`),
+  tune: (seed: number, mood: string) => get<{ title: Tune; game: Tune }>(`/api/gamestudio/tunes?seed=${seed}&mood=${mood}`),
+  copy: (id: string) => post<GameProject>(`${at(id)}/copy`),
   setLogo: (id: string, file: Blob, white: boolean) => send<GameProject>(`${at(id)}/logo?white=${white}`, file),
   saveLevels: (id: string, plan: unknown[]) => request<GameProject>('PUT', `${at(id)}/design`, { plan }),
   tryLevel: (id: string, level: number, plan: unknown[]) => post<{ sha256: string; joystickPort: number }>(`${at(id)}/try`, { level, plan }),
