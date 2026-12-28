@@ -1,6 +1,6 @@
 # Service lanes engine for the C64
 
-Version 1.0.0, MIT license, original code and art. One player behind up to four counters. Guests come closer from the right; the player
+Version 1.1.0, MIT license, original code and art. (The names and the logo in `example.json` are trademarks of CRM Experts Online and not under this license.) One player behind up to four counters. Guests come closer from the right; the player
 sends something down a lane, and whoever was served sends something back that has to be caught. What the people, things, counters,
 levels and ranks are called comes from the design, so the same engine makes an office, a diner or a shop.
 
@@ -27,6 +27,26 @@ levels and ranks are called comes from the design, so the same engine makes an o
 - The third kind wants two things. After the first it steps back.
 - Satisfaction begins at 80 %, plus 3 for each guest served, minus 15 for a mistake. Cash is only shown in the report.
 
+## Power-ups
+
+With `boosts` one comes down a random open lane after about 7 seconds, then about every 10, not for the last two guests of a level. It uses a free place of a
+thing (`ist` = 3) and is caught like an answer. The five come one after the other. `boon` is the one that works, `boleft` how long still.
+
+| `boon` | Effect | Time |
+|---|---|---|
+| 1 | Points count twice, on top of the combo | 10 s |
+| 2 | Guests who come walk at half speed | 10 s |
+| 3 | Satisfaction 100, all who come step back | at once |
+| 4 | Answers in other lanes are caught | 12 s |
+| 5 | The next mistake costs nothing, all step back | up to 20 s |
+
+Names are `boost_names`, up to 18 letters. A mistake or the end of a level ends what works.
+
+## Pages before a game
+
+Logo (6 seconds, if there is one), title (12), power-ups (12), and again. Fire starts a game from any of them. `logo` is a text made by `../../picture.py`:
+up to 38 x 18 characters on black or white, with a character set of its own whose first 64 are letters. The page is stored as pairs of a number and a byte.
+
 ## Levels
 
 `plan` is a list of levels: a name, 2 to 4 open counters, speed in percent, how many people, the time between two in pictures (1/50
@@ -47,8 +67,10 @@ That work has to end before line 59 of the next picture, which is tighter on NTS
 | `$0340-$0357` | The game's report, see below |
 | `$0400-$07FF` | Screen and sprite pointers |
 | `$0801-$1FFF` | BASIC line `SYS 2061`, engine, tables |
-| `$2000-$27FF` | Characters: font, room (96 to 108), title picture (128 to 255) |
-| `$2800-` | Sprites, the room, tunes, texts |
+| `$2000-$27FF` | Characters: font, power-ups for their page (64 to 94), room (96 to 108), title picture (128 to 255) |
+| `$2800-$2E7F` | Sprites |
+| `$3000-$37FF` | Characters of the logo, if there is one |
+| behind them | Logo page, room, tunes, texts |
 | `$C000-$C1FF` | People, things, sprite lists |
 | `$CD00-$CFFF` | High score file and the two copies of the zero page |
 

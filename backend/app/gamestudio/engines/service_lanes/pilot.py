@@ -31,7 +31,7 @@ def pilot(m: Machine) -> int:
             at = level * 4 + mem[y["cty"] + i]
             speed = (mem[y["lvsplo"] + at] + 256 * mem[y["lvsphi"] + at]) / 256
             wishes.append(
-                ((mem[y["cx"] + i] - LATE) / speed - steps - 60 * need, n, len(coming) + sum(s == 1 for s, _ in things) < 3)
+                ((mem[y["cx"] + i] - LATE) / speed - steps - 60 * need, n, len(coming) + sum(s > 0 for s, _ in things) < 3)
             )
             break
     if not wishes:

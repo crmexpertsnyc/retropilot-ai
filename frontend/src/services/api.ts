@@ -15,12 +15,13 @@ export class ApiError extends Error {
   }
 }
 
-export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(path, {
-    method,
-    headers: { 'Content-Type': 'application/json', 'X-C64-Source': 'ui', 'X-C64-Profile': currentProfile() },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })
+export const request = <T,>(method: string, path: string, body?: unknown) =>
+  answer<T>(method, path, 'application/json', body === undefined ? undefined : JSON.stringify(body))
+/** A file as it is. */
+export const send = <T,>(path: string, file: Blob) => answer<T>('POST', path, 'application/octet-stream', file)
+
+async function answer<T>(method: string, path: string, type: string, body?: BodyInit): Promise<T> {
+  const res = await fetch(path, { method, headers: { 'Content-Type': type, 'X-C64-Source': 'ui', 'X-C64-Profile': currentProfile() }, body })
   const text = await res.text()
   let data: any = null
   try {

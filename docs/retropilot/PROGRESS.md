@@ -36,6 +36,17 @@ manual and package. The plan for the whole game is in [crm-the-game.md](crm-the-
 - **Open:** a person has to play it. Nobody has heard its sounds. Nothing was tried on a real C64.
 - Pitfall: the test player had no mistakes, so it did not show that one mistake took all lives. The tests now make each mistake on purpose.
 
+## Brand and power-ups (2026-12-28)
+
+The owner played "CRM: THE GAME" and asked for their brand in it. Built in engine `service-lanes` 1.1.0, for every lane game:
+
+- **Your logo:** a picture from a file becomes a page before the title (`gamestudio/picture.py`: one color for each 8 x 8 dots, at most 192
+  different characters). It is a text inside the design, so versions and copies keep it. Only a person can set it; AI models never get it.
+- **Power-ups:** five with fixed effects and names of your own, a page that explains them, and a switch. A long description with a part
+  about power-ups gives its names to the effects that fit.
+- Checked: each effect by a test; the rules test on PAL and NTSC; VICE on PAL and NTSC; an upload in a browser.
+- **Open:** what the owner thought of difficulty and fun; the web address (see [crm-the-game.md](crm-the-game.md)); nobody heard the new sounds.
+
 ## Not verified
 
 - Anything on a real C64, C64 Ultimate or TeensyROM.

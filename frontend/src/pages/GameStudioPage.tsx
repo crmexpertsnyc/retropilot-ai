@@ -163,6 +163,7 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
   const [problem, setProblem] = useState('')
   const [wish, setWish] = useState('')
   const [ai, setAi] = useState(false)
+  const [white, setWhite] = useState(false)
   const [form, setForm] = useState<Design | null>(null)
   const [drawn, setDrawn] = useState<number | null>(null)
   const [trial, setTrial] = useState<{ level: number; src: string } | null>(null)
@@ -218,13 +219,27 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
               <label key={k} className="field">{label}<select value={String(s[k])} onChange={(e) => setForm({ ...s, [k]: e.target.value })}>{options.map((o) => <option key={o}>{o}</option>)}</select></label>))}
             <label className="field">Joystick port<select value={String(s.joystick_port)} onChange={(e) => setForm({ ...s, joystick_port: Number(e.target.value) })}><option>1</option><option>2</option></select></label>
           </div>
-          {([['music', 'Music'], ['sound_effects', 'Sound effects'], ['extra_life', kind.extraLife]] as const).map(([k, label]) => (
+          {([['music', 'Music'], ['sound_effects', 'Sound effects'], ['extra_life', kind.extraLife], ...(lanes ? [['boosts', 'Power-ups to catch'] as const] : [])] as const).map(([k, label]) => (
             <label key={k} className="gs-check"><input type="checkbox" checked={!!s[k]} onChange={(e) => setForm({ ...s, [k]: e.target.checked })} />{label}</label>))}
           <div className="row-actions">
             <button className="btn" disabled={!!busy || !form} onClick={() => act('edit', async () => { const r = await gameStudio.edit(id, Object.fromEntries(Object.entries(form!).filter(([k, v]) => v !== g.spec[k]))); setForm(null); return r })}>Save fields</button>
             {form && <button className="btn btn-ghost" onClick={() => setForm(null)}>Undo</button>}
           </div>
         </details>
+        {lanes && <details>
+          <summary>Your logo</summary>
+          {g.spec.logo && <img className="gs-logo" src={gameStudio.logo(id, g.version)} alt="The logo as the C64 shows it" />}
+          <p className="muted small">It is shown before the title. The C64 has 16 colors, one for each block of 8 by 8 dots, so simple logos look best. Use a logo you may use.</p>
+          <label className="field">On a background that is
+            <select value={white ? 'white' : 'black'} onChange={(e) => setWhite(e.target.value === 'white')}><option>black</option><option>white</option></select></label>
+          <div className="row-actions">
+            <label className="btn gs-file">{busy === 'logo' ? 'Working…' : g.spec.logo ? 'Choose another picture' : 'Choose a picture'}
+              <input type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/bmp" disabled={!!busy || !!form || drawing}
+                onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void act('logo', () => gameStudio.setLogo(id, file, white)) }} /></label>
+            {g.spec.logo && <button className="btn btn-ghost" disabled={!!busy || !!form || drawing} onClick={() => act('nologo', () => gameStudio.edit(id, { logo: '' }))}>Take the logo out</button>}
+          </div>
+          {(form || drawing) && <p className="muted small">Save your other changes first.</p>}
+        </details>}
         <details>
           <summary>{kind.levels}</summary>
           {lanes ? <LaneEditor {...levelProps<LaneLevel>()} guests={g.spec.guest_names as string[]} /> : <LevelEditor {...levelProps<Level>()} />}

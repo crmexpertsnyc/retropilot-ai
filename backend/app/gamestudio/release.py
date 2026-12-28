@@ -159,7 +159,8 @@ def package(
         f"this exact file came.\n\n| Target | State | When |\n|---|---|---|\n{lines}\n"
         + (f"\nStill open before a release:\n\n{chr(10).join(todo)}\n" if todo else ""),
         "LICENSES.md": f"# Licenses\n\nThe engine ({engine.info['name']} {engine.version}) is MIT licensed; its notice is below. "
-        "The design and the title belong to the maker of this game.\n\n"
+        "The design, the title and a logo belong to the maker of this game. Names of companies and products are trademarks of "
+        "their owners and are not covered by the MIT license.\n\n"
         + "\n".join(f"- {a['what']}: {a['origin']} ({a['license']})" for a in build["provenance"]["assets"])
         + "\n\nNo ROM, no emulator and no part of another game is included.\n\n"
         + (Path(__file__).with_name("ENGINE-LICENSE.txt").read_text(encoding="utf-8")),

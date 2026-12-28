@@ -5,11 +5,12 @@ from __future__ import annotations
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from app.container import Container
 from app.gamestudio.agents import AgentStopped
+from app.gamestudio.picture import MOST_BYTES
 from app.services.ask import AskError
 from app.services.gamestudio import GameStudio
 
@@ -112,6 +113,21 @@ async def change(pid: str, body: TextBody, s: GameStudio = Depends(person)):
 @router.put("/games/{pid}/design", summary="Change fields of the design; adds a version")
 async def edit(pid: str, body: dict[str, Any], s: GameStudio = Depends(person)):
     return await s.edit(pid, body)
+
+
+@router.post("/games/{pid}/logo", summary="The maker's logo from an image file (the body of the request); adds a version")
+async def set_logo(pid: str, request: Request, white: bool = False, s: GameStudio = Depends(person)):
+    data = bytearray()
+    async for part in request.stream():
+        data += part
+        if len(data) > MOST_BYTES:
+            raise HTTPException(413, "The file is too large. Use a picture of at most 5 MB.")
+    return await s.set_logo(pid, bytes(data), white)
+
+
+@router.get("/games/{pid}/logo.png", summary="The logo as the C64 shows it")
+def logo(pid: str, s: GameStudio = Depends(studio)):
+    return Response(s.logo(pid), media_type="image/png", headers={"Cache-Control": "private, no-cache"})
 
 
 @router.post("/games/{pid}/try", summary="A program that begins at one level, to try it, also before the levels are saved")
