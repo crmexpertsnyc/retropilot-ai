@@ -154,9 +154,13 @@ def tune(seed: int = Query(ge=0, le=0xFFFFFFFE), mood: Mood = "heroic", s: GameS
     return s.tune(seed, mood)
 
 
-@router.post("/games/{pid}/copy", summary="A new game that begins with the design of this one")
-async def copy(pid: str, s: GameStudio = Depends(person)):
-    return await _run(s.copy(pid))
+class CopyBody(BaseModel):
+    template: bool = False
+
+
+@router.post("/games/{pid}/copy", summary="A new game that begins with the design of this one, or only with its rules and levels")
+async def copy(pid: str, body: CopyBody | None = None, s: GameStudio = Depends(person)):
+    return await _run(s.copy(pid, bool(body and body.template)))
 
 
 @router.get("/games/{pid}/logo.png", summary="The logo as the C64 shows it")

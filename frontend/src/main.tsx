@@ -38,6 +38,7 @@ import { StickPage } from './pages/StickPage'
 import { TidyPage } from './pages/TidyPage'
 import { YearsPage } from './pages/YearsPage'
 import { GameStudioPage } from './pages/GameStudioPage'
+import { WebGamePage } from './pages/WebGamePage'
 import { StudioPage } from './pages/StudioPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { Troubleshooting } from './pages/Troubleshooting'
@@ -121,6 +122,7 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="years" element={<YearsPage />} />
                 <Route path="studio" element={<StudioPage />} />
                 <Route path="game-studio" element={<GameStudioPage />} />
+                <Route path="game-studio/web/:id" element={<WebGamePage />} />
                 <Route path="settings" element={<SettingsPage />} />
                 <Route path="troubleshooting" element={<Troubleshooting />} />
                 <Route path="assembly64" element={<Assembly64Page />} />

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Card, Empty, Modal, Stat, formatBytes } from '../components/common'
 import { useToast } from '../components/Toasts'
 import { BROWSER_PLAY } from '../edition'
 import { api, errorMessage } from '../services/api'
 import { gameStudio } from '../services/gameStudio'
+import { GAMES, pageOf } from '../services/webGame'
 import { EXAMPLES, gameKind, listWith, question } from '../services/gameKinds'
 import type { LaneLevel } from '../services/lanePlan'
 import type { Level } from '../services/levelPlan'
@@ -122,6 +123,17 @@ function Overview({ all, reload, open }: { all: StudioOverview; reload: () => Pr
         </div>
       </Card>
 
+      {(!studio || studio.id === 'platform') && <Card title="Browser games">
+        <p className="muted small">These run in any browser on a computer or phone, not on a C64. Play one, or start your own from it: your names, your story, your levels.</p>
+        {GAMES.map((x) => <div key={x.id}>
+          <p><strong>{x.title}</strong> <span className="muted">{x.summary}</span></p>
+          <div className="row-actions">
+            <a className="btn btn-primary" href={pageOf(x.id)} target="_blank" rel="noreferrer">Play {x.title}</a>
+            <Link className="btn" to={`/game-studio/web/${x.id}`}>Make your own from it</Link>
+          </div>
+        </div>)}
+      </Card>}
+
       <Card title="Games">
         {projects.length === 0 && <Empty>{studio ? `No games in ${studio.name} yet.` : 'No games yet.'}</Empty>}
         {projects.length > 0 && <ul className="pane-list">
@@ -129,6 +141,7 @@ function Overview({ all, reload, open }: { all: StudioOverview; reload: () => Pr
             <li key={p.id}>
               <button className="btn btn-ghost grow" onClick={() => open(p.id)}>{p.title}</button>
               <button className="btn btn-sm" disabled={!!busy} aria-label={`Copy ${p.title}`} onClick={() => run(p.id, async () => { const g = await gameStudio.copy(p.id); await reload(); open(g.id) })}>Copy</button>
+              <button className="btn btn-sm" disabled={!!busy} title="Keeps rules, levels and pictures; takes out names, texts and the logo" aria-label={`Use ${p.title} as a template`} onClick={() => run(p.id, async () => { const g = await gameStudio.copy(p.id, true); await reload(); open(g.id) })}>Use as template</button>
               {!studio && <span className="muted small">{name(p.studio)}</span>}
               <span className="badge badge-unknown">{p.stage}</span>
               <span className="muted small">{when(p.updatedAt)}</span>

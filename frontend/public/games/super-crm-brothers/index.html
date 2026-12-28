@@ -1,0 +1,1783 @@
+<!doctype html>
+<!--
+A RetroPilot browser game: one file, no libraries, no network. How it is built: FORMAT.md in RetroPilot, frontend/public/games.
+Names and brands in this game belong to their owners and are not covered by the license.
+
+MIT License
+
+Copyright (c) 2026 John Perez
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Super CRM Brothers: The Quest for Recurring Revenue</title>
+<style>
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
+body { display: flex; flex-direction: column; align-items: center; justify-content: center }
+#frame { position: relative; flex: none }
+#screen { width: 100%; height: 100%; display: block; image-rendering: pixelated }
+#crt { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(rgba(0,0,0,0) 55%, rgba(0,0,0,.28) 55%); box-shadow: inset 0 0 60px rgba(0,0,0,.45) }
+#pad { display: none }
+.touch #pad { display: block; position: fixed; inset: auto 0 0; height: 250px; z-index: 2; padding-bottom: env(safe-area-inset-bottom) }
+.touch { box-sizing: border-box; padding-bottom: 250px }
+#pad button { position: absolute; width: 62px; height: 62px; border: 2px solid #706deb; border-radius: 16px; background: rgba(46,44,155,.45); color: #fff; font: bold 13px monospace; padding: 0; touch-action: none }
+#pad [data-b=left] { left: 10px; bottom: 58px } #pad [data-b=right] { left: 138px; bottom: 58px } #pad [data-b=up] { left: 74px; bottom: 104px } #pad [data-b=down] { left: 74px; bottom: 12px }
+#pad [data-b=jump] { right: 10px; bottom: 40px; width: 76px; height: 76px; border-radius: 50% } #pad [data-b=fire] { right: 94px; bottom: 20px } #pad [data-b=special] { right: 70px; bottom: 122px }
+#pad [data-b=pause], #pad [data-b=mute] { width: 44px; height: 30px; top: 0; bottom: auto; font-size: 10px; border-radius: 8px } #pad [data-b=pause] { right: 60px; top: 2px } #pad [data-b=mute] { right: 8px; top: 2px }
+@media (orientation: landscape) { .touch { padding-bottom: 0 } #pad button { opacity: .6 } #pad [data-b=pause] { left: 10px; right: auto } #pad [data-b=mute] { left: 60px; right: auto } }
+</style>
+</head>
+<body>
+<div id="frame"><canvas id="screen" width="320" height="200" role="img"></canvas><div id="crt"></div></div>
+<div id="pad" aria-label="Buttons"><button data-b="left">&#9664;</button><button data-b="right">&#9654;</button><button data-b="up">&#9650;</button><button data-b="down">&#9660;</button><button data-b="jump">JUMP</button><button data-b="fire">X</button><button data-b="special">C</button><button data-b="pause">PAUSE</button><button data-b="mute">MUTE</button></div>
+<script id="game" type="application/json">
+{
+ "format": "retropilot-platform-1",
+ "title": "Super CRM Brothers: The Quest for Recurring Revenue",
+ "save": "super-crm-brothers",
+ "credits": ["CRM Experts Online, a subsidiary of ElevAIT IQ", "An original RetroPilot.AI production"],
+ "menu": ["START", "HIGH SCORES", "OPTIONS"],
+ "story": [
+  "THE CLOUD IS DOWN!",
+  "",
+  "King Excelius has locked every",
+  "customer in endless spreadsheets.",
+  "",
+  "He took Princess, The Automation",
+  "Ninja, and the Revenue Crystals.",
+  "",
+  "Two people still believe in",
+  "recurring revenue..."
+ ],
+ "heroes": [
+  {
+   "name": "JP",
+   "role": "THE FOUNDER",
+   "sprite": "jp",
+   "weapon": "blaster",
+   "special": "slow",
+   "speed": 2.0,
+   "lines": ["AI ENERGY BLASTER", "Shoots straight and far", "SPECIAL: SLOW TIME", "Enemies at half speed"]
+  },
+  {
+   "name": "MICHAL",
+   "role": "THE PIPELINE HUNTER",
+   "sprite": "michal",
+   "weapon": "boomerang",
+   "special": "reveal",
+   "speed": 2.25,
+   "lines": ["PROSPECTING BOOMERANG", "Fetches items for you", "SPECIAL: DISCOVERY", "Shows leads and doors"]
+  }
+ ],
+ "items": {
+  "f": {"name": "FOUNDER FUEL! FASTER!"},
+  "x": {"name": "CRM EXPERTS SHIELD!"},
+  "r": {"name": "CRMCOPILOT.AI IS WITH YOU!"},
+  "c": {"name": "SIGNED CONTRACT! 1UP"}
+ },
+ "enemies": {
+  "m": {"name": "Spreadsheet Slime", "w": 18, "h": 14, "speed": 0.45, "points": 100},
+  "t": {"name": "Duplicate Data Twin", "w": 14, "h": 18, "speed": 0, "points": 200},
+  "p": {"name": "Flying Paperclip", "w": 18, "h": 14, "speed": 0.7, "points": 200},
+  "g": {"name": "Formula Goblin", "w": 16, "h": 19, "speed": 0, "points": 300},
+  "z": {"name": "Copy-and-Paste Zombie", "w": 14, "h": 20, "speed": 0.35, "points": 250},
+  "Z": {"name": "The Scope Creeper", "w": 18, "h": 18, "speed": 0.4, "points": 800}
+ },
+ "texts": {
+  "sat": "SATISFACTION",
+  "checkpoint": "AUTOSAVED!",
+  "secret": "SECRET FOUND!",
+  "creeper": ["It's just a", "small change."],
+  "churn": "CUSTOMER CHURN",
+  "pit": "LOST IN THE PAPERWORK",
+  "paused": "PAUSED",
+  "over": ["YOUR BUSINESS HAS FILED", "FOR BANKRUPTCY.", "", "Would you like to", "restructure?"],
+  "again": "CONTINUE",
+  "quit": "QUIT",
+  "boss": ["We've been doing it this", "way for 20 years!"],
+  "bossname": "KING EXCELIUS",
+  "freed": ["PRINCESS: Thank you! I had", "automated everything but the lock."],
+  "crystal": ["You earned the first", "REVENUE CRYSTAL!"],
+  "end": ["WORLD 2:", "THE LOST PIPELINE"],
+  "soon": "COMING SOON",
+  "choose": "WHO TAKES THE CALL?",
+  "cards": "BUSINESS CARDS",
+  "leads": "LEADS AND DEALS",
+  "enemies": "ENEMIES",
+  "secrets": "SECRETS",
+  "total": "SCORE",
+  "clear": "LEVEL CLOSED-WON!",
+  "name": "NEW HIGH SCORE! YOUR INITIALS?"
+ },
+ "levels": [
+  {
+   "id": "1-1",
+   "name": "WELCOME TO MANUAL ENTRY",
+   "theme": "fields",
+   "music": "overworld",
+   "signs": ["CRM EXPERTS|ONLINE", "STOP TYPING|IT TWICE", "MANUAL ENTRY|SINCE 2003", "RETROPILOT|.AI"],
+   "parts": [
+    [
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "..P.....oooooW......",
+     "####################",
+     "####################"
+    ],
+    [
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     ".........oo.........",
+     "....o...............",
+     ".........BB.........",
+     "....B....BB......m..",
+     "####################",
+     "####################"
+    ],
+    [
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     ".............oo.....",
+     "............o..o....",
+     "....................",
+     ".....o.o..........W.",
+     "#####...#####..#####",
+     "#############..#####"
+    ],
+    [
+     ".......B............",
+     ".......B............",
+     ".......B............",
+     ".......B............",
+     ".......B............",
+     ".......B............",
+     ".......C............",
+     ".......C............",
+     ".......C.q..ooo..m..",
+     "####################",
+     "####################"
+    ],
+    [
+     "....................",
+     "....................",
+     "....................",
+     "..........s.........",
+     ".........====.......",
+     "...oooo........qqq..",
+     "...====........===..",
+     "....................",
+     "........m.......m...",
+     "####################",
+     "####################"
+    ],
+    [
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "...............p....",
+     "........ooo.........",
+     ".......o...o........",
+     "....................",
+     "...K............oo..",
+     "########...#########",
+     "########...#########"
+    ],
+    [
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "......ooo.....ooo...",
+     ".....o...o...o...o..",
+     "....................",
+     "..f.......m.........",
+     "######...#####...###",
+     "######...#####...###"
+    ],
+    [
+     "....................",
+     "..o.............T...",
+     ".===................",
+     "....................",
+     ".....===............",
+     "....................",
+     ".===........BBBBBB..",
+     "............X....B..",
+     "......m.....X.$.qB..",
+     "####################",
+     "####################"
+    ],
+    [
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     ".............oooo.q.",
+     "............########",
+     "..........oo########",
+     ".........###########",
+     "..W.3.h..###########",
+     "####################",
+     "####################"
+    ],
+    [
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "............p.......",
+     "#...................",
+     "#...x...............",
+     "#..###..............",
+     "#..###.oooo...W..E..",
+     "#.##################",
+     "#.##################"
+    ]
+   ],
+   "rooms": [
+    [
+     "BBBBBBBBBBBBBBBBBBBB",
+     "B..................B",
+     "B........c.........B",
+     "B.......===........B",
+     "B..................B",
+     "B....sss...sss.....B",
+     "B....===...===.....B",
+     "B..................B",
+     "B..4.ooooooooo.....B",
+     "####################",
+     "####################"
+    ]
+   ]
+  },
+  {
+   "id": "1-2",
+   "name": "THE DUPLICATE DATA DUNGEON",
+   "theme": "dungeon",
+   "music": "dungeon",
+   "signs": ["CELLS MAY|COLLAPSE", "OLD FILES|OLD FILES", "MERGE|YOUR DATA"],
+   "parts": [
+    [
+     "BBBBBBBBBBBBBBBBBBBB",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "............CC......",
+     "..P....oooo.CC..W...",
+     "####################",
+     "####################"
+    ],
+    [
+     "BBBBBBBBBBBBBBBBBBBB",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "......oooo..........",
+     "..............z.....",
+     "######DDDD##########",
+     "####################"
+    ],
+    [
+     "BBBBBBBBBBBBBBBBBBBB",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "................ooo.",
+     "......oqqo...C......",
+     "............CC......",
+     "######DDDD######DDD#",
+     "######....######...#"
+    ],
+    [
+     "BBBBBBBBBBBBBBBBBBBB",
+     "BBB...B.............",
+     "......B.............",
+     "......B.............",
+     "......B.............",
+     "......B.....q.......",
+     "......C.............",
+     "......C.............",
+     "......C.s...t.....^.",
+     "####################",
+     "####################"
+    ],
+    [
+     "BBBBBBBBBBBBBBBBBBBB",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "........oqo.........",
+     "........BBB.........",
+     ".....DD.....DD......",
+     ".................z..",
+     "####...........#####",
+     "####...........#####"
+    ],
+    [
+     "BBBBBBBBBBBBBBBBBBBB",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     ".........oo.........",
+     ".........BB.........",
+     "..K.o.^..BB...^^.r..",
+     "####################",
+     "####################"
+    ],
+    [
+     "BBBBBBBBBBBBBBBBBBBB",
+     ".............B......",
+     ".............B......",
+     ".............B......",
+     ".............B......",
+     ".............B......",
+     ".............B......",
+     ".............B......",
+     "...h.3.W.1...B..2.o.",
+     "####################",
+     "####################"
+    ],
+    [
+     "BBBBBBBBBBBBBBBBBBBB",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "..o..s............oo",
+     "..BBBBBB............",
+     "...oooo...m...t.....",
+     "####################",
+     "####################"
+    ],
+    [
+     "BBBBBBBBBBBBBBBBBBBB",
+     "....................",
+     ".o.............T....",
+     "===.................",
+     "....===.............",
+     "....................",
+     "===.......BBBBBB....",
+     "..........X....B....",
+     "..........X.$.cB..z.",
+     "####################",
+     "####################"
+    ],
+    [
+     "BBBBBBBBBBBBBBBBBBBB",
+     "....................",
+     "....................",
+     "....................",
+     "......p.............",
+     "....................",
+     "....................",
+     "....o.o..o.o........",
+     "..............W..E..",
+     "####DDDDDDDD########",
+     "####........########"
+    ]
+   ],
+   "rooms": [
+    [
+     "BBBBBBBBBBBBBBBBBBBB",
+     "B..................B",
+     "B........c.........B",
+     "B.......===........B",
+     "B..................B",
+     "B....sss...sss.....B",
+     "B....===...===.....B",
+     "B..................B",
+     "B..4.ooooooooo.....B",
+     "####################",
+     "####################"
+    ]
+   ]
+  },
+  {
+   "id": "1-3",
+   "name": "ATTACK OF THE PIVOT TABLES",
+   "theme": "dusk",
+   "music": "overworld",
+   "signs": ["WATCH THE|LIGHTS", "PIVOT|CAREFULLY", "CRMCOPILOT|.AI"],
+   "parts": [
+    [
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     ".........ooo........",
+     "....................",
+     "..........R.........",
+     "....................",
+     "..P...oo.......W....",
+     "####################",
+     "####################"
+    ],
+    [
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "........q...........",
+     "....................",
+     "....................",
+     "........R.......m...",
+     "######......########",
+     "######......########"
+    ],
+    [
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     ".........s..........",
+     "......o....o........",
+     "....................",
+     "....................",
+     "......R....R.....x..",
+     "####...........#####",
+     "####...........#####"
+    ],
+    [
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "..........g.........",
+     "..........BB........",
+     "...oooB...BB...W....",
+     "####################",
+     "####################"
+    ],
+    [
+     "....................",
+     "....................",
+     "....................",
+     ".........s..........",
+     "....................",
+     "....................",
+     ".........O..........",
+     "....................",
+     ".................q..",
+     "#####..........#####",
+     "#####..........#####"
+    ],
+    [
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     ".........oo.........",
+     ".....B..............",
+     "..K..B......Z.....^.",
+     "####################",
+     "####################"
+    ],
+    [
+     "....................",
+     "....................",
+     "....................",
+     "...............oooq.",
+     "..............######",
+     "...........R..######",
+     "..............######",
+     "......R.......######",
+     "..............######",
+     "####..........######",
+     "####..........######"
+    ],
+    [
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "####................",
+     "####.o..............",
+     "#######.............",
+     "#######.............",
+     "#######...3.h...t...",
+     "####################",
+     "####################"
+    ],
+    [
+     "....................",
+     "..o.............T...",
+     ".===................",
+     "........p...........",
+     ".....===............",
+     "....................",
+     ".===........BBBBB...",
+     "............X...B...",
+     "............X.$qB...",
+     "####################",
+     "####################"
+    ],
+    [
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     ".....o....o.........",
+     "....................",
+     "....................",
+     ".....R....R...W..E..",
+     "###..........#######",
+     "###..........#######"
+    ]
+   ],
+   "rooms": [
+    [
+     "BBBBBBBBBBBBBBBBBBBB",
+     "B..................B",
+     "B........c.........B",
+     "B.......===........B",
+     "B..................B",
+     "B....sss...sss.....B",
+     "B....===...===.....B",
+     "B..................B",
+     "B..4.ooooooooo.....B",
+     "####################",
+     "####################"
+    ]
+   ]
+  },
+  {
+   "id": "1-4",
+   "name": "THE FORMULA FORTRESS",
+   "theme": "fortress",
+   "music": "dungeon",
+   "signs": ["ELEVAIT IQ"],
+   "parts": [
+    [
+     "BBBBBBBBBBBBBBBBBBBB",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "........oooooo......",
+     "..P.............W...",
+     "########>>>>>>######",
+     "####################"
+    ],
+    [
+     "BBBBBBBBBBBBBBBBBBBB",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     ".......ooo..........",
+     "................g...",
+     "#####<<<<<<<<#######",
+     "####################"
+    ],
+    [
+     "BBBBBBBBBBBBBBBBBBBB",
+     "....BB......BB......",
+     "....BB......BB......",
+     "....BB......BB......",
+     "....BB......BB......",
+     "....ee......ee......",
+     "....ee......ee......",
+     "....ee......ee......",
+     "....ee...oo.ee..q...",
+     "####################",
+     "####################"
+    ],
+    [
+     "BBBBBBBBBBBBBBBBBBBB",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     ".....ooo............",
+     "....o...o...........",
+     "....................",
+     ".................z..",
+     "##>>>...>>>>...#####",
+     "#####...####...#####"
+    ],
+    [
+     "BBBBBBBBBBBBBBBBBBBB",
+     "........BB..........",
+     "........BB..........",
+     "........BB..........",
+     "........BB..........",
+     "........ee..........",
+     "........ee..........",
+     "........ee..........",
+     "........ee....f..oo.",
+     "####<<<<<<<<########",
+     "####################"
+    ],
+    [
+     "BBBBBBBBBBBBBBBBBBBB",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "..............g.....",
+     "..............BB....",
+     ".......BB.....BB....",
+     "..K....BBo..^.BB....",
+     "####################",
+     "####################"
+    ],
+    [
+     "BBBBBBBBBBBBBBBBBBBB",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     ".........s..........",
+     "....................",
+     "....................",
+     ".......R....R....x..",
+     "#####...........####",
+     "#####...........####"
+    ],
+    [
+     "BBBBBBBBBBBBBBBBBBBB",
+     "....................",
+     ".o.............T....",
+     "===.................",
+     "....===.............",
+     "....................",
+     "===.......BBBBBB....",
+     "..........X....B....",
+     "..........X.$.cB..m.",
+     "####################",
+     "####################"
+    ],
+    [
+     "BBBBBBBBBBBBBBBBBBBB",
+     "....................",
+     "....................",
+     "....................",
+     ".........p..........",
+     "....................",
+     "....................",
+     "....oooo....oooo....",
+     "..................t.",
+     "####DDDD<<<<DDDD####",
+     "####....####....####"
+    ],
+    [
+     "BBBBBBBBBBBBBBBBBBBB",
+     "..........BB........",
+     "..........BB........",
+     "..........BB........",
+     "..........BB........",
+     "..........ee........",
+     "..........ee........",
+     "..........ee........",
+     "...3.h....ee...r..E.",
+     "########<<<<<<######",
+     "####################"
+    ]
+   ],
+   "rooms": [
+    [
+     "BBBBBBBBBBBBBBBBBBBB",
+     "B..................B",
+     "B........c.........B",
+     "B.......===........B",
+     "B..................B",
+     "B....sss...sss.....B",
+     "B....===...===.....B",
+     "B..................B",
+     "B..4.ooooooooo.....B",
+     "####################",
+     "####################"
+    ],
+    [
+     "BBBBBBBBBBBBBBBBBBBB",
+     "B..................B",
+     "B....Y.............B",
+     "B...===............B",
+     "B..................B",
+     "B....o....Y........B",
+     "B...==...===.......B",
+     "B..................B",
+     "BY..A..............B",
+     "####################",
+     "####################"
+    ]
+   ]
+  }
+ ],
+ "music": {
+  "title": {
+   "bpm": 112,
+   "duty": 0.25,
+   "chords": "D A Bm G D A G A",
+   "bass": "x..x..x.x..x..x.",
+   "drums": "k...s...k.k.s...",
+   "lead": "F#5:4 A5:4 D5:6 E5:2 E5:6 C#5:2 A4:8 D5:4 F#5:4 B5:6 A5:2 G5:8 .:4 F#5:2 G5:2 A5:6 F#5:2 D5:4 F#5:4 E5:4 C#5:4 E5:8 G5:3 F#5:3 E5:2 D5:4 B4:4 C#5:4 E5:4 A5:8"
+  },
+  "overworld": {
+   "bpm": 138,
+   "duty": 0.4,
+   "chords": "G Em C D G Bm C D",
+   "bass": "x..xx..xx..xx.x.",
+   "drums": "k..hs..hk.khs..h",
+   "lead": "B4:3 D5:3 G5:2 F#5:2 D5:2 B4:4 E5:3 G5:3 B4:2 E5:6 .:2 C5:2 E5:2 G5:4 E5:3 C5:3 E5:2 D5:6 A4:2 F#4:4 .:4 D5:3 B4:3 G4:2 B4:2 D5:2 G5:4 F#5:3 D5:3 B4:2 D5:6 .:2 E5:2 C5:2 E5:2 G5:2 A5:4 G5:4 F#5:4 E5:2 D5:2 A4:4 D5:4"
+  },
+  "dungeon": {
+   "bpm": 104,
+   "duty": 0.15,
+   "chords": "Em Em C B Am Em B Em",
+   "bass": "x.....x.x.....x.",
+   "drums": "k.....h.s.....h.",
+   "lead": "E4:6 .:2 G4:2 F#4:2 E4:4 B4:6 .:2 A#4:2 B4:2 .:4 C5:4 B4:2 A4:2 G4:4 E4:4 D#4:8 .:4 F#4:4 A4:3 C5:3 E5:2 D#5:2 E5:2 C5:4 B4:6 G4:2 E4:8 F#4:2 A4:2 C5:2 A4:2 B4:4 D#5:4 E5:8 .:8"
+  },
+  "boss": {
+   "bpm": 160,
+   "duty": 0.5,
+   "chords": "Cm Cm G# G Cm Fm G# G",
+   "bass": "xxx.xxx.xxx.xxx.",
+   "drums": "k.h.s.h.k.k.s.hh",
+   "lead": "C5:2 C5:1 D#5:1 C5:2 G4:2 C5:2 D#5:2 F5:4 F#5:4 F5:2 D#5:2 C5:4 .:4 G#4:2 C5:2 D#5:2 G#5:2 G5:4 D#5:4 D5:4 B4:4 G4:4 B4:4 C5:2 D#5:2 G5:2 C6:2 A#5:4 G5:4 G#5:2 F5:2 C5:4 F5:2 G5:2 G#5:4 D#5:3 C5:3 G#4:2 C5:4 D#5:4 G5:2 F5:2 D5:2 B4:2 G4:8"
+  }
+ }
+}
+</script>
+<script id="rules">
+'use strict'
+/* ------------------------------------------------------------------ the data
+   Everything that belongs to this game and not to the engine is in the JSON block above: title, texts, heroes, enemies, levels, music. */
+const D = JSON.parse(document.getElementById('game').textContent)
+const TITLE = D.title
+
+/* ------------------------------------------------------------------ the rules
+   One step is 1/60 second. The whole state is in G and holds only numbers, texts and lists, so a test can copy it. */
+const T = 16, ROWS = 11, VIEW = 320, HIGH = ROWS * T
+const LEFT = 1, RIGHT = 2, UP = 4, DOWN = 8, JUMP = 16, FIRE = 32, SPECIAL = 64
+const GRAVITY = .25, JUMP_V = -5.6, FALL = 6, COYOTE = 6, BUFFER = 6, MAX_OBJECTS = 8
+const SOLID = '#BCXD><', ITEMS = 'oqs$fxrch', FOES = 'mtpgzZ'
+let G = null
+const sounds = []                                   // what was heard in this step; the sound part empties it
+const say = (s) => { sounds.push(s) }
+const dice = () => { G.seed = (G.seed * 1103515245 + 12345) & 0x7fffffff; return G.seed / 0x80000000 }
+
+function newRun(hero) { return { hero, lives: 3, score: 0, cards: 0 } }
+
+function loadLevel(run, n) {
+  const L = D.levels[n], parts = L.parts.concat(L.rooms || [])
+  const w = parts.reduce((a, p) => a + p[0].length, 0), map = []
+  for (let y = 0; y < ROWS; y++) map.push(...parts.map((p) => p[y]).join(''))
+  const main = L.parts.reduce((a, p) => a + p[0].length, 0), regions = [[0, main]]
+  for (const r of L.rooms || []) { const a = regions[regions.length - 1][1]; regions.push([a, a + r[0].length]) }
+  G = {
+    n, run, w, map, regions, region: 0, t: 0, clock: 0, seed: 7 + n, obs: [], spawns: [], doors: {}, signs: [], gate: [], falling: [], puffs: [], notes: [],
+    slow: 0, reveal: 0, cool: 0, stop: 0, shake: 0, robot: 0, over: '', check: null, cam: 0, prev: 0, ids: 1, boss: null, bossAt: null,
+    count: { o: 0, q: 0, s: 0, $: 0, foes: 0, secrets: 0 }, found: {}, p: null,
+  }
+  let sign = 0, start = [2, 8]
+  for (let x = 0; x < w; x++) for (let y = 0; y < ROWS; y++) {
+    const c = map[y * w + x]
+    if ('.#B=CXD^><eT'.includes(c) || ITEMS.includes(c)) { if (c === 'X') G.gate.push([x, y]); continue }
+    if (FOES.includes(c) || c === 'R' || c === 'O') G.spawns.push({ k: c, x: x * T + 8, y: (y + 1) * T, up: 0, dead: 0 })
+    else if ('12345KEY'.includes(c)) (G.doors[c] ||= []).push([x, y])
+    else if (c === 'P') start = [x, y]
+    else if (c === 'W') G.signs.push([x, y, sign++])
+    else if (c === 'A') G.arena = [x, y]
+    map[y * w + x] = '.'
+  }
+  G.check = start
+  place(start)
+}
+
+function place([x, y]) {
+  G.p = { x: x * T + 8, y: (y + 1) * T, vx: 0, vy: 0, hw: 6, h: 20, face: 1, ground: true, coyote: 0, buffer: 0, crouch: false, safe: 0, hurt: 0, sat: 100, fuel: 0, shield: 0, fire: 0, step: 0, on: 0, cheer: 0, shoot: 0 }
+  G.region = G.regions.findIndex(([a, b]) => x >= a && x < b)
+  G.obs = []; G.slow = 0; G.reveal = 0
+  for (const s of G.spawns) { s.up = 0 }
+  camera(true)
+}
+
+const tile = (x, y) => y < 0 || y >= ROWS || x < 0 || x >= G.w ? '.' : G.map[y * G.w + x]
+const setTile = (x, y, c) => { G.map[y * G.w + x] = c }
+const solid = (x, y) => SOLID.includes(tile(x, y)) && tile(x, y) !== '.'
+const cell = (v) => Math.floor(v / T)
+const hit = (a, b) => Math.abs(a.x - b.x) < a.hw + b.hw && a.y > b.y - b.h && b.y > a.y - a.h
+const free = (x, y, hw, h) => {
+  for (let j = cell(y - h + .01); j <= cell(y - .01); j++) for (let i = cell(x - hw + .01); i <= cell(x + hw - .01); i++) if (solid(i, j)) return false
+  return true
+}
+function moveX(o, dx) {
+  o.x += dx
+  if (!dx) return false
+  const c = dx > 0 ? cell(o.x + o.hw - .001) : cell(o.x - o.hw)
+  for (let j = cell(o.y - o.h + .01); j <= cell(o.y - .01); j++) if (solid(c, j)) { o.x = dx > 0 ? c * T - o.hw : (c + 1) * T + o.hw; return true }
+  return false
+}
+/** 1: landed, -1: the head met something, 0: nothing in the way. */
+function moveY(o, dy) {
+  const before = o.y; o.y += dy
+  const a = cell(o.x - o.hw + .01), b = cell(o.x + o.hw - .01)
+  if (dy >= 0) {
+    const r = cell(o.y - .001)
+    for (let i = a; i <= b; i++) if (solid(i, r) || tile(i, r) === '=' && before <= r * T + .01) { o.y = r * T; return 1 }
+  } else {
+    const r = cell(o.y - o.h)
+    for (let i = a; i <= b; i++) if (solid(i, r)) { o.y = (r + 1) * T + o.h; return -1 }
+  }
+  return 0
+}
+const note = (x, y, text) => { G.notes.push({ x, y, text, t: 40 }); if (G.notes.length > 4) G.notes.shift() }
+const puff = (x, y, k = 0) => { G.puffs.push({ x, y, k, t: 14 }); if (G.puffs.length > 6) G.puffs.shift() }
+const points = (n, x, y) => { G.run.score += n; if (x !== undefined) note(x, y, String(n)) }
+
+/* ---------- things that move: never more than eight at a time, as on a C64 */
+const moving = () => 1 + G.obs.length + (G.robot ? 1 : 0) + (G.boss && G.boss.state !== 'gone' ? 1 : 0)
+const spare = () => MAX_OBJECTS - 2 - moving() + G.obs.filter((o) => o.mine).length   // two places stay free for the hero's shots
+function add(o) { o.id = G.ids++; G.obs.push(o); return o }
+const near = (x, more) => x > G.cam - more && x < G.cam + VIEW + more
+
+function spawnAll() {
+  const [a, b] = G.regions[G.region]
+  for (const s of G.spawns) {
+    if (s.up || s.dead || s.x < a * T || s.x > b * T || !near(s.x, 40)) continue
+    const need = s.k === 't' || s.k === 'O' ? 2 : 1
+    if (spare() < need) continue
+    s.up = 1
+    const i = G.spawns.indexOf(s), F = D.enemies[s.k]
+    if (s.k === 'R') add({ k: 'R', s: i, x: s.x, y: s.y - 16, hw: 24, h: 4, flat: true, phase: (i * 80) % 240, dx: 0 })
+    else if (s.k === 'O') for (const a0 of [0, Math.PI]) add({ k: 'O', s: i, x: s.x, y: s.y, cx: s.x, cy: s.y - 8, a: a0, hw: 20, h: 6, flat: true, dx: 0 })
+    else if (s.k === 't') for (const side of [-1, 1]) add({ k: 't', s: i, cx: s.x, side, x: s.x + side * 24, y: s.y, vy: 0, hw: F.w / 2, h: F.h, t: 0, alone: 0 })
+    else add({ k: s.k, s: i, x: s.x, y: s.y, x0: s.x, y0: s.y, vx: -F.speed, vy: 0, hw: F.w / 2, h: F.h, t: 0, size: 1, face: -1, wait: 0 })
+  }
+}
+
+function kill(o, how) {
+  const F = D.enemies[o.k]
+  if (!F || o.gone) return
+  if (o.k === 'Z' && how !== 'stomp') {
+    if (o.wait > 0) return
+    o.wait = 24; o.talk = 120
+    if (o.size < 3) { o.size++; const f = [1, 1.5, 2][o.size - 1]; o.hw = F.w / 2 * f; o.h = F.h * f }
+    return say('grow')
+  }
+  o.gone = true; puff(o.x, o.y - o.h / 2, 1)
+  points(F.points, o.x, o.y - o.h); G.count.foes++; say(how === 'stomp' ? 'stomp' : 'pop')
+  if (o.k === 't') {
+    const other = G.obs.find((q) => q.k === 't' && q.s === o.s && !q.gone)
+    if (other) other.alone = 180
+    else G.spawns[o.s].dead = 1
+  } else if (o.k === 'z') { if (!G.obs.some((q) => q !== o && q.s === o.s && !q.gone)) G.spawns[o.s].dead = 1 }
+  else if (o.s !== undefined) G.spawns[o.s].dead = 1
+}
+
+function walk(o, v) {
+  const wall = moveX(o, v)
+  o.vy = Math.min(FALL, o.vy + GRAVITY); if (moveY(o, o.vy) === 1) o.vy = 0
+  const ahead = cell(o.x + Math.sign(v) * o.hw), under = cell(o.y + 2)
+  const edge = o.vy === 0 && !solid(ahead, under) && tile(ahead, under) !== '='
+  return wall || edge || tile(ahead, cell(o.y - 2)) === '^'
+}
+
+function lob(o, x, y, k, speed) {
+  if (spare() < 1) return
+  const dx = Math.max(-150, Math.min(150, G.p.x - x)), time = Math.max(44, Math.abs(dx) / speed)
+  add({ k: '*', x, y, vx: dx / time, vy: -time * .0625 - 1, hw: 4, h: 8, sign: k, t: 0 }); say('lob')
+}
+
+function foe(o) {
+  const F = D.enemies[o.k], p = G.p, close = Math.abs(p.x - o.x)
+  o.t++
+  if (o.wait > 0) o.wait--
+  if (o.talk > 0) o.talk--
+  if (o.k === 'm' || o.k === 'Z') { if (walk(o, o.vx)) { o.vx = -o.vx; o.x += o.vx * 2 } o.face = Math.sign(o.vx) }
+  else if (o.k === 't') {
+    const d = 28 + 18 * Math.sin(o.t * .035)
+    o.x = o.cx + o.side * d; o.face = Math.sign(Math.cos(o.t * .035)) * o.side || 1
+    if (o.alone > 0 && !--o.alone) {
+      if (spare() > 0) { add({ ...o, side: -o.side, x: o.cx - o.side * d, alone: 0 }); puff(o.cx - o.side * d, o.y - 10); say('copy') } else o.alone = 20
+    }
+  } else if (o.k === 'p') {
+    if (o.swoop) {
+      o.swoop++
+      if (o.swoop > 20) { const s = o.swoop - 20; o.y = o.y1 + Math.sin(Math.min(1, s / 70) * Math.PI) * o.deep; o.x += o.sx; if (s >= 70) { o.swoop = 0; o.wait = 90 } }
+      else { o.y1 = o.y; if (o.swoop === 20) { o.deep = Math.max(10, Math.min(110, p.y - 6 - o.y)); o.sx = Math.sign(p.x - o.x || 1) * .9; say('swoop') } }
+    } else {
+      o.x += o.vx; o.y += Math.cos(o.t * .06) * 1.1; o.face = Math.sign(o.vx)
+      if (Math.abs(o.x - o.x0) > 56) o.vx = Math.sign(o.x0 - o.x) * F.speed
+      if (!o.wait && close < 34 && p.y > o.y + 16) o.swoop = 1
+    }
+  } else if (o.k === 'g') {
+    o.face = Math.sign(p.x - o.x) || 1
+    if (o.t % 130 === 100 && close < 170) o.arm = 1
+    if (o.arm && ++o.arm > 32) { o.arm = 0; lob(o, o.x, o.y - 18, o.t % 3, 1.5) }
+  } else if (o.k === 'z') {
+    if (!o.copied && !o.copy && close < 130) o.copied = 1
+    if (o.copied && o.copied < 62) {
+      if (++o.copied === 61) {
+        if (spare() > 0) { const c = add({ ...o, copy: true, vx: -o.vx, t: 0 }); c.x += c.vx * 4; say('copy'); puff(o.x, o.y - 10) } else o.copied = 50
+      }
+    } else { if (walk(o, o.vx)) { o.vx = -o.vx; o.x += o.vx * 2 } o.face = Math.sign(o.vx) }
+  }
+  if (o.y > HIGH + 40) { o.gone = true; return }
+  if (!near(o.x, 72)) { o.gone = true; if (!G.obs.some((q) => q !== o && q.s === o.s && !q.gone)) G.spawns[o.s].up = 0; return }
+  if (!hit(o, p)) return
+  if (o.k !== 't' || o.t > 20) {
+    if (p.vy > 0 && p.y < o.y - o.h + 12 && !p.ground) { p.vy = G.prev & (JUMP | UP) ? JUMP_V : -4; p.bounce = 1; if (free(p.x, o.y - o.h, p.hw, p.h)) p.y = o.y - o.h; G.stop = 3; kill(o, 'stomp') }
+    else harm()
+  }
+}
+
+function platform(o) {
+  o.dx = 0
+  if (o.k === 'R') {
+    const t = (G.clock + o.phase) % 240, was = o.flat
+    o.turn = t; o.flat = t < 180
+    if (was !== o.flat && near(o.x, 0)) say('turn')
+    if (!o.flat && G.p.on === o.id) G.p.on = 0
+  } else {
+    const x = o.cx + Math.cos(o.a + G.clock * .012) * 36
+    o.dx = x - o.x; o.x = x; o.y = o.cy + Math.sin(o.a + G.clock * .012) * 36
+  }
+  if (!near(o.k === 'O' ? o.cx : o.x, 100)) { o.gone = true; G.spawns[o.s].up = 0 }
+}
+
+/* ---------- the hero */
+function harm(quarter = 1) {
+  const p = G.p
+  if (p.safe || p.shield || G.over) return
+  p.sat -= 25 * quarter; p.safe = 90; p.hurt = 12; p.vx = -p.face * 1.6; p.vy = Math.min(p.vy, -2.2); p.on = 0; G.shake = 6; say('hurt')
+  if (p.sat <= 0) churn('churn')
+}
+function churn(why) { if (G.over) return; G.over = why; G.overT = 0; say('lose'); G.p.vy = -4 }
+
+function collect(x, y, c) {
+  const px = x * T + 8, py = y * T
+  if (c === 'h' && !G.reveal) return
+  setTile(x, y, '.')
+  const R = G.run, p = G.p
+  if (c === 'o') { points(10); R.cards++; G.count.o++; say('card'); if (R.cards % 100 === 0) { R.lives++; note(px, py, '1UP'); say('life') } }
+  else if (c === 'q' || c === 'h') { points(50, px, py); G.count.q++; say('lead') }
+  else if (c === 's') { points(100, px, py); G.count.s++; say('lead') }
+  else if (c === '$') { points(500, px, py); G.count.$++; say('deal') }
+  else if (c === 'c') { R.lives++; note(px, py, '1UP'); say('life') }
+  else {
+    if (c === 'f') p.fuel = 480
+    if (c === 'x') p.shield = 480
+    if (c === 'r') G.robot = 1
+    G.banner = { text: D.items[c].name, t: 110 }; say('power')
+  }
+}
+
+function secret(id) { if (!G.found[id]) { G.found[id] = 1; G.count.secrets++; G.banner = { text: D.texts.secret, t: 110 }; say('secret') } }
+
+function openGate(x, y) {
+  setTile(x, y, '.'); puff(x * T + 8, y * T + 8, 1); say('gate'); G.shake = 8
+  for (const [a, b] of G.gate) { setTile(a, b, '.'); puff(a * T + 8, b * T + 8) }
+  secret('T')
+}
+
+/** What a shot meets in a cell. True: it is stopped. */
+function strike(x, y) {
+  const c = tile(x, y)
+  if (c === 'C') {                                   // the whole stack of cabinets comes down
+    let a = y, b = y
+    while (tile(x, a - 1) === 'C') a--
+    while (tile(x, b + 1) === 'C') b++
+    for (let j = a; j <= b; j++) { setTile(x, j, '.'); puff(x * T + 8, j * T + 8, 1); points(20) }
+    say('crash'); return true
+  }
+  if (c === 'T') { openGate(x, y); return true }
+  return solid(x, y)
+}
+
+function shoot() {
+  const p = G.p, H = D.heroes[G.run.hero], mine = G.obs.filter((o) => o.mine).length
+  if (p.fire > 0 || moving() >= MAX_OBJECTS) return
+  const y = p.y - (p.crouch ? 3 : 7)
+  if (H.weapon === 'boomerang') { if (mine) return; add({ k: 'b', mine: 1, x: p.x + p.face * 8, y, vx: p.face * 4.6, hw: 7, h: 9, t: 0 }); p.fire = 12; say('throw') }
+  else { if (mine > 1) return; add({ k: 'l', mine: 1, x: p.x + p.face * 12, y: y - 1, vx: p.face * 5, hw: 6, h: 5, t: 0 }); p.fire = 13; say('shot') }
+  p.shoot = 12
+}
+
+function shot(o) {
+  const p = G.p
+  o.t++
+  if (o.k === 'l') { o.x += o.vx; if (o.t > 56 || !near(o.x, 4)) o.gone = true }
+  else if (!o.back) { o.x += o.vx; o.vx -= Math.sign(o.vx) * .16; if (Math.abs(o.vx) < .4 || o.t > 30) o.back = 1 }
+  else {
+    const dx = p.x - o.x, dy = p.y - 6 - o.y, d = Math.hypot(dx, dy) || 1, v = Math.min(6, 1 + o.back++ * .25)
+    o.x += dx / d * v; o.y += dy / d * v
+    if (d < 10 || o.back > 200) o.gone = true
+  }
+  const x = cell(o.x + Math.sign(o.vx) * 4), y = cell(o.y - 4)
+  if (o.k === 'l' || !o.back) { if (strike(x, y)) { if (o.k === 'l') { o.gone = true; puff(o.x, o.y - 3) } else o.back = 1 } }
+  if (o.k === 'b') for (let j = cell(o.y - o.h); j <= cell(o.y); j++) for (let i = cell(o.x - 8); i <= cell(o.x + 8); i++) { const c = tile(i, j); if (c !== '.' && ITEMS.includes(c)) collect(i, j, c) }
+  for (const q of G.obs) if (!q.gone && D.enemies[q.k] && hit(o, q)) { kill(q, 'shot'); if (o.k === 'l') { o.gone = true; break } o.back ||= 1 }
+  if (G.boss && !o.gone && hit(o, G.boss)) { if (o.k === 'l') o.gone = true; else o.back ||= 1; hurtBoss() }
+}
+
+function enter(x, y) {
+  for (const [a, b, hidden] of [['1', '2'], ['2', '1'], ['3', '4', true], ['4', '3']]) {
+    const at = (G.doors[a] || [])[0], to = (G.doors[b] || [])[0]
+    if (!at || !to || at[0] !== x || at[1] !== y || hidden && !G.reveal && !G.found.S) continue
+    if (hidden) secret('S')
+    const keep = G.p; place(to); Object.assign(G.p, { sat: keep.sat, fuel: keep.fuel, shield: keep.shield, face: keep.face, safe: Math.max(30, keep.safe) }); say('door')
+    return true
+  }
+  const e = (G.doors.E || [])[0]
+  if (!e || Math.abs(e[0] - x) > 0 || e[1] !== y) return false
+  say('door')
+  if (G.arena) { const keep = G.p; G.check = G.arena; place(G.arena); G.p.shield = keep.shield; G.p.sat = 100; startBoss() } else { G.over = 'exit'; G.overT = 0 }
+  return true
+}
+
+function hero(held, pressed) {
+  const p = G.p, H = D.heroes[G.run.hero]
+  for (const k of ['safe', 'fuel', 'shield', 'fire', 'shoot', 'hurt']) if (p[k] > 0) p[k]--
+  const px = cell(p.x), py = cell(p.y - 1)
+  if (pressed & UP && p.ground && enter(px, py)) return
+  const small = p.crouch && !free(p.x, p.y, p.hw, 20)
+  p.crouch = small || !!(held & DOWN) && p.ground
+  p.h = p.crouch ? 13 : 20
+  const top = p.crouch ? .8 : H.speed * (p.fuel ? 1.35 : 1), acc = H.speed / 10, way = p.hurt ? 0 : (held & RIGHT ? 1 : 0) - (held & LEFT ? 1 : 0)
+  if (way) { p.face = way; const want = way * top; p.vx += Math.max(-acc * (way * p.vx < 0 ? 1.8 : 1), Math.min(acc * (way * p.vx < 0 ? 1.8 : 1), want - p.vx)) }
+  else if (!p.hurt) p.vx -= Math.sign(p.vx) * Math.min(Math.abs(p.vx), p.ground ? acc * 1.2 : acc * .7)
+  p.step += Math.abs(p.vx)
+  p.buffer = pressed & (JUMP | UP) ? BUFFER : Math.max(0, p.buffer - 1)
+  p.coyote = p.ground ? COYOTE : Math.max(0, p.coyote - 1)
+  if (p.buffer && p.coyote && !small && free(p.x, p.y, p.hw, 20)) { p.vy = JUMP_V; p.buffer = p.coyote = 0; p.ground = false; p.on = 0; p.crouch = false; p.h = 20; p.bounce = 0; p.rise = 1; say('jump') }
+  if (p.vy < -2 && !(held & (JUMP | UP)) && !p.bounce && p.rise) { p.vy = -2; p.rise = 0 }
+  if (pressed & FIRE) shoot()
+  if (pressed & SPECIAL && !G.cool) { G.cool = 900; if (H.special === 'slow') G.slow = 240; else { G.reveal = 300; G.seen = 1 } say('special') }
+  // the ground carries: belts and platforms
+  const ride = p.on && G.obs.find((o) => o.id === p.on)
+  if (ride) { moveX(p, ride.dx); p.y = ride.y - ride.h } else p.on = 0
+  if (p.ground && !ride) { const belt = tile(px, cell(p.y + 1)); if (belt === '>' || belt === '<') if (!(G.slow && G.t & 1)) moveX(p, belt === '>' ? .9 : -.9) }
+  if (moveX(p, p.vx)) p.vx = 0
+  const before = p.y, fell = p.vy
+  p.vy = Math.min(FALL, p.vy + GRAVITY)
+  const m = moveY(p, p.vy)
+  if (m === 1) { if (!p.ground && fell > 3) { say('land') } p.ground = true; p.vy = 0; p.on = 0; p.bounce = 0 }
+  else {
+    p.ground = false
+    if (m < 0) {                                     // a corner that is only just in the way is passed at its side
+      const r = cell(p.y - p.h - 1), l = solid(cell(p.x - p.hw), r), q = solid(cell(p.x + p.hw - .01), r)
+      if (l && !q && !solid(cell(p.x), r) && free(p.x + 5, p.y, p.hw, p.h)) p.x += 2
+      else if (q && !l && !solid(cell(p.x), r) && free(p.x - 5, p.y, p.hw, p.h)) p.x -= 2
+      else p.vy = 0
+    }
+  }
+  if (p.vy >= 0) for (const o of G.obs) if (o.flat && Math.abs(o.x - p.x) < o.hw + p.hw - 2 && before <= o.y - o.h + 5 && p.y >= o.y - o.h) {
+    if (p.ground && !ride && before === p.y || !free(p.x, o.y - o.h, p.hw, p.h)) continue
+    p.y = o.y - o.h; if (!p.ground && fell > 3) say('land'); p.vy = 0; p.ground = true; p.on = o.id; p.bounce = 0; break
+  }
+  const [a, b] = G.regions[G.region]
+  if (p.x < a * T + p.hw) { p.x = a * T + p.hw; p.vx = 0 }
+  if (p.x > b * T - p.hw) { p.x = b * T - p.hw; p.vx = 0 }
+  if (p.y > HIGH + 40) return churn('pit')
+  // what it touches
+  for (let j = cell(p.y - p.h + 1); j <= cell(p.y - 1); j++) for (let i = cell(p.x - p.hw); i <= cell(p.x + p.hw - .01); i++) {
+    const c = tile(i, j)
+    if (c === '.') continue
+    if (ITEMS.includes(c)) collect(i, j, c)
+    else if (c === '^' && p.y > j * T + 9) { if (!p.safe && !p.shield) { harm(); p.vy = -4 } }
+    else if (c === 'e' && errorState(i) === 2 && p.x + p.hw > i * T + 3 && p.x - p.hw < i * T + 13) harm()
+  }
+  for (let i = cell(p.x - p.hw + 1); i <= cell(p.x + p.hw - 1); i++) { const j = cell(p.y + 1); if (p.ground && tile(i, j) === 'D' && !G.falling.some((f) => f.x === i && f.y === j)) { G.falling.push({ x: i, y: j, t: 0 }); say('crack') } }
+  const k = (G.doors.K || []).find(([x]) => Math.abs(x * T + 8 - p.x) < 12)
+  if (k && G.check !== k && Math.abs((k[1] + 1) * T - p.y) < 40) { G.check = k; p.sat = 100; G.banner = { text: D.texts.checkpoint, t: 110 }; say('check') }
+}
+/** An error message: 0 quiet, 1 it blinks as a warning, 2 it hurts. Neighbors take turns. */
+const errorState = (x) => { const t = (G.clock + (x >> 2) * 60) % 180; return t < 80 ? 0 : t < 125 ? 1 : 2 }
+
+/* ---------- the boss */
+function startBoss() {
+  G.boss = { x: G.regions[G.region][0] * T + 236, y: 144, hw: 44, h: 104, hp: 3, state: 'talk', t: 0, turn: 0, used: [], act: null }
+  G.boss.x0 = G.boss.x
+}
+function hurtBoss() {
+  const b = G.boss
+  if (b.state !== 'stun') { if (b.state === 'fight') say('clink'); return }
+  b.hp--; b.used.push(b.lit); points(1000, b.x, 60); G.shake = 14; G.stop = 6; say('bosshit')
+  G.obs = G.obs.filter((o) => o.mine)
+  if (b.hp) { b.state = 'roar'; b.t = 0 } else { b.state = 'fall'; b.t = 0; say('bossdown') }
+}
+function boss(slow) {
+  const b = G.boss, p = G.p, left = G.regions[G.region][0] * T
+  if (!b || b.state === 'gone') return
+  if (b.state === 'fall') { if (++b.t % 12 === 0) { puff(b.x + (dice() - .5) * 90, b.y - dice() * 100, 1); say('crash'); G.shake = 6 } b.h = Math.max(10, 104 - b.t * .6); if (b.t > 180) { b.state = 'gone'; G.over = 'won'; G.overT = 0 } return }
+  if (b.state === 'stun') { if (++b.t > 240) { b.state = 'fight'; b.t = 0; b.lit = null } }
+  else if (b.state === 'talk') { if (++b.t > 150) { b.state = 'fight'; b.t = 0 } }
+  else if (b.state === 'roar') { if (++b.t > 60) { b.state = 'fight'; b.t = 0; b.lit = null } }
+  else if (!slow) {
+    const rage = 3 - b.hp
+    b.x = b.x0 + Math.sin((b.move = (b.move || 0) + 1 + rage * .5) * .012) * 22
+    if (!b.act) { if (++b.t > [95, 72, 50][rage]) { b.t = 0; const k = ['throw', 'row', 'ref'][b.turn++ % 3]; b.act = { k, t: 0, x: Math.max(left + 40, Math.min(left + 280, p.x)), y: Math.min(144, Math.max(48, p.y)) }; say('warn') } }
+    else {
+      const a = b.act, warn = [48, 42, 36][rage]; a.t++; a.on = a.t > warn
+      if (a.k === 'throw') { if (a.t >= warn && (a.t - warn) % 16 === 0) lob(b, b.x - 40, b.y - 70, a.t % 3, 1.6 + rage * .3); if (a.t > warn + 16 * (1 + rage)) b.act = null }
+      else if (a.k === 'row') { if (a.t === warn && spare() > 0) add({ k: '_', x: a.x, y: 0, vy: 2.4 + rage * .5, hw: 38, h: 14, t: 0 }); if (a.t > warn + 40) b.act = null }
+      else { if (a.t === warn) { say('boom'); G.shake = 8 } if (a.on && Math.abs(p.x - a.x) < 26 + p.hw && p.y > a.y - 34 && p.y - p.h < a.y + 6) harm(); if (a.t > warn + 20) b.act = null }
+    }
+  }
+  if (b.state === 'fight' && !b.lit) for (const [x, y] of G.doors.Y) if (!b.used.includes(x) && Math.abs(x * T + 8 - p.x) < 13 && Math.abs((y + 1) * T - p.y) < 14) {
+    b.lit = x; b.state = 'stun'; b.t = 0; b.act = null; G.obs = G.obs.filter((o) => o.mine); say('switch'); G.shake = 6; break
+  }
+  if (hit(b, p)) { if (b.state === 'stun') { hurtBoss(); p.vy = -5; p.vx = -3; p.hurt = 14 } else if (b.state === 'fight') { harm(); p.vx = -3; p.x = Math.min(p.x, b.x - b.hw - p.hw) } }
+}
+
+function camera(jump) {
+  const p = G.p, [a, b] = G.regions[G.region], want = Math.max(a * T, Math.min(b * T - VIEW, p.x - 150 + p.face * 24))
+  G.cam = jump ? want : G.cam + Math.max(-4, Math.min(4, (want - G.cam) * .09))
+  G.cam = Math.max(a * T, Math.min(b * T - VIEW, G.cam, p.x - 60), p.x - 260)
+  G.cam = Math.max(a * T, Math.min(b * T - VIEW, G.cam))
+}
+
+/** One sixtieth of a second. held: the buttons that are down now. */
+function step(held) {
+  const pressed = held & ~G.prev
+  G.t++
+  if (G.stop > 0) { G.stop--; if (pressed & (JUMP | UP)) G.p.buffer = BUFFER + 1; return }
+  G.prev = held
+  for (const l of ['puffs', 'notes']) G[l] = G[l].filter((x) => --x.t > 0)
+  if (G.banner && !--G.banner.t) G.banner = null
+  if (G.shake > 0) G.shake--
+  if (G.over) { G.overT++; const p = G.p; if (G.over === 'churn' || G.over === 'pit') { p.vy += GRAVITY; p.y += p.vy } else if (!p.ground) { p.vy = Math.min(FALL, p.vy + GRAVITY); if (moveY(p, p.vy) === 1) p.ground = true } return }
+  for (const k of ['slow', 'reveal', 'cool']) if (G[k] > 0) G[k]--
+  const slow = G.slow > 0 && G.t & 1
+  if (!slow) G.clock++
+  spawnAll()
+  for (const o of G.obs) if (o.flat !== undefined) { if (slow) o.dx = 0; else platform(o) }
+  if (G.boss && G.boss.state === 'talk') held = 0
+  hero(held, G.boss && G.boss.state === 'talk' ? 0 : pressed)
+  if (G.over === 'exit') return
+  for (const f of G.falling) {
+    f.t++
+    if (f.t === 26) { setTile(f.x, f.y, '.'); puff(f.x * T + 8, f.y * T + 8); say('fall') }
+    if (f.t > 240 && !(Math.abs(G.p.x - f.x * T - 8) < 18 && G.p.y > f.y * T - 2 && G.p.y - G.p.h < (f.y + 1) * T + 2)) { setTile(f.x, f.y, 'D'); f.done = true }
+  }
+  G.falling = G.falling.filter((f) => !f.done)
+  for (const o of [...G.obs]) {
+    if (o.gone) continue
+    if (o.mine) shot(o)
+    else if (slow || o.flat !== undefined) continue
+    else if (o.k === '*') { o.t++; o.vy = Math.min(5, o.vy + .125); o.x += o.vx; o.y += o.vy; if (hit(o, G.p)) { harm(); o.gone = true } if (solid(cell(o.x), cell(o.y - 4)) || o.y > HIGH + 20) { o.gone = true; puff(o.x, o.y - 4) } }
+    else if (o.k === '_') { o.y += o.vy; if (hit(o, G.p)) harm(); if (o.y >= 144) { o.gone = true; G.shake = 6; say('crash'); puff(o.x - 24, 138, 1); puff(o.x + 24, 138, 1) } }
+    else foe(o)
+  }
+  boss(slow)
+  G.obs = G.obs.filter((o) => !o.gone)
+  camera()
+}
+
+/** After a lost life: back to the last checkpoint, with everything that was collected. False: no life left. */
+function retry() {
+  if (--G.run.lives < 1) return false
+  for (const f of G.falling) setTile(f.x, f.y, 'D')
+  G.over = ''; G.falling = []; G.cool = Math.min(G.cool, 60); G.puffs = []; G.notes = []; G.prev = 127
+  const b = G.boss; G.robot = b ? 0 : G.robot
+  place(G.check); G.p.safe = 90
+  if (b) { const hp = b.hp, used = b.used; startBoss(); Object.assign(G.boss, { hp, used, t: 90 }) }
+  return true
+}
+</script>
+<script id="show">
+/* ------------------------------------------------------------------ pictures: everything is drawn here, dot by dot, in the 16 colors of the C64 */
+const COLORS = ['#000000', '#ffffff', '#813338', '#75cec8', '#8e3c97', '#56ac4d', '#2e2c9b', '#edf171', '#8e5029', '#553800', '#c46c71', '#4a4a4a', '#7b7b7b', '#a9ff9f', '#706deb', '#b2b2b2']
+const BLACK = 0, WHITE = 1, RED = 2, CYAN = 3, PURPLE = 4, GREEN = 5, BLUE = 6, YELLOW = 7, ORANGE = 8, BROWN = 9, PINK = 10, DARK = 11, GREY = 12, LIME = 13, SKY = 14, LIGHT = 15
+
+/** A picture in memory: a small set of drawing tools on a grid of color numbers, -1 is see-through. */
+class Pic {
+  constructor(w, h, fill = -1) { this.w = w; this.h = h; this.d = new Int8Array(w * h).fill(fill) }
+  dot(x, y, c) { x |= 0; y |= 0; if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.d[y * this.w + x] = c; return this }
+  box(x, y, w, h, c) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.dot(x + i, y + j, c); return this }
+  oval(cx, cy, rx, ry, c) { for (let j = Math.floor(cy - ry); j <= cy + ry; j++) for (let i = Math.floor(cx - rx); i <= cx + rx; i++) if (((i + .5 - cx) / rx) ** 2 + ((j + .5 - cy) / ry) ** 2 <= 1) this.dot(i, j, c); return this }
+  line(x, y, x2, y2, c) { const n = Math.max(Math.abs(x2 - x), Math.abs(y2 - y)) || 1; for (let i = 0; i <= n; i++) this.dot(Math.round(x + (x2 - x) * i / n), Math.round(y + (y2 - y) * i / n), c); return this }
+  rows(x, y, rows, map) { rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== '.') this.dot(x + i, y + j, map && map[ch] !== undefined ? map[ch] : parseInt(ch, 16)) })); return this }
+  put(p, x, y) { for (let j = 0; j < p.h; j++) for (let i = 0; i < p.w; i++) if (p.d[j * p.w + i] >= 0) this.dot(x + i, y + j, p.d[j * p.w + i]); return this }
+  text(s, x, y, c) { for (const ch of s) { const g = GLYPHS[ch]; if (g) for (let j = 0; j < 7; j++) for (let i = 0; i < 5; i++) if (g[j] >> (4 - i) & 1) this.dot(x + i, y + j, c); x += 6 } return this }
+  outline(c = BLACK) { const o = this.d.slice(); for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) if (o[y * this.w + x] < 0) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const i = x + a, j = y + b; if (i >= 0 && j >= 0 && i < this.w && j < this.h && o[j * this.w + i] >= 0) { this.d[y * this.w + x] = c; break } } return this }
+  /** As a canvas, looking right, and a second one looking left, and one all in white. */
+  done() {
+    const make = (at) => { const c = document.createElement('canvas'); c.width = this.w; c.height = this.h; const g = c.getContext('2d'), im = g.createImageData(this.w, this.h); for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) { const v = at(x, y); if (v < 0) continue; const n = parseInt(COLORS[v].slice(1), 16), k = (y * this.w + x) * 4; im.data[k] = n >> 16; im.data[k + 1] = n >> 8 & 255; im.data[k + 2] = n & 255; im.data[k + 3] = 255 } g.putImageData(im, 0, 0); return c }
+    return { w: this.w, h: this.h, r: make((x, y) => this.d[y * this.w + x]), l: make((x, y) => this.d[y * this.w + this.w - 1 - x]), white: make((x, y) => this.d[y * this.w + x] < 0 ? -1 : WHITE) }
+  }
+}
+// letters of 5 by 7 dots, one sign for each row
+const GLYPHS = {}
+for (const g of 'Aehhvhhh Buhhuhhu Cehggghe Duhhhhhu Evgguggv Fvgguggg Gehgnhhf Hhhhvhhh Ie44444e J72222ic Khikokih Lggggggv Mhrllhhh Nhhpljhh Oehhhhhe Puhhuggg Qehhhlid Ruhhukih Sfgge11u Tv444444 Uhhhhhhe Vhhhhha4 Whhhllla Xhha4ahh Yhha4444 Zv1248gv 0ehjlphe 14c4444e 2eh1248v 3v2421he 426aiv22 5vgu11he 668guhhe 7v124888 8ehhehhe 9ehhf12c .00000cc ,0000c48 !4444404 ?eh12404 :0cc0cc0 \'4480000 "aaa0000 -000v000 +044v440 /01248g0 %op248j3 #aavavaa =00v0v00 (2488842 )8422248 $4fke5u4 *04lel40 >8421248 <248g842 &cik8lid ^4el4444 _000000v'.split(' ')) GLYPHS[g[0]] = [...g.slice(1)].map((c) => parseInt(c, 32))
+for (const c of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') GLYPHS[c.toLowerCase()] = GLYPHS[c]
+
+/* ---------- the heroes: a head, a body and legs for each pose */
+const HEADS = {
+  jp: ['.....9999999....', '....999999999...', '...99999999999..', '...9999aaaaaa9..', '...99aaaaaaaa...', '...9a000aa000...', '...aa010aa010...', '...aaaaaaaaaa...', '....aaa9999a....', '.....aaaaaa.....'],
+  michal: ['.....888888.....', '....88888888....', '....99999999....', '.88888888888888.', '...777aaaaaa....', '...77aaaaaaa....', '...77aa0aa0a....', '...77aaaaaaa....', '....7aaa22a.....', '.....aaaaa......'],
+  princess: ['....7..7..7.....', '....7777777.....', '...eeeeeeeee....', '..eeeeeeeeeee...', '..eeaaaaaaaae...', 'ee.ea10aa10ae...', '.eeeaaaaaaaae...', '..eeeeeeeeeee...', '...eeeeeeeee....', '....2222222.....'],
+}
+const BODIES = { jp: ['....666121666...', '...66661216666..', '...66661216666..', '...66661216a66..', '...aa66111666...', '....6666666.....'], michal: ['....dd555ddd....', '...5dd555dd55...', '...55d555dd555..', '...555955955a5..', '...aa5999955....', '....5555555.....'], princess: ['.22.eeeeeee.....', '2..eeeeeeeee....', '...eeeeeeeeea...', '...a7777777.....', '....eeeeeee.....', '....eeeeeee.....'] }
+const LEGS = {
+  idle: ['....bbbbbbb.....', '....bbb.bbb.....', '....bbb.bbb.....', '....bbb.bbb.....', '....0000.0000...'],
+  run0: ['....bbbbbbbb....', '...bbbb.bbbb....', '..bbb.....bbb...', '.000.......bbb..', '..0.......0000..'],
+  run1: ['....bbbbbbb.....', '.....bbbbbb.....', '.....bbbbbb.....', '...000.bbb......', '.......0000.....'],
+  run2: ['....bbbbbbb.....', '...bbbbbbbb.....', '..bbb...bbb.....', '.000....bbb.....', '..0.....0000....'],
+  run3: ['....bbbbbbb.....', '.....bbbbb......', '......bbbbb.....', '.....bbb.000....', '.....0000.......'],
+  jump: ['...bbbbbbbbb....', '..bbbb..bbbbb...', '..bb0.....bb00..', '..00.......00...', '................'],
+  cheer: ['....bbbbbbb.....', '...bbb..bbb.....', '..bbb....bbb....', '..bbb....bbb....', '.0000....0000...'],
+}
+function heroPics(name, weapon, trousers) {
+  const out = {}, head = HEADS[name] || HEADS.jp, body = BODIES[name] || BODIES.jp, map = { b: trousers }
+  const make = (pose, legs, up, aim) => {
+    const p = new Pic(28, 24)
+    p.rows(6, 1 + up, head).rows(6, 11 + up, body).rows(6, 17 + up, LEGS[legs], map)
+    if (pose === 'cheer') { p.box(6, 12 + up, 3, 4, -1); p.box(4, 6 + up, 3, 7, name === 'jp' ? BLUE : name === 'michal' ? GREEN : SKY).box(4, 4 + up, 3, 3, PINK).box(21, 6 + up, 3, 7, name === 'jp' ? BLUE : name === 'michal' ? GREEN : SKY).box(21, 4 + up, 3, 3, PINK) }
+    if (aim) { p.box(17, 13 + up, 5, 3, name === 'jp' ? BLUE : GREEN).box(21, 13 + up, 2, 3, PINK); if (weapon === 'blaster') p.box(21, 11 + up, 6, 3, LIGHT).box(22, 12 + up, 3, 1, CYAN).box(21, 14 + up, 2, 2, GREY) }
+    out[pose] = p.outline().done()
+  }
+  make('idle', 'idle', 1); for (let i = 0; i < 4; i++) make('run' + i, 'run' + i, i & 1); make('jump', 'jump', 1); make('cheer', 'cheer', 0); make('aim', 'idle', 1, true)
+  const c = new Pic(28, 24); c.rows(6, 8, head).rows(6, 17, body.slice(0, 4)).box(9, 21, 12, 2, trousers).box(18, 21, 5, 2, 0); out.crouch = c.outline().done()
+  return out
+}
+
+/* ---------- everything else */
+const A = {}
+function paint() {
+  const pic = (name, w, h, f, edge = true) => { const p = new Pic(w, h); f(p); if (edge) p.outline(); return A[name] = p.done() }
+  const eyes = (p, x, y, gap = 6, angry) => { for (const i of [0, gap]) p.box(x + i, y, 4, 4, WHITE).box(x + i + 2, y + 1, 2, 2, BLACK); if (angry) p.line(x - 1, y - 2, x + 3, y, BLACK).line(x + gap + 4, y - 2, x + gap, y, BLACK) }
+  for (const h of D.heroes) A[h.sprite] = heroPics(h.sprite, h.weapon, h.sprite === 'michal' ? BROWN : DARK)
+  A.princess = heroPics('princess', '', SKY)
+  for (const i of [0, 1]) pic('m' + i, 24, 18, (p) => {          // a slime of cells
+    const s = i * 2; p.oval(12, 15 + s / 2, 10 + i, 12 - s, GREEN).box(1, 16, 22, 1, GREEN)
+    for (let x = 4; x < 22; x += 5) for (let y = 4; y < 17; y++) if (p.d[y * 24 + x] === GREEN) p.dot(x, y, LIME)
+    for (let y = 7 + i; y < 17; y += 4) for (let x = 0; x < 24; x++) if (p.d[y * 24 + x] === GREEN) p.dot(x, y, LIME)
+    eyes(p, 10, 7 + s); p.box(12, 13 + i, 6, 1, BLACK)
+  })
+  for (const i of [0, 1]) for (const k of ['t', 'u']) pic(k + i, 20, 22, (p) => {   // two copies of one paper; u is about to make the other again
+    p.box(3, 2, 13, 14, k === 'u' ? YELLOW : WHITE).box(12, 2, 4, 1, -1).box(13, 3, 3, 3, CYAN).box(3, 13, 13, 1, CYAN).box(5, 11, 8, 1, LIGHT)
+    eyes(p, 5, 5, 5, true); p.box(8, 10, 3, 1, RED)
+    if (i) p.box(5, 16, 2, 4, RED).box(12, 16, 2, 3, RED); else p.box(6, 16, 2, 3, RED).box(11, 16, 2, 4, RED)
+  })
+  for (const i of [0, 1]) pic('p' + i, 26, 20, (p) => {          // a paperclip with wings
+    const w = i ? [4, 3] : [1, 7]; p.oval(7, w[0] + 3, 5, 3, WHITE).oval(19, w[0] + 3, 5, 3, WHITE)
+    for (const [a, b, c, d] of [[9, 3, 9, 16], [9, 16, 16, 16], [16, 16, 16, 6], [16, 6, 12, 6], [12, 6, 12, 13], [9, 3, 18, 3], [18, 3, 18, 13]]) p.line(a, b, c, d, LIGHT).line(a + 1, b, c + 1, d, GREY)
+    eyes(p, 10, 7, 5, true)
+  })
+  for (const i of [0, 1]) pic('g' + i, 24, 23, (p) => {          // a goblin with a tall hat full of formulas
+    p.oval(12, 12, 7, 5, LIME).line(1, 9, 6, 12, LIME).line(1, 10, 6, 13, LIME).line(22, 9, 17, 12, LIME).line(22, 10, 17, 13, LIME)
+    p.box(8, 5, 9, 3, PURPLE).box(9, 2, 7, 3, PURPLE).box(11, 0, 4, 2, PURPLE).box(7, 7, 11, 1, YELLOW); eyes(p, 9, 10, 5, true); p.box(10, 15, 6, 1, RED)
+    p.box(8, 16, 9, 5, BROWN).box(8, 21, 3, 1, BLACK).box(14, 21, 3, 1, BLACK)
+    if (i) p.box(17, 7, 3, 10, LIME).box(16, 4, 5, 4, YELLOW); else p.box(17, 16, 4, 3, LIME)
+  })
+  for (const i of [0, 1]) for (const k of ['z', 'y']) pic(k + i, 24, 23, (p) => {   // y: about to copy itself
+    const c = k === 'y' ? YELLOW : GREY; p.box(7, 1, 9, 10, c).box(6, 0, 10, 3, DARK).box(9, 4, 3, 3, WHITE).box(13, 4, 3, 3, WHITE).dot(11, 5, RED).dot(15, 5, RED).box(10, 9, 5, 1, BLACK)
+    p.box(6, 11, 10, 6, SKY).box(10, 11, 2, 6, WHITE).box(15, 11 + i, 7, 2, c).box(12, 13 - i, 8, 2, c)
+    if (i) p.box(6, 17, 3, 5, DARK).box(13, 17, 3, 4, DARK); else p.box(8, 17, 3, 4, DARK).box(12, 17, 3, 5, DARK)
+  })
+  for (const i of [0, 1]) pic('Z' + i, 26, 22, (p) => {          // it only wants a small change
+    p.oval(13, 12, 10, 9, ORANGE).oval(13, 13, 7, 6, YELLOW); p.box(3, 19, 20, 1, ORANGE); eyes(p, 9, 6, 6); p.line(9, 14, 11, 16, BLACK).line(11, 16, 16, 16, BLACK).line(16, 16, 18, 14, BLACK)
+    p.box(12, 17, 3, 3, RED); if (i) p.box(5, 19, 5, 2, BROWN).box(17, 19, 4, 1, BROWN); else p.box(6, 19, 4, 1, BROWN).box(16, 19, 5, 2, BROWN)
+  })
+  pic('l', 14, 6, (p) => p.box(1, 1, 12, 4, CYAN).box(4, 2, 9, 2, WHITE))
+  for (let i = 0; i < 4; i++) pic('b' + i, 15, 15, (p) => { const q = [[1, 1], [-1, 1], [-1, -1], [1, -1]][i]; for (let k = 0; k < 6; k++) p.box(6 + q[0] * k, 6 - q[1] * 2, 3, 3, k > 3 ? WHITE : YELLOW).box(6 - q[0] * 2, 6 + q[1] * k, 3, 3, k > 3 ? WHITE : YELLOW) })
+  ;['#', '%', '='].forEach((s, i) => pic('*' + i, 11, 11, (p) => p.oval(5.5, 5.5, 5, 5, [RED, PURPLE, BLUE][i]).text(s, 3, 2, WHITE)))
+  pic('_', 80, 16, (p) => { p.box(1, 1, 78, 14, WHITE); for (let x = 1; x < 80; x += 13) p.box(x, 1, 1, 14, GREY); p.box(1, 1, 78, 3, GREEN).text('0', 7, 6, RED).text('0', 33, 6, RED).text('0', 59, 6, RED) })
+  pic('R0', 50, 10, (p) => { p.box(1, 1, 48, 7, WHITE).box(1, 1, 48, 2, GREEN); for (let x = 1; x < 50; x += 8) p.box(x, 1, 1, 7, GREY) })
+  pic('R1', 38, 24, (p) => { for (let i = 0; i < 36; i++) p.box(1 + i, 1 + Math.floor(i * .45), 1, 6, i % 8 ? WHITE : GREY).box(1 + i, 1 + Math.floor(i * .45), 1, 2, GREEN) })
+  pic('R2', 10, 50, (p) => { p.box(1, 1, 7, 48, WHITE).box(1, 1, 2, 48, GREEN); for (let y = 1; y < 50; y += 8) p.box(1, y, 7, 1, GREY) })
+  pic('hub', 12, 12, (p) => p.oval(6, 6, 5, 5, GREY).oval(6, 6, 2, 2, WHITE))
+  pic('O', 42, 10, (p) => p.box(1, 1, 40, 8, YELLOW).box(1, 1, 40, 2, ORANGE).box(1, 7, 40, 2, BROWN))
+  for (const i of [0, 1]) pic('robot' + i, 16, 18, (p) => p.box(3, 3, 10, 8, CYAN).box(4, 5, 8, 4, BLACK).box(5, 6, 2, 2, LIME).box(9, 6, 2, 2, LIME).box(7, 0, 2, 3, RED).box(5, 12, 6, 3, LIGHT).box(i ? 1 : 2, 11, 2, 3, GREY).box(i ? 13 : 12, 11, 2, 3, GREY).box(6, 15, 4, i ? 2 : 1, ORANGE))
+  ;[0, 1].forEach((i) => pic('puff' + i, 18, 18, (p) => { for (let a = 0; a < 8; a++) { const r = i ? 7 : 4, x = 8 + Math.cos(a * .785) * r, y = 8 + Math.sin(a * .785) * r; p.box(x, y, i ? 1 : 3, i ? 1 : 3, a & 1 ? WHITE : YELLOW) } }, false))
+  pic('arrow', 9, 10, (p) => p.box(3, 1, 3, 4, YELLOW).box(1, 5, 7, 1, YELLOW).box(2, 6, 5, 1, YELLOW).box(3, 7, 3, 1, YELLOW).dot(4, 8, YELLOW))
+  pic('crystal', 28, 34, (p) => { for (let y = 0; y < 32; y++) { const w = y < 9 ? 4 + y : Math.max(1, 13 - Math.floor((y - 9) * .55)); p.box(14 - w, y + 1, w, 1, CYAN).box(14, y + 1, w, 1, SKY).box(14 - Math.floor(w / 2), y + 1, Math.floor(w / 2), 1, WHITE) } p.box(3, 9, 22, 1, BLUE) })
+
+  // the boss in four moods: a whole sheet that came to life
+  for (const mood of ['calm', 'mad', 'stun', 'pain']) pic('boss_' + mood, 112, 116, (p) => {
+    const paper = mood === 'pain' ? PINK : mood === 'stun' ? LIGHT : WHITE
+    p.box(12, 22, 88, 84, paper).box(12, 22, 88, 9, GREEN).box(12, 22, 11, 84, LIGHT)
+    'ABCDEF'.split('').forEach((c, i) => p.text(c, 28 + i * 13, 23, WHITE)); for (let i = 0; i < 7; i++) p.text(String(i + 1), 15, 34 + i * 10, DARK)
+    for (let x = 23; x < 100; x += 13) p.box(x, 22, 1, 84, GREY); for (let y = 31; y < 106; y += 10) p.box(12, y, 88, 1, GREY)
+    p.box(28, 20, 56, 4, YELLOW); for (let i = 0; i < 5; i++) for (let k = 0; k < 14; k++) p.box(33 + i * 11 - Math.floor(k / 3), 6 + k, 2 * Math.floor(k / 3) + 2, 1, YELLOW); for (let i = 0; i < 5; i++) p.box(32 + i * 11, 4, 4, 4, i & 1 ? CYAN : RED)
+    if (mood === 'stun') for (const x of [38, 66]) p.box(x, 44, 16, 14, BLACK).line(x + 3, 46, x + 12, 55, YELLOW).line(x + 12, 46, x + 3, 55, YELLOW)
+    else { for (const x of [36, 64]) p.oval(x + 9, 51, 10, 9, WHITE).box(x + 2, 49, 6, 7, mood === 'mad' ? RED : BLACK); for (let k = 0; k < 4; k++) p.line(34, 38 + k, 54, 45 + k, BLACK).line(84, 38 + k, 64, 45 + k, BLACK) }
+    if (mood === 'mad' || mood === 'pain') { p.box(36, 68, 46, 20, BLACK).box(40, 78, 38, 8, RED); for (let i = 0; i < 5; i++) p.box(38 + i * 9, 68, 6, 5, WHITE).box(38 + i * 9, 84, 6, 4, WHITE) } else p.box(38, 74, 42, 5, BLACK).box(40, 75, 38, 2, RED)
+    const up = mood === 'mad'; p.box(2, up ? 34 : 60, 10, 28, GREEN).box(0, up ? 26 : 86, 13, 10, LIME).box(100, up ? 34 : 60, 10, 28, GREEN).box(99, up ? 26 : 86, 13, 10, LIME).box(28, 106, 16, 8, DARK).box(68, 106, 16, 8, DARK)
+  })
+  pic('switch0', 16, 18, (p) => p.box(2, 12, 12, 5, GREY).box(4, 4, 8, 8, LIME).box(6, 6, 4, 4, WHITE)); pic('switch1', 16, 18, (p) => p.box(2, 12, 12, 5, GREY).box(4, 9, 8, 3, DARK)); pic('switch2', 16, 18, (p) => p.box(2, 12, 12, 5, GREY).box(4, 7, 8, 5, YELLOW).box(6, 8, 4, 3, WHITE))
+  pic('cage', 40, 46, (p) => { p.box(2, 2, 36, 4, GREY).box(2, 40, 36, 4, GREY); for (let x = 2; x < 38; x += 7) p.box(x, 4, 2, 38, LIGHT) })
+
+  // things to collect
+  pic('o', 16, 16, (p) => p.box(2, 4, 12, 9, WHITE).box(4, 6, 4, 4, SKY).box(9, 6, 4, 1, GREY).box(9, 8, 4, 1, GREY).box(4, 11, 8, 1, LIGHT))
+  pic('q', 16, 16, (p) => p.oval(8, 6, 4, 4, YELLOW).box(3, 10, 10, 4, YELLOW).box(4, 9, 8, 1, YELLOW).box(6, 5, 1, 2, BLACK).box(9, 5, 1, 2, BLACK))
+  pic('s', 16, 16, (p) => p.oval(8, 8, 7, 7, GREEN).oval(8, 8, 5, 5, LIME).text('$', 6, 5, BLACK))
+  pic('$', 16, 16, (p) => p.box(2, 5, 12, 8, BROWN).box(6, 2, 4, 3, BROWN).box(2, 8, 12, 1, YELLOW).box(7, 7, 2, 3, YELLOW))
+  pic('f', 16, 16, (p) => p.box(3, 6, 8, 7, WHITE).box(3, 6, 8, 2, BROWN).box(11, 7, 2, 4, WHITE).box(5, 2, 1, 3, LIGHT).box(8, 1, 1, 4, LIGHT))
+  pic('x', 16, 16, (p) => { for (let y = 0; y < 13; y++) { const w = y < 7 ? 6 : 12 - y; p.box(8 - w, 1 + y, w, 1, CYAN).box(8, 1 + y, w, 1, BLUE) } p.box(7, 3, 2, 8, WHITE).box(4, 5, 8, 2, WHITE) })
+  pic('r', 16, 16, (p) => p.box(3, 4, 10, 8, CYAN).box(4, 6, 8, 4, BLACK).box(5, 7, 2, 2, LIME).box(9, 7, 2, 2, LIME).box(7, 1, 2, 3, RED).box(5, 12, 6, 2, LIGHT))
+  pic('c', 16, 16, (p) => p.box(2, 1, 12, 13, WHITE).box(4, 3, 8, 1, GREY).box(4, 5, 8, 1, GREY).box(4, 7, 5, 1, GREY).line(4, 11, 8, 10, BLUE).oval(11, 11, 2, 2, RED))
+  A.h = A.q
+  // parts of the levels that look the same everywhere
+  pic('C', 16, 16, (p) => { p.box(0, 0, 16, 16, GREY).box(1, 1, 14, 14, LIGHT); for (const y of [2, 9]) p.box(2, y, 12, 5, GREY).box(6, y + 1, 4, 2, WHITE) }, false)
+  pic('D', 16, 16, (p) => { p.box(0, 0, 16, 16, YELLOW).box(0, 0, 16, 1, WHITE).box(0, 15, 16, 1, ORANGE).box(15, 0, 1, 16, ORANGE).line(4, 1, 7, 6, ORANGE).line(7, 6, 5, 10, ORANGE).line(7, 6, 11, 9, ORANGE).line(11, 9, 10, 14, ORANGE) }, false)
+  pic('^', 16, 16, (p) => { for (const x of [0, 5, 10]) for (let y = 0; y < 9; y++) p.box(x + 2 - Math.floor(y / 4), 7 + y, 1 + 2 * Math.floor(y / 4), 1, y < 3 ? WHITE : LIGHT) }, false)
+  pic('X', 16, 16, (p) => { p.box(0, 0, 16, 16, RED); for (let i = 0; i < 16; i += 4) p.box(i, 0, 2, 16, PINK); p.box(0, 7, 16, 2, YELLOW) }, false)
+  pic('T', 16, 16, (p) => p.oval(8, 8, 8, 8, RED).oval(8, 8, 5.5, 5.5, WHITE).oval(8, 8, 3, 3, RED))
+  for (let i = 0; i < 4; i++) for (const k of ['>', '<']) pic(k + i, 16, 16, (p) => { p.box(0, 0, 16, 16, DARK).box(0, 0, 16, 7, BLACK).box(0, 7, 16, 1, GREY); for (let x = -8; x < 24; x += 8) for (let y = 0; y < 5; y++) { const q = 2 - Math.abs(2 - y), o = i * 2; p.box(k === '>' ? x + o + q : x + 8 - o - q, y + 1, 2, 1, YELLOW) } p.oval(4, 12, 3, 3, GREY).oval(12, 12, 3, 3, GREY) }, false)
+  pic('door', 24, 36, (p) => p.box(1, 1, 22, 34, DARK).box(3, 3, 18, 32, ORANGE).box(5, 6, 14, 11, YELLOW).box(5, 20, 14, 12, BROWN).box(17, 18, 2, 3, WHITE).text('^', 9, 8, BLACK))
+  pic('exit', 32, 44, (p) => { p.box(1, 1, 30, 42, WHITE).box(1, 1, 30, 10, GREEN).box(5, 13, 22, 30, BLACK).box(7, 15, 18, 28, SKY).box(21, 27, 2, 4, YELLOW).text('EXIT', 5, 2, WHITE).text('^', 13, 19, WHITE) })
+  pic('save0', 14, 34, (p) => p.box(6, 12, 2, 22, GREY).box(1, 1, 12, 11, DARK).box(3, 2, 8, 4, LIGHT).box(4, 8, 6, 4, GREY)); pic('save1', 14, 34, (p) => p.box(6, 12, 2, 22, GREY).box(1, 1, 12, 11, BLUE).box(3, 2, 8, 4, WHITE).box(4, 8, 6, 4, LIME))
+}
+
+/* ---------- the look of a level */
+const THEMES = {
+  fields: { sky: [SKY, CYAN], top: [GREEN, LIME], cell: [WHITE, LIGHT], brick: [LIGHT, WHITE, GREY], far: SKY, hill: GREEN, near: LIME },
+  dungeon: { sky: [BLACK, BLACK], top: [PURPLE, SKY], cell: [BLUE, PURPLE], brick: [PURPLE, SKY, BLUE], far: DARK, hill: BLUE, near: DARK },
+  dusk: { sky: [PURPLE, PINK], top: [ORANGE, YELLOW], cell: [WHITE, PINK], brick: [LIGHT, WHITE, GREY], far: PINK, hill: PURPLE, near: BROWN },
+  fortress: { sky: [BLACK, BLACK], top: [RED, PINK], cell: [DARK, GREY], brick: [DARK, GREY, BLACK], far: DARK, hill: BROWN, near: DARK },
+}
+const looks = {}
+function look(name) {
+  if (looks[name]) return looks[name]
+  const t = THEMES[name] || THEMES.fields, o = {}, big = (w, h, f) => { const p = new Pic(w, h); f(p); return p.done().r }
+  const ground = (top) => big(16, 16, (p) => { p.box(0, 0, 16, 16, t.cell[0]).box(15, 0, 1, 16, t.cell[1]).box(0, 15, 16, 1, t.cell[1]).box(3, 8, 7, 1, t.cell[1]); if (top) { p.box(0, 0, 16, 5, t.top[0]).box(0, 0, 16, 1, t.top[1]); for (let x = 1; x < 16; x += 4) p.box(x, 5, 2, 2, t.top[0]).dot(x + 2, 2, t.top[1]) } })
+  o.top = ground(true); o.deep = ground(false)
+  o.B = big(16, 16, (p) => p.box(0, 0, 16, 16, t.brick[0]).box(0, 0, 16, 1, t.brick[1]).box(0, 0, 1, 16, t.brick[1]).box(0, 15, 16, 1, t.brick[2]).box(15, 0, 1, 16, t.brick[2]).box(4, 5, 8, 1, t.brick[2]).box(4, 9, 5, 1, t.brick[2]))
+  o['='] = big(16, 16, (p) => p.box(0, 0, 16, 6, WHITE).box(0, 0, 16, 2, t.top[0] === PURPLE ? SKY : t.top[0]).box(15, 0, 1, 6, GREY).box(0, 6, 16, 1, GREY))
+  const r = (() => { let s = 77; return () => (s = s * 16807 % 2147483647) / 2147483647 })()
+  o.far = big(480, 176, (p) => {
+    if (name === 'fields' || name === 'dusk') {
+      for (const [x, y, w] of [[40, 30, 26], [170, 18, 34], [300, 42, 22], [410, 24, 30]]) p.oval(x, y, w, 8, WHITE).oval(x - 8, y - 5, w / 2, 7, WHITE).box(x - w, y + 5, w * 2, 4, -1)
+      for (const [x, h] of [[70, 70], [230, 92], [380, 60]]) for (let i = 0; i < h / 5; i++) { const w = 12 + i * 3 + Math.floor(r() * 5); p.box(x - w, 176 - h + i * 5, w * 2, 4, i & 1 ? WHITE : LIGHT).box(x - w, 176 - h + i * 5 + 4, w * 2, 1, GREY) }   // mountains of paper
+    } else {
+      for (let x = 0; x < 480; x += 40) { p.box(x, 0, 6, 176, t.far); for (let y = 10; y < 176; y += 32) p.box(x + 10, y, 24, 14, -1).box(x + 10, y, 24, 1, t.far).box(x + 10, y + 13, 24, 1, t.far).box(x + 10, y, 1, 14, t.far).box(x + 33, y, 1, 14, t.far).box(x + 20, y + 4, 5, 2, t.far) }
+      if (name === 'fortress') for (const x of [100, 260, 420]) p.oval(x, 60, 22, 22, BROWN).oval(x, 60, 15, 15, BLACK).box(x - 2, 40, 4, 40, BROWN).box(x - 20, 58, 40, 4, BROWN)
+    }
+  })
+  o.near = big(480, 176, (p) => {
+    if (name === 'fields' || name === 'dusk') { for (const [x, w, h] of [[30, 70, 44], [160, 90, 58], [290, 60, 38], [400, 80, 52]]) p.oval(x, 176, w, h, t.hill); for (let x = 0; x < 480; x++) for (let y = 110; y < 176; y++) if (p.d[y * 480 + x] === t.hill && (x % 16 === 0 || y % 12 === 0)) p.dot(x, y, t.near)
+      for (const [x, y] of [[95, 70], [250, 56], [355, 78]]) { p.box(x, y, 20, 26, DARK).box(x + 2, y + 2, 16, 6, LIME); for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) p.box(x + 3 + i * 5, y + 11 + j * 5, 4, 3, i === 2 ? ORANGE : LIGHT) } }   // floating calculators
+    else for (const x of [60, 210, 360]) { p.box(x, 96, 44, 80, t.hill).box(x + 2, 98, 40, 76, BLACK); for (let y = 100; y < 176; y += 16) p.box(x + 4, y, 36, 13, t.hill).box(x + 18, y + 4, 8, 2, t.near) }
+  })
+  o.sky = t.sky
+  return looks[name] = o
+}
+
+/* ------------------------------------------------------------------ the picture */
+let screen, g
+function text(s, x, y, c = WHITE, size = 1) {
+  g.fillStyle = COLORS[c]
+  for (const ch of String(s)) { const q = GLYPHS[ch]; if (q) for (let j = 0; j < 7; j++) for (let i = 0; i < 5; i++) if (q[j] >> (4 - i) & 1) g.fillRect(x + i * size, y + j * size, size, size); x += 6 * size }
+}
+const mid = (s, y, c, size = 1) => text(s, Math.round((VIEW - s.length * 6 * size + size) / 2), y, c, size)
+const shade = (s, x, y, c, size = 1, back = BLACK) => { text(s, x + size, y + size, back, size); text(s, x, y, c, size) }
+const draw = (a, x, y, face = 1, white) => g.drawImage(white ? a.white : face < 0 ? a.l : a.r, Math.round(x - a.w / 2), Math.round(y - a.h))
+const box = (x, y, w, h, c) => { g.fillStyle = COLORS[c]; g.fillRect(Math.round(x), Math.round(y), w, h) }
+
+function drawHero(x, y, name, p, t) {
+  const S = A[name] || A.jp
+  let pose = 'idle'
+  if (p.cheer) pose = t % 30 < 15 ? 'cheer' : 'jump'
+  else if (p.crouch) pose = 'crouch'
+  else if (!p.ground) pose = 'jump'
+  else if (p.shoot && Math.abs(p.vx) < .5) pose = 'aim'
+  else if (Math.abs(p.vx) > .3) pose = 'run' + (Math.floor(p.step / 9) & 3)
+  draw(S[pose], x, y + 1, p.face)
+}
+
+function drawLevel() {
+  const L = D.levels[G.n], k = look(L.theme), cam = Math.round(G.cam), t = G.t, p = G.p
+  g.save(); g.beginPath(); g.rect(0, 24, VIEW, HIGH); g.clip()
+  box(0, 24, VIEW, 88, k.sky[0]); box(0, 112, VIEW, 88, k.sky[1])
+  if (k.sky[0] !== k.sky[1]) for (let i = 0; i < 5; i++) box(0, 100 + i * 5, VIEW, 5 - i, k.sky[0])
+  g.translate(0, 24 + (G.shake ? (G.shake & 2 ? 1 : -1) : 0))
+  for (const [im, f] of [[k.far, .2], [k.near, .45]]) { const o = Math.round(cam * f) % 480; g.drawImage(im, -o, 0); if (o > 160) g.drawImage(im, 480 - o, 0) }
+  g.translate(-cam, 0)
+  const a = cell(cam), b = cell(cam + VIEW - 1), seen = (x, m = 60) => x > cam - m && x < cam + VIEW + m
+  for (let x = a; x <= b; x++) if (tile(x, 10) === '.' && k.sky[0] !== BLACK) { box(x * T, 152, 16, 24, DARK); box(x * T, 160, 16, 16, BLACK); for (let i = 0; i < 16; i += 4) box(x * T + i, 148, 2, 4, DARK) }   // a pit is dark
+  for (const [x, y, n] of G.signs) if (seen(x * T)) {
+    const words = (L.signs[n] || '').split('|'), w = 88, X = x * T - 36, Y = y * T - 26
+    box(X + 12, Y + 28, 4, 14, BROWN); box(X + w - 16, Y + 28, 4, 14, BROWN); box(X, Y, w, 28, BLACK); box(X + 1, Y + 1, w - 2, 26, WHITE); box(X + 3, Y + 3, w - 6, 22, BLUE)
+    words.forEach((s, i) => text(s, X + Math.round((w - s.length * 6) / 2), Y + (words.length > 1 ? 5 + i * 10 : 10), i ? YELLOW : WHITE))
+  }
+  const door = (list, pic) => { for (const [x, y] of list || []) if (seen(x * T)) draw(pic, x * T + 8, (y + 1) * T) }
+  door(G.doors.E, A.exit); door(G.doors['1'], A.door); door(G.doors['2'], A.door); door(G.doors['4'], A.door)
+  if (G.reveal || G.found.S) { if (!G.reveal || G.reveal > 60 || t & 4) door(G.doors['3'], A.door) }
+  for (const q of G.doors.K || []) if (seen(q[0] * T)) draw(G.check === q ? A.save1 : A.save0, q[0] * T + 8, (q[1] + 1) * T)
+  for (let x = a; x <= b; x++) for (let y = 0; y < ROWS; y++) {
+    const c = tile(x, y); if (c === '.') continue
+    const X = x * T, Y = y * T
+    if (c === '#') g.drawImage(tile(x, y - 1) === '#' || y === 0 ? k.deep : k.top, X, Y)
+    else if (c === 'B' || c === '=') g.drawImage(k[c], X, Y)
+    else if (c === '>' || c === '<') g.drawImage(A[c + (G.clock >> 3 & 3)].r, X, Y)
+    else if (c === 'D') { const f = G.falling.find((q) => q.x === x && q.y === y); g.drawImage(A.D.r, X + (f && f.t & 2 ? 1 : 0), Y + (f ? f.t >> 3 : 0)) }
+    else if (c === 'e') { const s = errorState(x); if (s === 2) { box(X + 1, Y, 14, 16, t & 4 ? RED : PINK); box(X + 3, Y + 2, 10, 12, YELLOW); text('!', X + 6, Y + 5, RED) } else if (s === 1) { if (t & 8) { box(X + 1, Y, 14, 16, RED); box(X + 2, Y + 1, 12, 14, BLACK) } text('!', X + 6, Y + 5, YELLOW) } else { box(X + 7, Y, 2, 16, DARK); box(X + 6, Y + 6, 4, 4, GREEN) } }
+    else if (c === 'h') { if (G.reveal && (G.reveal > 60 || t & 4)) draw(A.q, X + 8, Y + 16 - (t >> 3 & 1)) }
+    else if (ITEMS.includes(c)) draw(A[c], X + 8, Y + 16 - ((t + x * 7 >> 4) & 1))
+    else if (A[c]) g.drawImage(A[c].r, X, Y)
+  }
+  if (G.robot) {
+    const hidden = []; for (let x = a; x <= b; x++) for (let y = 0; y < ROWS; y++) if (tile(x, y) === 'h' || tile(x, y) === 'T') hidden.push([x, y])
+    for (const q of G.doors['3'] || []) if (!G.found.S) hidden.push(q)
+    for (const [x, y] of hidden) if (seen(x * T, 0)) draw(A.arrow, x * T + 8, y * T - 2 - (t >> 3 & 3))
+    draw(A['robot' + (t >> 3 & 1)], p.x - p.face * 20, p.y - 20 + Math.sin(t * .08) * 3, p.face)
+  }
+  if (G.boss) drawBoss()
+  for (const o of G.obs) if (o.k === 'O') { g.strokeStyle = COLORS[GREY]; g.lineWidth = 1; g.beginPath(); g.moveTo(Math.round(o.cx) + .5, Math.round(o.cy) + .5); g.lineTo(Math.round(o.x) + .5, Math.round(o.y) + .5); g.stroke(); draw(A.hub, o.cx, o.cy + 6) }
+  for (const o of G.obs) {
+    const f = t >> 3 & 1
+    if (o.k === 'R') {
+      const s = o.turn, at = s < 180 ? 'R0' : s < 187 || s > 233 ? 'R1' : 'R2', q = A[at]
+      g.drawImage(q.r, Math.round(o.x - q.w / 2), Math.round(at === 'R0' ? o.y - 5 : o.y - q.h / 2)); draw(A.hub, o.x, o.y + 5)
+      for (let i = 0; i < 3; i++) box(o.x - 8 + i * 6, o.y + 9, 4, 4, s < 180 ? s > 90 + i * 30 ? (s > 150 && t & 4 ? WHITE : RED) : LIME : DARK)     // three lamps count down to the turn
+    }
+    else if (o.k === 'O') draw(A.O, o.x, o.y + 3)
+    else if (o.k === 'l') draw(A.l, o.x, o.y, Math.sign(o.vx))
+    else if (o.k === 'b') draw(A['b' + (o.t >> 2 & 3)], o.x, o.y + 3)
+    else if (o.k === '*') draw(A['*' + o.sign], o.x, o.y + 1)
+    else if (o.k === '_') draw(A._, o.x, o.y + 1)
+    else if (o.k === 'Z') {
+      const q = A['Z' + f], s = [1, 1.5, 2][o.size - 1]; g.drawImage(o.face < 0 ? q.l : q.r, Math.round(o.x - q.w * s / 2), Math.round(o.y - q.h * s + 1), q.w * s, q.h * s)
+      if (o.talk > 0) bubble(D.texts.creeper, o.x, o.y - q.h * s - 4)
+    }
+    else if (o.k === 't') draw(A[(o.alone && t & 4 ? 'u' : 't') + f], o.x, o.y + 1, o.face)
+    else if (o.k === 'z') draw(A[(o.copied && o.copied < 62 && t & 4 ? 'y' : 'z') + f], o.x, o.y + 1, o.face)
+    else if (o.k === 'g') draw(A['g' + (o.arm ? 1 : 0)], o.x, o.y + 1, o.face)
+    else if (A[o.k + f]) draw(A[o.k + f], o.x, o.y + 2 + (o.swoop && o.swoop < 20 && t & 2 ? 1 : 0), o.face)
+  }
+  if (!(p.safe && !G.over && t & 4)) {
+    drawHero(p.x, p.y, D.heroes[G.run.hero].sprite, G.over === 'exit' || G.over === 'won' ? { ...p, cheer: 1 } : p, t)
+    if (p.shield && (p.shield > 90 || t & 4)) { g.strokeStyle = COLORS[t & 4 ? CYAN : WHITE]; g.strokeRect(Math.round(p.x) - 13.5, Math.round(p.y) - p.h - 4.5, 27, p.h + 7) }
+    if (p.fuel && p.ground && Math.abs(p.vx) > 1 && t & 4) box(p.x - p.face * 14, p.y - 4, 4, 3, WHITE)
+  }
+  for (const q of G.puffs) draw(A['puff' + (q.t > 7 ? 0 : 1)], q.x, q.y + 9)
+  for (const q of G.notes) shade(q.text, Math.round(q.x - q.text.length * 3), Math.round(q.y - 14), YELLOW)
+  g.restore()
+  if (G.slow) { box(0, 24, VIEW, 1, CYAN); box(0, 199, VIEW, 1, CYAN) }
+  if (G.reveal) { box(0, 24, VIEW, 1, YELLOW); box(0, 199, VIEW, 1, YELLOW) }
+  drawHud()
+  if (G.banner) { const s = G.banner.text; box(160 - s.length * 3 - 6, 36, s.length * 6 + 12, 13, BLACK); mid(s, 39, t & 8 ? WHITE : YELLOW) }
+  if (G.over === 'churn' || G.over === 'pit') mid(D.texts[G.over], 90, t & 8 ? WHITE : PINK, 2)
+}
+function bubble(lines, x, y) {
+  const w = Math.max(...lines.map((s) => s.length)) * 6 + 8, h = lines.length * 9 + 5, X = Math.round(Math.max(G.cam + 2, Math.min(G.cam + VIEW - w - 2, x - w / 2))), Y = Math.max(2, Math.round(y - h))
+  box(X, Y, w, h, BLACK); box(X + 1, Y + 1, w - 2, h - 2, WHITE); box(x - 2, Y + h, 4, 3, WHITE); lines.forEach((s, i) => text(s, X + 5, Y + 4 + i * 9, BLACK))
+}
+function drawBoss() {
+  const b = G.boss, t = G.t
+  for (const [x, y] of G.doors.Y) draw(A[b.used.includes(x) ? 'switch1' : b.lit === x ? 'switch2' : t & 16 ? 'switch0' : 'switch2'], x * T + 8, (y + 1) * T)
+  const r = G.regions[G.region][0] * T + 152, out = b.state === 'gone'
+  if (out) { const y = Math.min(144, 62 + (S.name === 'freed' ? S.t * 2 : 0)); draw(A.princess[y < 144 ? 'jump' : 'cheer'], r + 50, y + 1, -1) } else { draw(A.princess[t & 32 ? 'idle' : 'run1'], r, 63, -1); draw(A.cage, r, 66) }
+  if (b.state === 'gone') return
+  const a = b.act
+  if (a && a.k === 'row' && !a.on && t & 4) { box(a.x - 38, 16, 76, 6, RED); g.strokeStyle = COLORS[RED]; g.strokeRect(Math.round(a.x) - 37.5, 16.5, 75, 127) }
+  if (a && a.k === 'ref') { const X = Math.round(a.x), Y = Math.round(a.y); if (a.on) { box(X - 26, Y - 34, 52, 40, t & 2 ? YELLOW : RED); box(X - 20, Y - 28, 40, 28, WHITE); text('#REF!', X - 14, Y - 18, RED) } else if (t & 4) { box(X - 26, Y - 34, 52, 40, RED); box(X - 24, Y - 32, 48, 36, BLACK); text('#REF!', X - 14, Y - 18, WHITE) } }
+  const mood = b.state === 'stun' ? 'stun' : b.state === 'roar' || b.state === 'fall' ? 'pain' : a ? 'mad' : 'calm', im = A['boss_' + mood]
+  const h = b.state === 'fall' ? Math.max(8, im.h - b.t * .6) : im.h, x = Math.round(b.x - im.w / 2 + (b.state === 'fall' || b.state === 'roar' ? (t & 2) - 1 : 0))
+  g.drawImage(im.r, 0, 0, im.w, h, x, Math.round(b.y - h + (b.state === 'fight' ? Math.sin(t * .1) * 1.5 - 1 : 0)), im.w, h)
+  if (b.state === 'stun') { const s = Math.ceil((240 - b.t) / 60); shade(String(s), Math.round(b.x) - 5, 8, t & 8 ? YELLOW : WHITE, 2) }
+  if (b.state === 'talk') bubble(D.texts.boss, b.x - 60, 34)
+}
+function drawHud() {
+  const R = G.run, p = G.p, H = D.heroes[R.hero]
+  box(0, 0, VIEW, 24, BLACK)
+  text(H.name, 4, 3, YELLOW); text(String(R.score).padStart(7, '0'), 48, 3, WHITE)
+  draw(A.o, 104, 14); text('x' + R.cards % 100, 114, 3, WHITE)
+  text(D.levels[G.n].id, 150, 3, CYAN)
+  if (G.boss && G.boss.state !== 'gone') { text(D.texts.bossname, 184, 3, PINK); for (let i = 0; i < 3; i++) box(270 + i * 14, 3, 11, 7, i < G.boss.hp ? RED : DARK) }
+  else { text('LIVES ' + R.lives, 184, 3, WHITE); const s = p.fuel ? ['FAST', p.fuel, BROWN] : p.shield ? ['SHIELD', p.shield, CYAN] : null; if (s) { text(s[0], 240, 3, WHITE); box(280, 4, Math.ceil(s[1] / 480 * 36), 5, s[2]) } }
+  const c = p.sat > 50 ? GREEN : p.sat > 25 ? YELLOW : RED
+  text(D.texts.sat, 4, 14, LIGHT); for (let i = 0; i < 4; i++) box(80 + i * 13, 14, 11, 7, p.sat > i * 25 ? c : DARK); text(Math.max(0, p.sat) + '%', 136, 14, WHITE)
+  text('C:', 184, 14, LIGHT); box(198, 14, 62, 7, DARK); box(199, 15, Math.round((900 - G.cool) / 900 * 60), 5, G.cool ? GREY : G.t & 16 ? LIME : GREEN)
+  text(G.cool ? String(Math.ceil(G.cool / 60)) : 'READY', 266, 14, G.cool ? GREY : LIME)
+}
+
+/* ------------------------------------------------------------------ sound: three voices and noise, made as they are needed */
+const Sound = {
+  ctx: null, tune: null, wanted: '', at: 0, next: 0, waves: {}, mute: false,
+  start() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return }
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return
+    try { this.ctx = new C() } catch { return }
+    const c = this.ctx; this.master = c.createGain(); this.master.connect(c.destination)
+    this.music = c.createGain(); this.fx = c.createGain(); this.music.connect(this.master); this.fx.connect(this.master); this.volume()
+    const n = c.createBuffer(1, c.sampleRate, c.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.noise = n
+    if (this.wanted) { const w = this.wanted; this.wanted = ''; this.play(w) }
+  },
+  volume() { if (!this.ctx) return; this.master.gain.value = this.mute ? 0 : .8; this.music.gain.value = options.music / 10 * .5; this.fx.gain.value = options.effects / 10 * .7 },
+  pulse(duty) { return this.waves[duty] ||= (() => { const n = 32, a = new Float32Array(n), b = new Float32Array(n); for (let k = 1; k < n; k++) { a[k] = Math.sin(2 * Math.PI * k * duty) / (k * Math.PI); b[k] = (1 - Math.cos(2 * Math.PI * k * duty)) / (k * Math.PI) } return this.ctx.createPeriodicWave(a, b) })() },
+  /** One tone: kind is a number (width of the pulse), 'triangle', 'sawtooth' or 'noise'. */
+  tone(out, kind, f, at, len, vol, to) {
+    const c = this.ctx, v = c.createGain(); let o
+    if (kind === 'noise') { o = c.createBufferSource(); o.buffer = this.noise; o.loop = true; o.playbackRate.value = f / 4000; if (to) o.playbackRate.exponentialRampToValueAtTime(to / 4000, at + len) }
+    else { o = c.createOscillator(); if (typeof kind === 'number') o.setPeriodicWave(this.pulse(kind)); else o.type = kind; o.frequency.setValueAtTime(f, at); if (to) o.frequency.exponentialRampToValueAtTime(to, at + len) }
+    v.gain.setValueAtTime(0, at); v.gain.linearRampToValueAtTime(vol, at + .004); v.gain.setValueAtTime(vol, at + len * .6); v.gain.linearRampToValueAtTime(0, at + len)
+    o.connect(v); v.connect(out); o.start(at); o.stop(at + len + .02)
+  },
+  hz(note) { const m = /^([A-G]#?)(\d)$/.exec(note); return m ? 440 * 2 ** (('C C#D D#E F F#G G#A A#B '.indexOf(m[1].padEnd(2)) / 2 - 9) / 12 + (+m[2] - 4)) : 0 },
+  play(name) {
+    if (this.wanted === name) return
+    this.wanted = name; this.tune = null
+    const m = D.music[name]; if (!m || !this.ctx) return
+    const lead = []; for (const x of m.lead.split(' ')) { const [n, l] = x.split(':'); lead.push([this.hz(n), +l]); for (let i = 1; i < +l; i++) lead.push(null) }
+    const chords = m.chords.split(' ').map((c) => { const r = c.replace('m', ''), minor = c.endsWith('m'), f = this.hz(r + '3'); return [f, f * 2 ** ((minor ? 3 : 4) / 12), f * 2 ** (7 / 12)] })
+    this.tune = { m, lead, chords, step: 60 / m.bpm / 4 }; this.at = 0; this.next = this.ctx.currentTime + .06
+  },
+  /** Called often: puts the notes of the next moments in line. */
+  run() {
+    const t = this.tune; if (!t || !this.ctx || this.ctx.state !== 'running') return
+    if (this.next < this.ctx.currentTime - .3) this.next = this.ctx.currentTime + .03
+    while (this.next < this.ctx.currentTime + .15) {
+      const i = this.at, bar = Math.floor(i / 16) % t.chords.length, s = i % 16, c = t.chords[bar], q = t.lead[i % t.lead.length], at = this.next
+      if (q && q[0]) this.tone(this.music, t.m.duty, q[0], at, q[1] * t.step * .92, .2)
+      if (t.m.bass[s] === 'x') this.tone(this.music, 'triangle', c[0] / 2, at, t.step * 1.6, .42)
+      else if (s & 1 || !q) this.tone(this.music, .5, c[i % 3] * 2, at, t.step * .7, .05)
+      const d = t.m.drums[s]; if (d === 'k') this.tone(this.music, 'triangle', 150, at, .09, .5, 45); else if (d === 's') this.tone(this.music, 'noise', 5200, at, .09, .16, 2500); else if (d === 'h') this.tone(this.music, 'noise', 12000, at, .03, .08)
+      this.at++; this.next += t.step
+    }
+  },
+  effect(k) {
+    if (!this.ctx) return
+    const n = this.ctx.currentTime, f = (...a) => this.tone(this.fx, a[0], a[1], n + (a[5] || 0), a[2], a[3], a[4])
+    const seq = (kind, list, len, vol) => list.forEach((x, i) => f(kind, x, len, vol, 0, i * len * .8))
+    ;({
+      jump: () => f(.25, 220, .16, .25, 620), land: () => f('noise', 1500, .05, .12, 700), shot: () => f(.12, 1400, .12, .25, 300), throw: () => f('triangle', 300, .2, .35, 800), stomp: () => f(.5, 420, .12, .35, 90), pop: () => { f('noise', 6000, .1, .25, 1200); f(.25, 700, .1, .2, 200) },
+      card: () => seq(.25, [988, 1319], .06, .2), lead: () => seq(.25, [784, 988, 1319], .06, .25), deal: () => seq(.4, [523, 659, 784, 1047, 1319], .08, .28), life: () => seq(.25, [659, 784, 1319, 1047, 1175, 1568], .09, .28), power: () => seq(.4, [392, 523, 659, 784], .07, .28), hurt: () => f('sawtooth', 400, .28, .3, 80), lose: () => seq('triangle', [523, 494, 466, 440, 392, 330, 262], .13, .45),
+      crash: () => f('noise', 3500, .25, .35, 500), crack: () => f('noise', 2500, .06, .2, 900), fall: () => f('triangle', 260, .3, .3, 60), gate: () => { f('noise', 1800, .5, .3, 300); f('sawtooth', 70, .5, .3, 40) }, secret: () => seq(.25, [523, 622, 740, 880, 1047, 1245], .08, .28), door: () => seq(.4, [330, 262, 392], .08, .28), check: () => seq(.4, [523, 784, 1047], .09, .28),
+      special: () => { f(.12, 200, .5, .25, 1600); f('triangle', 1600, .5, .25, 200) }, lob: () => f(.5, 500, .14, .2, 250), swoop: () => f('sawtooth', 900, .25, .18, 300), copy: () => seq(.12, [440, 880, 440, 880], .05, .22), grow: () => f('sawtooth', 110, .35, .3, 330), turn: () => f(.5, 180, .1, .2, 120), clink: () => f(.12, 2200, .07, .2, 1800),
+      warn: () => seq(.5, [880, 0.01, 880], .08, .22), boom: () => { f('noise', 2500, .5, .45, 200); f('triangle', 120, .4, .5, 35) }, switch: () => seq(.4, [440, 880, 1760], .08, .32), bosshit: () => { f('noise', 4000, .4, .4, 300); f('sawtooth', 300, .5, .35, 50) }, bossdown: () => seq('sawtooth', [300, 280, 250, 220, 180, 140, 90], .18, .35), menu: () => f(.4, 660, .05, .2), choose: () => seq(.4, [660, 990], .07, .25), drop: () => { f('noise', 1500, .3, .4, 200); f('triangle', 90, .3, .5, 40) },
+    }[k] || (() => {}))()
+  },
+}
+
+/* ------------------------------------------------------------------ what is kept between visits; without storage it lasts until the page is closed */
+const SAVE = 'retropilot-game-' + D.save
+const kept = { open: 0, scores: [['JPX', 20000], ['MIK', 12000], ['CRM', 8000], ['BOT', 4000], ['XLS', 1000]], options: {} }
+try { const s = JSON.parse(localStorage.getItem(SAVE) || '{}'); if (Number.isInteger(s.open)) kept.open = Math.max(0, Math.min(D.levels.length - 1, s.open)); if (Array.isArray(s.scores) && s.scores.length && s.scores.every((x) => Array.isArray(x) && typeof x[0] === 'string' && Number.isFinite(x[1]))) kept.scores = s.scores.slice(0, 5).map(([a, b]) => [a.slice(0, 3), b]); if (s.options && typeof s.options === 'object') kept.options = s.options } catch { /* a damaged or forbidden store is the same as none */ }
+const volume = (v) => Number.isFinite(v) ? Math.max(0, Math.min(10, Math.round(v))) : 7
+const options = { crt: kept.options.crt !== false, music: volume(kept.options.music), effects: volume(kept.options.effects) }
+const keep = () => { kept.options = options; try { localStorage.setItem(SAVE, JSON.stringify(kept)) } catch { /* see above */ } }
+
+/* ------------------------------------------------------------------ keys, pads and fingers */
+const KEYS = { ArrowLeft: LEFT, KeyA: LEFT, ArrowRight: RIGHT, KeyD: RIGHT, ArrowUp: UP, KeyW: UP, ArrowDown: DOWN, KeyS: DOWN, Space: JUMP, KeyX: FIRE, KeyC: SPECIAL }
+const OK = 256, BACK = 512, PAUSE = 1024, MUTE = 2048
+Object.assign(KEYS, { Enter: OK, Escape: BACK, KeyP: PAUSE, KeyM: MUTE })
+const down = {}, fingers = {}; let tapped = 0
+function buttons() {
+  let b = tapped; tapped = 0
+  for (const k in down) if (down[k]) b |= KEYS[k]
+  for (const k in fingers) b |= fingers[k]
+  const pads = navigator.getGamepads ? navigator.getGamepads() : []
+  for (const p of pads || []) if (p && p.connected) {
+    const on = (i) => p.buttons[i] && p.buttons[i].pressed, [x = 0, y = 0] = p.axes
+    b |= (on(14) || x < -.4 ? LEFT : 0) | (on(15) || x > .4 ? RIGHT : 0) | (on(12) || y < -.6 ? UP : 0) | (on(13) || y > .6 ? DOWN : 0) | (on(0) ? JUMP : 0) | (on(2) || on(7) ? FIRE : 0) | (on(1) || on(3) ? SPECIAL : 0) | (on(9) ? PAUSE | OK : 0) | (on(8) ? MUTE : 0)
+  }
+  return b
+}
+const release = () => { for (const k in down) down[k] = false; for (const k in fingers) delete fingers[k] }
+
+/* ------------------------------------------------------------------ the screens around the game */
+let S = { name: 'title', t: 0, at: 0 }, before = 0, choice = { hero: 0, level: 0 }, stars = []
+const go = (name, more = {}) => { S = { name, t: 0, at: 0, ...more }; Sound.play({ title: 'title', menu: 'title', scores: 'title', options: 'title', story: 'title', select: 'title', end: 'title', name: 'title', over: '' }[name] ?? Sound.wanted) }
+const YES = OK | JUMP | FIRE
+
+function startLevel(n, run) { loadLevel(run, n); go('intro'); Sound.play('') }
+function finish(score) { if (score > kept.scores[kept.scores.length - 1][1] || kept.scores.length < 5) go('name', { score, letters: [0, 0, 0] }); else go('scores') }
+
+function tick() {
+  const b = buttons(), hit = b & ~before; before = b; S.t++
+  if (hit & MUTE) { Sound.mute = !Sound.mute; Sound.volume() }
+  const move = (n) => { const d = (hit & DOWN ? 1 : 0) - (hit & UP ? 1 : 0); if (d) { S.at = (S.at + d + n) % n; Sound.effect('menu') } }
+  const yes = hit & YES, screens = {
+    title() { if (S.t === 100) Sound.effect('drop'); if (yes || hit & (UP | DOWN)) { Sound.effect('choose'); if (S.t < 130) S.t = 130; else go('menu') } },
+    menu() { move(3); if (hit & BACK) go('title', { t: 130 }); if (yes) { Sound.effect('choose'); if (S.at === 0) go('story'); else go(S.at === 1 ? 'scores' : 'options') } },
+    scores() { if (S.t > 10 && (yes || hit & BACK)) { Sound.effect('choose'); go('menu') } },
+    options() {
+      move(4); const d = (hit & RIGHT ? 1 : 0) - (hit & LEFT ? 1 : 0)
+      if (S.at === 0 && (d || yes)) { options.crt = !options.crt; layout() } else if (S.at === 1 && d) options.music = volume(options.music + d); else if (S.at === 2 && d) options.effects = volume(options.effects + d)
+      if (d || S.at === 0 && yes) { Sound.volume(); Sound.effect('card'); keep() }
+      if (hit & BACK || S.at === 3 && yes) { Sound.effect('choose'); go('menu', { at: 2 }) }
+    },
+    story() { if (hit & BACK) go('menu'); if (yes) { Sound.effect('choose'); if (S.t < 150) S.t = 150; else { choice.level = kept.open; go('select', { run: null }) } } },
+    select() {
+      if (hit & (LEFT | RIGHT)) { choice.hero = (choice.hero + 1) % D.heroes.length; Sound.effect('menu') }
+      if (!S.run) { const d = (hit & UP ? 1 : 0) - (hit & DOWN ? 1 : 0); if (d) { choice.level = Math.max(0, Math.min(kept.open, choice.level + d)); Sound.effect('menu') } if (hit & BACK) return go('menu') }
+      if (yes && S.t > 10) { Sound.effect('choose'); const run = S.run || newRun(choice.hero); run.hero = choice.hero; startLevel(S.run ? S.level : choice.level, run) }
+    },
+    intro() { if (S.t > 150 || S.t > 20 && yes) { go('play'); G.prev = 127; Sound.play(D.levels[G.n].music) } },
+    play() {
+      if (hit & (PAUSE | BACK)) { Sound.effect('menu'); return go('pause') }
+      step(b & 127)
+      for (const s of sounds) Sound.effect(s); sounds.length = 0
+      if (G.boss && Sound.wanted !== 'boss' && !G.over) Sound.play('boss')
+      if (G.over) {
+        Sound.play('')
+        if ((G.over === 'churn' || G.over === 'pit') && G.overT > 110) { if (retry()) Sound.play(G.boss ? 'boss' : D.levels[G.n].music); else go('over') }
+        else if (G.over === 'exit' && G.overT > 80) go('tally')
+        else if (G.over === 'won' && G.overT > 60) go('freed')
+      }
+    },
+    pause() { move(2); if (hit & (PAUSE | BACK) || yes && S.at === 0) { const n = D.levels[G.n]; go('play'); G.prev = 127; Sound.wanted = ''; Sound.play(G.boss ? 'boss' : n.music) } else if (yes) finish(G.run.score) },
+    tally() {
+      if (S.t === 1) { G.run.score += G.p.sat * 10 + G.count.secrets * 500; Sound.effect('deal') }
+      if (S.t > 40 && S.t < 160 && S.t % 24 === 0) Sound.effect('card')
+      if (yes) { if (S.t < 170) S.t = 170; else { Sound.effect('choose'); const n = G.n + 1; if (n >= D.levels.length) return go('end'); kept.open = Math.max(kept.open, n); keep(); go('select', { run: G.run, level: n }) } }
+    },
+    freed() { G.t++; if (S.t === 1) { G.p.sat = Math.max(25, G.p.sat); G.run.score += 5000 + G.p.sat * 10 + G.count.secrets * 500; Sound.effect('life') } if (S.t === 150) Sound.effect('secret'); if (yes && S.t > 60) { Sound.effect('choose'); if (S.t < 200) S.t = 200; else go('end') } },
+    end() { if (yes && S.t > 60) { Sound.effect('choose'); finish(G.run.score) } },
+    over() { move(2); if (yes && S.t > 30) { Sound.effect('choose'); if (S.at) finish(S.score ?? G.run.score); else { const r = newRun(G.run.hero); if (G.run.score > kept.scores[kept.scores.length - 1][1]) { kept.scores.push(['---', G.run.score]); kept.scores.sort((x, y) => y[1] - x[1]); kept.scores.length = 5; keep() } startLevel(G.n, r) } } },
+    name() {
+      const L = S.letters, d = (hit & UP ? 1 : 0) - (hit & DOWN ? 1 : 0); if (d) { L[S.at] = (L[S.at] + d + 26) % 26; Sound.effect('menu') }
+      if (hit & RIGHT) S.at = Math.min(2, S.at + 1); if (hit & LEFT) S.at = Math.max(0, S.at - 1)
+      if (yes && S.t > 20) { Sound.effect('choose'); if (S.at < 2) S.at++; else { kept.scores.push([String.fromCharCode(...L.map((x) => 65 + x)), S.score]); kept.scores.sort((x, y) => y[1] - x[1]); kept.scores = kept.scores.slice(0, 5); keep(); go('scores') } }
+    },
+  }
+  screens[S.name]()
+}
+
+const [NAME, UNDER = ''] = TITLE.toUpperCase().split(/:\s*/)
+function logo(y) {
+  const w = NAME.split(' '), one = w.slice(0, Math.ceil(w.length / 2)).join(' '), two = w.slice(Math.ceil(w.length / 2)).join(' ')
+  ;[one, two].forEach((s, i) => { const size = Math.min(5, Math.floor(300 / Math.max(1, s.length * 6))); const x = Math.round((VIEW - s.length * 6 * size) / 2), Y = y + i * 40
+    for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1], [3, 3], [2, 2]]) text(s, x + a, Y + b, BLACK, size); text(s, x, Y, i ? YELLOW : WHITE, size)
+    g.save(); g.beginPath(); g.rect(0, Y + Math.floor(size * 3.5), VIEW, 40); g.clip(); text(s, x, Y, i ? ORANGE : CYAN, size); g.restore() })
+  if (UNDER) { box(0, y + 78, VIEW, 11, BLACK); mid(UNDER, y + 80, LIME) }
+}
+function skyline(t) {
+  box(0, 0, VIEW, 200, BLACK); box(0, 60, VIEW, 60, BLUE); for (let i = 0; i < 6; i++) box(0, 60 - i * 6, VIEW, 5 - i, BLUE); box(0, 120, VIEW, 50, PURPLE); for (let i = 0; i < 6; i++) box(0, 120 - i * 6, VIEW, 5 - i, PURPLE)
+  for (const [x, y] of stars) box(x, y, 1, 1, (t + x) % 90 < 8 ? DARK : WHITE)
+  let s = 5; const r = () => (s = s * 16807 % 2147483647) / 2147483647
+  for (const [c, lo, hi, base, lit] of [[DARK, 40, 85, 176, GREY], [BLACK, 24, 62, 180, YELLOW]]) for (let x = -6; x < VIEW;) { const w = 14 + Math.floor(r() * 18), h = lo + Math.floor(r() * (hi - lo)); box(x, base - h, w, h + 24, c); if (r() < .3) box(x + w / 2, base - h - 8, 2, 8, c); for (let y = base - h + 4; y < base; y += 6) for (let i = x + 3; i < x + w - 3; i += 5) if (r() < .45) box(i, y, 2, 3, lit); x += w + (c === DARK ? 2 : 6) }
+  for (const [x, top, w] of [[60, 60, 22], [236, 72, 18]]) { box(x, top + 20, w, 110, DARK); box(x + 4, top + 8, w - 8, 14, DARK); box(x + w / 2 - 1, top - 14, 2, 24, LIGHT); for (let y = top + 24; y < 176; y += 7) for (let i = x + 3; i < x + w - 3; i += 5) box(i, y, 2, 4, (i * y) % 5 ? YELLOW : ORANGE) }
+  box(0, 178, VIEW, 22, BLACK); box(0, 178, VIEW, 2, GREY)
+  // the cloud that lost its data
+  const X = 160, j = t % 50 < 6 ? (t & 2 ? 5 : -5) : 0; for (const [a, b, w, h] of [[-52, 8, 104, 14], [-38, 0, 40, 12], [-10, -6, 44, 18], [20, 2, 28, 12]]) { box(X + a, 18 + b, w, h, LIGHT); box(X + a + j, 18 + b + h / 2, w, 3, j ? CYAN : WHITE) }
+  if (j) for (let i = 0; i < 6; i++) box(110 + (t * 7 + i * 37) % 100, 14 + i * 4, 14, 2, [RED, CYAN, YELLOW][i % 3]); if (t % 120 < 6) { box(158, 40, 3, 12, YELLOW); box(153, 50, 6, 3, YELLOW); box(153, 52, 3, 14, YELLOW) }
+}
+const dance = (n, x, y, t, face = 1) => drawHero(x, y, n, { cheer: 1, face, ground: true, vx: 0 }, t)
+const runner = (n, x, y, t) => drawHero(x, y, n, { ground: true, vx: 2, step: t * 2, face: 1 }, t)
+const stand = (n, x, y, face = 1) => drawHero(x, y, n, { ground: true, vx: 0, face }, 0)
+const pick = (list, y, at, gap = 14) => list.forEach((s, i) => { mid(s, y + i * gap, i === at ? YELLOW : LIGHT); if (i === at) { const x = 160 - s.length * 3; text('>', x - 12 - (S.t >> 3 & 1), y + i * gap, WHITE) } })
+
+const PICTURE = {
+  title() {
+    const t = S.t; skyline(t)
+    D.heroes.forEach((h, i) => { const goal = 130 + i * 60, x = Math.min(goal, -40 - i * 0 + t * 2 - i * 40 + 0); if (x < goal) runner(h.sprite, x, 178, t); else dance(h.sprite, goal, 178, t + i * 15, i ? -1 : 1) })
+    if (t > 60) { const k = Math.min(1, (t - 60) / 40); logo(Math.round(-90 + k * k * 134) - (t > 100 && t < 112 ? Math.round(Math.sin((t - 100) / 12 * Math.PI) * 5) : 0)) }
+    if (t > 130 && t & 32) mid('PRESS JUMP OR ENTER', 147, WHITE)
+    D.credits.forEach((s, i) => mid(s, 183 + i * 9, i ? CYAN : LIGHT))
+  },
+  menu() { skyline(S.t); logo(44); box(100, 138, 120, 42, BLACK); pick(D.menu, 142, S.at, 13); D.credits.forEach((s, i) => mid(s, 183 + i * 9, i ? CYAN : LIGHT)) },
+  scores() { skyline(S.t); box(50, 40, 220, 130, BLACK); mid(D.menu[1], 50, YELLOW, 2); kept.scores.forEach(([n, s], i) => { text(i + 1 + '.', 80, 80 + i * 15, GREY); text(n, 104, 80 + i * 15, WHITE); text(String(s).padStart(7, '0'), 196, 80 + i * 15, CYAN) }) },
+  options() { skyline(S.t); box(50, 40, 220, 120, BLACK); mid(D.menu[2], 50, YELLOW, 2); pick([`CRT FILTER  ${options.crt ? 'ON ' : 'OFF'}`, `MUSIC   < ${String(options.music).padStart(2)} >`, `EFFECTS < ${String(options.effects).padStart(2)} >`, 'BACK'], 84, S.at, 17) },
+  story() { box(0, 0, VIEW, 200, BLACK); box(10, 10, 300, 180, BLUE); box(14, 14, 292, 172, BLACK); D.story.forEach((s, i) => { const n = S.t * 1.2 - i * 18; if (n > 0) text(s.slice(0, Math.floor(n)), 40, 30 + i * 13, i ? WHITE : YELLOW) }); if (S.t > 150) { D.heroes.forEach((h, i) => stand(h.sprite, 230 + i * 34, 178)); if (S.t & 32) text('PRESS JUMP', 40, 168, CYAN) } },
+  select() {
+    const n = S.run ? S.level : choice.level, L = D.levels[n]; box(0, 0, VIEW, 200, BLUE); mid(D.texts.choose, 12, WHITE, 2)
+    D.heroes.forEach((h, i) => { const x = 8 + i * 154, on = i === choice.hero; box(x, 36, 150, 126, on ? YELLOW : DARK); box(x + 2, 38, 146, 122, BLACK); if (on) dance(h.sprite, x + 75, 80, S.t); else stand(h.sprite, x + 75, 80); text(h.name, x + 75 - h.name.length * 6, 86, on ? YELLOW : LIGHT, 2); text(h.role, x + 75 - h.role.length * 3, 104, CYAN); h.lines.forEach((s, j) => text(s, x + 8, 117 + j * 10, j % 2 ? LIGHT : WHITE)) })
+    const s = `LEVEL ${L.id}  ${L.name}`; mid(s, 172, LIME); mid(S.run || !kept.open ? 'LEFT/RIGHT: HERO   JUMP: GO' : 'LEFT/RIGHT: HERO  UP/DOWN: LEVEL  JUMP: GO', 186, LIGHT)
+  },
+  intro() { const L = D.levels[G.n]; box(0, 0, VIEW, 200, BLACK); mid('LEVEL ' + L.id, 60, YELLOW, 2); mid(L.name, 88, WHITE); runner(D.heroes[G.run.hero].sprite, 100 + S.t * .8, 134, S.t); box(60, 134, 200, 2, GREEN); mid(`LIVES x ${G.run.lives}`, 150, CYAN) },
+  play() { drawLevel() },
+  pause() { drawLevel(); box(90, 70, 140, 62, BLACK); box(92, 72, 136, 58, BLUE); mid(D.texts.paused, 78, WHITE, 2); pick([D.texts.again, D.texts.quit], 100, S.at) },
+  tally() {
+    const c = G.count, X = D.texts, rows = [[X.cards, c.o], [X.leads, c.q + c.s + c.$], [X.enemies, c.foes], [X.secrets, c.secrets + '/2'], [X.sat, G.p.sat + '%']]; box(0, 0, VIEW, 200, BLACK); box(0, 0, VIEW, 30, GREEN); mid(X.clear, 8, WHITE, 2)
+    rows.forEach((r, i) => { if (S.t > 30 + i * 24) { text(r[0], 60, 48 + i * 16, LIGHT); text(String(r[1]), 224, 48 + i * 16, WHITE) } }); if (S.t > 150) { text(X.total, 60, 134, YELLOW); text(String(G.run.score).padStart(7, '0'), 200, 134, YELLOW) } dance(D.heroes[G.run.hero].sprite, 160, 182, S.t); box(100, 182, 120, 2, GREEN); if (S.t > 170 && S.t & 32) mid('PRESS JUMP', 190, CYAN)
+  },
+  freed() {
+    G.boss.state = 'gone'; G.banner = null; drawLevel(); const T2 = D.texts, s = S.t < 150 ? T2.freed : T2.crystal; box(20, 34, 230, 32, BLACK); box(21, 35, 228, 30, WHITE); s.forEach((x, i) => text(x, 28, 41 + i * 11, BLACK)); if (S.t > 150) draw(A.crystal, 160, Math.min(150, 70 + (S.t - 150)) + Math.sin(S.t * .08) * 3, 1, S.t % 40 < 4); if (S.t > 200 && S.t & 32) mid('PRESS JUMP', 184, WHITE)
+  },
+  end() {
+    box(0, 0, VIEW, 200, BLACK); for (const [x, y] of stars) box(x, (y * 3 + (S.t >> 2)) % 200, 1, 1, WHITE); const E = D.texts.end; mid(E[0], 24, CYAN, 2); mid(E[1], 48, YELLOW, 3 * E[1].length * 6 > 310 ? 2 : 3); if (S.t & 32) mid(D.texts.soon, 80, WHITE, 2)
+    draw(A.crystal, 160, 146); D.heroes.forEach((h, i) => dance(h.sprite, 90 + i * 34, 170, S.t + i * 15)); dance('princess', 214, 170, S.t + 8, -1); box(60, 170, 200, 2, GREEN); mid(D.credits[0], 178, LIGHT); mid(D.credits[1] || '', 188, CYAN)
+  },
+  over() { box(0, 0, VIEW, 200, BLACK); D.texts.over.forEach((s, i) => mid(s, 36 + i * 14, i < 2 ? PINK : WHITE)); pick([D.texts.again, D.texts.quit], 126, S.at, 16); mid('SCORE ' + G.run.score, 170, CYAN) },
+  name() { box(0, 0, VIEW, 200, BLACK); mid(D.texts.name, 40, YELLOW); mid(String(S.score), 60, CYAN, 2); S.letters.forEach((l, i) => { const x = 112 + i * 36; text(String.fromCharCode(65 + l), x, 96, i === S.at ? WHITE : GREY, 4); if (i === S.at && S.t & 16) box(x, 128, 20, 3, YELLOW) }); mid('UP/DOWN: LETTER   JUMP: NEXT', 160, LIGHT) },
+}
+
+/* ------------------------------------------------------------------ the page */
+function layout() {
+  const dpr = window.devicePixelRatio || 1, pad = document.getElementById('pad'), touch = document.body.classList.contains('touch'), tall = innerHeight > innerWidth
+  const w = innerWidth, h = innerHeight - (touch && tall ? pad.offsetHeight : 0), k = Math.max(1, Math.floor(Math.min(w * dpr / 320, h * dpr / 200))), frame = document.getElementById('frame')
+  frame.style.width = 320 * k / dpr + 'px'; frame.style.height = 200 * k / dpr + 'px'
+  document.getElementById('crt').style.display = options.crt ? 'block' : 'none'; document.getElementById('crt').style.backgroundSize = `100% ${k / dpr}px`
+}
+function boot() {
+  document.title = TITLE; screen = document.getElementById('screen'); g = screen.getContext('2d'); g.imageSmoothingEnabled = false
+  screen.setAttribute('aria-label', TITLE)
+  paint(); for (let i = 0; i < 50; i++) stars.push([i * 73 % 320, i * 37 % 70])
+  addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey || !(e.code in KEYS)) return; e.preventDefault(); Sound.start(); if (!e.repeat) tapped |= KEYS[e.code]; down[e.code] = true })
+  addEventListener('keyup', (e) => { if (e.code in KEYS) down[e.code] = false })
+  const away = () => { release(); if (S.name === 'play' && !G.over) go('pause') }
+  addEventListener('blur', away); document.addEventListener('visibilitychange', () => { if (document.hidden) { away(); if (Sound.ctx) Sound.ctx.suspend() } else if (Sound.ctx) Sound.ctx.resume() })
+  addEventListener('pointerdown', (e) => { Sound.start(); if (e.pointerType === 'touch' && !document.body.classList.contains('touch')) { document.body.classList.add('touch'); layout() } })
+  if (window.matchMedia && matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch')
+  const bits = { left: LEFT, right: RIGHT, up: UP, down: DOWN, jump: JUMP, fire: FIRE, special: SPECIAL, pause: PAUSE, mute: MUTE }, pad = document.getElementById('pad')
+  const at = (e) => { const q = document.elementFromPoint(e.clientX, e.clientY), b = q && q.dataset && bits[q.dataset.b]; if (b) { if (fingers[e.pointerId] !== b) tapped |= b; fingers[e.pointerId] = b } else delete fingers[e.pointerId] }
+  pad.addEventListener('pointerdown', (e) => { e.preventDefault(); if (e.target.hasPointerCapture && e.target.hasPointerCapture(e.pointerId)) e.target.releasePointerCapture(e.pointerId); at(e) })
+  addEventListener('pointermove', (e) => { if (e.pointerId in fingers) at(e) }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, (e) => { delete fingers[e.pointerId] })
+  screen.addEventListener('pointerdown', () => { if (S.name !== 'play') tapped |= OK }); addEventListener('contextmenu', (e) => { if (document.body.classList.contains('touch')) e.preventDefault() })
+  addEventListener('resize', layout); layout(); setInterval(() => Sound.run(), 25)
+  let last = performance.now(), late = 0
+  const frame = (now) => {
+    late += Math.min(100, now - last); last = now
+    if (Math.abs(late - 1000 / 60) < 1.5) late = 1000 / 60                 // a screen with 60 pictures a second: exactly one step for each
+    while (late >= 1000 / 60 - .01) { tick(); late -= 1000 / 60 }
+    PICTURE[S.name](); requestAnimationFrame(frame)
+  }
+  if (Number.isInteger(D.try)) startLevel(Math.max(0, Math.min(D.levels.length - 1, D.try)), newRun(0))     // the studio shows one level
+  requestAnimationFrame(frame)
+}
+boot()
+</script>
+</body>
+</html>

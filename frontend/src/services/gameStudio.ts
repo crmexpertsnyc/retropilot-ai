@@ -59,7 +59,7 @@ export const gameStudio = {
   logo: (id: string, version: number) => `${at(id)}/logo.png?v=${version}`,
   drawings: (id: string) => get<Drawings>(`${at(id)}/drawings`),
   tune: (seed: number, mood: string) => get<{ title: Tune; game: Tune }>(`/api/gamestudio/tunes?seed=${seed}&mood=${mood}`),
-  copy: (id: string) => post<GameProject>(`${at(id)}/copy`),
+  copy: (id: string, template = false) => post<GameProject>(`${at(id)}/copy`, { template }),
   setLogo: (id: string, file: Blob, white: boolean) => send<GameProject>(`${at(id)}/logo?white=${white}`, file),
   saveLevels: (id: string, plan: unknown[]) => request<GameProject>('PUT', `${at(id)}/design`, { plan }),
   tryLevel: (id: string, level: number, plan: unknown[]) => post<{ sha256: string; joystickPort: number }>(`${at(id)}/try`, { level, plan }),

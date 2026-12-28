@@ -476,16 +476,21 @@ class GameStudio:
             out[name] = {"lead": [hz[x] for x in lead], "bass": [hz[x] for x in bass], "step": frames / 50}
         return out
 
-    async def copy(self, pid: str) -> dict[str, Any]:
-        """A new game that begins with the design of this one. Tests, builds and approvals stay with the old one."""
+    async def copy(self, pid: str, template: bool = False) -> dict[str, Any]:
+        """A new game that begins with the design of this one. Tests, builds and approvals stay with the old one.
+
+        ``template``: a start for somebody else's game. Rules, levels, pictures and music stay; names, texts and the logo go."""
         async with self._locks[pid]:
             old = self._spec(self._load(pid))
         # a name of its own: a game finds its high scores by its title
         taken = {self._spec(x).title for x in self._all()}
+        if template:
+            old = _without_names(old)
         stem = re.sub(r" \d+$", "", old.title)
-        title = next(t for n in range(2, MAX_PROJECTS + 3) if (t := f"{stem[: 20 - len(str(n))].rstrip()} {n}") not in taken)
+        numbered = next(t for n in range(2, MAX_PROJECTS + 3) if (t := f"{stem[: 20 - len(str(n))].rstrip()} {n}") not in taken)
+        title = stem if template and stem not in taken else numbered
         spec = old.changed({"title": title})
-        d = self._new(f"A copy of {old.title}")
+        d = self._new("A game made from a template" if template else f"A copy of {old.title}")
         self._add(d, spec, d["request"], [], "person")
         self._store(d)
         await self._tell("project.created", d)
@@ -764,6 +769,19 @@ class GameStudio:
                 "id"
             ]
         }
+
+
+def _without_names(spec: GameSpec) -> GameSpec:
+    """All free texts back to those of the engine, so no name or brand of the first maker is left."""
+    fresh: dict[str, Any] = {
+        k: f.get_default(call_default_factory=True)
+        for k, f in type(spec).model_fields.items()
+        if f.annotation in (str, list[str])
+    }
+    if plan := getattr(spec, "plan", None):
+        named = [x.model_dump() for x in plan]
+        fresh["plan"] = [{**x, "name": f"LEVEL {n}"} if "name" in x else x for n, x in enumerate(named, 1)]
+    return spec.changed(fresh | {"title": "MY GAME"})
 
 
 def _differences(old: GameSpec, new: GameSpec) -> list[str]:

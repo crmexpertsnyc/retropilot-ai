@@ -715,7 +715,8 @@ def test_a_logo_goes_through_the_studio(web):
 
 def test_the_finished_examples_open_ready_to_play(web):
     said = web.get("/api/gamestudio").json()["examples"]
-    assert {"engine": "c64-service-lanes", "title": "CRM: THE GAME"} in said and len(said) == len(engines.ENGINES)
+    assert {"engine": "c64-service-lanes", "studio": "arcade", "title": "CRM: THE GAME"} in said
+    assert len(said) == len(engines.ENGINES)
     for x in said:
         r = web.post(f"/api/gamestudio/examples/{x['engine']}")
         assert r.status_code == 200, r.text
@@ -797,3 +798,15 @@ def test_a_copy_begins_with_the_same_design_and_nothing_else(web):
     assert web.get(f"/api/gamestudio/games/{g['id']}").json()["spec"]["title"] == "CRM: THE GAME"
     assert web.post("/api/gamestudio/examples/c64-service-lanes").json()["id"] == g["id"]  # a copy is not the example
     assert web.post("/api/gamestudio/games/000000000000/copy").status_code == 400
+
+
+def test_a_template_keeps_the_game_and_loses_the_brand(web):
+    g = web.post("/api/gamestudio/examples/c64-service-lanes").json()
+    t = web.post(f"/api/gamestudio/games/{g['id']}/copy", json={"template": True}).json()
+    old, new = g["spec"], t["spec"]
+    assert new["title"] == "MY GAME" and new["logo"] == "" and t["id"] != g["id"]
+    assert [x["who"] for x in new["plan"]] == [x["who"] for x in old["plan"]] and new["sprites"] == old["sprites"]
+    text = json.dumps({k: v for k, v in new.items() if k != "sprites"}).upper()
+    assert not any(brand in text for brand in ("CRM", "ELEVAIT", "FOUNDER", "ENGAGE"))
+    assert web.get(f"/api/gamestudio/games/{g['id']}").json()["spec"] == old
+    assert build(engines.load(new)).prg

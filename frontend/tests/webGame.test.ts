@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import vm from 'node:vm'
+import { checkLevel, damage, neutral, paint, readGame, writeGame, type WebLevel } from '../src/services/webGame.ts'
+
+const page = readFileSync(new URL('../public/games/super-crm-brothers/index.html', import.meta.url), 'utf8')
+const game = readGame(page)
+
+test('the shipped game: every level can be finished with jumps of at most 4 blocks wide and 3 high, and nobody gets stuck', () => {
+  assert.equal(game.levels.length, 4)
+  for (const l of game.levels) { const c = checkLevel(l); assert.deepEqual([l.id, c.problems, c.warnings], [l.id, [], []]); assert.ok(l.parts.length === 10 && c.crowd <= 5) }
+})
+
+test('the page needs nothing from outside', () => {
+  assert.equal(/https?:\/\/|<link|<img|src=|import\s*\(|fetch\(|eval\(/.test(page), false)
+})
+
+test('a gap of 5 and a climb of 4 are found, and a trap too', () => {
+  const flat = (rows: Record<number, string>): WebLevel => ({ id: '1', name: 'T', theme: 'fields', music: 'overworld', signs: [], rooms: [], parts: [Array.from({ length: 11 }, (_, y) => rows[y] ?? '.'.repeat(20))] })
+  const gap = (n: number) => { const g = ('#'.repeat(6) + '.'.repeat(n)).padEnd(20, '#'); return checkLevel(flat({ 8: '.P................E.', 9: g, 10: g })) }
+  assert.deepEqual(gap(4).problems, []); assert.match(gap(5).problems[0], /way ends near column 6/)
+  const wall = (n: number) => { const r: Record<number, string> = { 8: '.P................E.', 9: '#'.repeat(20), 10: '#'.repeat(20) }; for (let y = 9 - n; y < 9; y++) r[y] = (r[y] ?? '.'.repeat(20)).replace(/^(.{9})./, '$1B'); return checkLevel(flat(r)) }
+  assert.deepEqual(wall(3).problems, []); assert.equal(wall(4).problems.length, 1)
+  assert.match(checkLevel(flat({ 4: '.P................E.', 5: '#####....###########', 8: '.....BBBB...........', 9: '.....#..#...........', 10: '.....####...........' })).problems.join(), /^$/)
+  assert.match(checkLevel(flat({ 3: '.P................E.', 4: '#####....###########', 5: '....#....#..........', 6: '....#....#..........', 7: '....#....#..........', 8: '....#....#..........', 9: '....######..........' })).problems.join(), /stuck/)
+})
+
+test('an own game keeps the levels and loses the names and brands of the first one', () => {
+  const mine = neutral(game, 'x1'), text = JSON.stringify(mine)
+  assert.equal(damage(mine), ''); assert.deepEqual(mine.levels[2].parts, game.levels[2].parts)
+  assert.equal(/crm|elevait|retropilot\.ai|excelius|spreadsheet|"JP"|michal"?,|founder|princess|hubspot/i.test(text.replace(/"sprite":"\w+"/g, '')), false, text.match(/.{20}(crm|elevait|excelius|spreadsheet|founder|princess).{20}/i)?.[0])
+})
+
+test('texts can never become a program', () => {
+  const evil = neutral(game, 'x2'); evil.title = '</title><script>alert(1)</script>'; evil.story = ['</script><script>alert(1)</script>']
+  const out = writeGame(page, evil)
+  assert.equal(out.match(/<script/g)?.length, page.match(/<script/g)?.length)
+  assert.deepEqual(readGame(out).story, evil.story)
+  assert.equal(readGame(writeGame(page, { ...evil, title: "$& $1 $' cash" })).title, "$& $1 $' cash")
+  assert.throws(() => readGame('<html></html>'), /no game/)
+  assert.throws(() => readGame(JSON.stringify({ ...game, levels: [{ ...game.levels[0], parts: [['x']] }] })), /damaged/)
+})
+
+test('what exists once is moved when it is drawn again', () => {
+  const l = paint(game.levels[0], 0, 5, 7, 'P'), n = (c: string) => l.parts.flat().join('').split(c).length - 1
+  assert.equal(n('P'), 1); assert.equal(l.parts[0][7][5], 'P'); assert.equal(paint(l, 0, 5, 7, '#'), l)
+  assert.equal(paint(game.levels[0], 10, 5, 5, 'E'), game.levels[0])
+})
+
+const rules = () => vm.runInNewContext(`${/<script id="rules">([\s\S]*?)<\/script>/.exec(page)![1]};({loadLevel,step,retry,newRun,place,startBoss,moving,free,solid,tile,g:()=>G,clear:()=>{sounds.length=0}})`, { document: { getElementById: () => ({ textContent: JSON.stringify(game) }) } })
+
+test('each level has a secret for each hero, and it opens', () => {
+  const R = rules()
+  for (let n = 0; n < 4; n++) {
+    R.loadLevel(R.newRun(0), n); let g = R.g(), T: number[] = []
+    for (let x = 0; x < g.w; x++) for (let y = 0; y < 11; y++) if (R.tile(x, y) === 'T') T = [x, y]
+    R.place([T[0] - 13, T[1]]); for (let i = 0; i < 90; i++) R.step(i === 30 ? 32 : 0)
+    assert.equal(g.count.secrets, 1, `target ${n}`); assert.ok(g.gate.every(([x, y]: number[]) => R.tile(x, y) === '.'))
+    R.loadLevel(R.newRun(1), n); g = R.g(); R.place(g.doors['3'][0]); R.step(0); R.step(4); assert.equal(g.region, 0)
+    for (let i = 0; i < 80; i++) R.step(0)
+    R.step(64); R.step(0); R.step(4); assert.equal(g.region, 1, `door ${n}`); R.step(0); for (let i = 0; i < 30; i++) R.step(0); R.step(4); assert.equal(g.region, 0)
+  }
+})
+
+test('the rules: never more than eight things move, and a new life begins on firm ground with control', () => {
+  const R = rules()
+  let seed = 11; const dice = () => (seed = seed * 48271 % 2147483647) / 2147483647
+  for (let run = 0; run < 160; run++) {
+    R.loadLevel(R.newRun(run & 1), run >> 1 & 3); const g = R.g(); g.run.lives = 99; let held = 0
+    const spots: number[][] = []; for (let x = 3; x < g.w - 3; x++) for (let y = 1; y < 9; y++) if (R.free(x * 16 + 8, (y + 1) * 16, 6, 20) && R.solid(x, y + 1)) spots.push([x, y])
+    const at = spots[Math.floor(dice() * spots.length)]; R.place(at); if (g.arena && at[0] >= 220) R.startBoss()
+    for (let i = 0; i < 1500; i++) {
+      if (i % 7 === 0) { const r = dice(); held = (r < .45 ? 2 : r < .7 ? 1 : 0) | (dice() < .35 ? 16 : 0) | (dice() < .2 ? 32 : 0) | (dice() < .05 ? 64 : 0) | (dice() < .1 ? 8 : 0) | (dice() < .08 ? 4 : 0) }
+      R.step(held); R.clear(); const p = g.p
+      assert.ok(R.moving() <= 8); assert.ok(g.over || R.free(p.x, p.y, p.hw - 1, p.h - 1), `in a wall ${g.n} ${p.x} ${p.y}`)
+      if (g.over === 'exit' || g.over === 'won') break
+      if (g.over && g.overT > 60) { R.retry(); for (let k = 0; k < 20; k++) R.step(0); assert.ok(g.p.ground); if (!g.boss) { for (let k = 0; k < 12; k++) R.step(2); assert.ok(g.p.vx > 1.5 || g.p.hurt) } }
+    }
+  }
+})
