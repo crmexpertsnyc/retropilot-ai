@@ -1,13 +1,21 @@
-; RetroPilot engine: space shooter, version 1.0.0. Copyright (c) the RetroPilot authors, MIT license.
+; RetroPilot engine: space shooter, version 1.1.0. Copyright (c) the RetroPilot authors, MIT license.
 ; Vertical shooter for the Commodore 64: 8 sprites, character shots, smooth stars, SID music and effects.
 ; The part below "GENERATED" (settings, levels, art, music, texts) is written for each game from its design.
-; It uses no ROM routine, so it runs the same with any KERNAL. Written for the assembler in app/library/asm6502.py;
+; It uses KERNAL routines only to read and write the high score on its own disk. Written for the assembler in app/library/asm6502.py;
 ; 64tass makes the same bytes from it.
 
 ; ---------------------------------------------------------------- memory
 screen  = $0400
 sprptr  = $07F8
 tele    = $0340         ; what the game tells a tester (see README.md)
+
+hsbuf   = $CD00         ; the file with the high score: "RPHS", the game's number, 6 digits, check
+hsok    = $CD20         ; 1: the file was on the disk, so it may be written. 2: only read
+hsdev   = $CD21
+hsn     = $CD22
+gamezp  = $CE00         ; the zero page of the game while the KERNAL works
+kernzp  = $CF00         ; and that of the KERNAL while the game runs
+HSLEN   = 13
 
 ; zero page. BASIC and the KERNAL are switched off, so all of it is free
 ptr     = $02
@@ -128,7 +136,8 @@ SPAUSE  = 6
         * = $0801
         .byte $0B,$08,10,0,$9E,$32,$30,$36,$31,0,0,0    ; 10 SYS 2061
 
-start:  SEI
+start:  JSR hsload
+        SEI
         CLD
         LDX #$FF
         TXS
@@ -210,7 +219,10 @@ tv3:    LDA #$1B
         STA seed
         LDX #5
 hi1:    LDA hidef,X
-        STA hiscore,X
+        LDY hsok
+        BEQ hi2
+        LDA hsbuf+6,X
+hi2:    STA hiscore,X
         DEX
         BPL hi1
         LDA #$52                ; "RPGS", version 1
@@ -766,7 +778,7 @@ gr1:    STA est,X
 putplayer:
         LDA #86
         STA px
-        LDA #210
+        LDA #190                ; not at the bottom, so that down can be felt at once
         STA py
         LDA #0
         STA pxf
@@ -900,7 +912,8 @@ ge4:    LDA score,X
         DEX
         BPL ge4
         LDX #THIGH
-        JMP print
+        JSR print
+        JMP hssave
 ge3:    RTS
 
 doover:
@@ -2109,5 +2122,207 @@ sr1:    LDA sfxf
 sr9:    RTS
 
 bits:   .byte 1,2,4,8,16,32,64,128
+
+; ---------------------------------------------------------------- the high score on disk
+; Only a disk that has this game's own file is ever written to. Started without a drive, the score lasts until switched off.
+hsload: LDA #0
+        STA hsok
+        LDA $BA                 ; the drive the game came from
+        STA hsdev
+        CMP #8
+        BCC hl0
+        CMP #31
+        BCC hl5
+hl0:    JMP hl9
+hl5:    LDA #HSREND-hsname
+        LDX #<hsname
+        LDY #>hsname
+        JSR hsopen
+        BCS hl3
+        LDX #2
+        JSR $FFC6               ; read from file 2
+        BCS hl3
+        LDY #0
+hl1:    STY hsn
+        JSR $FFCF
+        LDY hsn
+        STA hsbuf,Y
+        INY
+        STY hsn
+        JSR $FFB7               ; not 0 behind the last byte, or if something is wrong
+        LDY hsn
+        CMP #0
+        BNE hl2
+        CPY #HSLEN
+        BNE hl1
+hl2:    CPY #HSLEN
+        BNE hl3
+        LDX #5                  ; is it a file of this game?
+hl4:    LDA hsbuf,X
+        CMP hsid,X
+        BNE hl3
+        LDA hsbuf+6,X
+        CMP #10
+        BCS hl3
+        DEX
+        BPL hl4
+        JSR hssum
+        CMP hsbuf+12
+        BNE hl3
+        INC hsok
+        LDA $E4B9               ; "OR": the free Open ROMs KERNAL. Writing a file stops it for good (seen in VICE)
+        CMP #$4F
+        BNE hl3
+        LDA $E4BA
+        CMP #$52
+        BNE hl3
+        INC hsok
+hl3:    JSR hsclose
+        JSR hsstat
+hl9:    LDX #2                  ; the KERNAL gets its zero page back when it has to save
+hl8:    LDA $00,X
+        STA kernzp,X
+        INX
+        BNE hl8
+        LDA #<nothing           ; RESTORE does nothing, also while the KERNAL works
+        STA $0318
+        LDA #>nothing
+        STA $0319
+        RTS
+
+hssave: LDA hsok
+        CMP #1
+        BEQ hs0
+        RTS
+hs0:    LDX #TSAVE
+        JSR print
+        LDX #5
+hs1:    LDA hiscore,X
+        STA hsbuf+6,X
+        DEX
+        BPL hs1
+        JSR hssum
+        STA hsbuf+12
+        LDA #0
+        STA $D015               ; sprites would disturb the timing on the cable
+        STA $D418
+        LDX #2
+hs2:    LDA $00,X
+        STA gamezp,X
+        LDA kernzp,X
+        STA $00,X
+        INX
+        BNE hs2
+        LDA #$37
+        STA $01
+        LDA #15                 ; delete the old file
+        LDX hsdev
+        TAY
+        JSR $FFBA
+        LDA #HSDEND-hsdel
+        LDX #<hsdel
+        LDY #>hsdel
+        JSR $FFBD
+        JSR $FFC0
+        PHP
+        LDA #15
+        JSR $FFC3
+        PLP
+        BCS hs5                 ; the drive is gone
+        LDA #HSWEND-hswname
+        LDX #<hswname
+        LDY #>hswname
+        JSR hsopen
+        BCS hs4
+        LDX #2
+        JSR $FFC9               ; write to file 2
+        BCS hs4
+        LDY #0
+hs3:    STY hsn
+        LDA hsbuf,Y
+        JSR $FFD2
+        LDY hsn
+        INY
+        CPY #HSLEN
+        BNE hs3
+hs4:    JSR hsclose
+        JSR hsstat
+hs5:    SEI
+        LDA #$35
+        STA $01
+        LDX #2
+hs6:    LDA $00,X
+        STA kernzp,X
+        LDA gamezp,X
+        STA $00,X
+        INX
+        BNE hs6
+        LDA #$0F
+        STA $D418
+        LDX #TSAVEROW
+        JMP wiperow
+
+; opens file 2. A, X, Y: length and address of the name
+hsopen: PHA
+        TXA
+        PHA
+        TYA
+        PHA
+        LDA #2
+        LDX hsdev
+        TAY
+        JSR $FFBA
+        PLA
+        TAY
+        PLA
+        TAX
+        PLA
+        JSR $FFBD
+        JMP $FFC0
+
+hsclose:
+        JSR $FFCC
+        LDA #2
+        JMP $FFC3
+
+; reads the drive's message, which also stops its light from blinking
+hsstat: LDA #15
+        LDX hsdev
+        TAY
+        JSR $FFBA
+        LDA #0
+        JSR $FFBD
+        JSR $FFC0
+        BCS hx2
+        LDX #15
+        JSR $FFC6
+        BCS hx2
+        LDA #64                 ; never longer than this
+        STA hsn
+hx1:    JSR $FFCF
+        JSR $FFB7
+        CMP #0
+        BNE hx2
+        DEC hsn
+        BNE hx1
+hx2:    JSR $FFCC
+        LDA #15
+        JMP $FFC3
+
+hssum:  LDX #11
+        LDA #$5A
+        CLC
+hsum1:  ADC hsbuf,X
+        DEX
+        BPL hsum1
+        RTS
+
+hsdel:  .byte $53,$3A,$48,$49,$53,$43,$4F,$52,$45                    ; "S:HISCORE"
+HSDEND:
+hsname: .byte $48,$49,$53,$43,$4F,$52,$45,$2C,$53,$2C,$52            ; "HISCORE,S,R"
+HSREND:
+hswname:
+        .byte $48,$49,$53,$43,$4F,$52,$45,$2C,$53,$2C,$57            ; "HISCORE,S,W"
+HSWEND:
 
 ; ---------------------------------------------------------------- GENERATED

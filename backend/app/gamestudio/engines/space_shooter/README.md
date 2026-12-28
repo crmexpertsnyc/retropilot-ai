@@ -1,6 +1,6 @@
 # Space shooter engine for the C64
 
-Version 1.0.0, MIT license, original code. One player, stars that scroll down, waves of four kinds of enemies, bosses, things to
+Version 1.1.0, MIT license, original code. One player, stars that scroll down, waves of four kinds of enemies, bosses, things to
 catch, SID music and effects. `generate(spec)` gives one 6502 source text for `app/library/asm6502.py`.
 
 ## Files
@@ -24,7 +24,7 @@ A boss comes at most once in a level.
 
 | Address | Use |
 |---|---|
-| `$0002-$00FF` | Variables (BASIC and KERNAL are not used while the game runs) |
+| `$0002-$00FF` | Variables (the KERNAL gets its own copy back while it saves) |
 | `$0340-$0357` | The game's report, see below |
 | `$0370-$039F` | Stars |
 | `$0400-$07FF` | Screen and sprite pointers |
@@ -49,6 +49,22 @@ A boss comes at most once in a level.
 | 20, 21 | Joystick, x of the ship |
 | 22, 23 | Strength of the boss, weapon |
 
+## The high score on disk
+
+The disk image holds the file `HISCORE` (SEQ, 13 bytes): `RPHS`, two bytes made from the title, six digits, a check byte. The game
+reads it at the start from the drive in `$BA`. After a new record it deletes the file and writes it again. **It writes only if it
+found its own file at the start**, so a disk of something else is never changed. Without a drive, with a write-protected disk, with the free
+Open ROMs KERNAL (its file writing hangs with a 1541, seen in VICE; the game knows it by `OR` at `$E4B9` and only reads), or
+started as a PRG, the score lasts until the C64 is switched off. If the power goes away between deleting and writing, the file is
+gone and later scores are not saved; a fresh copy of the disk image puts that right.
+
+While it saves (a second or more on a 1541) the picture stands still with the word SAVING and there is no sound.
+
+| Address | Use |
+|---|---|
+| `$CD00-$CD22` | The file, and whether it may be written |
+| `$CE00`, `$CF00` | Zero page of the game and of the KERNAL, whichever is not in use |
+
 ## Measured
 
 Default speeds, 10 levels, 3 bosses. Rules test: 99% of the pictures need at most 6,800 of 19,656 cycles on PAL and 5,800 of 17,095
@@ -62,7 +78,7 @@ Uses only documented 6502 instructions, VIC-II, SID and CIA 1, and finds out PAL
 
 ## Known limits
 
-- The high score is lost when the C64 is switched off.
+- The high score is saved only when the game was started from its own disk; see below.
 - At most 6 enemies, 8 shots of the player and 6 enemy shots at once: there is no sprite multiplexer.
 - Stars instead of a landscape. One player. One SID.
 - RESTORE is ignored while the game runs. To leave, reset the C64.

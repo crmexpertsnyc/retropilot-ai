@@ -36,7 +36,7 @@ def small():
 def test_a_sentence_becomes_a_design():
     spec, notes = from_text(ASK)
     assert (spec.levels, spec.bosses, spec.music, spec.genre) == (10, 3, True, "space-shooter")
-    assert "switched off" in notes[0]  # says that the high score is not saved
+    assert "D64" in notes[0]  # says where the high score is saved
     assert from_text(ASK) == (spec, notes)
     spec, _ = from_text('A hard red shooter called "Ember Run" with 2 lives, no music and port 1, 5 bosses in 3 levels')
     assert (spec.title, spec.difficulty, spec.palette, spec.lives, spec.music, spec.joystick_port, spec.bosses) == (
@@ -100,7 +100,7 @@ def test_the_disk_holds_the_program(small):
     spec, b = small
     disk = DiskImage(b.d64, "d64")
     files = disk.directory()
-    assert len(b.d64) == 174848 and len(files) == 1
+    assert len(b.d64) == 174848 and [f.name.strip() for f in files] == ["TINY WAR", "HISCORE"]
     # follow the chain by hand, as a 1541 does
     sectors = [0] + [21] * 17 + [19] * 7 + [18] * 6 + [17] * 5
     at = lambda t, s: (sum(sectors[:t]) + s) * 256  # noqa: E731
@@ -112,7 +112,7 @@ def test_the_disk_holds_the_program(small):
         out += block[2:] if t else block[2 : s + 1]
     assert out == b.prg and entry[2] == 0x82 and entry[5:13] == b"TINY WAR"
     bam = b.d64[at(18, 0) : at(18, 0) + 256]
-    assert sum(bam[4 + 4 * i] for i in range(35)) == 683 - 2 - -(-len(b.prg) // 254)
+    assert sum(bam[4 + 4 * i] for i in range(35)) == 683 - 2 - -(-len(b.prg) // 254) - 1
 
 
 @pytest.mark.skipif(not shutil.which("64tass"), reason="64tass is not installed")
@@ -479,3 +479,59 @@ def test_ai_only_fills_in_checked_fields_and_only_when_allowed(studio):
     r = c.post(at, json={"text": "more levels", "ai": True})
     assert "does not fit" in r.json()["detail"]
     assert ok(c.get(f"{URL}/games/{g['id']}"))["runs"][0]["state"] == "failed"
+
+
+# ------------------------------------------------------------------ the high score on disk
+def _finish(m, y, score):
+    """A game that ends with this score."""
+    for _ in range(5):
+        m.frame()
+    m.frame(logic.FIRE)
+    for _ in range(140):
+        m.frame()
+    m.memory[y["score"] : y["score"] + 6] = bytes(int(d) for d in f"{score:06d}")
+    m.memory[y["lives"]], m.memory[y["state"]], m.memory[y["pdead"]] = 0, 2, 1
+    assert m.frame().state == "over"
+
+
+def test_the_high_score_stays_on_the_disk(small):
+    spec, b = small
+    y = b.symbols
+    (name, first), = ENGINES["c64-space-shooter"].disk_files(spec)
+    assert name == "HISCORE" and first in b.d64
+    disk = {name: first}
+
+    def shown(m):
+        return int("".join(map(str, m.memory[y["hiscore"] : y["hiscore"] + 6])))
+
+    m = logic.Machine(b.prg, y, disk=disk)
+    assert shown(m) == 5000
+    _finish(m, y, 4999)
+    assert disk == {name: first}                            # no record, nothing written
+    m = logic.Machine(b.prg, y, disk=disk)
+    _finish(m, y, 12340)
+    assert len(disk[name]) == 13 and disk[name] != first
+    for _ in range(300):                                    # the game goes on as if nothing had happened
+        t = m.frame()
+    assert t.state == "over"
+    m = logic.Machine(b.prg, y, disk=disk)
+    assert shown(m) == 12340
+
+
+def test_only_the_games_own_disk_is_written(small):
+    spec, b = small
+    (name, first), = ENGINES["c64-space-shooter"].disk_files(spec)
+    other = ENGINES["c64-space-shooter"].disk_files(GameSpec(title="ANOTHER"))[0][1]
+    broken = first[:-1] + bytes((first[-1] ^ 1,))
+    for disk in (None, {}, {name: other}, {name: broken}, {name: first[:-1]}, {"LETTER": b"dear"}):
+        before = None if disk is None else dict(disk)
+        m = logic.Machine(b.prg, b.symbols, disk=disk)
+        _finish(m, b.symbols, 99990)
+        assert disk == before
+        assert m.memory[b.symbols["hiscore"] : b.symbols["hiscore"] + 6] == bytes((0, 9, 9, 9, 9, 0))
+    # the free Open ROMs KERNAL hangs when it writes a file: only read with it
+    prg = b.prg + bytes(0xE4B9 - 0x0801 - len(b.prg) + 2) + b"OR"
+    disk = {name: first}
+    m = logic.Machine(prg, b.symbols, disk=disk)
+    _finish(m, b.symbols, 99990)
+    assert disk == {name: first} and m.memory[b.symbols["hsok"]] == 2

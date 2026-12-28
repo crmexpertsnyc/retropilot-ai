@@ -34,8 +34,9 @@ switch, and the page `/game-studio`. It is behind the setting `GAME_STUDIO_ENABL
 ## Tried by a person
 
 - 2026-12-28: the owner opened the example game (Star Patrol) on a phone, on a private test page with the same emulator core, the free
-  ROMs and touch controls, and said that it works. Nothing was said yet about sound, difficulty or controls, so this is not a full
-  playtest and no release gate is met by it.
+  ROMs and touch controls. "All good" was the answer to the questions about sound, difficulty and controls, with one remark: the ship
+  did not go down. It does, but it started 18 dots above the lowest place. Engine 1.1.0 starts it higher. No playtest was saved in the
+  app, so no release gate is met by this.
 
 ## Decisions of the owner (2026-12-28)
 
@@ -46,7 +47,8 @@ switch, and the page `/game-studio`. It is behind the setting `GAME_STUDIO_ENABL
 
 1. A person plays the example game in the browser and on a real C64, and saves a playtest for each.
 2. Fix what they find. Then check a title for trademarks and approve a release.
-3. High score on disk, because the example asks for a high-score system.
+3. Done on 2026-12-28 (engine 1.1.0): high score on disk. In VICE with the original KERNAL and 1541 ROM it was saved in 2.2 seconds and
+   was there after a reset; another disk was not touched. To try: a real drive, the drive of an Ultimate, a write-protected disk.
 4. Only then the platformer engine (see [implementation-roadmap.md](implementation-roadmap.md)).
 
 ## How to go on
@@ -61,6 +63,7 @@ tests on the page too: the rules test does not know about the screen, sprites ov
 
 ## Pitfalls met
 
+- The free Open ROMs KERNAL reads files but hangs when it writes one to a 1541 (VICE). The engine knows it and only reads.
 - Labels are not case-sensitive in the assembler: `LIVES` and `lives` are the same name.
 - `$0340-$0357` belongs to the game's report. Other tables there made the game stop in VICE while the rules test passed.
 - A test step in `emulator.py` may not have the same `id` as the `do` of another step.

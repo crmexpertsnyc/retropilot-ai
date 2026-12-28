@@ -161,7 +161,7 @@ def from_text(text: str) -> tuple[GameSpec, list[str]]:
         v["use"] = "commercial"
     notes = []
     if re.search(r"high.?scores?", low):
-        notes.append("The high score is kept until the C64 is switched off. Saving it to disk is not built yet.")
+        notes.append("The high score is saved on the game's disk (D64). A game started as a PRG keeps it until the C64 is off.")
     if re.search(r"two.?player|2.?player|co-?op|multiplayer", low):
         notes.append("The engine is for one player. Two players are not possible yet.")
     if re.search(r"horizontal|side.?scroll", low):

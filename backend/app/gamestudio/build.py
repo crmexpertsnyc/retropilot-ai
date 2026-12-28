@@ -81,8 +81,8 @@ def file_name(title: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-") or "game"
 
 
-def d64(title: str, prg: bytes) -> bytes:
-    """A 35-track disk image with one program, laid out as a 1541 does it."""
+def d64(title: str, prg: bytes, files: list[tuple[str, bytes]] | tuple = ()) -> bytes:
+    """A 35-track disk image with one program and up to 7 small data files (SEQ), laid out as a 1541 does it."""
     per_track = [0] + [21] * 17 + [19] * 7 + [18] * 6 + [17] * 5
     start = [0]
     for t in range(1, 36):
@@ -95,27 +95,32 @@ def d64(title: str, prg: bytes) -> bytes:
         disk[at : at + len(data)] = data
         free[t].discard(s)
 
-    parts = [prg[i : i + 254] for i in range(0, len(prg), 254)]
-    chain: list[tuple[int, int]] = []
     order = [t for d in range(1, 18) for t in (18 - d, 18 + d) if 1 <= t <= 35]
-    for t in order:
-        s = 0
-        while free[t] and len(chain) < len(parts):
-            while s not in free[t]:
-                s = (s + 1) % per_track[t]
-            chain.append((t, s))
-            free[t].discard(s)
-            s = (s + 10) % per_track[t]
-        if len(chain) == len(parts):
-            break
-    if len(chain) < len(parts):
-        raise ValueError("The program does not fit on a disk.")
-    for i, (t, s) in enumerate(chain):
-        nxt = bytes(chain[i + 1]) if i + 1 < len(chain) else bytes((0, len(parts[i]) + 1))
-        put(t, s, nxt + parts[i])
+
+    def store(kind: int, name: bytes, data: bytes) -> bytes:
+        """Writes one file and gives its line of the directory."""
+        parts = [data[i : i + 254] for i in range(0, len(data), 254)]
+        chain: list[tuple[int, int]] = []
+        for t in order:
+            s = 0
+            while free[t] and len(chain) < len(parts):
+                while s not in free[t]:
+                    s = (s + 1) % per_track[t]
+                chain.append((t, s))
+                free[t].discard(s)
+                s = (s + 10) % per_track[t]
+            if len(chain) == len(parts):
+                break
+        if len(chain) < len(parts):
+            raise ValueError("The program does not fit on a disk.")
+        for i, (t, s) in enumerate(chain):
+            nxt = bytes(chain[i + 1]) if i + 1 < len(chain) else bytes((0, len(parts[i]) + 1))
+            put(t, s, nxt + parts[i])
+        return bytes((kind, *chain[0])) + name.ljust(16, b"\xa0") + bytes(9) + len(chain).to_bytes(2, "little")
+
     name = disk_name(title).encode("ascii")
-    entry = bytes((0x82, *chain[0])) + name.ljust(16, b"\xa0") + bytes(9) + len(chain).to_bytes(2, "little")
-    put(18, 1, b"\x00\xff" + entry)
+    lines = [store(0x82, name, prg)] + [store(0x81, n.encode("ascii"), data) for n, data in files]
+    put(18, 1, b"\x00\xff" + b"\x00\x00".join(lines))
     free[18].discard(0)
     bam = bytearray(b"\x12\x01\x41\x00")
     for t in range(1, 36):
@@ -152,9 +157,9 @@ def build(spec: GameSpec) -> Build:
     if again != prg:
         raise BuildError([{"row": 0, "message": "Building twice gave two different programs.", "warning": False}])
     log.append("Built a second time: the same bytes")
-    image = d64(spec.title, prg) if "d64" in spec.formats else None
+    image = d64(spec.title, prg, engine.disk_files(spec)) if "d64" in spec.formats else None
     if image:
-        log.append("Disk image: D64 with one program")
+        log.append("Disk image: D64 with the program" + "".join(f" and {n}" for n, _ in engine.disk_files(spec)))
     log.append(f"Done in {time.perf_counter() - began:.1f} seconds")
     design = json.dumps(spec.model_dump(), sort_keys=True).encode()
     provenance = {

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from hashlib import sha256
 from pathlib import Path
 
 from ... import assets, music
@@ -17,6 +18,7 @@ PALETTES = {
     "violet": (0, 6, 1, 4, (14, 10, 3, 7), (4, 14), (6, 4, 14, 1)),
     "ice": (0, 11, 1, 15, (3, 14, 12, 10), (3, 15), (11, 12, 15, 1)),
 }
+FIRST_SCORE = (0, 0, 5, 0, 0, 0)
 POWER = {"weapon": 0, "shield": 1, "ship": 2, "bomb": 3}
 
 
@@ -79,6 +81,20 @@ def _sine(size: int) -> list[int]:
     return [round(size * sin(2 * pi * i / 256)) for i in range(256)]
 
 
+def _score_id(spec: GameSpec) -> bytes:
+    """The mark in the file with the high score. The number keeps two games from taking each other's file."""
+    return b"RPHS" + sha256(spec.title.encode()).digest()[:2]
+
+
+def disk_files(spec: GameSpec) -> list[tuple[str, bytes]]:
+    """Files next to the program on the disk. The game writes its high score only where it finds this one."""
+    data = _score_id(spec) + bytes(FIRST_SCORE)
+    total = 0x5A
+    for b in reversed(data):  # as hssum in engine.asm adds, with the carry
+        total = (total & 255) + b + (total >> 8)
+    return [("HISCORE", data + bytes((total & 255,)))]
+
+
 def generate(spec: GameSpec) -> str:
     border, dark, light, ship, kinds, boss_colors, logo = PALETTES[spec.palette]
     skill = SKILL[spec.difficulty]
@@ -131,6 +147,7 @@ def generate(spec: GameSpec) -> str:
         ("THIGH", 13, None, 7, "NEW HIGH SCORE!"),
         ("TPAUSE", 11, None, 15, "PAUSE - FIRE TO GO ON"),
         ("TFIRE", 22, None, 7, f"PRESS FIRE IN PORT {spec.joystick_port}"),
+        ("TSAVE", 15, None, 12, "SAVING"),
         ("TWIN", 10, None, 7, "MISSION COMPLETE!"),
         ("TWIN2", 12, None, 13, "THE STARS ARE SAFE AGAIN"),
     ]
@@ -158,6 +175,7 @@ def generate(spec: GameSpec) -> str:
         "BASSSR": "$49",
         "NTITLE": len(title),
         "TFIREROW": 22,
+        "TSAVEROW": 15,
         "SPSHIP": number["ship0"],
         "SPBANG": number["bang0"],
         "SPPOW": number["power"],
@@ -222,7 +240,8 @@ def generate(spec: GameSpec) -> str:
         _bytes("sinsmall", _sine(16)),
         _bytes("sinwide", _sine(40)),
         _bytes("logocol", [logo[i] for i in (0, 1, 2, 3, 3, 2, 1, 0, 0, 1, 2)]),
-        _bytes("hidef", (0, 0, 5, 0, 0, 0)),
+        _bytes("hidef", FIRST_SCORE),
+        _bytes("hsid", _score_id(spec)),
     ]
     # ---- texts
     at = [(40 - len(t[3])) // 2 if t[1] is None else t[1] for t in texts]

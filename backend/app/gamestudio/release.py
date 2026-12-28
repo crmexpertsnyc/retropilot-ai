@@ -137,6 +137,13 @@ def manual(spec: GameSpec) -> str:
         "bomb": "**B** destroys everything on the screen except a boss.",
     }
     end = f"A boss waits at the end of level {', '.join(map(str, boss))}." if boss else "There is no boss."
+    score = "The high score is kept until you switch the computer off."
+    if "d64" in spec.formats:
+        score = (
+            "Started from its disk, the game saves a new high score there: leave the disk in the drive and do not switch off "
+            "while SAVING is on the screen. A write-protected disk stays as it is. Started as a program file, the high score "
+            "is kept until you switch the computer off."
+        )
     return f"""# {spec.title}
 
 {spec.tagline.capitalize()}.
@@ -167,7 +174,7 @@ You need a Commodore 64 (PAL or NTSC), a compatible computer or an emulator, and
 
 {chr(10).join("- " + power[p] for p in spec.power_ups)}
 
-The high score is kept until you switch the computer off.
+{score}
 """
 
 

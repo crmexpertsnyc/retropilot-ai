@@ -1,5 +1,5 @@
 """A quick check of a game's rules without an emulator: a 6510 with counted cycles, and just enough of the machine around
-it (raster line, joystick, one key) for a program that uses no ROM and no interrupts.
+it (raster line, joystick, one key, a drive with small files) for a program that uses no interrupts.
 
 This is NOT an emulator and proves nothing about picture, sound or a real C64. It finds crashes, wrong rules and frames
 that take too long, in seconds and everywhere, also where no browser is. Evidence from it is marked "logic".
@@ -84,12 +84,16 @@ class Machine:
     stop_key: bool = False
     cycles: int = 0
     frames: int = 0
+    disk: dict[str, bytes] | None = None  # files in drive 8; None: no drive
     used: list[int] = field(default_factory=list)  # cycles of work for each picture
 
     def __post_init__(self) -> None:
         at = self.prg[0] | self.prg[1] << 8
         self.memory[at : at + len(self.prg) - 2] = self.prg[2:]
         self.code_end = self.symbols.get("chars", at + len(self.prg) - 2)
+        self.memory[1] = 0x37
+        self.memory[0xBA] = 0 if self.disk is None else 8
+        self._name, self._open, self._status, self._file = "", {}, 0, (0, 0, 0)
         self.line_cycles, self.lines = (63, 312) if self.pal else (65, 263)
         self.pc, self.a, self.x, self.y, self.sp = 2061, 0, 0, 0, 0xFF
         self.c = self.z = self.n = self.v = 0
@@ -131,6 +135,47 @@ class Machine:
             return v & 0x7F if addr == 0xDC01 and self.stop_key and self.memory[0xDC00] == 0x7F else v
         return self.memory[addr]
 
+    def _kernal(self, pc: int, a: int, x: int, y: int) -> tuple[int, int] | None:
+        """The few KERNAL routines for files, for a drive that does what it should. Gives A and carry."""
+        if not self.memory[1] & 2:
+            return None
+        if pc == 0xFFBA:
+            self._file = (a, x, y)
+        elif pc == 0xFFBD:
+            self._name = bytes(self.memory[x + 256 * y : x + 256 * y + a]).decode("latin1")
+        elif pc == 0xFFC0:
+            if self.disk is None:
+                return 5, 1
+            name, message = self._name, b"00, OK,00,00\r"
+            if name.startswith("S:"):
+                self.disk.pop(name[2:], None)
+            elif name.endswith(",S,W"):
+                message = bytearray()
+                if name[:-4] in self.disk:
+                    raise Crash("The game writes a file that is still on the disk.")
+                self.disk[name[:-4]] = b""
+            elif name.endswith(",S,R"):
+                message = self.disk.get(name[:-4], b"")
+            self._open[self._file[0]] = [name, message, 0]
+        elif pc in (0xFFC6, 0xFFC9):
+            self._now, self._status = self._open[x], 0
+        elif pc == 0xFFCF:
+            name, data, at = self._now
+            self._now[2] += 1
+            self._status = 0 if at + 1 < len(data) else 0x40 if data else 0x42
+            return (data[at] if at < len(data) else 13), 0
+        elif pc == 0xFFD2:
+            self._now[1].append(a)
+        elif pc == 0xFFC3:
+            name, data, _ = self._open.pop(a, ("", b"", 0))
+            if name.endswith(",S,W"):
+                self.disk[name[:-4]] = bytes(data)
+        elif pc == 0xFFB7:
+            return self._status, 0
+        elif pc != 0xFFCC:
+            return None
+        return a, 0
+
     def _run(self, limit: int) -> None:  # noqa: C901 - one processor, one function: calls would make it many times slower
         mem, codes, wait = self.memory, _CODES, self.wait
         a, x, y, sp, c, z, n, v, pc, cyc = self.a, self.x, self.y, self.sp, self.c, self.z, self.n, self.v, self.pc, self.cycles
@@ -143,6 +188,11 @@ class Machine:
             if cyc > end:
                 raise Crash(f"The program did not come back to the picture loop (at ${pc:04X}).")
             op = codes.get(mem[pc])
+            if (op is None or op[0] == "BRK") and (did := self._kernal(pc, a, x, y)):
+                (a, c), z, n = did, int(did[0] == 0), did[0] >> 7
+                pc = (mem[0x100 + (sp + 1 & 255)] | mem[0x100 + (sp + 2 & 255)] << 8) + 1
+                sp = sp + 2 & 255
+                continue
             if op is None or op[0] == "BRK":
                 raise Crash(f"No instruction at ${pc:04X}: the program ran into data.")
             name, mode, size, cost = op
@@ -265,6 +315,13 @@ class Machine:
             elif name == "PLA":
                 sp = sp + 1 & 255
                 r = a = mem[0x100 + sp]
+            elif name == "PHP":
+                mem[0x100 + sp] = n << 7 | v << 6 | 0x30 | z << 1 | c
+                sp = sp - 1 & 255
+            elif name == "PLP":
+                sp = sp + 1 & 255
+                p = mem[0x100 + sp]
+                n, v, z, c = p >> 7, p >> 6 & 1, p >> 1 & 1, p & 1
             elif name == "TXS":
                 sp = x
             elif name not in ("SEI", "CLD", "NOP"):
