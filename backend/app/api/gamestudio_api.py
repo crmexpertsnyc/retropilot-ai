@@ -4,13 +4,14 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from app.container import Container
 from app.gamestudio.agents import AgentStopped
 from app.gamestudio.picture import MOST_BYTES
+from app.gamestudio.spec import Mood
 from app.services.ask import AskError
 from app.services.gamestudio import GameStudio
 
@@ -95,6 +96,11 @@ async def create(body: TextBody, s: GameStudio = Depends(person)):
     return await _run(s.create(body.text, body.ai))
 
 
+@router.post("/examples/{engine}", summary="Open the finished game that comes with an engine, built and ready to play")
+async def example(engine: str, s: GameStudio = Depends(person)):
+    return await _run(s.open_example(engine))
+
+
 @router.put("/agents", summary="Stop all agents, or switch one on or off")
 def control(body: ControlBody, s: GameStudio = Depends(person)):
     return s.agents.set_control(body.stopped, body.agent, body.on)
@@ -123,6 +129,21 @@ async def set_logo(pid: str, request: Request, white: bool = False, s: GameStudi
         if len(data) > MOST_BYTES:
             raise HTTPException(413, "The file is too large. Use a picture of at most 5 MB.")
     return await s.set_logo(pid, bytes(data), white)
+
+
+@router.get("/games/{pid}/drawings", summary="The game's pictures as rows of dots, and its colors, for the editor")
+def drawings(pid: str, s: GameStudio = Depends(studio)):
+    return s.drawings(pid)
+
+
+@router.get("/tunes", summary="The notes of a tune by its number and mood, to listen to it before choosing it")
+def tune(seed: int = Query(ge=0, le=0xFFFFFFFE), mood: Mood = "heroic", s: GameStudio = Depends(studio)):
+    return s.tune(seed, mood)
+
+
+@router.post("/games/{pid}/copy", summary="A new game that begins with the design of this one")
+async def copy(pid: str, s: GameStudio = Depends(person)):
+    return await _run(s.copy(pid))
 
 
 @router.get("/games/{pid}/logo.png", summary="The logo as the C64 shows it")

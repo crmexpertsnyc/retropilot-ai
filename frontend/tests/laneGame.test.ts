@@ -4,7 +4,7 @@ import { gameKind, listWith } from '../src/services/gameKinds.ts'
 import { GUESTS, laneSeconds, mix, share } from '../src/services/lanePlan.ts'
 import type { LaneLevel } from '../src/services/lanePlan.ts'
 
-const level = (who: LaneLevel['who']): LaneLevel => ({ name: '', lanes: 4, speed: 100, customers: 12, gap: 100, who })
+const level = (who: LaneLevel['who']): LaneLevel => ({ name: '', lanes: 4, speed: 100, customers: 12, gap: 100, who, hazards: [], boss: false, scene: 'auto', bonus: 'none', bonus_name: '' })
 
 test('who comes is counted for eight people, as the engine draws them', () => {
   assert.equal(laneSeconds(level(['easy'])), 24)

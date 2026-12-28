@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { GUESTS, MAX_LANE_LEVELS, laneSeconds, mix, share } from '../services/lanePlan'
+import { GUESTS, HAZARDS, SCENES, MAX_LANE_LEVELS, laneSeconds, mix, share } from '../services/lanePlan'
 import type { LaneLevel } from '../services/lanePlan'
 import { FORMATIONS, MAX_LEVELS, MAX_WAVES, ROW, enemies, mixKey, mixOf, mixes, moved, places, seconds, wave } from '../services/levelPlan'
 import type { Formation, Kind, Level, Wave } from '../services/levelPlan'
@@ -119,14 +119,14 @@ export function LevelEditor(props: LevelEditorProps<Level>) {
 }
 
 /** Levels of a lane game: who comes, how many, how fast, and to how many counters. */
-export function LaneEditor({ guests, ...props }: LevelEditorProps<LaneLevel> & { guests: string[] }) {
+export function LaneEditor({ guests, hazards, ...props }: LevelEditorProps<LaneLevel> & { guests: string[]; hazards: string[] }) {
   return (
-    <Levels {...props} max={MAX_LANE_LEVELS} time={laneSeconds} mark={() => ''} fresh={(l) => l}>
-      {(level, n, put) => <>
-        <p className="muted small">{level.customers} people come in about {Math.round(laneSeconds(level))} seconds.</p>
+    <Levels {...props} max={MAX_LANE_LEVELS} time={laneSeconds} mark={(l) => l.boss ? ' ★' : ''} fresh={(l) => ({ ...l, boss: false })}>
+      {(level, n, put, levels) => <>
+        <p className="muted small">{level.boss ? `The boss takes ${level.customers} hits. People come until it is beaten.` : `${level.customers} people come in about ${Math.round(laneSeconds(level))} seconds.`}</p>
         <div className="gs-form" key={n}>
           <label className="field">Name<input value={level.name} maxLength={24} onChange={(e) => put({ name: e.target.value })} /></label>
-          <Num label="How many people" value={level.customers} min={3} max={60} set={(v) => put({ customers: Math.round(v) })} />
+          <Num label={level.boss ? 'Hits it takes' : 'How many people'} value={level.customers} min={3} max={60} set={(v) => put({ customers: Math.round(v) })} />
           <Num label="Seconds between them" value={level.gap / 50} min={0.3} max={5} step={0.1} set={(v) => put({ gap: Math.round(v * 50) })} />
           <Num label="Speed %" value={level.speed} min={40} max={220} set={(v) => put({ speed: Math.round(v) })} />
           <Num label="Open counters" value={level.lanes} min={2} max={4} set={(v) => put({ lanes: Math.round(v) })} />
@@ -134,6 +134,16 @@ export function LaneEditor({ guests, ...props }: LevelEditorProps<LaneLevel> & {
         <p>Who comes, out of every 8 people:</p>
         <div className="gs-form">
           {GUESTS.map((kind, i) => <Num key={`${n}${kind}`} label={guests[i] ?? kind} value={share(level, kind)} min={0} max={8} set={(v) => put({ who: mix(level, kind, v) })} />)}
+        </div>
+        <p>What can go wrong in this level:</p>
+        {HAZARDS.map((h, i) => <label key={h} className="gs-check"><input type="checkbox" checked={level.hazards.includes(h)}
+          onChange={(e) => put({ hazards: HAZARDS.filter((x) => x === h ? e.target.checked : level.hazards.includes(x)) })} />{hazards[i] ?? h}</label>)}
+        <label className="gs-check"><input type="checkbox" checked={level.boss} onChange={(e) => put({ boss: e.target.checked })} />The boss is here</label>
+        <div className="gs-form">
+          <label className="field">Backdrop<select value={level.scene} onChange={(e) => put({ scene: e.target.value })}>{SCENES.map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></label>
+          {n < levels.length - 1 && <label className="field">After this level<select value={level.bonus} onChange={(e) => put({ bonus: e.target.value as LaneLevel['bonus'] })}>
+            <option value="none">The next level</option><option value="catch">Bonus round: catch 20 things</option><option value="hit">Bonus round: hit 20 targets</option></select></label>}
+          {n < levels.length - 1 && level.bonus !== 'none' && <label className="field">Name of the bonus round<input value={level.bonus_name} maxLength={24} onChange={(e) => put({ bonus_name: e.target.value })} /></label>}
         </div>
       </>}
     </Levels>

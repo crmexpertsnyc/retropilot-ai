@@ -22,7 +22,8 @@ EXAMPLE = json.loads(Path(service_lanes.__file__).with_name("example.json").read
 LONG = """# PROJECT: THE VERY LONG NAME OF A SHOP GAME
 ## A Corner Games Production
 ### Presented by Nobody At All
-Customers come closer in four lanes. The player can lose one life. Include power-ups and a boss.
+Customers come closer in four lanes. The player can lose one life. Include power-ups, a boss called The Big Till, and
+a two player mode.
 # 1. SCREEN
 The four counters represent:
 1. **FRUIT** — apples and more
@@ -48,6 +49,14 @@ Bonus points and revenue.
 ## Umbrella
 Protects from rain.
 ## Free Parking
+# 2c. HAZARDS
+## Blackout
+Temporarily disables a counter.
+## Coach Trip — many
+Additional customers come.
+# 2d. BONUS ROUNDS
+## Coin Rain
+Collect them all.
 # 3. LEVELS
 ## Level 1: Opening Day
 Few people.
@@ -110,7 +119,8 @@ def test_a_long_description_is_read_by_its_headings():
     assert spec.guest_names == ["STROLLER", "RUNNER", "COLLECTOR", "STAR"]
     assert [x.name for x in spec.plan] == ["OPENING DAY", "HOLIDAY SALE"]
     told = " ".join(notes)
-    assert "Dreamer" in told and "yet, so they are not in the game: bosses" in told and "at most 21 letters" in told
+    assert "Dreamer" in told and "yet, so they are not in the game: two players" in told and "at most 21 letters" in told
+    assert spec.boss_name == "THE BIG TILL" and spec.plan[-1].boss
 
 
 def test_wishes_change_a_lane_game():
@@ -148,9 +158,12 @@ def test_a_lane_design_has_limits():
 FULL = {
     "title": "W" * 21, "tagline": "W" * 32, "presents": "W" * 38, "author": "W" * 28, "guest": "W" * 10, "gives": "W" * 10,
     "gets": "W" * 10, "level_word": "W" * 8, "lane_names": ["W" * 12] * 4, "guest_names": ["W" * 10] * 4, "ranks": ["W" * 18] * 6,
-    "win_lines": ["W" * 38] * 3, "end_lines": ["W" * 38] * 2, "boost_names": ["W" * 18] * 5, "logo_line": "W" * 38,
+    "win_lines": ["W" * 38] * 4, "end_lines": ["W" * 38] * 2, "boost_names": ["W" * 18] * 5,
+    "hazard_names": ["W" * 20] * 4, "boss_name": "W" * 18, "logo_line": "W" * 38,
     "logo": picture.convert(noise()).text(),
-    "plan": [{"name": "W" * 24, "who": ["easy", "hurried", "demanding", "vip"]}] * 12,
+    "plan": [{"name": "W" * 24, "who": ["easy", "hurried", "demanding", "vip"],
+              "hazards": ["stop", "slow", "hurry", "crowd"], "boss": True,
+              "bonus": "hit", "bonus_name": "W" * 24, "scene": "brain"}] * 12,
 }  # fmt: skip
 
 
@@ -407,6 +420,194 @@ def test_power_ups_come_by_themselves_or_never():
         assert ("Power-ups" in release.manual(spec)) == on
 
 
+# ------------------------------------------------------------------ what goes wrong, and the boss
+def strike(m, y, which, lane=1):
+    """One hazard, from its warning until it begins."""
+    m.memory[y["hz"]], m.memory[y["hzlane"]], m.memory[y["hzw"]] = which, lane, 2
+    while m.memory[y["hzw"]]:
+        m.frame()
+
+
+def test_hazards_do_what_their_page_says(small):
+    m, y = quiet(small)
+    strike(m, y, 1)
+    put(m, y, 4, at=100)
+    put(m, y, 8, at=100)
+    for _ in range(20):
+        m.frame()
+    assert m.memory[y["cx"] + 4] == 100 > m.memory[y["cx"] + 8]
+    while m.memory[y["lane"]] != 1:
+        m.frame(logic.DOWN)
+    m.frame()
+    m.frame(logic.FIRE)
+    assert not any(m.memory[y["ist"] + 3 + i] for i in range(3))  # nothing can be sent there
+    while m.memory[y["hz"]]:
+        t = m.frame()
+    for _ in range(10):
+        t = m.frame()
+    assert m.memory[y["cx"] + 4] < 100 and t.lives == 3
+
+    way = []
+    for which in (0, 2):
+        m, y = quiet(small)
+        if which:
+            strike(m, y, which)
+        m.frame(logic.FIRE)
+        for _ in range(12):
+            m.frame()
+        way.append(m.memory[y["ix"]])
+    assert way[1] < way[0]
+
+    steps = []
+    for which in (0, 3):
+        m, y = quiet(small)
+        if which:
+            strike(m, y, which)
+        put(m, y, 4, at=150)
+        for _ in range(40):
+            m.frame()
+        steps.append(150 - m.memory[y["cx"] + 4])
+    assert steps[0] * 1.3 < steps[1] < steps[0] * 1.7
+
+    m, y = quiet(small)
+    before = m.memory[y["left"]], m.memory[y["tospawn"]]
+    m.memory[y["hz"]], m.memory[y["hzw"]] = 4, 1
+    for _ in range(4):
+        m.memory[y["botm"]] = 250
+        m.frame()
+    assert m.memory[y["left"]] == before[0] + 2 and m.memory[y["tospawn"]] >= before[1] + 1
+
+
+def test_hazards_come_by_themselves_with_a_warning_or_never():
+    for on in (True, False):
+        spec = LaneSpec(boosts=False, plan=[{"customers": 30, "hazards": ["stop", "slow", "hurry", "crowd"] if on else []}])
+        m, y = machine(spec, build(spec))
+        warned, seen = 0, set()
+        for _ in range(1600):
+            m.memory[y["lives"]] = 3
+            before = m.memory[y["hz"]]
+            m.frame(studio(spec).pilot(m))
+            now = m.memory[y["hz"]]
+            if now and not before:
+                assert m.memory[y["hzw"]] >= 40  # over three seconds before it strikes
+                warned += 1
+            seen.add(now)
+        assert (warned >= 2) == on and (len(seen) > 1) == on
+        assert ("What can go wrong" in release.manual(spec)) == on
+
+
+def test_the_boss_takes_its_hits_and_then_the_level_is_done():
+    spec = LaneSpec(plan=[{"customers": 16, "boss": True}])
+    m, y = machine(spec, build(spec))
+    assert m.memory[y["left"]] == 16 and m.memory[0xD01D] == 0x80
+    slot = m.memory[y["bosslot"]]
+    assert (m.memory[y["cst"] + slot], m.memory[y["cx"] + slot]) == (5, 138)
+    for _ in range(300):
+        t = m.frame(studio(spec).pilot(m))
+    assert m.memory[y["left"]] < 16 and t.lives == 3
+    been = set()
+    while t.state == "play":
+        m.memory[y["lives"]] = 3
+        t = m.frame(studio(spec).pilot(m))
+        been.add(m.memory[y["bosslot"]])
+        assert sum(m.memory[y["cst"] + i] == 5 for i in range(16)) <= 1
+    assert t.state in ("clear", "win") and len(been) > 1 and t.score >= 10_000
+    m.frame()
+    while t.state != "win":
+        t = m.frame()
+    assert m.memory[0xD01D] == 0  # nobody else is that wide
+
+
+def test_a_fresh_start_hits_the_boss_but_never_beats_it():
+    spec = LaneSpec(plan=[{"customers": 5, "boss": True}])
+    b = build(spec)
+    for left, then in ((5, 4), (1, 1)):
+        m, y = machine(spec, b)
+        for i in range(12):
+            m.memory[y["ist"] + i] = 0
+        m.memory[y["left"]] = left
+        catch(m, y, 3)
+        assert m.memory[y["left"]] == then
+
+
+def test_words_for_hazards_and_the_boss():
+    spec, notes = from_text(LONG)
+    assert spec.hazard_names == ["BLACKOUT", "WET FLOOR", "RUSH HOUR", "COACH TRIP"] and spec.hazards
+    for text, field, value in (
+        ("remove the boss", "boss", False),
+        ("no hazards", "hazards", False),
+        ("call the boss Old Till", "boss_name", "OLD TILL"),
+    ):
+        new, done = change(spec, text)
+        assert getattr(new, field) == value and done, text
+    assert not any(x.hazards for x in change(spec, "no hazards")[0].plan)
+    assert change(LaneSpec(), "add a boss")[0].boss
+    assert change(spec, "rename hazard 3 to Sale Day")[0].hazard_names[2] == "SALE DAY"
+    boss = change(LaneSpec(**{**EXAMPLE, "plan": EXAMPLE["plan"][:3]}), "add a boss")[0].plan
+    assert [x.boss for x in boss] == [False, False, True]
+
+
+# ------------------------------------------------------------------ bonus rounds and backdrops
+@pytest.mark.parametrize("kind", ["catch", "hit"])
+def test_a_bonus_round_gives_points_and_takes_nothing(kind):
+    spec = LaneSpec(boosts=False, plan=[{"customers": 3, "bonus": kind, "bonus_name": "COIN RAIN"}, {}])
+    b = build(spec)
+    for play in (True, False):
+        m, y = machine(spec, b)
+        while (t := m.frame(studio(spec).pilot(m))).state != "bonus":
+            pass
+        before, lives, combo = t.score, t.lives, m.memory[y["combo"]]
+        row = bytes(m.memory[0x400 + 80 : 0x400 + 120])
+        while (t := m.frame(studio(spec).pilot(m) if play else 0)).state == "bonus":
+            pass
+        assert t.state == "bonus end" and m.memory[0xD01D] == 0 and bytes(m.memory[0x400 + 80 : 0x400 + 120]) != row
+        assert (t.lives, m.memory[y["combo"]], m.memory[y["lost"]]) == (lives, combo, 0)
+        got = m.memory[y["bngot"]]
+        assert t.score - before == 500 * got and (got == 20 if play else got < 12)
+        while (t := m.frame()).state != "ready":
+            pass
+        assert t.level == 2 and m.memory[y["bonus"]] == 0
+
+
+def test_run_stop_works_in_a_bonus_round():
+    spec = LaneSpec(plan=[{"customers": 3, "bonus": "hit"}, {}])
+    m, y = machine(spec, build(spec))
+    while m.frame(studio(spec).pilot(m)).state != "bonus" or m.memory[y["timer"]]:
+        pass
+    m.stop_key = True
+    assert m.frame().state == "pause"
+    m.stop_key = False
+    m.frame()
+    assert m.frame(logic.FIRE).state == "bonus"
+
+
+def test_each_level_has_its_own_backdrop():
+    spec = LaneSpec(**EXAMPLE)
+    scenes = [x["scene"] for x in service_lanes.levels(spec)]
+    assert scenes == ["garage", "shop", "agency", "tower", "cloud", "factory", "brain", "storm"]
+    assert len(set(service_lanes.scenes().values())) == 9 and all(len(x) == 128 for x in service_lanes.scenes().values())
+    m, y = machine(spec, build(spec))
+    at = y["backdrop"]
+    assert at == 0x2000 + 109 * 8 and bytes(m.memory[at : at + 128]) == service_lanes.scenes()["garage"]
+    m = logic.Machine(*assemble(service_lanes.generate(spec, first=6)))
+    m.frame()
+    m.frame(logic.FIRE)
+    m.frame()
+    assert bytes(m.memory[at : at + 128]) == service_lanes.scenes()["brain"]
+    assert service_lanes.levels(LaneSpec(plan=[{"name": "CLOUD", "scene": "kitchen"}]))[0]["scene"] == "kitchen"
+
+
+def test_words_for_bonus_rounds():
+    spec, notes = from_text(LONG)
+    assert [(x.bonus, x.bonus_name) for x in spec.plan] == [("catch", "COIN RAIN"), ("none", "")]
+    assert any("COIN RAIN (things to catch)" in n for n in notes)
+    assert not from_text(ASK + ", no bonus rounds")[0].bonus
+    off, done = change(LaneSpec(**EXAMPLE), "remove the bonus rounds")
+    assert done and all(x.bonus == "none" for x in off.plan)
+    on = change(off, "add bonus rounds")[0].plan
+    assert any(x.bonus != "none" for x in on) and on[-1].bonus == "none"
+
+
 # ------------------------------------------------------------------ the logo
 def test_a_logo_becomes_blocks_of_one_color():
     img = Image.new("RGBA", (400, 200), (0, 0, 0, 0))
@@ -512,6 +713,20 @@ def test_a_logo_goes_through_the_studio(web):
     assert r.status_code >= 400 and "logo" in r.text
 
 
+def test_the_finished_examples_open_ready_to_play(web):
+    said = web.get("/api/gamestudio").json()["examples"]
+    assert {"engine": "c64-service-lanes", "title": "CRM: THE GAME"} in said and len(said) == len(engines.ENGINES)
+    for x in said:
+        r = web.post(f"/api/gamestudio/examples/{x['engine']}")
+        assert r.status_code == 200, r.text
+        g = r.json()
+        assert g["spec"]["title"] == x["title"] and g["builds"][0]["ok"] and g["approved"] == 1 and not g["builds"][0]["approved"]
+    assert g["id"] == web.post(f"/api/gamestudio/examples/{x['engine']}").json()["id"]  # no second copy
+    web.put(f"/api/gamestudio/games/{g['id']}/design", json={"lives": 7})
+    assert g["id"] != web.post(f"/api/gamestudio/examples/{x['engine']}").json()["id"]  # but never over a person's changes
+    assert web.post("/api/gamestudio/examples/nothing").status_code >= 400
+
+
 def test_trying_a_level_begins_there():
     spec = LaneSpec(**EXAMPLE)
     prg, symbols = assemble(service_lanes.generate(spec, first=2))
@@ -519,3 +734,66 @@ def test_trying_a_level_begins_there():
     m.frame()
     m.frame(logic.FIRE)
     assert m.frame().level == 3
+
+
+# ------------------------------------------------------------------ pictures, colors, tunes and copies
+@pytest.mark.parametrize("engine", list(engines.ENGINES))
+def test_a_person_draws_a_picture_again(web, engine):
+    g = web.post(f"/api/gamestudio/examples/{engine}").json()
+    at = f"/api/gamestudio/games/{g['id']}"
+    d = web.get(f"{at}/drawings").json()
+    assert len(d["palette"]) == 16 and all(x["rows"] == x["original"] for x in d["pictures"])
+    known = {x["id"] for x in d["colors"]}
+    assert all(x["color"] in known and (x.get("below") or x["id"]) in {p["id"] for p in d["pictures"]} for x in d["pictures"])
+    pic, own = d["pictures"][0], next(x for x in d["colors"] if x["id"] == d["pictures"][0]["color"])
+    square = "/".join("2" * len(r) for r in pic["rows"])
+    other = d["pictures"][1]
+    sent = {"sprites": {pic["id"]: square, other["id"]: "/".join(other["original"])}, "colors": {own["id"]: 5}}
+    r = web.put(f"{at}/design", json=sent)
+    assert r.status_code == 200, r.text
+    new = r.json()
+    assert new["spec"]["sprites"] == {pic["id"]: square} and new["version"] == 2  # what is like the original is not kept
+    assert any(pic["id"] in c for c in new["versions"][-1]["changes"] + new["versions"][0]["changes"])
+    before, after = (assemble(engines.ENGINES[engine].generate(engines.load(x["spec"])))[0] for x in (g, new))
+    assert before != after and bytes([0xAA] * 3) * 3 in after
+    assert release.cover(engines.load(g["spec"])) != release.cover(engines.load(new["spec"]))
+    again = web.get(f"{at}/drawings").json()
+    assert again["pictures"][0]["rows"] == square.split("/")
+    assert next(x for x in again["colors"] if x["id"] == own["id"])["color"] == 5
+    for bad in (
+        {"sprites": {"nobody": square}},
+        {"sprites": {pic["id"]: square[:-1]}},
+        {"sprites": {pic["id"]: square.replace("2", "9")}},
+        {"colors": {own["id"]: 16}},
+        {"colors": {"nothing": 1}},
+    ):
+        assert web.put(f"{at}/design", json=bad).status_code >= 400, bad
+    b = build(engines.load(new["spec"]))
+    m = logic.Machine(b.prg, b.symbols)
+    for _ in range(5):
+        t = m.frame()
+    assert t.state == "title"
+
+
+def test_a_tune_can_be_heard_before_it_is_chosen(web):
+    a = web.get("/api/gamestudio/tunes", params={"seed": 4, "mood": "calm"}).json()
+    b = web.get("/api/gamestudio/tunes", params={"seed": 5, "mood": "calm"}).json()
+    assert a["game"] == b["title"] != a["title"]  # as the engines number them
+    assert len(a["title"]["lead"]) == len(a["title"]["bass"]) == 128 and a["title"]["step"] == 0.18
+    assert any(a["title"]["lead"]) and max(a["title"]["lead"]) < 4000
+    assert web.get("/api/gamestudio/tunes", params={"seed": -1}).status_code == 422
+    assert web.get("/api/gamestudio/tunes", params={"seed": 1, "mood": "loud"}).status_code == 422
+
+
+def test_a_copy_begins_with_the_same_design_and_nothing_else(web):
+    g = web.post("/api/gamestudio/examples/c64-service-lanes").json()
+    r = web.post(f"/api/gamestudio/games/{g['id']}/copy")
+    assert r.status_code == 200, r.text
+    c = r.json()
+    assert c["id"] != g["id"] and c["spec"] == g["spec"] | {"title": "CRM: THE GAME 2"}
+    assert (c["version"], c["approved"], c["builds"]) == (1, None, [])
+    assert web.post(f"/api/gamestudio/games/{c['id']}/copy").json()["spec"]["title"] == "CRM: THE GAME 3"
+    web.put(f"/api/gamestudio/games/{c['id']}/design", json={"title": "SECOND SHOP"})
+    assert web.get(f"/api/gamestudio/games/{g['id']}").json()["spec"]["title"] == "CRM: THE GAME"
+    assert web.post("/api/gamestudio/examples/c64-service-lanes").json()["id"] == g["id"]  # a copy is not the example
+    assert web.post("/api/gamestudio/games/000000000000/copy").status_code == 400

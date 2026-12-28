@@ -186,6 +186,31 @@ def read_art(path: Path, size: tuple[int, int] | None = (6, 21)) -> dict[str, li
     return art
 
 
+def with_own(path: Path, size: tuple[int, int] | None, own: dict[str, str]) -> dict[str, list[str]]:
+    """The drawings of an engine, with those that a person drew again. Each of these is one text, rows parted by "/"."""
+    return read_art(path, size) | {name: text.split("/") for name, text in own.items()}
+
+
+def check_own(path: Path, size: tuple[int, int] | None, own: dict[str, str]) -> dict[str, str]:
+    """Drawings from a person: the engine's names and sizes, and only dots that exist. Those like the engine's are left out."""
+    art = read_art(path, size)
+    for name, text in own.items():
+        if name not in art:
+            raise ValueError("this engine has no picture of that name")
+        lines = text.split("/")
+        if [len(x) for x in lines] != [len(x) for x in art[name]] or set(text) - set(_DOT) - {"/"}:
+            raise ValueError(f"the picture {name} has another size or other colors")
+    return {name: text for name, text in own.items() if text.split("/") != art[name]}
+
+
+def check_colors(names: tuple[str, ...], own: dict[str, int]) -> dict[str, int]:
+    if set(own) - set(names):
+        raise ValueError("this engine has no color of that name")
+    if any(not 0 <= v <= 15 for v in own.values()):
+        raise ValueError("a color is a number from 0 to 15")
+    return own
+
+
 def sprites(half: list[str]) -> list[bytes]:
     """A mirrored drawing as one sprite, or as four (left and right, top and bottom) when it is a boss."""
     full = [x + x[::-1] for x in half]

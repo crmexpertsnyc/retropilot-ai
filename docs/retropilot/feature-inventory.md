@@ -21,6 +21,9 @@ something from outside). The state is the one after this phase.
 |---|---|---|
 | Sentence to design, wishes, versions, going back | Implemented | `gamestudio/spec.py`, `services/gamestudio.py` |
 | Engine Registry, space shooter engine, lane game engine | Implemented | `gamestudio/engines` |
+| Finished example games with one click | Implemented | `POST /api/gamestudio/examples/{engine}` |
+| Bonus rounds and backdrops in lane games | Implemented | engine `service-lanes` 1.2.0 |
+| Hazards and a boss in lane games | Implemented | engine `service-lanes` 1.2.0 |
 | Own logo and named power-ups in lane games | Implemented | `gamestudio/picture.py`, engine 1.1.0 |
 | Design from a long description with headings | Implemented | Lane games: title, counters, people, level names; the rest is listed as left out |
 | Platformer, puzzle, adventure, racing engines | New | One at a time |
@@ -28,7 +31,10 @@ something from outside). The state is the one after this phase.
 | CRT, TAP, D71, D81 | New | Not offered anywhere in the app |
 | Test in VICE, pictures | Implemented | Needs Node.js and Playwright on the server |
 | Test on a C64 | Partial | Built, not proven on real hardware |
-| Picture, level and SID editors | Partial | AI Studio draws sprites and characters; the engine takes text files; the Game Studio has a level and wave editor |
+| Picture, level and SID editors | Partial | AI Studio draws sprites and characters; the engine takes text files; the Game Studio has a level and wave editor, a picture editor and a tune picker |
+| Draw a game's pictures again and choose its colors | Implemented | `sprites` and `colors` in a design, `SpriteEditor.tsx` |
+| Listen to tunes and pick one | Implemented | `GET /api/gamestudio/tunes`; the browser plays the notes, it does not imitate the SID chip |
+| Copy a game to start a new one | Implemented | `POST /api/gamestudio/games/{id}/copy` |
 | Agents: design, code, build, tests, package | Implemented | `gamestudio/agents.py` |
 | Agents: market, revenue, improvement | Blocked | No sales or usage data exist |
 | Team roles, projects of several customers | New | Needs accounts first |

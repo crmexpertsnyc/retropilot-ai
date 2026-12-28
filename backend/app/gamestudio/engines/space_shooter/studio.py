@@ -11,7 +11,7 @@ from ...logic import LEFT, RIGHT, pilot
 from ...spec import SHOOTER, GameSpec, Level, auto_plan, change, from_text
 from ...spec import level_changes as _level_changes
 from ..common.cover import Cover, about_score, start
-from . import HERE, PALETTES, levels
+from . import HERE, colors, drawings, levels
 
 Spec = GameSpec
 # id, what the test says, joystick, pictures, and whether x grows
@@ -62,13 +62,13 @@ def short(spec: GameSpec) -> str:
 
 
 def cover(spec: GameSpec) -> bytes:
-    _, dark, light, ship, kinds, bosses, logo = PALETTES[spec.palette]
+    _, dark, light, ship, kinds, bosses, logo = colors(spec)
     c = Cover((4, 4, 12))
     rng = random.Random(spec.title)
     for _ in range(150):
         x, y, s = rng.randrange(c.width), rng.randrange(c.height), rng.choice((1, 1, 2, 3))
         c.box(x, y, x + s, y + s, rng.choice((11, 12, 15, 1)))
-    art = assets.read_art(HERE / "art.txt")
+    art = assets.with_own(HERE / "art.txt", (6, 21), spec.sprites)
 
     def sprite(name: str, x: int, y: int, scale: int, color: int) -> None:
         c.sprite([half + half[::-1] for half in art[name]], x, y, scale, {"1": dark, "2": color, "3": light})
@@ -131,4 +131,4 @@ def listing(spec: GameSpec) -> dict[str, str]:
     }
 
 
-__all__ = ["Level", "Spec", "auto_plan", "change", "from_text", "levels", "pilot"]
+__all__ = ["Level", "Spec", "auto_plan", "change", "drawings", "from_text", "levels", "pilot"]

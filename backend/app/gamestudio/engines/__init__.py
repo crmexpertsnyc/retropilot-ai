@@ -31,6 +31,11 @@ class Engine:
     disk_files: Callable[[GameSpec], list[tuple[str, bytes]]] = lambda spec: []
 
     @property
+    def example(self) -> dict[str, Any]:
+        """The finished game that comes with the engine."""
+        return json.loads(Path(str(self.studio.__file__)).with_name("example.json").read_text(encoding="utf-8"))
+
+    @property
     def version(self) -> str:
         return self.info["version"]
 

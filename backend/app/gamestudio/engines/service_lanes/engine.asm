@@ -1,4 +1,4 @@
-; RetroPilot engine: service lanes, version 1.1.0. Copyright (c) the RetroPilot authors, MIT license.
+; RetroPilot engine: service lanes, version 1.2.0. Copyright (c) the RetroPilot authors, MIT license.
 ; A counter game for the Commodore 64: guests come closer in four lanes, the player hands things over and catches what
 ; comes back. The eight sprites are used again in every lane, so there can be 32. No interrupts.
 ; The part below "GENERATED" (settings, levels, art, music, texts) is written for each game from its design.
@@ -18,7 +18,7 @@ kernzp  = $CF00
 HSLEN   = 13
 
 ; people: four for each lane. x counts in steps of 2 dots
-cst     = $C000         ; 0 free, 1 comes, 2 leaves happy, 3 pushed back
+cst     = $C000         ; 0 free, 1 comes, 2 leaves happy, 3 pushed back, 4 kept free for the boss, 5 the boss
 cty     = $C010
 cxf     = $C020
 cx      = $C030
@@ -106,6 +106,24 @@ bonext  = $61
 botm    = $62           ; until the next one comes
 page    = $63           ; before a game: 0 title, 1 the power-ups, 2 the logo
 paget   = $64
+hz      = $65           ; what goes wrong now, 1 to 4
+hzw     = $66           ; how long it is announced, in steps of 4 pictures
+hzleft  = $67           ; how long it lasts
+hztm    = $68           ; until the next one
+hzlane  = $69
+isboss  = $6A           ; a level with the boss: "left" is what it can still take
+bosslot = $6B           ; its place among the people
+bosstm  = $6C           ; until it goes to another lane
+bosshit = $6D           ; it shakes
+bonus   = $6E           ; a round between two levels: 1 catch, 2 hit
+bncnt   = $6F           ; how many are still to come
+bntm    = $70
+bngot   = $71
+bnlane  = $72
+BNCOUNT = 20
+SBONUS  = 7
+SBNOVER = 8
+BOSSX   = 138
 
 HOME    = 14            ; where the player stands
 FAR     = 74            ; how far the player may go along the counter
@@ -321,8 +339,8 @@ runstate:
         LDA sthi,X
         STA tptr+1
         JMP (tptr)
-stlo:   .byte <dotitle,<doready,<doplay,<doclear,<doover,<doover,<dopause
-sthi:   .byte >dotitle,>doready,>doplay,>doclear,>doover,>doover,>dopause
+stlo:   .byte <dotitle,<doready,<doplay,<doclear,<doover,<doover,<dopause,<dobonus,<dobnover
+sthi:   .byte >dotitle,>doready,>doplay,>doclear,>doover,>doover,>dopause,>dobonus,>dobnover
 
 ; include input
 
@@ -360,8 +378,10 @@ tlhigh: LSR A                   ; lines 256 and up
 tlset:  TAY
         LDA state               ; only while playing: drawing the room takes longer and does no harm
         CMP #SPLAY
+        BEQ tl1
+        CMP #SBONUS
         BNE tl2
-        CPY worst
+tl1:    CPY worst
         BCC tl2
         STY worst
 tl2:    LDA state
@@ -406,6 +426,7 @@ clear:  LDA #$18                ; as it was before the logo
         LDX #0
         STX $D021
         STX $D020
+        STX $D01D
 clr1:   LDA #32
         STA screen,X
         STA screen+$100,X
@@ -477,6 +498,16 @@ ro2:    LDA tilecol,Y
         INX
         CPX #32
         BNE ro2
+        LDX level               ; the backdrop of this level
+        LDA lvsclo,X
+        STA ptr
+        LDA lvschi,X
+        STA ptr+1
+        LDY #127
+ro7:    LDA (ptr),Y
+        STA backdrop,Y
+        DEY
+        BPL ro7
         LDX #0
 ro3:    LDY map,X
         TYA
@@ -540,7 +571,11 @@ hu0:    JSR printall
         INX
         CPX #THUD+5
         BNE hu0
-        LDA #CSHIP
+        LDA isboss
+        BEQ hu1
+        LDX #THITS
+        JSR print
+hu1:    LDA #CSHIP
         STA screen+36
         LDA #10
         STA $D800+36
@@ -898,6 +933,8 @@ goready:
         LDA lvcount,X
         STA tospawn
         STA left
+        LDA lvboss,X
+        STA isboss
         LDA #1
         STA perfect
         STA spawntm
@@ -915,7 +952,7 @@ goready:
         STA lane
         LDA #HOME
         STA px
-        JSR noboost
+        JSR fresh
         JSR room
         JSR hudtext
         LDX #TREADY
@@ -933,6 +970,10 @@ doready:
         JSR wipeall
         LDA #SPLAY
         STA state
+        LDA isboss
+        BEQ dr1
+        LDX #TBOSS
+        JMP print
 dr1:    RTS
 
 doplay: JSR newstop
@@ -948,6 +989,8 @@ dp1:    JSR moveplayer
         JSR throw
         JSR spawn
         JSR boosts
+        JSR hazards
+        JSR boss
         JSR movepeople
         JSR movethings
         LDA why
@@ -1041,7 +1084,7 @@ tr3:    LDA #0
 tr4:    LDA left                ; those who were not served come again
         STA tospawn
         JSR empty
-        JSR noboost
+        JSR fresh
         LDA #50
         STA spawntm
         LDA #HOME
@@ -1145,7 +1188,14 @@ doclear:
         BNE dc2
 dc1:    DEC timer
         BNE dc3
-dc2:    INC level
+dc2:    LDX level
+        CPX #NLEVELS-1
+        BEQ nextlevel
+        LDA lvbonus,X
+        BEQ nextlevel
+        JMP gobonus
+nextlevel:
+        INC level
         LDA level
         CMP #NLEVELS
         BEQ gowin
@@ -1255,15 +1305,30 @@ dopause:
         JSR newfire
         BNE dz1
         RTS
-dz1:    LDA #SPLAY
-        STA state
+dz1:    LDX #SPLAY
+        LDA bonus
+        BEQ dz3
+        LDX #SBONUS
+dz3:    STX state
         LDA joy                 ; this button press throws nothing
         STA joyold
         LDX #2
         JSR wipeall
-        LDX boon                ; its name was under PAUSE
+        LDA bonus               ; what was under PAUSE
+        BEQ dz4
+        JMP bnname
+dz4:    LDX boon
         BNE boname
-        RTS
+        LDA hz
+        BEQ dz9
+        CLC
+        ADC #TWARN-1
+        LDX hzw
+        BNE dz2
+        ADC #THAZ-TWARN
+dz2:    TAX
+        JMP print
+dz9:    RTS
 
 ; X: a power-up. Its name and what it does
 boname: TXA
@@ -1338,7 +1403,12 @@ throw:  LDA throwt
         DEC throwt
 th1:    JSR newfire
         BEQ th9
-        LDY lane
+        LDA lane
+        JSR stopped
+        BNE th3
+        LDA #2                  ; this counter stands still
+        JMP sfx
+th3:    LDY lane
         LDX itemat,Y
         LDA ist,X
         BEQ th2
@@ -1361,6 +1431,271 @@ th2:    LDA #1
         LDA #1
         JMP sfx
 th9:    RTS
+
+; ---------------------------------------------------------------- what goes wrong
+; the start of a level, and after a mistake
+fresh:  JSR nohaz
+        LDA isboss
+        BNE fsh1
+        JMP noboost
+fsh1:   LDA #$80                ; sprite 7 is the boss: twice as wide
+        STA $D01D
+        LDA #0
+        STA bosshit
+        LDA #4                  ; the last place in each lane is for it
+        STA cst+3
+        STA cst+7
+        STA cst+11
+        STA cst+15
+        LDX #7
+        JSR bossin
+        JMP noboost
+
+nohaz:  LDA #0
+        STA hz
+        STA hzleft
+        LDA #125
+        STA hztm
+hz9:    RTS
+
+hazards:
+        LDA frame
+        AND #3
+        BNE hz9
+        LDA hz
+        BNE hz3
+        LDA left                ; not for the last ones, and never together with a power-up
+        CMP #3
+        BCC hz9
+        LDA boon
+        ORA bokind
+        BNE hz9
+        DEC hztm
+        BNE hz9
+        JSR random
+        AND #3
+        ORA levk
+        TAX
+        LDA lvhaz,X
+        BEQ nohaz
+        STA hz
+        JSR random
+        AND #3
+        CMP nlanes
+        BCC hz2
+        LDA #1
+hz2:    STA hzlane
+        LDA #45
+        STA hzw
+        LDX #2
+        JSR wipeall
+        LDA hz
+        CLC
+        ADC #TWARN-1
+        TAX
+        JSR print
+        LDA #12
+        JMP sfx
+hz3:    LDA hzw
+        BEQ hz6
+        JSR hzflash
+        DEC hzw
+        BNE hz9
+        LDX hz                  ; now it begins
+        LDA hzticks-1,X
+        STA hzleft
+        CPX #4
+        BNE hz5
+        LDA isboss
+        BNE hz4
+        INC left                ; two more people
+        INC left
+hz4:    INC tospawn
+        INC tospawn
+        LDA #1
+        STA spawntm
+hz5:    LDX #2
+        JSR wipeall
+        LDA hz
+        CLC
+        ADC #THAZ-1
+        TAX
+        JMP print
+hz6:    JSR hzflash
+        DEC hzleft
+        BNE hz8
+        JSR nohaz
+        JSR hzlight
+        LDX #2
+        JMP wipeall
+hz8:    RTS
+
+; the counter that stops blinks while that is announced, and is dark while it stands still
+hzflash:
+        LDA hz
+        CMP #1
+        BNE hz8
+        LDA hzw
+        BEQ hzdark
+        AND #4
+        BEQ hzlight
+hzdark: LDA #11
+        BNE hzpaint
+hzlight:
+        LDA chcol+96
+hzpaint:
+        STA tmp
+        LDX hzlane
+        LDA lanerow,X
+        TAX
+        JSR setrow
+        LDY #39
+        LDA tmp
+hzp1:   STA (cptr),Y
+        DEY
+        BPL hzp1
+        RTS
+
+; A: lane. Z is set when it stands still. Keeps X and Y
+stopped:
+        CMP hzlane
+        BNE st9
+        LDA hz
+        CMP #1
+        BNE st9
+        LDA hzw
+st9:    RTS
+
+; ---------------------------------------------------------------- the boss
+; X: its place among the people
+bossin: STX bosslot
+        LDA #5
+        STA cst,X
+        LDA #BOSSX
+        STA cx,X
+        LDA #1
+        STA cneed,X
+        LDA #0
+        STA cty,X
+        LDA #220
+        STA bosstm
+bs9:    RTS
+
+boss:   LDA isboss
+        BEQ bs9
+        LDA left
+        BEQ bs9
+        LDA bosshit
+        BEQ bs1
+        DEC bosshit
+bs1:    LDA bosstm
+        BEQ bs2
+        DEC bosstm
+        BNE bs9
+bs2:    LDX bosslot             ; it waits for what flies to it
+        LDY cslane,X
+        TYA
+        JSR stopped
+        BEQ bs9
+        LDX itemat,Y
+        LDY #3
+bs3:    LDA ist,X
+        CMP #1
+        BEQ bs9
+        INX
+        DEY
+        BNE bs3
+        JSR random
+        AND #3
+        CMP nlanes
+        BCS bs9
+        ASL A
+        ASL A
+        ORA #3
+        CMP bosslot
+        BEQ bs9
+        TAY
+        LDX bosslot
+        LDA #4
+        STA cst,X
+        TYA
+        TAX
+        JMP bossin
+
+; a package hit it. ii: the package
+hitboss:
+        LDX ii
+        LDA #0
+        STA ist,X
+        LDA #20
+        STA bosshit
+        LDA bosstm              ; it does not stay long after that
+        CMP #60
+        BCC hb1
+        LDA #60
+        STA bosstm
+hb1:    LDA #13
+        JSR sfx
+        LDA #0
+        LDY #5
+        JSR success
+        DEC left
+        BNE hb9
+        LDA #0                  ; it is done: all go home happy
+        STA tospawn
+        LDX #11
+hb2:    STA ist,X
+        DEX
+        BPL hb2
+        LDX #15
+hb3:    LDA cst,X
+        BEQ hb5
+        CMP #4
+        BCC hb4
+        LDA #0
+        BEQ hb6
+hb4:    LDA #2
+hb6:    STA cst,X
+hb5:    DEX
+        BPL hb3
+        JSR nohaz
+        JSR hzlight
+        JSR noboost
+        LDX #2
+        JSR wipeall
+        LDX #TBOSSWIN
+        JSR print
+        LDA #1                  ; 10000 points
+        LDY #1
+        JMP points
+hb9:    RTS
+
+; A: 4 or 5. X: its place
+drawboss:
+        BEQ bsd9
+        LDA #SPBOSS
+        LDY bosshit
+        BEQ sp3c
+        LDA #SPBOSS+1
+sp3c:   LDY csshow,X
+        STA shp,Y
+        LDA bosshit
+        AND #2
+        CLC
+        ADC cx,X
+        STA shx,Y
+        LDA bosshit
+        AND #4
+        BEQ sp3b
+        LDA #1
+        BNE sp3d
+sp3b:   LDA #BOSSCOL
+sp3d:   STA shc,Y
+        LDY cslane,X
+        LDA shen,Y
+        ORA csbit,X
+        STA shen,Y
+bsd9:   RTS
 
 ; ---------------------------------------------------------------- power-ups
 noboost:
@@ -1389,6 +1724,7 @@ bo1:    LDA left                ; not for the last ones: it would come too late
         CMP #3
         BCC bo9
         LDA bokind
+        ORA hz
         BNE bo9
         DEC botm
         BNE bo9
@@ -1445,6 +1781,14 @@ gotboost:
         BNE pu9
         LDA #100
         STA sat
+        LDA isboss              ; and the boss takes a hit, but not the last one
+        BEQ pushall
+        LDA left
+        CMP #2
+        BCC pushall
+        DEC left
+        LDA #20
+        STA bosshit
 
 ; everybody goes back a good way
 pushall:
@@ -1517,13 +1861,17 @@ sw6:    JSR random
         STA cxf,X
         LDA #DOOR
         STA cx,X
+        LDA isboss              ; with the boss there is no end of them
+        BNE sw8
         DEC tospawn
-        RTS
+sw8:    RTS
 
 movepeople:
         LDX #15
 mc1:    LDA cst,X
         BEQ mc9
+        CMP #4
+        BCS mc9
         CMP #1
         BEQ mcwalk
         CMP #2
@@ -1554,7 +1902,30 @@ mcwalk: LDA boon                ; slowly now: every other picture
         LDA frame
         LSR A
         BCS mc9
-mcw1:   LDA cty,X
+mcw1:   LDA cslane,X
+        JSR stopped
+        BEQ mc9
+        JSR mcstep
+        LDA hz                  ; in a hurry: every other picture two steps
+        CMP #3
+        BNE mcw2
+        LDA hzw
+        BNE mcw2
+        LDA frame
+        LSR A
+        BCC mcw2
+        JSR mcstep
+mcw2:   LDA cx,X
+        CMP #LATE
+        BCS mc9
+        LDA #1
+        STA why
+        LDA cslane,X
+        STA whylane
+mc9:    DEX
+        BPL mc1
+        RTS
+mcstep: LDA cty,X
         CLC
         ADC levk
         TAY
@@ -1565,14 +1936,6 @@ mcw1:   LDA cty,X
         LDA cx,X
         SBC lvsphi,Y
         STA cx,X
-        CMP #LATE
-        BCS mc9
-        LDA #1
-        STA why
-        LDA cslane,X
-        STA whylane
-mc9:    DEX
-        BPL mc1
         RTS
 
 ; ---------------------------------------------------------------- things
@@ -1580,8 +1943,21 @@ movethings:
         LDX #11
 mi1:    LDA ist,X
         BEQ mi9
+        LDA itlane,X
+        JSR stopped
+        BEQ mi9
+        LDA ist,X
         CMP #1
         BNE miback
+        LDA hz                  ; slow packages: every other picture
+        CMP #2
+        BNE mi0
+        LDA hzw
+        BNE mi0
+        LDA frame
+        LSR A
+        BCS mi9
+mi0:
         LDA ixf,X
         CLC
         ADC #GVLO
@@ -1673,7 +2049,15 @@ mi11:   LDA #0                  ; a power-up nobody took does no harm
         JMP mi9
 
 ; ii: the package, ci: the guest who gets it
-serve:  LDX ci
+serve:  LDA bonus
+        BEQ sv00
+        JMP bnhit
+sv00:   LDX ci
+        LDA cst,X
+        CMP #5
+        BNE sv0
+        JMP hitboss
+sv0:
         LDY cty,X
         STY kind
         DEC cneed,X
@@ -1700,7 +2084,10 @@ sv1:    LDA #2
         LDA #2
         STA ist,X
         INC served
+        LDA isboss
+        BNE sv7
         DEC left
+sv7:
         LDX kind                ; money
         LDY #3
         LDA tycash,X
@@ -1729,7 +2116,10 @@ sv5:    STA sat
         LDA tythou,X
         JMP success
 
-catch:  INC caught
+catch:  LDA bonus
+        BEQ ca1
+        JMP bncatch
+ca1:    INC caught
         LDA #5
         JSR sfx
         LDA #0
@@ -1796,14 +2186,11 @@ pt1:    CMP #10
         ADC #0                  ; carry is set
         JMP pt1
 pt2:    STA score,Y
-pt3:    LDA score+1             ; one more life for every 50000 points
+pt3:    LDA score+1             ; one more life for every 100000 points
         CMP tmp2
         BEQ pt4
         CMP #0
-        BEQ pt5
-        CMP #5
         BNE pt4
-pt5:
         LDA #EXTRALIFE
         BEQ pt4
         LDA lives
@@ -1842,7 +2229,11 @@ sp1:    STA shp,Y
 sp2:    LDX #15
 sp3:    LDA cst,X
         BEQ sp9
-        LDY csshow,X
+        CMP #4
+        BCC sp3a
+        JSR drawboss
+        JMP sp9
+sp3a:   LDY csshow,X
         LDA cx,X
         STA shx,Y
         STY base
@@ -1944,6 +2335,7 @@ lanerow: .byte 6,11,16,21
 closed: .byte 32,3,12,15,19,5,4,32,32,32,32,32
 bocol:  .byte 7,3,14,13,10
 boticks: .byte 125,125,35,150,250
+hzticks: .byte 75,100,75,30
 mark1:  .byte $52,$50,$47,$53,1
 
 ; ---------------------------------------------------------------- sound
