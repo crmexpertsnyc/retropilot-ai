@@ -41,6 +41,7 @@ export interface InputProfileInfo {
   joystickPort: number | null
   joystickPortSource: 'learned' | 'builtin' | 'guide' | 'library' | null
   controls: Record<string, string>
+  joystickOnly?: boolean    // made by the Game Studio: arrows and Space are always the joystick
 }
 
 export interface Suggestion {
@@ -286,7 +287,8 @@ export function analyze(screen: ScreenSample | null, sig: InputSignals | null, p
   // Screens of text read by the C64's own keyboard routine (text adventures, questions): typing.
   const typingScreen = !!screen && screen.mode === 'text' && screen.kernalIrq
     && (state === 'menu' || text.split(' / ').filter(wordy).length >= 4) && !action
-  if (state === 'loading' || state === 'basic' || typingScreen) keymap = { arrows: 'cursor', space: 'space' }
+  if (profile?.joystickOnly) keymap = { arrows: 'joy', space: 'fire' }
+  else if (state === 'loading' || state === 'basic' || typingScreen) keymap = { arrows: 'cursor', space: 'space' }
   else if (state === 'gameplay') keymap = { arrows: 'joy', space: 'fire' }
   else if (state === 'trainer' || state === 'menu') keymap = { arrows: 'joy', space: 'space' }
   else if (/SPACE/.test(prompt ?? '') || action?.key === 'SPACE' || action?.key === 'ANY') keymap = { arrows: 'joy', space: 'space' }

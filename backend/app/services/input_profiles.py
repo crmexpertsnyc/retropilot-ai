@@ -101,6 +101,7 @@ class InputProfiles:
             builtin = self._builtin_for(g.title, sha)
             guide = extra.get("guide") or {}
             title, meta_port = g.title, g.joystick_port
+            own = (extra.get("import") or {}).get("source") == "gamestudio"  # our own games: always the joystick
 
         startup, start_source = [], None
         for source, steps in (("learned", (learned or {}).get("startupSequence")),
@@ -119,7 +120,7 @@ class InputProfiles:
         controls = (builtin or {}).get("controls") or {c["action"]: c["how"] for c in guide.get("controls") or []}
         return {"game": title, "platform": "C64", "gameId": game_id, "sha256": sha,
                 "startupSequence": startup, "startupSource": start_source,
-                "joystickPort": port, "joystickPortSource": port_source, "controls": controls,
+                "joystickPort": port, "joystickPortSource": port_source, "controls": controls, "joystickOnly": own,
                 "layers": {"learned": bool(learned), "builtin": bool(builtin), "guide": bool(guide)}}
 
     def learn(self, game_id: int, sha256: str | None, startup: list[dict[str, Any]] | None = None,

@@ -122,6 +122,9 @@ tests on the page too: the rules test does not know about the screen, sprites ov
 
 ## Pitfalls met
 
+- Browser Play guesses from the screen whether arrows type or steer. It took the blocks of a platform game for a text adventure (0.13.0), so
+  games of the Game Studio now say themselves that they are played with the joystick (`joystickOnly`). "Try level" never guesses: a test
+  there says nothing about "Play in the browser".
 - The free Open ROMs KERNAL reads files but hangs when it writes one to a 1541 (VICE). The engine knows it and only reads.
 - Labels are not case-sensitive in the assembler: `LIVES` and `lives` are the same name.
 - `$0340-$0357` belongs to the game's report. Other tables there made the game stop in VICE while the rules test passed.

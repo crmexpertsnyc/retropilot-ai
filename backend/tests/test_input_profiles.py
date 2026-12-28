@@ -22,6 +22,7 @@ def test_profile_layers_and_learning_are_tied_to_the_file(app_client, tmp_path):
         gid, f = _game(c, tmp_path, guide=guide)
         p = c.get(f"/api/games/{gid}/input-profile").json()
         assert p["startupSource"] == "guide" and [s["key"] for s in p["startupSequence"]] == ["SPACE", "FIRE"]
+        assert p["joystickOnly"] is False
         assert p["joystickPort"] == 1 and p["joystickPortSource"] == "guide" and p["controls"] == {"Jump": "Up"}
         sha = p["sha256"]
         assert len(sha) == 64
