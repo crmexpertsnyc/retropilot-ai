@@ -74,11 +74,25 @@ def image_quality(img: Image.Image) -> dict[str, Any]:
     dominant = colours[0][0] / total if colours else 1.0
     blue_share = sum(c for c, rgb in colours if any(_near(rgb, b) for b in _BASIC_BLUES)) / total
     if distinct <= 2 or dominant > 0.93:
+        if _fine_detail(img) > 0.2:             # GEOS and other shaded two-colour artwork; made small, it looks plain
+            return {"ok": True, "score": 15.0, "reason": ""}
         return {"ok": False, "score": 0.0, "reason": "blank or almost one colour"}
     if blue_share > 0.88 and distinct <= 4:
         return {"ok": False, "score": 0.0, "reason": "BASIC / loading screen"}
     score = distinct * 10 + (1 - dominant) * 100 - blue_share * 30
     return {"ok": distinct >= 3, "score": round(score, 1), "reason": ""}
+
+
+def _fine_detail(img: Image.Image) -> float:
+    """The share of single dots that differ from both neighbours. Shaded two-colour artwork has 40 % of them; C64 text,
+    whose strokes are two dots wide, 2 % at most."""
+    rgb = img.convert("RGB")
+    w, h = rgb.size
+    inner = rgb.crop((w // 10, h // 8, w - w // 10, h - h // 8)).quantize(16)
+    w, h = inner.size
+    px = inner.tobytes()
+    dots = sum(px[i] != px[i - 1] and px[i] != px[i + 1] for y in range(h) for i in range(y * w + 1, (y + 1) * w - 1))
+    return dots / max(1, w * h)
 
 
 def png_quality(png: bytes) -> dict[str, Any]:

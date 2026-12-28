@@ -8,6 +8,8 @@ import re
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import httpx
+
 from app import net
 from app.ai.engine import CommandEngine
 from app.ai.providers import make_provider
@@ -363,6 +365,13 @@ class Container:
                     url = f"/api/art/csdb/{release}"
                     self._set_cover(game_id, url, "csdb")
                     return {"gameId": game_id, "source": "csdb", "coverUrl": url}
+        # 4. No picture at all: a CSDb release with exactly this title.
+        if online and not current and platform == "c64" and (extra.get("import") or {}).get("source") != "itch":
+            release = await self._csdb_by_title(title)
+            if release:
+                url = f"/api/art/csdb/{release}"
+                self._set_cover(game_id, url, "csdb")
+                return {"gameId": game_id, "source": "csdb", "coverUrl": url}
         # A weak automatic cover (loading/BASIC screen) is worse than the generated tile.
         if current and source in (None, "auto", "csdb"):
             q = self.screenshots.cover_quality(current)
@@ -379,6 +388,38 @@ class Container:
         with self.sf() as db:
             urls = db.scalars(select(NewsItem.url).where(NewsItem.game_id == game_id)).all()
         return next((m[1] for u in urls if (m := re.match(r"https://csdb\.dk/release/\?id=(\d+)$", u))), None)
+
+    async def _csdb_by_title(self, title: str) -> str | None:
+        """The CSDb release with this very title and the best picture. Games first; anything else only when all of
+        them are by one group, so that a demo that happens to share the title is not taken for it."""
+        from PIL import Image
+
+        from app.library.titles import loose_key
+        from app.services.assembly64 import Assembly64Error
+        from app.services.screenshots import CSDB_CATEGORIES, image_quality
+        if not self.catalog.configured or len(key := loose_key(title)) < 3:
+            return None
+        try:
+            found = await self.catalog.search(title, "all")
+        except (Assembly64Error, httpx.HTTPError) as exc:
+            log.info("no catalog to look for a cover of %s: %s", title, exc)
+            return None
+        same = [r for r in found if r["category"] in CSDB_CATEGORIES and r["kind"] != "music" and loose_key(r["name"]) == key]
+        games = [r for r in same if r["kind"] == "game"]
+        if not games and len({r.get("group") for r in same}) > 1:
+            return None
+        best: tuple[float, str] | None = None
+        for r in (games or same)[:4]:
+            path = await self.screenshots.csdb_art(r["id"])
+            if path is None:
+                continue
+            try:
+                q = await asyncio.to_thread(lambda p=path: image_quality(Image.open(p)))
+            except (OSError, ValueError):
+                continue
+            if q["ok"] and (best is None or q["score"] > best[0]):
+                best = (q["score"], r["id"])
+        return best[1] if best else None
 
     async def find_missing_covers(self, gap: float = 1.0) -> dict[str, Any]:
         """The daily look for games without a real cover: new ones (two weeks) every day, the others once a week.

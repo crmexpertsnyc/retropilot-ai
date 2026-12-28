@@ -245,6 +245,10 @@ def art(app, monkeypatch):
         return None
     for b in (app.box.boxart, app.box.boxart_amiga):
         monkeypatch.setattr(b, "art_for", nothing)
+
+    async def empty(name, kind="games", **kw):
+        return []
+    monkeypatch.setattr(app.box.catalog, "search", empty)
     return lambda gid: app.post(f"/api/games/{gid}/cover/find").json()
 
 
@@ -344,3 +348,53 @@ def test_a_csdb_game_gets_the_picture_of_its_release(app, art, monkeypatch, tmp_
     monkeypatch.setattr(app.box.screenshots, "csdb_art", csdb)
     r = art(gid)
     assert wanted == ["4711"] and (r["source"], r["coverUrl"]) == ("csdb", "/api/art/csdb/4711")
+
+
+def _hit(i, name, kind="game", group="A", category=0):
+    return {"id": str(i), "name": name, "kind": kind, "group": group, "category": category, "rank": 0}
+
+
+def test_a_game_of_your_own_gets_the_picture_of_the_csdb_release_with_its_title(app, art, monkeypatch, tmp_path):
+    from PIL import Image
+    stripes = Image.new("RGB", (320, 200))
+    for i in range(8):
+        stripes.paste((i * 30, 255 - i * 30, i * 17), (i * 40, 0, i * 40 + 40, 200))
+    stripes.save(tmp_path / "good.png")
+    Image.new("RGB", (320, 200), "blue").save(tmp_path / "blank.png")
+    app.box.config.settings.ASSEMBLY64_URL, app.box.config.settings.ASSEMBLY64_CLIENT_ID = "https://a64.test", "x"
+    pictures, hits = {"1": "blank.png", "2": "good.png", "9": "good.png"}, []
+
+    async def search(name, kind="games", **kw):
+        return hits
+
+    async def csdb(release):
+        return tmp_path / pictures[release] if release in pictures else None
+    monkeypatch.setattr(app.box.catalog, "search", search)
+    monkeypatch.setattr(app.box.screenshots, "csdb_art", csdb)
+    gid = _add(app, "Koala Sports.prg", PRG + b"k")
+    hits[:] = [_hit(9, "Koala Sports II"), _hit(9, "Koala Sports", "music", category=4)]
+    assert art(gid)["coverUrl"] is None, "another title, or music"
+    hits[:] = [_hit(9, "Koala Sports", "demo", "A", 1), _hit(2, "Koala Sports", "demo", "B", 1)]
+    assert art(gid)["coverUrl"] is None, "two groups' demos: no guess"
+    hits[:] = [_hit(9, "Koala Sports", "demo", "A", 1), _hit(1, "Koala Sports"), _hit(3, "Koala Sports"), _hit(2, "Koala Sports")]
+    assert art(gid)["coverUrl"] == "/api/art/csdb/2", "a game comes first, and a blank picture is passed over"
+
+    async def broken(name, kind="games", **kw):
+        raise Assembly64Error("down")
+    from app.services.assembly64 import Assembly64Error
+    monkeypatch.setattr(app.box.catalog, "search", broken)
+    assert art(_add(app, "Other Thing.prg", PRG + b"o"))["coverUrl"] is None
+
+
+def test_two_colour_artwork_is_a_picture_and_two_colour_text_is_not():
+    from PIL import Image
+
+    from app.services.screenshots import image_quality
+    shaded, text = Image.new("RGB", (384, 272), "gray"), Image.new("RGB", (384, 272), "gray")
+    for y in range(272):
+        for x in range(384):
+            if (x + y) % 2 and y > 60:
+                shaded.putpixel((x, y), (0, 0, 0))
+            if y % 8 < 6 and (x // 2) % 3 == 0:
+                text.putpixel((x, y), (0, 0, 0))
+    assert image_quality(shaded)["ok"] and not image_quality(text)["ok"]
