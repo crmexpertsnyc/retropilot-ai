@@ -33,4 +33,4 @@ web build passed.
 
 - Much of the hardware support was tried on the simulator only; `docs/milestones.md` and `docs/unified-platform` say what.
 - There is no automatic test run for pull requests.
-- The VICE core that comes with the app holds C64 system ROMs ([dependencies-and-licenses.md](dependencies-and-licenses.md)).
+- Browser Play has free C64 ROMs only, so it cannot read disks without the owner's drive ROM ([browser-play-roms.md](browser-play-roms.md)).

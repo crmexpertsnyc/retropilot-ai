@@ -25,10 +25,10 @@ opened from the development environment, so those rows need a look by a person.
 
 ## Open questions for the owner
 
-1. **C64 system ROMs.** The VICE core that comes with the web pages contains them. Debian removes these ROMs from its VICE package
-   because of their copyright. The Windows edition ships without the emulator; the normal build does not. Before RetroPilot is sold
-   or hosted, get a license, use free replacement ROMs (MEGA65 Open ROMs is one project; compatibility not tested) or let people bring
-   their own.
+1. **C64 system ROMs: decided on 2026-12-28, free replacements.** The web pages no longer hold the original ROMs. The build empties
+   all 22 of them in the VICE core and stops if it does not find exactly those; MEGA65 Open ROMs (LGPL-3.0-or-later) take their
+   place. What that costs is in [browser-play-roms.md](browser-play-roms.md). The npm package on the computer that builds still
+   holds the originals, and so do pages and images built before this change.
 2. **Generative AI on itch.io.** Since November 2024 it asks makers of assets to say whether generative AI was used, according to
    press reports. Whether games must answer too was not clear. The store draft tells you to answer truthfully.
 3. **Ultimate `readmem`.** The app and its tests use it. The official page with its limits for each device was not readable.

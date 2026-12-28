@@ -28,7 +28,13 @@ switch, and the page `/game-studio`. It is behind the setting `GAME_STUDIO_ENABL
 - The sound: nobody has listened to it. That the SID registers are written is not the same.
 - Whether it is fun, and whether the difficulty is right. The simple test player loses at level 3 without help.
 - The Windows build with the new files (`packaging/windows/retropilot.spec` was changed, not run).
+- Tapes, cartridges and old emulator saves with the free C64 ROMs in Browser Play.
 - Design by a real AI model. The path was tested with stand-ins.
+
+## Decisions of the owner (2026-12-28)
+
+- Original C64 ROMs in Browser Play are replaced by free ones: done, see [browser-play-roms.md](browser-play-roms.md).
+- These plans may stay in the public repository.
 
 ## Next steps, in this order
 

@@ -8,7 +8,8 @@ the following, each under its own license.
 | Component | Where | License |
 |---|---|---|
 | [EmulatorJS](https://github.com/EmulatorJS/EmulatorJS) player (`@emulatorjs/emulatorjs`) | copied into `frontend/public/emulator/data` at build time by `frontend/scripts/copy-emulator.mjs` (not stored in this repository) | GPL-3.0 |
-| [VICE](https://vice-emu.sourceforge.io/) C64 core for EmulatorJS (`@emulatorjs/core-vice_x64sc`) | same | GPL-2.0-or-later; it contains the C64 system ROMs as distributed with VICE |
+| [VICE](https://vice-emu.sourceforge.io/) C64 core for EmulatorJS (`@emulatorjs/core-vice_x64sc`) | same | GPL-2.0-or-later. Changed at build time: `frontend/scripts/c64-roms.mjs` empties the C64 system ROMs that come in it |
+| [Open ROMs](https://github.com/MEGA65/open-roms) for the C64 (BASIC, KERNAL, characters) | `frontend/vendor/open-roms`, copied to `emulator/data/roms` | LGPL-3.0-or-later; version and source in its `README.md` |
 | EmulatorJS's archive extractors (incl. unRAR) | same | see their files in the EmulatorJS package (unRAR has its own license that forbids recreating the RAR compressor) |
 | [xterm.js](https://xtermjs.org/) (`@xterm/xterm`) | BBS ANSI terminal | MIT |
 | [Unscii](http://viznut.fi/unscii/) 8×8 font (`frontend/public/fonts/unscii-8.woff`) | BBS PETSCII terminal | Public domain (viznut) |

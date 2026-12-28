@@ -256,6 +256,26 @@ async def job(job_id: str, c: Container = Depends(get_container)):
 
 # ------------------------------------------------------------ browser emulator
 
+# The web pages hold free C64 ROMs only (frontend/vendor/open-roms). The owner may add original ones in data/c64-roms.
+C64_ROMS = {"basic": 8192, "kernal": 8192, "chargen": 4096, "dos1541": 16384, "dos1571": 32768, "dos1581": 32768}
+DRIVE_ROM = {"d64": "dos1541", "g64": "dos1541", "x64": "dos1541", "d71": "dos1571", "d81": "dos1581"}
+
+
+def _own_roms(c: Container) -> dict[str, Path]:
+    files = {kind: c.settings.data_path / "c64-roms" / f"{kind}.bin" for kind in C64_ROMS}
+    return {kind: p for kind, p in files.items() if p.is_file() and p.stat().st_size == C64_ROMS[kind]}
+
+
+@router.api_route("/api/emulator/roms/{kind}.bin", methods=["GET", "HEAD"], include_in_schema=False)
+async def emulator_rom(kind: str, c: Container = Depends(get_container)):
+    """One of the owner's own C64 ROM files, for the browser emulator."""
+    from fastapi.responses import FileResponse
+
+    path = _own_roms(c).get(kind)
+    if not path:
+        raise HTTPException(404, "not found")
+    return FileResponse(path, media_type="application/octet-stream", headers={"Cache-Control": "private, no-cache"})
+
 
 @router.get("/api/games/{game_id}/emulator", summary="Files for playing a title in the browser emulator")
 async def emulator_files(game_id: int, c: Container = Depends(get_container)):
@@ -279,6 +299,10 @@ async def emulator_files(game_id: int, c: Container = Depends(get_container)):
             raise HTTPException(409, "this title has no file the browser emulator can run "
                                      f"(formats: {', '.join(sorted(EMULATOR_FORMATS))})")
         files.sort(key=lambda f: (f["disk"], f["name"].lower()))
+        roms = _own_roms(c)
+        for f in files:
+            drive = DRIVE_ROM.get(f["format"])
+            f["needsRom"] = f"{drive}.bin" if drive and drive not in roms else None
         # Several disks: one ZIP with an .m3u playlist, so the emulator can swap disks live.
         # ?v= changes with the files, so the emulator's own download cache never serves a stale bundle.
         stamp = sum(int(m.mtime or 0) + m.size for m in g.media) % 1_000_000
@@ -286,6 +310,7 @@ async def emulator_files(game_id: int, c: Container = Depends(get_container)):
                   if len([f for f in files if f["format"] in DISK_FORMATS]) > 1 else None)
         extra = g.extra or {}
         out = {"id": g.id, "title": g.title, "category": g.category, "files": files, "bundleUrl": bundle,
+               "roms": {kind: f"/api/emulator/roms/{kind}.bin" for kind in roms},
                "joystickPort": g.joystick_port, "smartStart": extra.get("smartStart"), "guide": extra.get("guide"),
                "genre": g.genre, "styleTags": (extra.get("details") or {}).get("tags") or [],
                "hangs": int((extra.get("hangs") or {}).get("count", 0))}
