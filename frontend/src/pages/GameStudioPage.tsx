@@ -1,0 +1,360 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Card, Empty, Modal, Stat, formatBytes } from '../components/common'
+import { useToast } from '../components/Toasts'
+import { BROWSER_PLAY } from '../edition'
+import { api, errorMessage } from '../services/api'
+import { gameStudio } from '../services/gameStudio'
+import type { Level } from '../services/levelPlan'
+import type { Design, GameBuild, GameProject, StudioOverview, TestKind } from '../services/gameStudio'
+import { LevelEditor } from './LevelEditor'
+import './platform.css'
+import './gameStudio.css'
+
+const EXAMPLE = 'Create a Commodore 64 space shooter with ten levels, joystick support, original SID music, three boss battles, power-ups and a high-score system.'
+const TESTS: [TestKind, string][] = [['logic', 'Rules'], ['emulator-pal', 'VICE, PAL'], ['emulator-ntsc', 'VICE, NTSC']]
+const NUMBERS: [string, string, number, number][] = [
+  ['levels', 'Levels', 1, 20], ['bosses', 'Bosses', 0, 10], ['lives', 'Ships', 1, 9], ['enemies_per_level', 'Enemies in the first level', 4, 60],
+  ['enemy_speed', 'Enemy speed %', 40, 250], ['enemy_fire', 'Enemy fire %', 20, 250], ['player_speed', 'Ship speed %', 60, 180],
+  ['fire_rate', 'Fire rate %', 50, 200], ['boss_strength', 'Boss strength %', 30, 250],
+]
+const CHOICES: [string, string, string[]][] = [
+  ['difficulty', 'Difficulty', ['easy', 'normal', 'hard']], ['palette', 'Colors', ['ocean', 'ember', 'toxic', 'violet', 'ice']],
+  ['mood', 'Music', ['heroic', 'dark', 'tense', 'calm']],
+]
+const TONE: Record<string, string> = {
+  'emulator validated': 'supported', 'hardware validated': 'supported', 'human playtested': 'supported', failed: 'unsupported', 'not tested': 'unknown',
+}
+const when = (iso: string) => new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+const money = (usd: number) => `$${usd.toFixed(usd && usd < 0.1 ? 3 : 2)}`
+
+/** What a job shows while it runs, and its error in words. One job at a time. */
+function useJob() {
+  const toast = useToast()
+  const [busy, setBusy] = useState<string | null>(null)
+  const run = async (label: string, job: () => Promise<unknown>) => {
+    setBusy(label)
+    try { await job() } catch (e) { toast(errorMessage(e), 'error') } finally { setBusy(null) }
+  }
+  return { busy, run }
+}
+
+export function GameStudioPage() {
+  const [params, setParams] = useSearchParams()
+  const [all, setAll] = useState<StudioOverview | { enabled: false } | null>(null)
+  const [problem, setProblem] = useState('')
+  const { busy, run } = useJob()
+  const load = useCallback(() => gameStudio.overview().then((o) => { setAll(o); setProblem('') }, (e) => setProblem(errorMessage(e))), [])
+  useEffect(() => { void load() }, [load])
+  const id = params.get('game')
+
+  if (!all) return <div className="page"><h1>Game Studio</h1>{problem ? <Empty>{problem}</Empty> : <p className="muted">Loading…</p>}</div>
+  if (!all.enabled) {
+    return (
+      <div className="page">
+        <h1>Game Studio</h1>
+        <Card title="Make your own C64 games">
+          <p>Describe a game in a sentence. The studio makes a design, builds a real program for the Commodore 64, tests it and packs it.</p>
+          <p className="muted">It is new, so it starts switched off. It works without AI and without internet. The first engine makes space shooters.</p>
+          <button className="btn btn-primary" disabled={!!busy} onClick={() => run('on', async () => { await api.saveSettings({ GAME_STUDIO_ENABLED: true }); await load() })}>Switch on</button>
+        </Card>
+      </div>
+    )
+  }
+  if (id) return <Game key={id} id={id} studio={all} back={() => { setParams({}); void load() }} />
+  return <Overview all={all} reload={load} open={(game) => setParams({ game })} />
+}
+
+function Overview({ all, reload, open }: { all: StudioOverview; reload: () => Promise<void>; open: (id: string) => void }) {
+  const [text, setText] = useState('')
+  const [ai, setAi] = useState(false)
+  const [limit, setLimit] = useState(String(all.ai.limit))
+  const { busy, run } = useJob()
+  const n = all.numbers
+  return (
+    <div className="page">
+      <h1>Game Studio</h1>
+      <Card title="New game">
+        <label className="field">What should the game be like?
+          <textarea rows={3} maxLength={1000} value={text} placeholder={EXAMPLE} onChange={(e) => setText(e.target.value)} />
+        </label>
+        <AiChoice studio={all} ai={ai} setAi={setAi} />
+        <div className="row-actions">
+          <button className="btn btn-primary" disabled={!!busy || text.trim().length < 3}
+            onClick={() => run('new', async () => { const g = await gameStudio.create(text, ai); await reload(); open(g.id) })}>{busy === 'new' ? 'Designing…' : 'Make a design'}</button>
+          {!text && <button className="btn btn-ghost" onClick={() => setText(EXAMPLE)}>Use the example</button>}
+        </div>
+      </Card>
+
+      <Card title="Games">
+        {all.projects.length === 0 && <Empty>No games yet.</Empty>}
+        {all.projects.length > 0 && <ul className="pane-list">
+          {all.projects.map((p) => (
+            <li key={p.id}>
+              <button className="btn btn-ghost grow" onClick={() => open(p.id)}>{p.title}</button>
+              <span className="badge badge-unknown">{p.stage}</span>
+              <span className="muted small">{when(p.updatedAt)}</span>
+            </li>
+          ))}
+        </ul>}
+      </Card>
+
+      <Card title="So far">
+        <div className="gs-stats">
+          <Stat label="Builds" value={n.builds} hint={n.buildsFailed ? `${n.buildsFailed} failed` : undefined} />
+          <Stat label="Passed in VICE" value={n.emulator} />
+          <Stat label="Ran on a real C64" value={n.hardware} />
+          <Stat label="Playtests" value={n.playtests} />
+          <Stat label="Approved" value={n.approved} />
+          <Stat label="AI costs" value={money(n.usd)} hint="Estimate" />
+        </div>
+      </Card>
+
+      <Card title="Agents" actions={
+        <button className={`btn btn-sm ${all.stopped ? 'btn-primary' : 'btn-danger'}`} disabled={!!busy}
+          onClick={() => run('stop', async () => { await gameStudio.control({ stopped: !all.stopped }); await reload() })}>{all.stopped ? 'Let agents work' : 'Stop all agents'}</button>}>
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>Agent</th><th>State</th><th>Limits</th><th>A person approves</th><th /></tr></thead>
+            <tbody>
+              {all.agents.map((a) => (
+                <tr key={a.id}>
+                  <td><strong>{a.name}</strong><div className="muted small">{a.does}</div></td>
+                  <td><span className={`badge badge-${a.health === 'ready' ? 'supported' : a.health === 'failing' ? 'unsupported' : 'unknown'}`}>{a.health}</span></td>
+                  <td className="small">{a.ready && <>{a.seconds} s, {a.tries === 1 ? '1 try' : `${a.tries} tries`}{a.usd > 0 && `, ${money(a.usd)}`}</>}</td>
+                  <td className="small">{a.approval}</td>
+                  <td>{a.ready && <button className="btn btn-sm" disabled={!!busy} aria-label={`${a.on ? 'Switch off' : 'Switch on'}: ${a.name}`}
+                    onClick={() => run(a.id, async () => { await gameStudio.control({ agent: a.id, on: !a.on }); await reload() })}>{a.on ? 'Switch off' : 'Switch on'}</button>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      <Card title="Settings">
+        <label className="gs-check"><input type="checkbox" checked={all.ai.cloudAllowed} disabled={!!busy}
+          onChange={(e) => { const on = e.target.checked; void run('ai', async () => { await api.saveSettings({ GAME_STUDIO_CLOUD_AI: on }); await reload() }) }} />
+          Let the studio send my wishes and designs to an AI on the internet</label>
+        <div className="gs-form">
+          <label className="field">Most AI money for one game, in dollars
+            <input type="number" min={0} max={1000} step={0.5} value={limit} onChange={(e) => setLimit(e.target.value)} /></label>
+        </div>
+        <div className="row-actions">
+          <button className="btn" disabled={!!busy || limit === '' || Number(limit) === all.ai.limit}
+            onClick={() => run('limit', async () => { await api.saveSettings({ GAME_STUDIO_USD_LIMIT: Number(limit) }); await reload() })}>Save limit</button>
+          <button className="btn btn-ghost" disabled={!!busy} onClick={() => run('off', async () => { await api.saveSettings({ GAME_STUDIO_ENABLED: false }); await reload() })}>Switch the Game Studio off</button>
+        </div>
+        {all.engines.map((e) => (
+          <details key={e.id}><summary>{e.name} engine {e.version}</summary>
+            <p>{e.summary}</p><ul>{e.limitations.map((l) => <li key={l}>{l}</li>)}</ul></details>
+        ))}
+      </Card>
+    </div>
+  )
+}
+
+function AiChoice({ studio, ai, setAi }: { studio: StudioOverview; ai: boolean; setAi: (on: boolean) => void }) {
+  if (!studio.ai.usable) return null
+  return <label className="gs-check"><input type="checkbox" checked={ai} onChange={(e) => setAi(e.target.checked)} />
+    {studio.ai.local ? 'Use my own AI model' : 'Use AI. The text is sent to the internet and costs a little.'}</label>
+}
+
+function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: () => void }) {
+  const [g, setG] = useState<GameProject | null>(null)
+  const [problem, setProblem] = useState('')
+  const [wish, setWish] = useState('')
+  const [ai, setAi] = useState(false)
+  const [form, setForm] = useState<Design | null>(null)
+  const [drawn, setDrawn] = useState<number | null>(null)
+  const [trial, setTrial] = useState<{ level: number; src: string } | null>(null)
+  const { busy, run } = useJob()
+  const reload = useCallback(() => gameStudio.game(id).then(setG, (e) => setProblem(errorMessage(e))), [id])
+  useEffect(() => { void reload() }, [reload])
+  /** Runs a job and shows the game it gives back. After an error the page is read again: a failed run is written down too. */
+  const act = (label: string, job: () => Promise<GameProject>) => run(label, async () => { try { setG(await job()) } catch (e) { void reload(); throw e } })
+
+  if (!g) return <div className="page"><button className="btn btn-ghost gs-back" onClick={back}>← All games</button>{problem ? <Empty>{problem}</Empty> : <p className="muted">Loading…</p>}</div>
+  const s = form ?? g.spec
+  const showLevel = (level: number, plan: Level[]) => run('try', async () => { const r = await gameStudio.tryLevel(id, level, plan); setTrial({ level, src: `/emulator/play.html?try=${id}&v=${r.sha256}&port=${r.joystickPort}` }) })
+  const drawing = drawn === g.version
+  const own = Array.isArray(g.spec.plan) && g.spec.plan.length > 0
+  const stage = studio.stages.indexOf(g.stage)
+  const approved = g.approved === g.version
+  const build = g.builds[0]
+  return (
+    <div className="page">
+      <button className="btn btn-ghost gs-back" onClick={back}>← All games</button>
+      <h1>{String(g.spec.title)}</h1>
+      <ol className="gs-stages" aria-label="Where this game is">
+        {studio.stages.map((name, i) => <li key={name} className={i < stage ? 'done' : i === stage ? 'now' : ''} aria-current={i === stage ? 'step' : undefined}>{name}</li>)}
+      </ol>
+
+      <Card title={`Design, version ${g.version}`} actions={approved ? <span className="badge badge-supported">Approved</span> : undefined}>
+        {g.notes.map((n) => <p key={n} className="muted">{n}</p>)}
+        <form onSubmit={(e) => { e.preventDefault(); void act('wish', async () => { const r = await gameStudio.change(id, wish, ai); if (r.understood) { setWish(''); setForm(null) } return r }) }}>
+          <label className="field">What should change?
+            <input value={wish} maxLength={1000} placeholder="Level 3 should be all hunters from both sides" onChange={(e) => setWish(e.target.value)} /></label>
+          <AiChoice studio={studio} ai={ai} setAi={setAi} />
+          <div className="row-actions"><button className="btn" disabled={!!busy || wish.trim().length < 3}>{busy === 'wish' ? 'Changing…' : 'Change'}</button></div>
+        </form>
+        {g.understood !== undefined && <div role="status">
+          {g.understood ? <ul>{g.answer?.map((a) => <li key={a}>{a}</li>)}</ul>
+            : <p>Nothing was changed: the studio did not understand that. Try “add 2 levels”, “make it easier” or “add a row of 5 weavers to level 2”, or change the fields below.</p>}</div>}
+        <details>
+          <summary>All fields</summary>
+          <div className="gs-form">
+            {([['title', 'Title', 21], ['tagline', 'Line under the title', 32], ['author', 'Made by', 28]] as const).map(([k, label, max]) => (
+              <label key={k} className="field">{label}<input value={String(s[k])} maxLength={max} onChange={(e) => setForm({ ...s, [k]: e.target.value })} /></label>))}
+            {NUMBERS.map(([k, label, min, max]) => (
+              <label key={k} className="field">{own && k === 'enemies_per_level' ? 'Enemies (changes all waves)' : label}<input type="number" min={min} max={max} value={String(s[k])} onChange={(e) => setForm({ ...s, [k]: e.target.value === '' ? '' : Number(e.target.value) })} /></label>))}
+            {CHOICES.map(([k, label, options]) => (
+              <label key={k} className="field">{label}<select value={String(s[k])} onChange={(e) => setForm({ ...s, [k]: e.target.value })}>{options.map((o) => <option key={o}>{o}</option>)}</select></label>))}
+            <label className="field">Joystick port<select value={String(s.joystick_port)} onChange={(e) => setForm({ ...s, joystick_port: Number(e.target.value) })}><option>1</option><option>2</option></select></label>
+          </div>
+          {([['music', 'Music'], ['sound_effects', 'Sound effects'], ['extra_life', 'An extra ship every 10,000 points']] as const).map(([k, label]) => (
+            <label key={k} className="gs-check"><input type="checkbox" checked={!!s[k]} onChange={(e) => setForm({ ...s, [k]: e.target.checked })} />{label}</label>))}
+          <div className="row-actions">
+            <button className="btn" disabled={!!busy || !form} onClick={() => act('edit', async () => { const r = await gameStudio.edit(id, Object.fromEntries(Object.entries(form!).filter(([k, v]) => v !== g.spec[k]))); setForm(null); return r })}>Save fields</button>
+            {form && <button className="btn btn-ghost" onClick={() => setForm(null)}>Undo</button>}
+          </div>
+        </details>
+        <details>
+          <summary>Levels and waves</summary>
+          <LevelEditor plan={g.plan} version={g.version} own={own} busy={!!busy} onDirty={setDrawn} tryLevel={BROWSER_PLAY ? showLevel : undefined}
+            save={(plan) => new Promise((done, failed) => { void act('levels', async () => { try { const r = await gameStudio.saveLevels(id, plan); setForm(null); done(); return r } catch (e) { failed(e); throw e } }) })} />
+        </details>
+        <details>
+          <summary>Versions</summary>
+          <ul className="pane-list">
+            {g.versions.map((v) => (
+              <li key={v.n}><span className="gs-grow"><strong>{v.n}</strong> {v.why}{v.changes.length > 0 && <span className="muted small"> · {v.changes.join(', ')}</span>}</span>
+                {v.n !== g.version && <button className="btn btn-sm" disabled={!!busy} onClick={() => act('revert', async () => { const r = await gameStudio.revert(id, v.n); setForm(null); return r })}>Go back to this</button>}</li>
+            ))}
+          </ul>
+        </details>
+        <div className="row-actions">
+          {!approved && <button className="btn btn-primary" disabled={!!busy || !!form || drawing} onClick={() => act('ok', () => gameStudio.approveDesign(id, g.version))}>Approve design</button>}
+          {approved && <button className={`btn ${build?.version === g.version ? '' : 'btn-primary'}`} disabled={!!busy || !!form || drawing} onClick={() => act('build', () => gameStudio.build(id))}>{busy === 'build' ? 'Building…' : build?.version === g.version ? 'Build again' : 'Build'}</button>}
+        </div>
+      </Card>
+
+      {trial && <Trial {...trial} close={() => setTrial(null)} />}
+
+      {build && <BuildCard key={build.id} g={g} b={build} studio={studio} busy={busy} act={act} run={run} />}
+
+      {g.builds.length > 1 && <Card title="Older builds">
+        <ul className="pane-list">{g.builds.slice(1).map((b) => (
+          <li key={b.id}><span className="gs-grow">Design {b.version}, {when(b.at)}</span>{b.approved && <span className="badge badge-supported">Approved</span>}
+            {b.ok ? <a className="btn btn-sm" href={gameStudio.file(id, b.id, 'game.prg')} download>PRG</a> : <span className="badge badge-unsupported">Failed</span>}</li>))}</ul>
+      </Card>}
+
+      <Card title="Work done" actions={<span className="muted small">AI costs {money(g.usd)} of {money(g.limit)}</span>}>
+        <ul className="pane-list gs-short">{g.runs.map((r, i) => (
+          <li key={i}><span className="gs-grow">{studio.agents.find((a) => a.id === r.agent)?.name ?? r.agent}{r.why && <span className="muted small"> · {r.why}</span>}</span>
+            <span className="muted small">{r.seconds} s</span><span className={`badge badge-${r.state === 'done' ? 'supported' : 'unsupported'}`}>{r.state}</span></li>))}</ul>
+      </Card>
+    </div>
+  )
+}
+
+/** One level in the browser. Closing it ends the game; nothing is kept. */
+function Trial({ level, src, close }: { level: number; src: string; close: () => void }) {
+  const frame = useRef<HTMLIFrameElement>(null)
+  useEffect(() => {
+    const heard = (e: MessageEvent) => { if (e.origin === window.location.origin && e.source === frame.current?.contentWindow && e.data?.type === 'c64-exit') close() }
+    window.addEventListener('message', heard)
+    return () => window.removeEventListener('message', heard)
+  })
+  return (
+    <Modal open title={`Level ${level}`} onClose={close}>
+      <iframe ref={frame} className="gs-trial" src={src} title={`Level ${level} in the emulator`} allow="autoplay; fullscreen; gamepad" allowFullScreen
+        onLoad={() => window.setTimeout(() => frame.current?.focus(), 300)} />
+      <p className="muted small">Fire starts the game. Arrow keys and Space, a gamepad or touch. After GAME OVER it begins at this level again.</p>
+    </Modal>
+  )
+}
+
+function BuildCard({ g, b, studio, busy, act, run }: {
+  g: GameProject; b: GameBuild; studio: StudioOverview; busy: string | null
+  act: (label: string, job: () => Promise<GameProject>) => Promise<void>; run: (label: string, job: () => Promise<unknown>) => Promise<void>
+}) {
+  const navigate = useNavigate()
+  const [ask, setAsk] = useState(false)
+  const [play, setPlay] = useState({ verdict: '', target: 'vice-pal', serious: false, minutes: 10, notes: '' })
+  const [version, setVersion] = useState('1.0.0')
+  if (!b.ok) {
+    return <Card title="The build failed">{b.problems.map((p, i) => (
+      <div key={i}><strong>{p.row > 0 && `Row ${p.row}: `}{p.message}</strong>{p.text && <pre className="code-sample">{p.text}</pre>}{p.hint && <p className="muted">{p.hint}</p>}</div>))}</Card>
+  }
+  const title = String(g.spec.title)
+  const shots = (['emulator-pal', 'emulator-ntsc'] as const).flatMap((k) => (b.tests[k]?.screenshots ?? []).map((f) => `${k}/${f}`))
+  const nameOpen = b.gates.some((x) => x.id === 'name' && !x.ok)
+  const open = b.gates.filter((x) => !x.ok && x.id !== 'approval')
+  const step = (heading: string, body: ReactNode) => <section className="gs-step"><h3>{heading}</h3>{body}</section>
+  return (
+    <Card title={`Build of version ${b.version}`} actions={<span className="muted small">{formatBytes(b.bytes ?? 0)} · {when(b.at)}</span>}>
+      {b.version !== g.version && <p>The design has changed since this build.</p>}
+      {step('Play', <>
+        <div className="row-actions">
+          {BROWSER_PLAY && <button className="btn btn-primary" disabled={!!busy} onClick={() => run('play', async () => navigate(`/emulate/${b.gameId ?? (await gameStudio.library(g.id, b.id)).builds.find((x) => x.id === b.id)!.gameId}`))}>Play in the browser</button>}
+          {!BROWSER_PLAY && <button className="btn" disabled={!!busy || !!b.gameId} onClick={() => act('library', () => gameStudio.library(g.id, b.id))}>{b.gameId ? 'In the library' : 'Add to the library'}</button>}
+          <button className="btn" disabled={!!busy || !studio.device.connected} title={studio.device.connected ? undefined : 'The C64 is not connected'} onClick={() => setAsk(true)}>{busy === 'c64' ? 'Starting…' : studio.device.simulated ? 'Start on the simulated C64' : 'Start on my C64'}</button>
+          <a className="btn" href={gameStudio.file(g.id, b.id, 'game.prg')} download>PRG</a>
+          {Array.isArray(g.spec.formats) && g.spec.formats.includes('d64') && <a className="btn" href={gameStudio.file(g.id, b.id, 'game.d64')} download>D64</a>}
+          <button className="btn btn-ghost" disabled={!!busy} onClick={() => run('editor', async () => { await gameStudio.editor(g.id, b.id); navigate('/studio') })}>Copy the source to AI Studio</button>
+        </div>
+        {b.hardware.length > 0 && <p role="status">{(() => {
+          const h = b.hardware[b.hardware.length - 1]
+          return h.simulated ? 'Started on the simulated C64. That proves nothing about a real one.'
+            : h.verified ? `It runs on ${h.product || 'the C64'}, firmware ${h.firmware || 'unknown'}.` : `It was not seen running on the C64. ${h.why}`
+        })()}</p>}
+      </>)}
+
+      {step('Tests', <>
+        <div className="row-actions">
+          {TESTS.map(([kind, label]) => <button key={kind} className="btn" disabled={!!busy || (kind !== 'logic' && !studio.emulator.ok)} onClick={() => act(kind, () => gameStudio.test(g.id, b.id, kind))}>{busy === kind ? 'Testing…' : label}</button>)}
+        </div>
+        {!studio.emulator.ok && <p className="muted">The VICE tests can't run here. {studio.emulator.why}</p>}
+        {TESTS.map(([kind, label]) => { const t = b.tests[kind]; return t && (
+          <details key={kind} open={!t.ok}><summary>{label}: {t.ok ? 'passed' : 'failed'} <span className="muted small">{when(t.at)}</span></summary>
+            <ul className="gs-gates">{t.checks.map((c) => <li key={c.id} className={c.ok ? 'ok' : 'open'}>{c.label}<span className="muted small"> {c.seen}</span></li>)}</ul></details>) })}
+        {shots.length > 0 && <div className="gs-shots">{shots.map((f) => <img key={f} loading="lazy" src={gameStudio.file(g.id, b.id, f)} alt={`Picture from the test: ${f.split('/')[1].replace('.png', '')}`} />)}</div>}
+        <table><thead><tr><th>Target</th><th>State</th></tr></thead><tbody>{b.compatibility.map((c) => <tr key={c.id}><td>{c.name}</td><td><span className={`badge badge-${TONE[c.state] ?? 'unknown'}`}>{c.state}</span></td></tr>)}</tbody></table>
+      </>)}
+
+      {step('Your playtest', <>
+        {b.playtests.map((p, i) => <p key={i}>{p.verdict === 'good' ? 'Good' : 'Not good'}{p.serious && ', with a serious defect'}, {p.minutes} minutes. {p.notes}</p>)}
+        <div className="gs-form">
+          <label className="field">Played on<select value={play.target} onChange={(e) => setPlay({ ...play, target: e.target.value })}>{b.compatibility.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+          <label className="field">How was it?<select value={play.verdict} onChange={(e) => setPlay({ ...play, verdict: e.target.value, serious: e.target.value === 'bad' && play.serious })}><option value="">Choose…</option><option value="good">Good</option><option value="bad">Not good yet</option></select></label>
+          <label className="field">Minutes<input type="number" min={0} max={600} value={play.minutes} onChange={(e) => setPlay({ ...play, minutes: Number(e.target.value) })} /></label>
+          <label className="field field-wide">Notes<textarea rows={2} maxLength={2000} value={play.notes} onChange={(e) => setPlay({ ...play, notes: e.target.value })} /></label>
+        </div>
+        {play.verdict === 'bad' && <label className="gs-check"><input type="checkbox" checked={play.serious} onChange={(e) => setPlay({ ...play, serious: e.target.checked })} />It has a serious defect. This build can't be released.</label>}
+        <div className="row-actions"><button className="btn" disabled={!!busy || !play.verdict} onClick={() => act('playtest', async () => { const r = await gameStudio.playtest(g.id, b.id, play); setPlay({ ...play, verdict: '', serious: false, notes: '' }); return r })}>Save playtest</button></div>
+      </>)}
+
+      {step('Release', <>
+        <ul className="gs-gates">{b.gates.map((x) => <li key={x.id} className={x.ok ? 'ok' : 'open'}>{x.label}</li>)}</ul>
+        <div className="row-actions">
+          {nameOpen && b.version === g.version && <button className="btn" disabled={!!busy} onClick={() => act('name', () => gameStudio.nameChecked(g.id, title))}>I checked the name “{title}”</button>}
+          {!b.approved && <button className="btn" disabled={!!busy || open.length > 0} onClick={() => act('approve', () => gameStudio.approve(g.id, b.id))}>Approve release</button>}
+        </div>
+        <div className="gs-form"><label className="field">Version<input value={version} maxLength={11} onChange={(e) => setVersion(e.target.value)} /></label></div>
+        <div className="row-actions">
+          <button className="btn" disabled={!!busy} onClick={() => act('pack', () => gameStudio.pack(g.id, b.id, version, true))}>{busy === 'pack' ? 'Packing…' : b.approved ? 'Make the package' : 'Make a draft package'}</button>
+        </div>
+        {b.packages.map((p) => <p key={p.file}><a href={gameStudio.file(g.id, b.id, p.file)} download>{p.file}</a> <span className="muted small">{formatBytes(p.bytes)}</span></p>)}
+        <p className="muted small">Nothing is uploaded. The package holds a text for the itch.io page and the steps to publish it yourself.</p>
+      </>)}
+
+      <Modal open={ask} title={`Start ${title} on the C64?`} onClose={() => setAsk(false)} footer={<>
+        <button className="btn" onClick={() => setAsk(false)}>Cancel</button>
+        <button className="btn btn-primary" onClick={() => { setAsk(false); void act('c64', () => gameStudio.hardware(g.id, b.id)) }}>Start</button></>}>
+        <p>The C64 is reset, and what runs there now is stopped. Unsaved progress is lost.</p>
+      </Modal>
+    </Card>
+  )
+}

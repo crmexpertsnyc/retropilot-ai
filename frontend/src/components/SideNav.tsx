@@ -41,6 +41,7 @@ const GROUPS: Group[] = [
   ] },
   { id: 'hobby', label: 'Hobby', icon: '🧰', items: [
     { to: '/studio', label: 'AI Studio', icon: '⌨', hint: 'Write BASIC, try it, load it on the C64' },
+    { to: '/game-studio', label: 'Game Studio', icon: '🚀', hint: 'Describe a C64 game, build it, test it, pack it' },
     { to: '/collection', label: 'Collection', icon: '📦' },
     { to: '/shop', label: 'Hardware', icon: '🛒' },
     { to: '/repair', label: 'Repair', icon: '🔧' },

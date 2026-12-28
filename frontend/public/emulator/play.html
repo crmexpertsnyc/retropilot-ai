@@ -84,10 +84,13 @@
         noteError(text)
         window.parent.postMessage({ type: 'c64-load-error', text }, location.origin) // → compatibility log
       }
-      const id = Number(params.get('id'))
-      if (!id) return fail('No game selected.')
+      const id = Number(params.get('id')) || 0
+      const trial = params.get('try') // a level of the Game Studio: not in the library
       let info
-      try {
+      if (/^[0-9a-f]{12}$/.test(trial || '')) {
+        info = { title: 'Try a level', roms: {}, files: [{ url: '/api/gamestudio/games/' + trial + '/try.prg?v=' + encodeURIComponent(params.get('v') || '') }] }
+      } else if (!id) return fail('No game selected.')
+      else try {
         const r = await fetch('/api/games/' + id + '/emulator')
         info = await r.json()
         if (!r.ok) return fail(info.detail || 'This title cannot be played here.')
@@ -96,7 +99,13 @@
       }
       const file = info.files[Math.min(Number(params.get('file') || 0), info.files.length - 1)]
       document.title = info.title + ' — C64'
+      if (file.needsRom) { // not a fault of the game: nothing for the compatibility log
+        msg.textContent = 'This title is on a disk, and the free C64 system files that come with the console cannot read disks. '
+          + 'Play it on your C64, or copy ' + file.needsRom + ' from a drive you own to the folder c64-roms in the console’s data folder.'
+        return
+      }
       msg.remove()
+      window.EJS_c64Roms = info.roms // the owner's own C64 ROM files, if there are any
       // Version every emulator file URL with the console build, so browsers never run a stale copy
       // after an update (the loader otherwise requests fixed file names).
       let build = ''
@@ -514,6 +523,7 @@
         if (window.EJS_emulator?.started && gestured && !window.__allowUnload) { ev.preventDefault(); ev.returnValue = '' }
       })
 
+      if (trial) { joyArrows = joySpace = true; window.__allowUnload = true } // nobody else chooses the keys here, and nothing can be lost
       const remoteState = { u: 0, d: 0, l: 0, r: 0, f: 0 }
       window.c64 = {
         typing(on) { joyArrows = joySpace = !on; spaceBoth = false },

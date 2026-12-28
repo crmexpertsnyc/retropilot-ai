@@ -3,7 +3,7 @@
 backend/data/
 games/
 backend/.venv/
-backend/**/__pycache__/
+__pycache__/
 backend/*.egg-info/
 backend/build/
 .pytest_cache/

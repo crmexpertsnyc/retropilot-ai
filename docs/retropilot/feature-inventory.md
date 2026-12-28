@@ -1,0 +1,54 @@
+# Feature inventory
+
+States: **Implemented**, **Partial**, **Needs work** (exists, not enough for this use), **New** (not built), **Blocked** (needs
+something from outside). The state is the one after this phase.
+
+## RetroPilot (hardware)
+
+| Feature | State | Where or why |
+|---|---|---|
+| Find, connect and control a C64 Ultimate | Implemented | `app/ultimate` |
+| Files, disks, sync, transfers | Implemented | `docs/unified-platform` |
+| TeensyROM | Partial | Never tried on a real cartridge |
+| Library, browser emulator, saves | Implemented | |
+| BASIC and 6502 projects | Implemented | AI Studio, `/studio` |
+| Local AI models, cost records | Implemented | `app/ai` |
+| One switch that stops all internet use | Needs work | The Game Studio works offline; other features each have their own setting |
+
+## AI Game Studio
+
+| Feature | State | Where or why |
+|---|---|---|
+| Sentence to design, wishes, versions, going back | Implemented | `gamestudio/spec.py`, `services/gamestudio.py` |
+| Engine Registry, space shooter engine | Implemented | `gamestudio/engines` |
+| Platformer, puzzle, adventure, racing engines | New | One at a time |
+| Build: PRG, D64 | Implemented | Own assembler, compared with 64tass |
+| CRT, TAP, D71, D81 | New | Not offered anywhere in the app |
+| Test in VICE, pictures | Implemented | Needs Node.js and Playwright on the server |
+| Test on a C64 | Partial | Built, not proven on real hardware |
+| Picture, level and SID editors | Partial | AI Studio draws sprites and characters; the engine takes text files; the Game Studio has a level and wave editor |
+| Agents: design, code, build, tests, package | Implemented | `gamestudio/agents.py` |
+| Agents: market, revenue, improvement | Blocked | No sales or usage data exist |
+| Team roles, projects of several customers | New | Needs accounts first |
+
+## RetroPilot Studios
+
+| Feature | State | Where or why |
+|---|---|---|
+| Pipeline from design to release, real numbers | Implemented | `/game-studio` |
+| Monitoring after release | Blocked | Nothing is published |
+| First game (free demo) | Partial | Playable; needs a human playtest and a checked name |
+| Second and third game | New | |
+| itch.io page text, cover, package | Implemented | Draft only |
+| Upload with butler | Blocked | Needs an account and an API key |
+
+## Marketplace, collectors, business
+
+| Feature | State | Where or why |
+|---|---|---|
+| Hardware and game shop pages | Implemented | They link to other shops; nothing is sold here |
+| Selling, licenses, payouts, reviews | Blocked | Needs a hosted service, a payment provider and legal advice |
+| Collector editions | Blocked | Needs producers and quotes |
+| Plans, credits, billing | Blocked | Needs accounts and a payment provider |
+| Pages /studios, /games, /marketplace, /developers, /collectors, /pricing | Blocked | They belong to the public website, which is not here |
+| Command Center link | Blocked | Its API is unknown; [the contract](command-center.md) is ready |

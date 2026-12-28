@@ -103,6 +103,9 @@ EDITABLE_FIELDS = {
     "APP_PASSWORD_HASH",
     "JOYBRIDGE_PORT",
     "PUBLIC_URL",
+    "GAME_STUDIO_ENABLED",
+    "GAME_STUDIO_CLOUD_AI",
+    "GAME_STUDIO_USD_LIMIT",
 }
 
 
@@ -192,6 +195,12 @@ class Settings(BaseSettings):
     BBS_CHECKS: bool = False
     # Let others on this network leave files with "worked / did not work" results here, and fetch the approved ones.
     EXCHANGE_POINT: bool = False
+
+    # --- 🕹 Game Studio (docs/retropilot) ----------------------------------
+    GAME_STUDIO_ENABLED: bool = False    # new and still growing, so it is switched on by hand
+    # Send the text you type there to an AI service on the internet. Off: only fixed rules or a model of your own.
+    GAME_STUDIO_CLOUD_AI: bool = False
+    GAME_STUDIO_USD_LIMIT: float = Field(1.0, ge=0, le=1000)   # most AI money for one game
 
     # --- AI ---------------------------------------------------------------
     AI_PROVIDER: Literal["none", "openai", "openwebui", "vllm", "ollama", "anthropic"] = "anthropic"

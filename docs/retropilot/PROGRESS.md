@@ -1,0 +1,74 @@
+# Progress
+
+Read this first in a new session. It says what exists, what was checked and what comes next.
+
+## State (2026-12-28): Phase 1 and the first engine
+
+Built: design from a sentence, one C64 engine (space shooter), build to PRG and D64, three kinds of tests, start on a C64 with
+a check of its memory, playtest records, nine release gates, release package with a store draft, AI cost limit, agents with a stop
+switch, and the page `/game-studio`. It is behind the setting `GAME_STUDIO_ENABLED`, which is off.
+
+| Milestone criterion | State | Evidence |
+|---|---|---|
+| Sentence to structured design | Done | `test_gamestudio`: sentence, wishes, limits |
+| Reusable engine chosen from a registry | Done | `engines/`, one engine |
+| Original source made and changed | Done | `engine.asm` is new code; designs change by words or fields |
+| Playable PRG | Done | 10 levels and 3 bosses were played to the end in the rules test (with extra ships) |
+| Runs in an emulator | Done | VICE x64sc, PAL and NTSC: start, joystick, fire, pause, hits, speed |
+| Evidence is kept | Done | Reports and pictures in the project folder |
+| Transfer to a C64 | Built, **not proven** | Works against the simulated C64; no real C64 was reachable |
+| Human playtest | Built, **not done** | A person has to play it |
+| Release package | Done | ZIP with checksums; a draft until all gates are green |
+| itch.io listing | Draft text made | Nothing was uploaded |
+| Costs recorded | Done | Per game, with a limit |
+
+## Not verified
+
+- Anything on a real C64, C64 Ultimate or TeensyROM.
+- The sound: nobody has listened to it. That the SID registers are written is not the same.
+- Whether it is fun, and whether the difficulty is right. The simple test player loses at level 3 without help.
+- The Windows build with the new files (`packaging/windows/retropilot.spec` was changed, not run).
+- Tapes, cartridges and old emulator saves with the free C64 ROMs in Browser Play.
+- Design by a real AI model. The path was tested with stand-ins.
+
+## Tried by a person
+
+- 2026-12-28: the owner opened the example game (Star Patrol) on a phone, on a private test page with the same emulator core, the free
+  ROMs and touch controls. "All good" was the answer to the questions about sound, difficulty and controls, with one remark: the ship
+  did not go down. It does, but it started 18 dots above the lowest place. Engine 1.1.0 starts it higher. No playtest was saved in the
+  app, so no release gate is met by this.
+
+## Decisions of the owner (2026-12-28)
+
+- Original C64 ROMs in Browser Play are replaced by free ones: done, see [browser-play-roms.md](browser-play-roms.md).
+- These plans may stay in the public repository.
+
+## Next steps, in this order
+
+1. A person plays the example game in the browser and on a real C64, and saves a playtest for each.
+2. Fix what they find. Then check a title for trademarks and approve a release.
+3. Done on 2026-12-28 (engine 1.1.0): high score on disk. In VICE with the original KERNAL and 1541 ROM it was saved in 2.2 seconds and
+   was there after a reset; another disk was not touched. On a disk that refuses writing (error 73) the game went on.
+   To try: a real drive and the drive of an Ultimate. The app's library mounts disks read-only, so scores are not saved from there.
+4. Done on 2026-12-28 (engine 1.2.0): level and wave editor on the Game Studio page, see the engine's README. A design without `plan`
+   gets its levels from the numbers as before. Sentences about single levels ("level 3 should be all
+   hunters from both sides") work by rule (`level_wish` in `spec.py`) and with AI (`set_levels` in its answer, checked like the rest).
+   Engine 1.3.0: "Try level" plays one level in the browser, also before it is saved. It makes `try.prg`, not a build.
+5. Only then the platformer engine (see [implementation-roadmap.md](implementation-roadmap.md)).
+
+## How to go on
+
+```bash
+cd backend && pytest -q tests/test_gamestudio.py     # 64tass on the PATH adds a comparison with another assembler
+cd frontend && npm run build                         # also copies the emulator core the VICE tests need
+```
+
+The engine is explained in `backend/app/gamestudio/engines/space_shooter/README.md`. After a change to `engine.asm`, run the VICE
+tests on the page too: the rules test does not know about the screen, sprites over text or sound.
+
+## Pitfalls met
+
+- The free Open ROMs KERNAL reads files but hangs when it writes one to a 1541 (VICE). The engine knows it and only reads.
+- Labels are not case-sensitive in the assembler: `LIVES` and `lives` are the same name.
+- `$0340-$0357` belongs to the game's report. Other tables there made the game stop in VICE while the rules test passed.
+- A test step in `emulator.py` may not have the same `id` as the `do` of another step.

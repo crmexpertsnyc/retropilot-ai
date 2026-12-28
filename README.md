@@ -191,6 +191,7 @@ scripts/check.sh      # ruff + pytest (backend), tsc + eslint + vite build (fron
 * [docs/c64-program.md](docs/c64-program.md) — your game list as a program on the C64 itself
 * [docs/shared-results.md](docs/shared-results.md) — sharing "worked / did not work" results as a file
 * [docs/unified-platform/](docs/unified-platform/PROGRESS.md) — files, devices, blank disks, AI Studio: state, API coverage, hardware test sheet, going back
+* [docs/retropilot/](docs/retropilot/PROGRESS.md) — Game Studio: make, build, test and pack your own C64 games (switched off at first)
 * [docs/roadmap.md](docs/roadmap.md) — product direction, TeensyROM / multi-device plans
 
 ## License

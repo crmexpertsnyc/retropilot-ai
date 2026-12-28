@@ -21,7 +21,7 @@ import type { GameProfile, InputMode, InputPref, InputSignals, Signal } from '..
 import { StartLearner, analyze, keyLabel, pcKey } from '../services/startAnalyzer'
 import type { Analysis, InputProfileInfo, Keymap, ScreenSample } from '../services/startAnalyzer'
 
-interface EmuFile { mediaId: number; name: string; format: string; disk: number; url: string; label?: string | null; role?: string | null; printedDisk?: number; side?: string | null }
+interface EmuFile { mediaId: number; name: string; format: string; disk: number; url: string; label?: string | null; role?: string | null; printedDisk?: number; side?: string | null; needsRom?: string | null }
 interface EmuInfo {
   id: number; title: string; files: EmuFile[]; bundleUrl?: string | null; joystickPort?: number | null
   smartStart?: { steps: SmartStep[]; auto: boolean; source: 'recorded' | 'guide' } | null
@@ -352,7 +352,7 @@ export function EmulatorPage() {
   })
   useEffect(() => () => { leftRef.current = true }, [])
   useEffect(() => {
-    if (!info) return
+    if (!info || info.files[0]?.needsRom) return // a disk without a drive ROM: the player says so and starts nothing
     const t = window.setTimeout(() => {
       let started = false
       try { started = !!player()?.started() } catch { /* not there */ }
