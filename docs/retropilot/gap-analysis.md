@@ -1,0 +1,25 @@
+# Gap analysis
+
+What stands between today and the goal, with the size of the work. S is days, M is weeks, L is months, for a small team.
+
+| Gap | Size | Risk | Depends on |
+|---|---|---|---|
+| Proof on real hardware | S | The game may show faults VICE hides | A person with a C64 Ultimate |
+| High score on disk | S | Disk writing from a game needs care on real drives | |
+| Level and wave editor | M | Low | |
+| Platformer engine | M to L | Scrolling and level data are new work | A proven first engine |
+| Puzzle, adventure and racing engines | M each | Racing is the hardest on a C64 | One after the other |
+| CRT format | M | Needs a bank layout and tests on a cartridge | |
+| Offline switch for the whole app | S to M | Must be tested for each feature that uses the internet | |
+| Hosted service with accounts | L | Security, privacy, running costs | A decision by the owner |
+| Marketplace with payments | L | Tax, refunds, payouts, illegal uploads | Hosted service, payment provider, legal advice |
+| Collector editions | M | Money before sales | Producers, a game people want |
+
+## What the audit changed in the plan
+
+- **No outside assembler.** RetroPilot already had one that runs inside the app. Source from a person or a model never becomes a
+  command on the computer. The program was byte for byte the same as the one from 64tass.
+- **No second studio.** AI Studio stays the place to write code by hand. A game can be copied there.
+- **No database change.** Games are folders, like the projects of AI Studio.
+- **The hosted parts are a different product.** Accounts, payments and separated customers don't fit into a program for one
+  household. They need their own service that uses the same engine code.

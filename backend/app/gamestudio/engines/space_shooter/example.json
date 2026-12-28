@@ -1,0 +1,36 @@
+{
+ "schema_version": 1,
+ "title": "STAR PATROL",
+ "tagline": "DEFEND THE LAST COLONY",
+ "author": "RETROPILOT STUDIOS",
+ "platform": "c64",
+ "genre": "space-shooter",
+ "use": "personal",
+ "difficulty": "normal",
+ "levels": 10,
+ "bosses": 3,
+ "lives": 3,
+ "enemies_per_level": 16,
+ "enemy_speed": 100,
+ "enemy_fire": 100,
+ "player_speed": 100,
+ "fire_rate": 100,
+ "boss_strength": 100,
+ "power_ups": [
+  "weapon",
+  "shield",
+  "ship",
+  "bomb"
+ ],
+ "extra_life": true,
+ "palette": "ocean",
+ "joystick_port": 2,
+ "music": true,
+ "sound_effects": true,
+ "mood": "heroic",
+ "music_seed": 291771795,
+ "formats": [
+  "prg",
+  "d64"
+ ]
+}

@@ -1,0 +1,172 @@
+"""🕹 Game Studio. Everything that changes something is for a person: an AI agent can look, not decide."""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
+
+from app.container import Container
+from app.gamestudio.agents import AgentStopped
+from app.services.ask import AskError
+from app.services.gamestudio import GameStudio
+
+from .bbs_api import is_admin
+from .deps import get_container
+from .platform_api import by_person
+
+router = APIRouter(prefix="/api/gamestudio", tags=["game studio"])
+
+
+def studio(c: Container = Depends(get_container)) -> GameStudio:
+    if not c.gamestudio.enabled:
+        raise HTTPException(409, "The Game Studio is switched off.")
+    return c.gamestudio
+
+
+def person(s: GameStudio = Depends(studio), _: str = Depends(by_person)) -> GameStudio:
+    return s
+
+
+def owner(request: Request, c: Container = Depends(get_container), s: GameStudio = Depends(person)) -> GameStudio:
+    if not is_admin(request.scope, c):
+        raise HTTPException(
+            403,
+            "Approving needs the console password: set one in Settings → Security and sign in, "
+            "or use this on the console's own computer.",
+        )
+    return s
+
+
+async def _run(work) -> Any:  # noqa: ANN001
+    try:
+        return await work
+    except (AgentStopped, AskError) as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+class TextBody(BaseModel):
+    text: str = Field(min_length=3, max_length=1000)
+    ai: bool = False
+
+
+class VersionBody(BaseModel):
+    version: int = Field(ge=1)
+
+
+class TitleBody(BaseModel):
+    title: str = Field(max_length=40)
+
+
+class ControlBody(BaseModel):
+    stopped: bool | None = None
+    agent: str | None = Field(None, max_length=30)
+    on: bool = True
+
+
+class PlaytestBody(BaseModel):
+    verdict: Literal["good", "bad"]
+    target: str = Field(max_length=30)
+    serious: bool = False
+    minutes: int = Field(0, ge=0, le=600)
+    notes: str = Field("", max_length=2000)
+
+
+class PackageBody(BaseModel):
+    version: str = Field("1.0.0", max_length=11)
+    source: bool = True
+
+
+@router.get("", summary="Games, engines, agents and real numbers; {enabled: false} when it is switched off")
+def overview(c: Container = Depends(get_container)):
+    return {"enabled": True, **c.gamestudio.overview()} if c.gamestudio.enabled else {"enabled": False}
+
+
+@router.post("/games", summary="A new game from a sentence")
+async def create(body: TextBody, s: GameStudio = Depends(person)):
+    return await _run(s.create(body.text, body.ai))
+
+
+@router.put("/agents", summary="Stop all agents, or switch one on or off")
+def control(body: ControlBody, s: GameStudio = Depends(person)):
+    return s.agents.set_control(body.stopped, body.agent, body.on)
+
+
+@router.get("/games/{pid}", summary="One game: versions, builds, evidence and what is still open")
+def one(pid: str, s: GameStudio = Depends(studio)):
+    return s.get(pid)
+
+
+@router.post("/games/{pid}/change", summary="Change the design with a sentence; adds a version")
+async def change(pid: str, body: TextBody, s: GameStudio = Depends(person)):
+    return await _run(s.change(pid, body.text, body.ai))
+
+
+@router.put("/games/{pid}/design", summary="Change fields of the design; adds a version")
+async def edit(pid: str, body: dict[str, Any], s: GameStudio = Depends(person)):
+    return await s.edit(pid, body)
+
+
+@router.post("/games/{pid}/revert", summary="Go back to an older design; adds a version")
+async def revert(pid: str, body: VersionBody, s: GameStudio = Depends(person)):
+    return await s.revert(pid, body.version)
+
+
+@router.post("/games/{pid}/approve-design", summary="A person approves the design, so it can be built")
+async def approve_design(pid: str, body: VersionBody, s: GameStudio = Depends(person)):
+    return await s.approve_design(pid, body.version)
+
+
+@router.post("/games/{pid}/name-checked", summary="A person checked the title for trademarks")
+async def name_checked(pid: str, body: TitleBody, s: GameStudio = Depends(owner)):
+    return await s.name_checked(pid, body.title)
+
+
+@router.post("/games/{pid}/builds", summary="Build the approved design (PRG and D64)")
+async def build(pid: str, s: GameStudio = Depends(person)):
+    return await _run(s.build(pid))
+
+
+@router.post("/games/{pid}/builds/{bid}/test/{kind}", summary="Test a build: logic, emulator-pal or emulator-ntsc")
+async def test(pid: str, bid: str, kind: str, s: GameStudio = Depends(person)):
+    return await _run(s.test(pid, bid, kind))
+
+
+@router.post("/games/{pid}/builds/{bid}/hardware", summary="Start a build on the C64 and read its report (stops what runs there)")
+async def hardware(pid: str, bid: str, s: GameStudio = Depends(person)):
+    return await _run(s.on_hardware(pid, bid))
+
+
+@router.post("/games/{pid}/builds/{bid}/playtest", summary="What a person thought after playing")
+async def playtest(pid: str, bid: str, body: PlaytestBody, s: GameStudio = Depends(person)):
+    return await s.playtest(pid, bid, body.verdict, body.target, body.serious, body.minutes, body.notes)
+
+
+@router.post("/games/{pid}/builds/{bid}/approve", summary="Approve a build for release; refused while a gate is open")
+async def approve(pid: str, bid: str, s: GameStudio = Depends(owner)):
+    return await s.approve_release(pid, bid)
+
+
+@router.post("/games/{pid}/builds/{bid}/package", summary="Make the release ZIP (a draft until approved). Nothing is uploaded")
+async def package(pid: str, bid: str, body: PackageBody, s: GameStudio = Depends(person)):
+    return await _run(s.package(pid, bid, body.version, body.source))
+
+
+@router.post("/games/{pid}/builds/{bid}/library", summary="Add a build to the library, to play it in the browser")
+async def library(pid: str, bid: str, s: GameStudio = Depends(person)):
+    return await s.to_library(pid, bid)
+
+
+@router.post("/games/{pid}/builds/{bid}/editor", summary="Copy the source into AI Studio")
+def editor(pid: str, bid: str, s: GameStudio = Depends(person)):
+    return s.to_editor(pid, bid)
+
+
+@router.get("/games/{pid}/builds/{bid}/files/{name:path}", summary="A file of a build")
+def file(pid: str, bid: str, name: str, s: GameStudio = Depends(studio)):
+    path, kind = s.file(pid, bid, name)
+    return FileResponse(
+        path, media_type=kind, filename=path.name, content_disposition_type="inline" if kind == "image/png" else "attachment"
+    )

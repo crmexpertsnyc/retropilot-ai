@@ -1,0 +1,481 @@
+"""Game Studio: designs, builds, evidence, gates and limits. Everything runs on this computer with the simulated C64."""
+
+import asyncio
+import hashlib
+import io
+import json
+import shutil
+import subprocess
+import zipfile
+from pathlib import Path
+
+import pytest
+
+from app.ai import costs
+from app.gamestudio import checks, emulator, logic, release
+from app.gamestudio.agents import AGENTS, Agent, AgentStopped, Runner
+from app.gamestudio.build import BuildError, assemble, build, sha256
+from app.gamestudio.engines import ENGINES
+from app.gamestudio.platforms import PLATFORMS
+from app.gamestudio.spec import GameSpec, Unsupported, change, from_text
+from app.library.media import DiskImage
+
+ASK = (
+    "Create a Commodore 64 space shooter with ten levels, joystick support, original SID music, three boss battles, power-ups "
+    "and a high-score system."
+)
+
+
+@pytest.fixture(scope="module")
+def small():
+    spec = GameSpec(title="TINY WAR", levels=2, bosses=1, enemies_per_level=5)
+    return spec, build(spec)
+
+
+# ------------------------------------------------------------------ design
+def test_a_sentence_becomes_a_design():
+    spec, notes = from_text(ASK)
+    assert (spec.levels, spec.bosses, spec.music, spec.genre) == (10, 3, True, "space-shooter")
+    assert "switched off" in notes[0]  # says that the high score is not saved
+    assert from_text(ASK) == (spec, notes)
+    spec, _ = from_text('A hard red shooter called "Ember Run" with 2 lives, no music and port 1, 5 bosses in 3 levels')
+    assert (spec.title, spec.difficulty, spec.palette, spec.lives, spec.music, spec.joystick_port, spec.bosses) == (
+        "EMBER RUN",
+        "hard",
+        "ember",
+        2,
+        False,
+        1,
+        3,
+    )
+
+
+def test_what_can_not_be_made_is_said():
+    for text in ("a platformer for the C64", "a puzzle game", "a racing game", "a space shooter for the Amiga"):
+        with pytest.raises(Unsupported):
+            from_text(text)
+    assert any("20 levels" in n for n in from_text("space shooter with 50 levels")[1])
+
+
+def test_wishes_change_the_design():
+    old = GameSpec()
+    for text, field, value in (
+        ("Make the enemies faster", "enemy_speed", 125),
+        ("Make the ship slower", "player_speed", 75),
+        ("Add another boss... add 2 bosses", "bosses", 3),
+        ("remove the music", "music", False),
+        ("make it harder", "difficulty", "hard"),
+        ("rename it to Nova Nine", "title", "NOVA NINE"),
+        ("change the colors to green", "palette", "toxic"),
+        ("add 3 more levels", "levels", 8),
+        ("use joystick port 1", "joystick_port", 1),
+    ):
+        new, done = change(old, text)
+        assert getattr(new, field) == value and done, text
+    assert change(old, "please paint my house") == (old, [])
+    with pytest.raises(ValueError):
+        GameSpec(title="X", run="rm -rf /")
+
+
+# ------------------------------------------------------------------ build
+def test_the_registry_is_complete():
+    for e in ENGINES.values():
+        assert {"id", "version", "license", "parameters", "limitations", "platforms", "genres"} <= set(e.info)
+        folder = checks.logic.__file__.rsplit("logic", 1)[0] + "engines/" + e.generate.__module__.rsplit(".", 1)[-1]
+        assert "$0340" in Path(folder, "README.md").read_text(encoding="utf-8")
+        example = GameSpec(**json.loads(Path(folder, "example.json").read_text(encoding="utf-8")))
+        assert build(example).d64
+        assert set(e.info["parameters"]) <= set(GameSpec.model_fields)
+
+
+def test_the_same_design_gives_the_same_files(small):
+    spec, b = small
+    again = build(GameSpec(**spec.model_dump()))
+    assert (again.prg, again.d64, again.provenance) == (b.prg, b.d64, b.provenance)
+    assert b.prg[:2] == b"\x01\x08" and b.provenance["prg_sha256"] == hashlib.sha256(b.prg).hexdigest()
+    assert build(spec.model_copy(update={"lives": 5})).prg != b.prg
+
+
+def test_the_disk_holds_the_program(small):
+    spec, b = small
+    disk = DiskImage(b.d64, "d64")
+    files = disk.directory()
+    assert len(b.d64) == 174848 and len(files) == 1
+    # follow the chain by hand, as a 1541 does
+    sectors = [0] + [21] * 17 + [19] * 7 + [18] * 6 + [17] * 5
+    at = lambda t, s: (sum(sectors[:t]) + s) * 256  # noqa: E731
+    entry = b.d64[at(18, 1) : at(18, 1) + 32]
+    t, s, out = entry[3], entry[4], b""
+    while t:
+        block = b.d64[at(t, s) : at(t, s) + 256]
+        t, s = block[0], block[1]
+        out += block[2:] if t else block[2 : s + 1]
+    assert out == b.prg and entry[2] == 0x82 and entry[5:13] == b"TINY WAR"
+    bam = b.d64[at(18, 0) : at(18, 0) + 256]
+    assert sum(bam[4 + 4 * i] for i in range(35)) == 683 - 2 - -(-len(b.prg) // 254)
+
+
+@pytest.mark.skipif(not shutil.which("64tass"), reason="64tass is not installed")
+def test_another_assembler_gives_the_same_bytes(small, tmp_path):
+    (tmp_path / "g.asm").write_text(small[1].source)
+    subprocess.run(["64tass", "-q", "-a", "--cbm-prg", "-o", "g.prg", "g.asm"], cwd=tmp_path, check=True, capture_output=True)
+    assert (tmp_path / "g.prg").read_bytes() == small[1].prg
+
+
+def test_a_broken_source_is_explained():
+    with pytest.raises(BuildError) as e:
+        assemble("* = $0801\nhere:   LDA nowhere\n")
+    assert e.value.problems[0]["near"] == "here" and e.value.problems[0]["hint"]
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {
+            "levels": 1,
+            "bosses": 0,
+            "power_ups": [],
+            "music": False,
+            "sound_effects": False,
+            "joystick_port": 1,
+            "extra_life": False,
+        },
+        {
+            "levels": 20,
+            "bosses": 10,
+            "difficulty": "hard",
+            "enemies_per_level": 60,
+            "enemy_speed": 250,
+            "enemy_fire": 250,
+            "palette": "ice",
+        },
+        {"title": "I", "tagline": "", "author": "", "palette": "violet", "lives": 9, "mood": "calm"},
+        {"title": "WWWWWWWWWWWWWWWWWWWWW", "palette": "toxic"},
+        {"title": "MISSION TO THE OUTER", "palette": "ember"},
+    ],
+)
+def test_every_corner_of_the_design_builds_and_starts(fields):
+    spec = GameSpec(**{"title": "CORNERS", **fields})
+    b = build(spec)
+    m = logic.Machine(b.prg, b.symbols)
+    for _ in range(20):
+        t = m.frame()
+    assert t.state == "title"
+    m.frame(logic.FIRE)
+    for _ in range(400):
+        t = m.frame(logic.pilot(m))
+    assert t.state in ("play", "clear", "win", "over") and t.score > 0
+
+
+def test_the_rules_hold_on_both_tv_standards(small):
+    got = checks.logic_test(small[1], small[0])
+    assert got["ok"], [c for c in got["checks"] if not c["ok"]]
+    assert not checks.logic_test(small[1], small[0].model_copy(update={"lives": 4}))["ok"]  # it can fail
+
+
+def test_the_emulator_report_is_judged():
+    def tele(**x):
+        return {"telemetry": {"state": 2, "pal": True, "x": 80, "kills": 0, "score": 0, **x}}
+
+    steps = [
+        {"do": "find", "sameProgram": True},
+        {"id": "begun", "do": "hold", **tele(state=1)},
+        {"id": "ready", "do": "until", "met": True, **tele()},
+        {"id": "left", "do": "hold", **tele(x=50)},
+        {"id": "right", "do": "hold", **tele(x=90)},
+        {"id": "pause", "do": "stopkey", **tele(state=6)},
+        {"id": "resume", "do": "stopkey", **tele()},
+        {"id": "played", "do": "play", **tele(kills=3, score=150)},
+    ]
+    assert emulator.judge({"ok": True, "steps": steps, "fps": 50}, True)["ok"]
+    assert not emulator.judge({"ok": True, "steps": steps, "fps": 50}, False)["ok"]
+    assert not emulator.judge({"ok": True, "steps": steps, "fps": 30}, True)["ok"]
+    assert not emulator.judge({"ok": True, "steps": [{**steps[0], "sameProgram": False}, *steps[1:]], "fps": 50}, True)["ok"]
+    assert not emulator.judge({}, True)["ok"]
+
+
+# ------------------------------------------------------------------ release
+def evidence(spec, b):
+    ok = {"ok": True, "at": "2026-01-01", "checks": [{"id": k, "ok": True} for k in ("fire", "left", "right", "pause")]}
+    return {
+        "id": "b1",
+        "version": 1,
+        "ok": True,
+        "sha256": sha256(b.prg),
+        "provenance": b.provenance,
+        "hardware": [],
+        "approved": "x",
+        "tests": {"logic": ok, "emulator-pal": ok, "emulator-ntsc": ok},
+        "playtests": [{"verdict": "good", "serious": False, "target": "vice-pal", "at": "2026-01-02"}],
+    }
+
+
+def test_built_is_not_tested_and_simulated_is_not_hardware(small):
+    spec, b = small
+    targets = PLATFORMS["c64"].to_dict()["targets"]
+    e = evidence(spec, b)
+    state = lambda e: {t["id"]: t["state"] for t in release.compatibility(e, targets)}  # noqa: E731
+    assert state({**e, "tests": {}, "playtests": []}) == {t["id"]: "not tested" for t in targets}
+    assert state(e) == {"vice-pal": "human playtested", "vice-ntsc": "emulator validated", "c64-ultimate": "not tested"}
+    run = {"simulated": True, "verified": False, "at": ""}
+    assert state({**e, "hardware": [run]})["c64-ultimate"] == "not tested"
+    assert state({**e, "hardware": [{**run, "simulated": False, "verified": True}]})["c64-ultimate"] == "hardware validated"
+    assert state({**e, "hardware": [{**run, "simulated": False}]})["c64-ultimate"] == "failed"
+
+
+def test_each_gate_can_stop_a_release(small):
+    spec, b = small
+    e, project = evidence(spec, b), {"nameChecked": spec.title}
+    open_ = lambda e, p=project: {g["id"] for g in release.gates(spec, e, p) if not g["ok"]}  # noqa: E731
+    assert open_(e) == set()
+    assert open_(e, {"nameChecked": "OTHER"}) == {"name"}
+    assert open_({**e, "approved": None}) == {"approval"}
+    assert open_({**e, "playtests": []}) == {"playtest", "defects"}
+    assert open_({**e, "tests": {}}) == {"logic", "emulator", "controls"}
+    assert "defects" in open_(
+        {**e, "playtests": [*e["playtests"], {"verdict": "bad", "serious": True, "target": "vice-pal", "at": ""}]}
+    )
+
+
+def test_the_package_is_complete_and_repeatable(small):
+    spec, b = small
+    files = {"game.prg": b.prg, "game.d64": b.d64, "source.asm": b.source.encode(), "screenshots/title.png": b"x"}
+    args = (spec, files, evidence(spec, b), {"nameChecked": spec.title}, PLATFORMS["c64"].to_dict()["targets"], "1.0.0")
+    name, data, sums = release.package(*args, False)
+    assert name == "tiny-war-1.0.0.zip" and release.package(*args, False)[1] == data
+    z = zipfile.ZipFile(io.BytesIO(data))
+    inside = {n.split("/", 1)[1]: z.read(n) for n in z.namelist()}
+    assert {
+        "tiny-war.prg",
+        "tiny-war.d64",
+        "cover.png",
+        "MANUAL.md",
+        "LICENSES.md",
+        "COMPATIBILITY.md",
+        "store/LISTING.md",
+        "SHA256SUMS",
+        "source/game.asm",
+        "PROVENANCE.json",
+    } <= set(inside)
+    assert all(hashlib.sha256(inside[k]).hexdigest() == h for k, h in sums.items()) and len(sums) == len(inside) - 1
+    assert b"not tested" in inside["COMPATIBILITY.md"] and b"Permission is hereby granted" in inside["LICENSES.md"]
+    name, data, _ = release.package(*args, True, False)
+    assert name == "tiny-war-1.0.0-draft.zip"
+    assert not any("source/" in n for n in zipfile.ZipFile(io.BytesIO(data)).namelist())
+
+
+# ------------------------------------------------------------------ agents
+async def test_agents_keep_their_limits(tmp_path, monkeypatch):
+    r, seen = Runner(lambda: tmp_path), []
+    monkeypatch.setitem(AGENTS, "build", Agent("build", "Build", "", "", "", (), seconds=0.05))
+    with pytest.raises(AgentStopped, match="longer than"):
+        await r.run("build", lambda: asyncio.sleep(5), seen.append)
+    assert seen[-1]["state"] == "timed out" and not r._tasks
+
+    async def nested():
+        await r.run("qa", lambda: asyncio.sleep(0), seen.append)
+
+    with pytest.raises(AgentStopped, match="another agent"):
+        await r.run("design", nested, seen.append)
+
+    count = []
+
+    async def shaky():
+        count.append(1)
+        if len(count) < 2:
+            raise OSError("browser crashed")
+        return "fine"
+
+    assert await r.run("emulator", shaky, seen.append) == "fine" and seen[-1]["tries"] == 2
+    with pytest.raises(AgentStopped, match="not built"):
+        await r.run("market", shaky, seen.append)
+
+
+async def test_the_switch_stops_what_runs(tmp_path):
+    r, seen = Runner(lambda: tmp_path), []
+    job = asyncio.create_task(r.run("qa", lambda: asyncio.sleep(30), seen.append))
+    await asyncio.sleep(0.05)
+    r.set_control(stopped=True)
+    with pytest.raises(AgentStopped):
+        await job
+    assert seen[-1]["state"] == "stopped"
+    with pytest.raises(AgentStopped):
+        await r.run("build", lambda: asyncio.sleep(0), seen.append)
+    r.set_control(stopped=False, agent="build", on=False)
+    with pytest.raises(AgentStopped, match="switched off"):
+        await r.run("build", lambda: asyncio.sleep(0), seen.append)
+    (tmp_path / "control.json").write_text("{broken")
+    assert r.control()["stopped"]
+
+
+# ------------------------------------------------------------------ the whole way
+URL = "/api/gamestudio"
+
+
+def test_off_until_someone_switches_it_on(app_client):
+    with app_client() as c:
+        assert c.get(URL).json() == {"enabled": False}
+        assert c.post(f"{URL}/games", json={"text": "space shooter"}).status_code == 409
+        c.put("/api/settings", json={"GAME_STUDIO_ENABLED": True})
+        assert c.get(URL).json()["enabled"]
+
+
+@pytest.fixture
+def studio(app_client):
+    with app_client(GAME_STUDIO_ENABLED=True, APP_PASSWORD_HASH="") as c:
+        yield c
+
+
+def ok(r):
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_from_a_sentence_to_a_package(studio, monkeypatch):
+    c = studio
+    g = ok(c.post(f"{URL}/games", json={"text": "space shooter with 2 levels and one boss"}))
+    at = f"{URL}/games/{g['id']}"
+    assert g["stage"] == "DESIGN" and g["usd"] == 0
+    assert "approve" in c.post(f"{at}/builds").json()["detail"]
+    g = ok(c.post(f"{at}/change", json={"text": "make the enemies faster"}))
+    assert g["understood"] and g["version"] == 2 and g["answer"] == ["Enemy speed: 100 to 125"]
+    assert not ok(c.post(f"{at}/change", json={"text": "hello there"}))["understood"]
+    assert c.put(f"{at}/design", json={"levels": 99}).status_code == 400
+    assert c.put(f"{at}/design", json={"shell": "x"}).status_code == 400
+    g = ok(c.post(f"{at}/revert", json={"version": 1}))
+    assert g["version"] == 3 and g["spec"]["enemy_speed"] == 100 and len(g["versions"]) == 3
+    assert c.post(f"{at}/approve-design", json={"version": 2}).status_code == 400
+    ok(c.post(f"{at}/approve-design", json={"version": 3}))
+    b = ok(c.post(f"{at}/builds"))["builds"][0]
+    to = f"{at}/builds/{b['id']}"
+    assert b["ok"] and hashlib.sha256(c.get(f"{to}/files/game.prg").content).hexdigest() == b["sha256"]
+    assert c.get(f"{to}/files/cover.png").content[:4] == b"\x89PNG"
+    for bad in ("symbols.json", "../../project.json", "%2e%2e/%2e%2e/project.json", "emulator-pal/../../../project.json"):
+        assert c.get(f"{to}/files/{bad}").status_code in (400, 404)
+    g = ok(c.post(f"{to}/test/logic"))
+    assert g["builds"][0]["tests"]["logic"]["ok"] and g["stage"] == "TEST"
+
+    # the simulated C64 is never evidence for a real one
+    h = ok(c.post(f"{to}/hardware"))["builds"][0]
+    assert h["hardware"][0]["simulated"] and not h["hardware"][0]["verified"]
+    assert {x["id"]: x["state"] for x in h["compatibility"]}["c64-ultimate"] == "not tested"
+
+    # a draft can be packed early, a release can't be approved early
+    p = ok(c.post(f"{to}/package", json={"version": "1.0.0"}))["builds"][0]["packages"][0]
+    assert p["draft"] and p["file"].endswith("-draft.zip")
+    monkeypatch.setattr("app.api.bbs_api.is_local", lambda scope: False)
+    assert c.post(f"{to}/approve").status_code == 403  # another computer on the network, no password set
+    monkeypatch.setattr("app.api.bbs_api.is_local", lambda scope: True)
+    assert "Still open" in c.post(f"{to}/approve").json()["detail"]
+
+    async def fake(files, out, *, pal=True, port=2):
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "title.png").write_bytes(b"\x89PNG")
+        return {
+            "kind": "emulator",
+            "ok": True,
+            "checks": [{"id": k, "ok": True} for k in ("fire", "left", "right", "pause")],
+            "screenshots": ["title.png"],
+            "facts": {},
+        }
+
+    monkeypatch.setattr(emulator, "run", fake)
+    monkeypatch.setattr(emulator, "available", lambda: {"ok": True, "why": None})
+    ok(c.post(f"{to}/test/emulator-pal"))
+    assert ok(c.post(f"{to}/test/emulator-ntsc"))["stage"] == "HUMAN PLAYTEST"
+    assert c.post(f"{to}/playtest", json={"verdict": "good", "serious": True, "target": "vice-pal"}).status_code == 400
+    assert ok(c.post(f"{to}/playtest", json={"verdict": "good", "target": "vice-pal", "minutes": 9}))["stage"] == "APPROVAL"
+    assert "trademarks" in c.post(f"{to}/approve").json()["detail"]
+    ok(c.post(f"{at}/name-checked", json={"title": g["spec"]["title"]}))
+    assert ok(c.post(f"{to}/approve"))["stage"] == "RELEASE"
+    p = ok(c.post(f"{to}/package", json={"version": "1.0.0"}))["builds"][0]["packages"][-1]
+    z = zipfile.ZipFile(io.BytesIO(c.get(f"{to}/files/{p['file']}").content))
+    assert not p["draft"] and any(n.endswith("screenshots/title.png") for n in z.namelist())
+
+    assert ok(c.post(f"{to}/library"))["builds"][0]["gameId"]
+    pid = ok(c.post(f"{to}/editor"))["projectId"]
+    assert ok(c.get(f"/api/projects/{pid}"))["check"] == []
+    n = ok(c.get(URL))["numbers"]
+    assert (n["games"], n["builds"], n["emulator"], n["hardware"], n["approved"]) == (1, 1, 1, 0, 1)
+
+    # a changed design starts again, and its evidence does not carry over
+    assert ok(c.post(f"{at}/change", json={"text": "add 1 level"}))["stage"] == "DESIGN"
+
+
+def test_a_changed_build_is_noticed(studio):
+    c = studio
+    g = ok(c.post(f"{URL}/games", json={"text": "space shooter with 1 level"}))
+    at = f"{URL}/games/{g['id']}"
+    ok(c.post(f"{at}/approve-design", json={"version": 1}))
+    b = ok(c.post(f"{at}/builds"))["builds"][0]
+    f = c.app.state.container.gamestudio.root / g["id"] / "builds" / b["id"] / "game.prg"
+    f.write_bytes(f.read_bytes()[:-1] + b"\x00\x00")
+    assert "were changed" in c.post(f"{at}/builds/{b['id']}/test/logic").json()["detail"]
+
+
+def test_only_people_decide(studio):
+    c = studio
+    g = ok(c.post(f"{URL}/games", json={"text": "space shooter"}))
+    mcp = {"X-C64-Source": "mcp"}
+    assert c.get(f"{URL}/games/{g['id']}", headers=mcp).status_code == 200
+    for path, body in (
+        ("approve-design", {"version": 1}),
+        ("builds", None),
+        ("change", {"text": "faster"}),
+        ("name-checked", {"title": "X"}),
+    ):
+        assert c.post(f"{URL}/games/{g['id']}/{path}", json=body, headers=mcp).status_code == 403, path
+    assert c.put(f"{URL}/agents", json={"stopped": False}, headers=mcp).status_code == 403
+
+
+class Model:
+    model = "claude-opus-5-6"
+
+    def __init__(self, local, reply):
+        self.local, self.reply, self.asked = local, reply, []
+
+    def describe(self):
+        return {
+            "provider": "ollama" if self.local else "anthropic",
+            "model": self.model,
+            "baseUrl": "",
+            "configured": True,
+            "local": self.local,
+        }
+
+    configured = True
+
+    async def complete(self, system, user, max_tokens=None, timeout=None, **_):  # noqa: ANN001, ANN003
+        self.asked.append(user)
+        if not self.local:
+            costs.claude_used(self.model, {"input_tokens": 1000, "output_tokens": 500})
+        return json.dumps(self.reply)
+
+
+def test_ai_only_fills_in_checked_fields_and_only_when_allowed(studio):
+    c = studio
+    box = c.app.state.container
+    good = {
+        "design": {"title": "Cold Orbit", "levels": 7, "joystick_port": 1, "platform": "amiga", "evil": "x"},
+        "notes": ["No story."],
+    }
+    box.provider = Model(True, good)
+    g = ok(c.post(f"{URL}/games", json={"text": "a moody space shooter", "ai": True}))
+    assert (g["spec"]["title"], g["spec"]["levels"], g["spec"]["platform"], g["usd"]) == ("COLD ORBIT", 7, "c64", 0)
+    assert g["notes"] == ["No story."] and g["versions"][0]["by"] == "ai"
+
+    box.provider = cloud = Model(False, good)
+    r = c.post(f"{URL}/games", json={"text": "a moody space shooter", "ai": True})
+    assert r.status_code == 400 and "may not send" in r.json()["detail"] and not cloud.asked
+
+    at = f"{URL}/games/{g['id']}/change"
+    c.app.state.container.config.update({"GAME_STUDIO_CLOUD_AI": True, "GAME_STUDIO_USD_LIMIT": 0.05})
+    box.provider = cloud
+    assert ok(c.post(at, json={"text": "make it better", "ai": True}))["usd"] == pytest.approx(0.014)
+    assert "limit is reached" in c.post(at, json={"text": "make it better", "ai": True}).json()["detail"]
+    assert len(cloud.asked) == 1
+
+    box.provider = Model(True, {"design": {"levels": 400}})
+    r = c.post(at, json={"text": "more levels", "ai": True})
+    assert "does not fit" in r.json()["detail"]
+    assert ok(c.get(f"{URL}/games/{g['id']}"))["runs"][0]["state"] == "failed"

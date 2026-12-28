@@ -97,6 +97,12 @@ Complete workflows: `/api/games/{id}/compat*`, `/api/games/{id}/preflight`, `/ap
 `/api/media/{id}/look|listing`, `/api/c64-program*`, `/api/community/*`, `/api/challenges*`, `/api/games/{id}/reviews`. Results of
 others: [shared-results.md](shared-results.md).
 
+## Game Studio
+
+`/api/gamestudio*`: games, versions, builds, tests, playtests, approvals and packages. `GET /api/gamestudio` answers
+`{"enabled": false}` until `GAME_STUDIO_ENABLED` is on. Calls labelled `X-C64-Source: mcp` can only read. See
+[retropilot/architecture.md](retropilot/architecture.md).
+
 ## WebSocket `/ws`
 
 Messages: `{"type": "status"|"audit"|"audit_backlog"|"launch"|"session"|"scan"|"vision", "data": …}`.
