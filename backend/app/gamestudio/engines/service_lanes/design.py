@@ -1,0 +1,560 @@
+"""The design of a lane game: counters, guests who come closer, things to hand over and answers to catch.
+
+``from_text`` reads one sentence, and also a long description with headings: levels, lanes, guests, title. What the engine
+can't do is said in the remarks, never left out silently. No AI is needed.
+"""
+
+from __future__ import annotations
+
+import re
+import zlib
+from math import ceil
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from ... import assets
+from ...spec import (
+    _ABOUT,
+    _LEVEL,
+    _N,
+    _NUM,
+    MOOD_WORDS,
+    OTHER_PLATFORMS,
+    PALETTE_WORDS,
+    SKILL,
+    Difficulty,
+    Mood,
+    Palette,
+    Unsupported,
+    Wishes,
+    _by_word,
+    _clauses,
+    _number,
+    _which,
+)
+
+GENRE = "service-lanes"
+Kind = Literal["easy", "hurried", "demanding", "vip"]
+KINDS: tuple[Kind, ...] = ("easy", "hurried", "demanding", "vip")
+WORDS = r"\blanes?\b|\bcounters?\b|\bserv(?:e|es|ed|ing|ice)\b|\bcustomers?\b|\bguests?\b|\bwaiters?\b|\bbartenders?\b|\bcafe\b"
+WORDS += r"|\bbar\b|\bdiner\b|\brestaurant\b|\bbakery\b|\bpizzeria\b|\bshop\b|\bpatrons?\b"
+LANES, MIX, MAX_LEVELS = 4, 8, 12
+
+
+class LaneLevel(BaseModel):
+    """Times are in pictures (1/50 second) of a game of normal difficulty."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field("", max_length=24, description="shown before the level, for example GRAND OPENING")
+    lanes: int = Field(LANES, ge=2, le=LANES, description="open counters")
+    speed: int = Field(100, ge=40, le=220, description="percent, on top of the game's customer speed")
+    customers: int = Field(12, ge=3, le=60)
+    gap: int = Field(100, ge=15, le=250, description="between two customers")
+    who: list[Kind] = Field(
+        ["easy"], min_length=1, max_length=MIX, description="drawn by lot; repeat a kind to see it more often"
+    )
+
+    @field_validator("name")
+    @classmethod
+    def _letters(cls, v: str) -> str:
+        return " ".join(assets.clean(v).split())
+
+    @model_validator(mode="after")
+    def _length(self) -> LaneLevel:
+        if self.customers * self.gap > 9000:
+            raise ValueError("customers may come for at most 3 minutes; use fewer customers or a shorter gap")
+        return self
+
+
+def _texts(size: int, count: int, default: list[str], about: str) -> Any:
+    return Field(default, min_length=count, max_length=count, description=f"{about}; at most {size} letters each")
+
+
+class LaneSpec(BaseModel):
+    """Version 1 of the design. Unknown fields are refused, so a model can't smuggle anything along."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_version: Literal[1] = 1
+    title: str = Field("RUSH HOUR", min_length=1, max_length=21)
+    tagline: str = Field("SERVE THEM ALL", max_length=32)
+    presents: str = Field("", max_length=38, description="a line above the title")
+    author: str = Field("RETROPILOT STUDIOS", max_length=28)
+    platform: Literal["c64"] = "c64"
+    genre: Literal["service-lanes"] = GENRE
+    use: Literal["personal", "commercial"] = "personal"
+    difficulty: Difficulty = "normal"
+    levels: int = Field(5, ge=1, le=MAX_LEVELS)
+    lives: int = Field(3, ge=1, le=9)
+    customers_per_level: int = Field(12, ge=4, le=40)
+    customer_speed: int = Field(100, ge=40, le=250, description="percent")
+    throw_speed: int = Field(100, ge=60, le=160, description="percent")
+    extra_life: bool = True
+    palette: Palette = "ocean"
+    joystick_port: Literal[1, 2] = 2
+    music: bool = True
+    sound_effects: bool = True
+    mood: Mood = "heroic"
+    music_seed: int = Field(1, ge=0, le=0xFFFFFFFF)
+    formats: list[Literal["prg", "d64"]] = Field(["prg", "d64"], min_length=1, max_length=2)
+    guest: str = Field("CUSTOMER", min_length=1, max_length=10, description="what one of the people is called")
+    gives: str = Field("PACKAGE", min_length=1, max_length=10, description="what the player sends down a lane")
+    gets: str = Field("PAYMENT", min_length=1, max_length=10, description="what comes back and must be caught")
+    level_word: str = Field("DAY", min_length=1, max_length=8, description="what a level is called")
+    lane_names: list[str] = _texts(12, 4, ["COUNTER 1", "COUNTER 2", "COUNTER 3", "COUNTER 4"], "from top to bottom")
+    guest_names: list[str] = _texts(10, 4, ["REGULAR", "HURRIED", "HUNGRY", "VIP"], "slow; fast; wants several things; rare")
+    ranks: list[str] = _texts(
+        18, 6, ["BEGINNER", "HELPER", "ASSISTANT", "EXPERT", "MANAGER", "LEGEND"], "shown at the end, lowest first"
+    )
+    win_lines: list[str] = Field(["WELL DONE!", "EVERYBODY WAS SERVED"], min_length=1, max_length=3)
+    end_lines: list[str] = Field([], max_length=2, description="shown under the result of a game")
+    plan: list[LaneLevel] = Field([], max_length=MAX_LEVELS, description="levels made by hand; empty: from the numbers above")
+
+    @field_validator("title", "tagline", "presents", "author", "guest", "gives", "gets", "level_word")
+    @classmethod
+    def _letters(cls, v: str) -> str:
+        return " ".join(assets.clean(v).split())
+
+    @field_validator("title", "guest", "gives", "gets", "level_word")
+    @classmethod
+    def _some(cls, v: str) -> str:
+        if not v:
+            raise ValueError("this needs letters or digits")
+        return v
+
+    @field_validator("lane_names", "guest_names", "ranks", "win_lines", "end_lines")
+    @classmethod
+    def _list(cls, v: list[str], info: Any) -> list[str]:
+        most = {"lane_names": 12, "guest_names": 10, "ranks": 18}.get(info.field_name, 38)
+        v = [" ".join(assets.clean(x).split()) for x in v]
+        if any(len(x) > most for x in v):
+            raise ValueError(f"at most {most} letters each")
+        if info.field_name in ("lane_names", "guest_names", "ranks") and not all(v):
+            raise ValueError("each one needs letters or digits")
+        return v
+
+    @field_validator("formats")
+    @classmethod
+    def _once(cls, v: list[str]) -> list[str]:
+        return list(dict.fromkeys(v))
+
+    @model_validator(mode="after")
+    def _planned(self) -> LaneSpec:
+        if self.plan:
+            self.levels = len(self.plan)
+        return self
+
+    def changed(self, fields: dict[str, Any]) -> LaneSpec:
+        """With other values. Levels made by hand are kept: a new number of levels or customers is worked into them."""
+        old = self.model_dump()
+        v = {**old, **fields}
+        if not self.plan or v["plan"] != old["plan"]:
+            return LaneSpec(**v)
+        LaneSpec(**{**v, "plan": []})  # checks the numbers first
+        plan = v["plan"]
+        if v["levels"] != self.levels:
+            more = auto_plan(LaneSpec(**{**v, "plan": []}))
+            plan = plan[: v["levels"]] + [x.model_dump() for x in more[len(plan) :]]
+        if v["customers_per_level"] != self.customers_per_level:
+            by = v["customers_per_level"] / self.customers_per_level
+            for x in plan:
+                x["customers"] = max(3, min(60, 9000 // x["gap"], round(x["customers"] * by)))
+        return LaneSpec(**{**v, "plan": plan})
+
+
+def auto_plan(spec: LaneSpec) -> list[LaneLevel]:
+    """The levels as the numbers of the design give them: more people, faster, and harder ones every time."""
+    e, h, d, v = KINDS
+    mixes: list[list[Kind]] = [
+        [e],
+        [e, e, e, h],
+        [e, e, h, e, d, e, h, v],
+        [e, e, h, d, e, h, d, v],
+        [e, h, d, h, e, h, d, v],
+        [h, d, h, d, e, h, d, v],
+    ]
+    out = []
+    for i in range(spec.levels):
+        t = i / max(spec.levels - 1, 1)
+        out.append(
+            LaneLevel(
+                speed=round(80 + 75 * t),
+                customers=min(60, spec.customers_per_level + 2 * i),
+                gap=round(125 - 63 * t),
+                who=mixes[ceil(t * 5)],
+            )
+        )
+    return out
+
+
+# ------------------------------------------------------------------ words
+OFFICE = {
+    "guest": "CUSTOMER",
+    "gives": "PACKAGE",
+    "gets": "CONTRACT",
+    "level_word": "QUARTER",
+    "title": "OFFICE RUSH",
+    "tagline": "SURVIVE THE QUARTER",
+    "lane_names": ["SALES", "SUPPORT", "SUCCESS", "BILLING"],
+    "guest_names": ["NEW LEAD", "ANGRY", "ENTERPRISE", "VIP"],
+    "ranks": ["INTERN", "SALES ASSOCIATE", "ACCOUNT MANAGER", "BUSINESS OWNER", "CEO", "BUSINESS LEGEND"],
+    "win_lines": ["CONGRATULATIONS!", "YOU SAVED THE BUSINESS."],
+}
+FOOD = {
+    "guest": "GUEST",
+    "gives": "PLATE",
+    "gets": "TIP",
+    "level_word": "DAY",
+    "title": "LUNCH RUSH",
+    "tagline": "HOT PLATES, HUNGRY GUESTS",
+    "lane_names": ["GRILL", "SOUPS", "DESSERTS", "DRINKS"],
+    "guest_names": ["REGULAR", "HURRIED", "HUNGRY", "CRITIC"],
+    "ranks": ["DISHWASHER", "WAITER", "COOK", "HEAD WAITER", "CHEF", "KITCHEN LEGEND"],
+    "win_lines": ["WELL DONE!", "NOBODY WENT HOME HUNGRY"],
+}
+SHOP = {
+    "guest": "SHOPPER",
+    "gives": "PARCEL",
+    "gets": "PAYMENT",
+    "level_word": "DAY",
+    "title": "SHOP RUSH",
+    "tagline": "THE SALE STARTS NOW",
+    "lane_names": ["TOYS", "BOOKS", "MUSIC", "GARDEN"],
+    "guest_names": ["REGULAR", "HURRIED", "BIG BUYER", "VIP"],
+    "ranks": ["TRAINEE", "CASHIER", "SALES CLERK", "TEAM LEADER", "SHOP OWNER", "SHOP LEGEND"],
+    "win_lines": ["WELL DONE!", "EVERYTHING IS SOLD"],
+}
+THEMES = (
+    (
+        FOOD,
+        r"\b(food|restaurant|diner|cafe|bar|bartender|waiter|pizza|pizzeria|burgers?|kitchen|bakery|coffee|drinks?|soup|cooks?)\b",
+    ),
+    (OFFICE, r"\b(business|office|crm|company|corporate|sales|support|contracts?|clients?)\b"),
+    (SHOP, r"\b(shop|store|market|shoppers?|supermarket)\b"),
+)
+NOT_YET = (
+    (r"power.?ups?", "power-ups"),
+    (r"\bboss(es)?\b", "bosses"),
+    (r"bonus (rounds?|levels?|games?)", "bonus rounds"),
+    (r"\bhazards?\b|\bdisruptions?\b", "hazards that disturb a level"),
+    (r"leader.?boards?", "online leaderboards"),
+    (r"\bshar(e|ing|eable)\b.{0,40}\b(score|social|linkedin|facebook)|social shar", "sharing scores"),
+    (
+        r"browser (edition|version)|\bpwa\b|web version|phaser",
+        "a separate web version (the C64 game itself plays in the browser)",
+    ),
+    (r"endless|survival mode", "an endless mode"),
+    (r"attract", "a demonstration on the title screen"),
+    (r"two.?player|2.?player|co-?op\b|multiplayer", "two players"),
+)
+
+
+def matches(text: str) -> int:
+    """How much a text sounds like this kind of game."""
+    return len({m.lower().rstrip("s") for m in re.findall(WORDS, text, re.I)})
+
+
+def _fits(text: str, size: int) -> str:
+    text = " ".join(assets.clean(text.replace("—", " ").replace("–", " ")).split()).strip(" -:.,")
+    return text if len(text) <= size else ""
+
+
+def _plain(text: str) -> str:
+    return re.sub(r"[*_`]+", "", text)
+
+
+def _sections(text: str) -> list[tuple[int, str, str]]:
+    """Headings of a long text (depth, heading, what stands below it)."""
+    parts = re.split(r"(?m)^(#{1,6})[ \t]+(.+)$", text)
+    return [(len(parts[i]), parts[i + 1].strip(), parts[i + 2]) for i in range(1, len(parts), 3)]
+
+
+def _title(text: str) -> tuple[str, str]:
+    """(title, the same without a limit)."""
+    found = (
+        re.search(r"(?mi)^#*\s*(?:project|title|game|name of the game)\s*:\s*(.+)$", text)
+        or re.search(r"(?:called|named|titled|title is)\s+[\"“”'‘]([^\"“”\n]+?)[\"“”'’](?=[\s,.;!?]|$)", text, re.I)
+        or re.search(r"(?:called|named|titled|title is)\s+((?:[A-Z0-9][\w'-]*[ ]?){1,4})", text)
+        or re.search(r"[\"“]([^\"“”\n]{2,40})[\"”]", text)
+    )
+    if not found:
+        return "", ""
+    full = " ".join(assets.clean(found[1]).split()).strip(" -:.,")
+    if len(full) <= 21:
+        return full, full
+    short = "".join(w[0] for w in full.split() if w[0].isalnum())
+    return (f"{short}: THE GAME" if 2 <= len(short) <= 11 else full[:21].rsplit(" ", 1)[0]), full
+
+
+def _kinds(sections: list[tuple[int, str, str]]) -> tuple[dict[int, str], list[str]]:
+    """Names for the four kinds from a part about customers, and the ones there is no room for."""
+    at = next(
+        (i for i, s in enumerate(sections) if re.search(r"\b(customer|guest|client|visitor|patron)s?\b.*\btypes?\b", s[1], re.I)),
+        None,
+    )
+    if at is None:
+        return {}, []
+    names: dict[int, str] = {}
+    left = []
+    tests = (
+        (3, r"\brare\b|\bvip\b|extremely valuable"),
+        (2, r"\bmultiple\b|\bseveral\b|\blarger\b"),
+        (1, r"\bquick|\brapid|\bfast|\burgent"),
+        (0, r"\bslow|\bcommon\b"),
+    )
+    for depth, head, body in sections[at + 1 :]:
+        if depth <= sections[at][0]:
+            break
+        name = _fits(re.sub(r"(?i)^the |\bcustomers?$|\bguests?$", "", head).strip(), 10)
+        kind = next((k for k, pattern in tests if re.search(pattern, f"{head} {body}", re.I)), None)
+        if name and kind is not None and kind not in names:
+            names[kind] = name
+        else:
+            left.append(re.sub(r"(?i)^the ", "", head))
+    return names, left
+
+
+def _lanes(text: str) -> list[str]:
+    """Four names from a list below a line about counters or lanes, or from "lanes called a, b, c and d"."""
+    m = re.search(r"(?i)\b(?:counters|lanes|desks)\b[^\n]*:\s*\n((?:\s*(?:\d[.)]|[-*])\s+[^\n]+\n?){4})", text)
+    if m:
+        items = re.findall(r"(?m)^\s*(?:\d[.)]|[-*])\s+(.+)$", m[1])
+        names = [_fits(re.split(r"\s+[—–-]\s+|:", x)[0], 12) for x in items]
+        return names if all(names) else []
+    m = re.search(r"(?i)\b(?:counters|lanes|desks)\s+(?:are\s+)?(?:called|named|for|:)\s*([^.\n]+)", text)
+    if m:
+        names = [_fits(x, 12) for x in re.split(r",\s*(?:and\s+)?|\s+and\s+", m[1])][:LANES]
+        return names if len(names) == LANES and all(names) else []
+    return []
+
+
+def _level_names(text: str) -> dict[int, str]:
+    found = re.findall(r"(?mi)^#*\s*(?:level|stage|day|quarter|world)\s+(\d{1,2})\s*[:.–—-]\s*(.+)$", text)
+    return {int(n): _fits(name, 24) or _fits(name, 60)[:24].rsplit(" ", 1)[0] for n, name in found if 1 <= int(n) <= MAX_LEVELS}
+
+
+def from_text(text: str) -> tuple[LaneSpec, list[str]]:
+    """A design from a sentence or a long description, and remarks about what was left out."""
+    text = _plain(text)
+    low = " ".join(text.lower().split())
+    long = len(text) > 600 or len(_sections(text)) > 1  # there a single word says little about the whole game
+    if not long and (m := re.search(OTHER_PLATFORMS, low)):
+        raise Unsupported(f"Games for the {m[1]} can't be made yet. The Commodore 64 is the first platform.")
+    notes: list[str] = []
+    counts = [(len(re.findall(p, low)), -i, t) for i, (t, p) in enumerate(THEMES)]
+    best = max(counts, key=lambda c: c[:2])
+    v: dict[str, Any] = {"music_seed": zlib.crc32(low.encode()), **(best[2] if best[0] else {})}
+    title, full = _title(text)
+    if title:
+        v["title"], v["tagline"] = title, v.get("tagline", "SERVE THEM ALL")
+        if title != full:
+            v["tagline"] = full if len(full) <= 32 else v["tagline"]
+            notes.append(f"A title has at most 21 letters, so “{full}” became “{title}”. You can change it under All fields.")
+    if title == full and (m := re.search(r"(?mi)\b(?:tagline|slogan|subtitle)\s*(?:is|:)\s*[\"“]?([^\"”\n]+)", text)):
+        v["tagline"] = _fits(m[1], 32) or _fits(re.split(r"(?<=[.!?])\s", m[1])[0], 32) or v.get("tagline", "")
+    if m := re.search(r"(?i)\bpresented by ([A-Z][^\n.,;]{2,36})", text):
+        v["presents"] = _fits("PRESENTED BY " + m[1], 38)
+    if m := re.search(r"\b(?:A|An|a|an) ((?:[A-Z][\w']*[ ]){1,3})[Pp]roduction\b", text):
+        v["author"] = _fits(m[1], 28) or "RETROPILOT STUDIOS"
+    names = _level_names(text)
+    if names:
+        v["levels"] = max(names)
+    elif m := re.search(rf"\b{_NUM}[ -]+(?:\w+ ){{0,3}}(?:levels?|stages?|environments?|quarters?|days?)\b", low):
+        v["levels"] = max(1, min(MAX_LEVELS, _number(m[1])))
+        if _number(m[1]) > MAX_LEVELS:
+            notes.append(f"A lane game has at most {MAX_LEVELS} levels.")
+    # a long text also says things like "lose one life"
+    if m := re.search((r"\b(?:starts?|begins?|has|have|with) (?:with )?" if long else "") + _NUM + r"[ -]+(?:lives|life)\b", low):
+        v["lives"] = max(1, min(9, _number(m[1])))
+    if m := re.search(r"\b(easy|hard|difficult)\b" if not long else r"\b(easy|hard|difficult) (?:game|difficulty)\b", low):
+        v["difficulty"] = "easy" if m[1] == "easy" else "hard"
+    if m := re.search(r"(?:joystick )?port (1|2|one|two)\b", low):
+        v["joystick_port"] = _number(m[1])
+    if re.search(r"\b(no|without)( any)? (music|soundtrack)", low):
+        v["music"] = False
+    if re.search(r"\b(no|without)( any)? (sound|sfx|effects)", low):
+        v["sound_effects"] = False
+    if not long:
+        if x := _by_word(low, PALETTE_WORDS):
+            v["palette"] = x
+        if x := _by_word(low, MOOD_WORDS):
+            v["mood"] = x
+    if re.search(r"\b(for sale|sell (it|the game))\b", low):
+        v["use"] = "commercial"
+    if lanes := _lanes(text):
+        v["lane_names"] = lanes
+    kinds, left = _kinds(_sections(text))
+    if kinds:
+        base = v.get("guest_names", LaneSpec.model_fields["guest_names"].default)
+        v["guest_names"] = [kinds.get(i, base[i]) for i in range(4)]
+    spec = LaneSpec(**v)
+    if names:
+        plan = [x.model_dump() for x in auto_plan(spec)]
+        for n, name in names.items():
+            plan[n - 1]["name"] = name
+        spec = spec.changed({"plan": plan})
+    if not long:
+        for part in _clauses(text):
+            about = re.search(_ABOUT, part, re.I)
+            if about and not about["all"] and not re.search(rf"\b{_N} (?:\w+ )?{_LEVEL}\b", part[: about.start()], re.I):
+                new = level_wish(spec, part)
+                if new is None:
+                    notes.append(f"Not understood: “{part[:80]}”. Levels can be changed later.")
+                spec = new or spec
+    if left:
+        notes.append(f"There are four kinds of {spec.guest.lower()}s in a game. Left out: {', '.join(left)}.")
+    if missing := [what for pattern, what in NOT_YET if re.search(pattern, low)]:
+        notes.append(f"This engine can't do these yet, so they are not in the game: {'; '.join(missing)}.")
+    if re.search(r"high.?scores?", low):
+        notes.append("The high score is saved on the game's disk (D64). A game started as a PRG keeps it until the C64 is off.")
+    return spec, notes
+
+
+# ------------------------------------------------------------------ levels in words
+def describe(x: LaneLevel, names: list[str]) -> str:
+    kinds = [names[KINDS.index(k)].lower() for k in dict.fromkeys(x.who)]
+    lanes = "" if x.lanes == LANES else f" in {x.lanes} lanes"
+    return f"{x.customers} customers{lanes} ({', '.join(kinds)})"
+
+
+def level_changes(old: LaneSpec, new: LaneSpec) -> list[str]:
+    a, b, out = old.plan or auto_plan(old), new.plan or auto_plan(new), []
+    if len(b) < len(a):
+        return [f"Levels: {len(a)} to {len(b)}"]
+    for i, x in enumerate(b):
+        before, more = a[i] if i < len(a) else None, []
+        if x == before:
+            continue
+        if before is None or (x.customers, x.lanes, x.who) != (before.customers, before.lanes, before.who):
+            more.append(describe(x, new.guest_names))
+        if before is None or x.name != before.name:
+            more += [f"called {x.name}"] if x.name else []
+        if before and x.speed != before.speed:
+            more.append(f"speed {before.speed} to {x.speed}")
+        if before and x.gap != before.gap:
+            more.append(f"time between two {before.gap} to {x.gap}")
+        out.append(f"Level {i + 1}: {'; '.join(more) or 'changed'}")
+    return out if len(out) <= 6 else [*out[:5], f"and {len(out) - 5} more levels"]
+
+
+def short(spec: LaneSpec) -> str:
+    """The levels in few words for a model."""
+    return "; ".join(
+        f"{n}: {x.name or 'no name'}, lanes {x.lanes}, "
+        f"speed {x.speed}, customers {x.customers}, gap {x.gap}, who {'+'.join(x.who)}"
+        for n, x in enumerate(spec.plan or auto_plan(spec), 1)
+    )
+
+
+def _who(text: str, names: list[str]) -> list[Kind]:
+    out: list[Kind] = []
+    more = ("easy|slow|regular|normal", "hurried|angry|fast|rushed", "demanding|difficult|big", "vip|rare")
+    for kind, name, words in zip(KINDS, names, more, strict=True):
+        if re.search(rf"\b(?:{re.escape(name.lower())}|{words})s?\b", text):
+            out.append(kind)
+    return out
+
+
+def level_wish(spec: LaneSpec, text: str) -> LaneSpec | None:
+    """A sentence about certain levels. None: it is not about that."""
+    low = " ".join(text.lower().split())
+    m = re.search(_ABOUT, low)
+    if not m:
+        return None
+    rest = " ".join((low[: m.start()] + " " + low[m.end() :]).split())
+    plan = [x.model_dump() for x in spec.plan or auto_plan(spec)]
+    at, done = _which(m, len(plan)), False
+    if re.fullmatch(r"(please )?(remove|delete|drop)( the)?", rest) and not m["all"]:
+        plan = [x for i, x in enumerate(plan) if i not in at]
+        if not plan:
+            raise Unsupported("A game needs at least one level.")
+        return spec.changed({"plan": plan})
+    much = (
+        1.4
+        if re.search(r"\b(much|a lot|way|far)\b", rest)
+        else 1.1
+        if re.search(r"\b(slightly|a bit|a little)\b", rest)
+        else 1.25
+    )
+    name = re.search(r"\b(?:called|named|rename(?:d)?(?: it)? to|name it|call it)\s+[\"“']?([^\"”]+?)[\"”']?$", rest)
+    about = rest[: name.start()] if name else rest
+    without = re.search(r"\b(no|without|remove)\b", about)
+    who = _who(re.sub(r"\b(faster|slower)\b", "", about), spec.guest_names)
+    for i in at:
+        x = plan[i]
+        if name:
+            x["name"], done = _fits(name[1], 24) or name[1][:24], True
+        if c := re.search(rf"\b{_NUM} (?:open )?(?:lanes|counters)\b", about):
+            x["lanes"], done = max(2, min(LANES, _number(c[1]))), True
+        elif c := re.search(
+            rf"\b(\d{{1,2}}|{_NUM[1:-1]}) (?:\w+ )?(?:customers|guests|people|{re.escape(spec.guest.lower())}s)\b", about
+        ):
+            x["customers"], done = max(3, min(60, _number(c[1]))), True
+            x["gap"] = min(x["gap"], 9000 // x["customers"])
+        elif c := re.search(r"\b(more|fewer|less) (?:customers|guests|people)\b", about):
+            n = round(x["customers"] * (much if c[1] == "more" else 1 / much))
+            x["customers"], done = max(3, min(60, 9000 // x["gap"], n)), True
+        if who and without:
+            x["who"], done = [k for k in x["who"] if k not in who] or ["easy"], True
+        elif who and re.search(r"\b(add|also|more|extra|plus)\b", about):
+            x["who"], done = [*x["who"], *who][-MIX:], True
+        elif who:
+            x["who"], done = who, True
+        if not m["all"] and (
+            way := re.search(r"\b(faster|quicker|harder|tougher|too easy)\b|\b(slower|easier|too hard)\b", about)
+        ):
+            by = much if way[1] else 1 / much
+            x["speed"], done = max(40, min(220, round(x["speed"] * by))), True
+            if way[0] in ("harder", "tougher", "too easy", "easier", "too hard"):
+                x["gap"] = max(15, min(250, 9000 // x["customers"], round(x["gap"] / by)))
+    return spec.changed({"plan": plan}) if done else None
+
+
+def change(spec: LaneSpec, text: str) -> tuple[LaneSpec, list[str]]:
+    """A changed design and what changed, in words. An empty list: nothing in the text was understood."""
+    now, rest = spec, []
+    for part in _clauses(text):
+        new = level_wish(now, part)
+        if new is None:
+            rest.append(part)
+        now = new or now
+    if now != spec:
+        after, more = change(now, ". ".join(rest)) if rest else (now, [])
+        return after, [*level_changes(spec, now), *more]
+    low = " ".join(text.lower().split())
+    v = spec.model_dump(exclude={"plan"})
+    w = Wishes(LaneSpec, v, low)
+    people = rf"(?:customers?|guests?|people|{re.escape(spec.guest.lower())}s?)"
+    if way := re.search(r"\b(faster|quicker|speed up)\b|\b(slower|slow down)\b", low):
+        throw = re.search(rf"\b(throw\w*|{re.escape(spec.gives.lower())}s?)\b", low) and not re.search(rf"\b{people}\b", low)
+        field = ("throw_speed", "Throwing speed") if throw else ("customer_speed", "Customer speed")
+        w.nudge(*field, bool(way[1]))
+    if m := re.search(rf"\b(add|remove|drop)\s+{_NUM}\s+(?:more |extra )?(?:new )?(levels?|stages?|li[fv]es?|{people})\b", low):
+        life = re.match(r"li[fv]", m[3])
+        field = ("lives", "Lives") if life else ("levels", "Levels")
+        field = field if life or re.match("lev|stage", m[3]) else ("customers_per_level", "Customers in a level")
+        w.nudge(*field, m[1] == "add", _number(m[2]))
+    elif m := re.search(rf"\b(?:to|have|make it|set|use|with)\b.*?{_NUM}\s+(levels?|stages?|lives)", low):
+        w.put(*(("lives", "Lives") if m[2] == "lives" else ("levels", "Levels")), _number(m[1]))
+    elif m := re.search(rf"\blevels to {_NUM}\b", low):
+        w.put("levels", "Levels", _number(m[1]))
+    elif m := re.search(rf"\b(more|fewer|less) {people}\b", low):
+        w.nudge("customers_per_level", "Customers in a level", m[1] == "more", 4)
+    if m := re.search(
+        r"(?i)\b(?:rename )?(?:lane|counter) ([1-4]|one|two|three|four)(?: should be)?(?: called| named| to| is)? "
+        r"[\"“']?(.+?)[\"”']?$",
+        text,
+    ):
+        if name := _fits(m[2], 12):
+            names = list(v["lane_names"])
+            names[_number(m[1].lower()) - 1] = name
+            w.put("lane_names", "Counters", names)
+        text = low = ""  # "rename lane 2 to X" is not about the title
+        w.low = low
+    w.basics(text)
+    return (spec.changed(v) if w.done else spec), w.done
+
+
+__all__ = ["GENRE", "KINDS", "LANES", "SKILL", "LaneLevel", "LaneSpec", "auto_plan", "change", "from_text", "matches"]

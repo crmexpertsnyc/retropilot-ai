@@ -14,7 +14,7 @@ from typing import Any
 from app.library import asm6502
 from app.version import VERSION
 
-from .engines import Engine, choose
+from .engines import Engine, choose, load
 from .spec import GameSpec
 
 BUILDER = f"retropilot-gamestudio/{VERSION}"
@@ -135,6 +135,7 @@ def _engine_hash(engine: Engine) -> str:
     folder = Path(__file__).resolve().parent
     files = [
         *sorted((folder / "engines").glob(f"{engine.generate.__module__.rsplit('.', 1)[-1]}/*")),
+        *sorted((folder / "engines" / "common").glob("*")),
         folder / "assets.py",
         folder / "music.py",
     ]
@@ -158,7 +159,7 @@ def build(spec: GameSpec) -> Build:
     log.append(f"Source: {source.count(chr(10)):,} rows")
     prg, symbols = assemble(source)
     log.append(f"Assembled: {len(prg) - 2:,} bytes, ${prg[0] | prg[1] << 8:04X} to ${(prg[0] | prg[1] << 8) + len(prg) - 3:04X}")
-    again, _ = assemble(engine.generate(GameSpec(**spec.model_dump())))
+    again, _ = assemble(engine.generate(load(spec.model_dump())))
     if again != prg:
         raise BuildError([{"row": 0, "message": "Building twice gave two different programs.", "warning": False}])
     log.append("Built a second time: the same bytes")

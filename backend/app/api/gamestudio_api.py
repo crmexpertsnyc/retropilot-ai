@@ -48,7 +48,7 @@ async def _run(work) -> Any:  # noqa: ANN001
 
 
 class TextBody(BaseModel):
-    text: str = Field(min_length=3, max_length=1000)
+    text: str = Field(min_length=3, max_length=30000)  # also a whole design document
     ai: bool = False
 
 

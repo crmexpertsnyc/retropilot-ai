@@ -5,20 +5,12 @@ from __future__ import annotations
 
 import io
 import json
-import random
 import zipfile
 from pathlib import Path
 from typing import Any
 
-from PIL import Image, ImageDraw
-
-from app.ultimate.streams import PALETTE
-
-from . import assets
 from .build import file_name, sha256
 from .engines import choose
-from .engines.space_shooter import HERE as ART
-from .engines.space_shooter import PALETTES, levels
 from .spec import GameSpec
 
 STAMP = (2020, 1, 1, 0, 0, 0)  # one fixed time in the ZIP: the same content gives the same file
@@ -30,6 +22,7 @@ def gates(spec: GameSpec, build: dict[str, Any], project: dict[str, Any]) -> lis
     logic, pal, ntsc = tests.get("logic") or {}, tests.get("emulator-pal") or {}, tests.get("emulator-ntsc") or {}
     plays = build.get("playtests", [])
     good = [p for p in plays if p["verdict"] == "good"]
+    moves = [m[0] for m in choose(spec.platform, spec.genre).studio.MOVES]
     sure = {c["id"]: c["ok"] for t in (pal, ntsc) for c in t.get("checks", [])}
 
     def g(ident: str, label: str, ok: bool, by: str, seen: str = "") -> dict[str, Any]:
@@ -42,7 +35,7 @@ def gates(spec: GameSpec, build: dict[str, Any], project: dict[str, Any]) -> lis
         g(
             "controls",
             "Joystick, fire and pause work in VICE",
-            all(sure.get(k) for k in ("fire", "left", "right", "pause")),
+            all(sure.get(k) for k in ("fire", *moves, "pause")),
             "machine",
         ),
         g(
@@ -85,112 +78,28 @@ def compatibility(build: dict[str, Any], targets: list[dict[str, str]]) -> list[
     return out
 
 
-# ------------------------------------------------------------------ pictures
-def cover(spec: GameSpec, width: int = 630, height: int = 500) -> bytes:
-    """Cover art from the game's own sprites and title. 630 x 500 is the size itch.io asks for."""
-    _, dark, light, ship, kinds, bosses, logo = PALETTES[spec.palette]
-    img = Image.new("RGB", (width, height), (4, 4, 12))
-    d = ImageDraw.Draw(img)
-    rng = random.Random(spec.title)
-    for _ in range(150):
-        x, y, s = rng.randrange(width), rng.randrange(height), rng.choice((1, 1, 2, 3))
-        d.rectangle((x, y, x + s, y + s), fill=PALETTE[rng.choice((11, 12, 15, 1))])
-    art = assets.read_art(ART / "art.txt")
-
-    def sprite(name: str, x: int, y: int, scale: int, color: int) -> None:
-        for r, half in enumerate(art[name]):
-            for c, dot in enumerate(half + half[::-1]):
-                if dot != ".":
-                    at = (x + c * 2 * scale, y + r * scale)
-                    d.rectangle(
-                        (*at, at[0] + 2 * scale - 1, at[1] + scale - 1), fill=PALETTE[{"1": dark, "2": color, "3": light}[dot]]
-                    )
-
-    sprite("bossA", 195, 150, 5, bosses[0])
-    for x, y, name, color in ((60, 190, "drifter0", kinds[0]), (490, 170, "weaver0", kinds[1]), (90, 330, "hunter0", kinds[2])):
-        sprite(name, x, y, 4, color)
-    sprite("ship0", 278, 395, 4, ship)
-    bits, left, top = assets.logo(spec.title), (width - 512) // 2, 26
-    for cy in range(4):
-        for cx in range(32):
-            for r in range(8):
-                b = bits[(cy * 32 + cx) * 8 + r]
-                for n in range(8):
-                    if b >> (7 - n) & 1:
-                        x, y = left + (cx * 8 + n) * 2, top + (cy * 8 + r) * 3
-                        d.rectangle((x + 3, y + 3, x + 4, y + 5), fill=PALETTE[0])
-                        d.rectangle((x, y, x + 1, y + 2), fill=PALETTE[logo[cy]])
-    out = io.BytesIO()
-    img.save(out, "PNG", optimize=True)
-    return out.getvalue()
+# ------------------------------------------------------------------ pictures and texts
+def cover(spec: GameSpec) -> bytes:
+    return choose(spec.platform, spec.genre).studio.cover(spec)
 
 
-# ------------------------------------------------------------------ texts
 def manual(spec: GameSpec) -> str:
-    extra = " Every 10,000 points give you one more." if spec.extra_life else ""
-    lv = levels(spec)
-    boss = [i + 1 for i, x in enumerate(lv) if x["boss"]]
-    power = {
-        "weapon": "**W** makes your weapon stronger: one, two, then three shots.",
-        "shield": "**S** is a shield. It takes one hit.",
-        "ship": "**L** is an extra ship.",
-        "bomb": "**B** destroys everything on the screen except a boss.",
-    }
-    end = f"A boss waits at the end of level {', '.join(map(str, boss))}." if boss else "There is no boss."
-    score = "The high score is kept until you switch the computer off."
-    if "d64" in spec.formats:
-        score = (
-            "Started from its disk, the game saves a new high score there: leave the disk in the drive and do not switch off "
-            "while SAVING is on the screen. A write-protected disk stays as it is. Started as a program file, the high score "
-            "is kept until you switch the computer off."
-        )
-    return f"""# {spec.title}
-
-{spec.tagline.capitalize()}.
-
-## Start
-
-You need a Commodore 64 (PAL or NTSC), a compatible computer or an emulator, and a joystick in port {spec.joystick_port}.
-
-- Disk: `LOAD"*",8,1`, then `RUN`.
-- Program file: load it, then `RUN`. On an Ultimate choose "Run".
-
-## Play
-
-- Move with the joystick and hold fire to shoot.
-- RUN/STOP stops the game. Fire or RUN/STOP goes on.
-- You have {spec.lives} {"ship" if spec.lives == 1 else "ships"}.{extra}
-- There are {spec.levels} levels. {end}
-
-| Enemy | Points | What it does |
-|---|---|---|
-| Drifter | 50 | Comes down slowly |
-| Weaver | 100 | Swings far to both sides |
-| Hunter | 200 | Fast, and comes for you |
-| Bruiser | 300 | Takes several hits |
-| Boss | 5,000 | Has a bar that shows its strength |
-
-{"## Things to catch" if spec.power_ups else ""}
-
-{chr(10).join("- " + power[p] for p in spec.power_ups)}
-
-{score}
-"""
+    return choose(spec.platform, spec.genre).studio.manual(spec)
 
 
 def listing(spec: GameSpec, good: list[dict[str, str]]) -> str:
     tested = [f"- {t['name']}: {t['state']}" for t in good]
     formats = " and ".join(f.upper() for f in spec.formats)
-    kinds = f"{spec.levels} levels, {spec.bosses} {'boss' if spec.bosses == 1 else 'bosses'}"
-    more = (", things to catch" if spec.power_ups else "") + (" and SID music" if spec.music else "")
+    own = choose(spec.platform, spec.genre).studio.listing(spec)
+    kinds = own["content"] + (" and SID music" if spec.music else "")
     return f"""# Page for itch.io: {spec.title}
 
 A draft to copy by hand. Nothing was uploaded.
 
 - **Title:** {spec.title.title()}
-- **Short text:** {spec.tagline.capitalize()}. A new space shooter for the Commodore 64.
+- **Short text:** {spec.tagline.capitalize()}. A new {own["kind"]} for the Commodore 64.
 - **Kind:** Game, downloadable. **Platforms:** none of the listed ones; it is a C64 program ({formats}).
-- **Tags:** commodore-64, shoot-em-up, retro, 8-bit, space, arcade, homebrew
+- **Tags:** {own["tags"]}
 - **Price:** decide before you publish.
 - **Cover:** `cover.png` (630 x 500). **Pictures:** the files in `screenshots`.
 - **Use of generative AI:** answer the question on the page truthfully. The design, art, music and code come from RetroPilot's
@@ -198,7 +107,7 @@ A draft to copy by hand. Nothing was uploaded.
 
 ## Text
 
-{spec.title.title()} is a new game for a classic computer: {kinds}{more}. It runs on PAL and NTSC machines.
+{spec.title.title()} is a new game for a classic computer: {kinds}. It runs on PAL and NTSC machines.
 
 You need a Commodore 64 or an emulator, and a joystick in port {spec.joystick_port}. No emulator and no system ROM is included.
 

@@ -35,9 +35,13 @@ needs the same program, a counter that moves, and a device that is not the simul
 
 ## Adding an engine
 
-A folder in `gamestudio/engines` with `engine.json`, `README.md`, `example.json` and `__init__.py` with `generate(spec)`. It needs
-the same report block and the labels that `logic.py` and `checks.py` use. `GameSpec` has only the shooter's fields now; the second
-engine is the time to split it by genre.
+A folder in `gamestudio/engines` with `engine.json`, `README.md`, `example.json`, `__init__.py` with `generate(spec)`, and `studio.py`:
+the class of its design, the words it understands, a test player, the steps for VICE, and cover, manual and store text. It needs
+the same report block and the labels that `logic.py` and `checks.py` use. Joystick, texts, sound and the high score on disk are in
+`engines/common` and shared by all engines. Each design says its `genre`; `engines.load` finds the class for it. The page's fields for a kind of game are in
+`frontend/src/services/gameKinds.ts`.
+
+`engines.from_text` gives an idea to the engine whose words fit best. If none fits, it says so and makes nothing.
 
 ## Adding a platform
 

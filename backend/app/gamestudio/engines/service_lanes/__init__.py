@@ -1,0 +1,285 @@
+"""A design as source for the lane game: the fixed engine, and behind it the settings and data of this game."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from ... import assets, music
+from ...spec import SKILL
+from ..common import FIRST_SCORE, rows, score_file, score_id, source, split, within
+from .design import KINDS, LaneSpec, auto_plan
+
+HERE = Path(__file__).resolve().parent
+FRAMELINE = 59  # just above the first lane; the others follow every 40 lines
+# border, shared dark, player, four kinds of guests, logo colors (dark to light)
+PALETTES = {
+    "ocean": (0, 6, 14, (3, 2, 5, 7), (6, 14, 3, 1)),
+    "ember": (0, 9, 8, (13, 2, 14, 7), (2, 8, 10, 7)),
+    "toxic": (0, 11, 13, (3, 2, 14, 7), (11, 5, 13, 1)),
+    "violet": (0, 6, 4, (3, 2, 5, 7), (6, 4, 14, 1)),
+    "ice": (0, 11, 3, (13, 10, 14, 7), (11, 12, 15, 1)),
+}
+SKIN, GIVE, GET = 10, 8, 1
+PACE = (1.0, 1.9, 0.85, 1.6)  # how fast each kind walks
+NEEDS = (1, 1, 2, 1)
+POINTS = (100, 300, 1000, 2500)
+MONEY = (1, 2, 8, 9)  # thousands
+# counter, its front, wall, door: one set for each level, then again from the start
+THEMES = (
+    (8, 9, 11, 12),
+    (14, 6, 11, 3),
+    (13, 5, 11, 12),
+    (4, 6, 11, 14),
+    (10, 2, 11, 8),
+    (15, 12, 11, 7),
+    (3, 14, 6, 1),
+    (7, 8, 9, 10),
+)
+# characters 96 and up, 8 rows each
+TILES = {
+    37: ("C6CC183066C60000", 0),  # %
+    85: ("0066FFFFFF7E3C18", 0),  # a heart for each life
+    96: ("FFFFFF00FFFF0000", 0),  # counter
+    97: ("FFFFFFFFFFFFFF00", 1),  # its front
+    98: ("7E7E7E7E7E7E7E00", 1),
+    99: ("FF00000000000000", 2),  # wall
+    100: ("FF10101010101010", 2),
+    101: ("0FFF8181818181FF", 3),  # door
+    102: ("8181818181818181", 3),
+    103: ("FF80BFA0A0A0A0A0", 3),
+    104: ("A0A0A0A0A0A0A0A0", 3),
+    105: ("FF01FD0505050505", 3),
+    106: ("0505050505050505", 3),
+    107: ("FF00FF0000000000", 3),
+    108: ("050505051D1D0505", 3),
+}
+
+
+def levels(spec: LaneSpec) -> list[dict[str, Any]]:
+    """What each level asks of the player. Also used to describe the game in its design."""
+    skill, out = SKILL[spec.difficulty], []
+    for level in spec.plan or auto_plan(spec):
+        speed = 57 * skill * spec.customer_speed / 100 * level.speed / 100
+        gap = within(level.gap / skill, 12, 250)
+        out.append(
+            {
+                "name": level.name,
+                "lanes": level.lanes,
+                "customers": level.customers,
+                "gap": gap,
+                "speeds": [within(speed * p, 12, 500) for p in PACE],
+                "back": within(200 * (0.5 + 0.5 * level.speed / 100 * skill), 130, 700),
+                "mix": [KINDS.index(level.who[n % len(level.who)]) for n in range(8)],
+                "longest": round(level.customers * gap + 133 * 256 / max(12, speed) + 400),
+            }
+        )
+    return out
+
+
+def disk_files(spec: LaneSpec) -> list[tuple[str, bytes]]:
+    return score_file(spec.title)
+
+
+def pictures() -> tuple[list[bytes], dict[str, int]]:
+    """Sprites and their numbers, from 160 up."""
+    art = assets.read_art(HERE / "art.txt", None)
+    mirror = lambda lines: [x[::-1] for x in lines]  # noqa: E731
+    out = [assets.sprite(art[n] + art["playerlegs"]) for n in ("player", "throw")]
+    number = {"player": 160}
+    for kind in KINDS:
+        number[kind] = 160 + len(out)
+        out += [assets.sprite(art[kind] + art[f"legs{i}"]) for i in (0, 1)]
+        out += [assets.sprite(mirror(art[f"{kind}glad"] + art[f"legs{i}"])) for i in (0, 1)]
+    for n in ("give", "get0", "get1"):
+        number[n] = 160 + len(out)
+        out.append(assets.sprite(art[n]))
+    return out, number
+
+
+def room(spec: LaneSpec) -> list[int]:
+    """Rows 3 to 22 of the screen: for each lane a wall with a door, the way, the counter and its front with the name."""
+    out = []
+    for name in spec.lane_names:
+        out += [99] * 5 + [100 if c % 8 == 0 else 99 for c in range(5, 36)] + [103, 107, 107, 105]
+        out += [32] * 36 + [104, 32, 32, 106]
+        out += [32] * 36 + [104, 32, 32, 108]
+        out += [96] * 40
+        out += [97, 32, *assets.codes(name), 32, *[98] * (37 - len(name))]
+    return out
+
+
+def _a(word: str) -> str:
+    return ("AN " if word[0] in "AEIOU" else "A ") + word
+
+
+def ranks_at(spec: LaneSpec) -> list[int]:
+    """The score for each rank, in steps of 5,000 points: parts of what an able player gets in the whole game."""
+    able = 0
+    for x in levels(spec):
+        points = sum(POINTS[k] + 500 for k in x["mix"]) / 8
+        able += x["customers"] * points * 2.5 + 5000
+    return [0, *(max(i, min(199, round(able * part / 5000))) for i, part in enumerate((0.08, 0.2, 0.4, 0.7, 1.2), 1))]
+
+
+def generate(spec: LaneSpec, first: int = 0) -> str:
+    """The whole source. ``first``: the level a game begins with, only for trying it."""
+    border, dark, player, kinds, logo = PALETTES[spec.palette]
+    lv = levels(spec)
+    pics, number = pictures()
+    gives, gets, guest, word = spec.gives, spec.gets, spec.guest, spec.level_word
+    grey = 12
+    # ---- texts: row, column (None: in the middle), color, text
+    used = sorted({k for x in lv for k in x["mix"]})  # only who comes in this game stands on the title screen
+    shown = [(round((i + 0.5) * 40 / len(used)), kinds[k], spec.guest_names[k]) for i, k in enumerate(used)]
+    # names stand in one row if they fit, else every other one goes above its picture
+    left = [max(0, min(40 - len(n), at - len(n) // 2)) for at, _, n in shown]
+    wide = any(x + len(n) >= y for x, y, (_, _, n) in zip(left, left[1:], shown, strict=False))
+    title = [
+        (1, None, grey, spec.presents or " "),
+        (7, None, logo[2], spec.tagline or " "),
+        (9, 10, 1, "HIGH SCORE"),
+        *((12 if wide and i % 2 else 17, left[i], c, n) for i, (_, c, n) in enumerate(shown)),
+        (11, None, 15, f"SEND {_a(gives)}. CATCH THE {gets}!"),
+        (24, None, grey, spec.author or " "),
+    ]
+    more = [
+        ("THUD", 0, 0, grey, "SCORE"),
+        ("THUD2", 0, 13, grey, word[0]),
+        ("THUD3", 0, 17, grey, "SAT"),
+        ("THUD4", 0, 25, grey, "COMBO X"),
+        ("THUD5", 1, 35 - len(guest), grey, guest + "S"),
+        ("TREADY", 2, None, 7, "GET READY"),
+        ("TPAUSE", 2, None, 15, "PAUSE - FIRE TO GO ON"),
+        ("TWHY", 2, None, 10, f"{_a(guest)} WAITED TOO LONG!"),
+        ("TWHY2", 2, None, 10, f"NOBODY WANTED THAT {gives}!"),
+        ("TWHY3", 2, None, 10, f"YOU MISSED {_a(gets)}!"),
+        ("TCLEAR", 3, None, 13, f"{word} COMPLETE"),
+        ("TPERFECT", 5, None, 7, f"PERFECT {word}! 5000 BONUS"),
+        ("TREPORT", 8, 6, grey, "SCORE"),
+        ("TREPORT2", 10, 6, grey, "CASH"),
+        ("TREPORT3", 12, 6, grey, f"{guest}S SERVED"),
+        ("TREPORT4", 14, 6, grey, f"{gets}S CAUGHT"),
+        ("TREPORT5", 16, 6, grey, "BEST ROW"),
+        ("TREPORT6", 18, 6, grey, "SATISFACTION"),
+        ("TOVER", 3, None, 10, "GAME OVER"),
+        ("THIGH", 6, None, 7, "NEW HIGH SCORE!"),
+        ("TFIRE", 22, None, 7, f"PRESS FIRE IN PORT {spec.joystick_port}"),
+        ("TSAVE", 20, None, grey, "SAVING"),
+        ("TRANK", 21, 6, grey, "YOUR RANK"),
+        *((f"TRANKS{i or ''}", 21, 18, 7, r) for i, r in enumerate(spec.ranks)),
+        *((f"TWIN{i or ''}", 1 + 2 * i, None, 13 if i else 7, x or " ") for i, x in enumerate(spec.win_lines)),
+        *((f"TEND{i or ''}", 23 + i, None, 15, x or " ") for i, x in enumerate(spec.end_lines)),
+    ]
+    names = [x["name"] or " " for x in lv]
+    texts = title + [m[1:] for m in more] + [(1, 0, 15, n) for n in names]
+    throw = round(2.6 * 256 * spec.throw_speed / 100)
+    const = {
+        "JOYPORT": "$DC00" if spec.joystick_port == 2 else "$DC01",
+        "FRAMELINE": FRAMELINE,
+        "BORDER": border,
+        "MCOL1": dark,
+        "MCOL2": SKIN,
+        "PCOL": player,
+        "GIVECOL": GIVE,
+        "GETCOL": GET,
+        "NLIVES": spec.lives,
+        "NLEVELS": spec.levels,
+        "FIRSTLEVEL": first,
+        "GVLO": throw & 255,
+        "GVHI": throw >> 8,
+        "EXTRALIFE": int(spec.extra_life),
+        "MUSICON": int(spec.music),
+        "SOUNDON": int(spec.sound_effects),
+        "LEADAD": "$09",
+        "LEADSR": "$68",
+        "BASSAD": "$09",
+        "BASSSR": "$49",
+        "NTITLE": len(title),
+        "TITLEWHO": sum(1 << k for k in used),
+        "NWIN": len(spec.win_lines),
+        "NEND": len(spec.end_lines),
+        "TFIREROW": 22,
+        "TSAVEROW": 20,
+        "SPPLAYER": number["player"],
+        "SPGIVE": number["give"],
+        "SPGET": number["get0"],
+    }
+    const |= {m[0]: len(title) + i for i, m in enumerate(more)}
+    const.setdefault("TEND", 0)
+    out = [
+        source(HERE / "engine.asm"),
+        f"; {spec.title}: made from its design, see design.json\n",
+        "".join(f"{k:<9} = {v}\n" for k, v in const.items()),
+    ]
+    # ---- levels
+    out += [
+        rows("lvlanes", [x["lanes"] for x in lv]),
+        rows("lvcount", [x["customers"] for x in lv]),
+        rows("lvgap", [x["gap"] for x in lv]),
+        split("lvsplo", "lvsphi", [s for x in lv for s in x["speeds"]]),
+        split("lvgtlo", "lvgthi", [x["back"] for x in lv]),
+        rows("lvmix", [k for x in lv for k in x["mix"]]),
+        rows("lvtens", [48 + (i + 1) // 10 for i in range(len(lv))]),
+        rows("lvones", [48 + (i + 1) % 10 for i in range(len(lv))]),
+        rows("lvname", [len(title) + len(more) + i for i in range(len(lv))]),
+        rows("lvtheme", [32 * (i % len(THEMES)) for i in range(len(lv))]),
+        rows("tilecol", [t[TILES[c][1]] if c in TILES else 1 for t in THEMES for c in range(96, 128)]),
+        rows("rankat", ranks_at(spec)),
+    ]
+    # ---- kinds of guests
+    out += [
+        rows("typtr", [number[k] for k in KINDS]),
+        rows("tycol", kinds),
+        rows("tyneed", NEEDS),
+        rows("tycash", MONEY),
+        rows("tythou", [p // 1000 for p in POINTS]),
+        rows("tyhund", [p // 100 % 10 for p in POINTS]),
+        rows("titlex", [shown[used.index(k)][0] * 4 + 6 if k in used else 0 for k in range(4)]),
+        split("scrlo", "scrhi", [0x400 + 40 * r for r in range(25)]),
+        rows("logocol", [logo[i] for i in (0, 1, 2, 3, 3, 2, 1, 0, 0, 1, 2)]),
+        rows("hidef", FIRST_SCORE),
+        rows("hsid", score_id(spec.title)),
+    ]
+    # ---- effects: step, throw, (none), wants more, served, caught, something went wrong
+    out += [
+        rows("sflen", (2, 7, 4, 9, 14, 16, 40)),
+        rows("sfstart", (0xF0, 0x18, 0x1C, 0x20, 0x20, 0x30, 0x28)),
+        rows("sfstep", (0, 4, -2, -1, 3, 4, -1)),
+        rows("sfwave", (0x80, 0x10, 0x10, 0x40, 0x10, 0x10, 0x20)),
+        rows("sfad", (0x00, 0x08, 0x08, 0x08, 0x09, 0x09, 0x0B)),
+        rows("sfsr", (0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00)),
+    ]
+    # ---- characters and sprites have fixed places; the room and the tunes come behind them
+    chars = bytearray(assets.charset(spec.title))
+    for code, (data, _) in TILES.items():
+        chars[code * 8 : code * 8 + 8] = bytes.fromhex(data)
+    songs = [music.compose(spec.music_seed, spec.mood, 8), music.compose(spec.music_seed + 1, spec.mood, 8)]
+    out += [
+        "        * = $2000\n",
+        rows("chars", chars),
+        "        * = $2800\n",
+        rows("pics", b"".join(pics)),
+        rows("map", room(spec)),
+        rows("songlen", [len(s[0]) for s in songs]),
+        rows("songtempo", [s[2] for s in songs]),
+        "so1lo:  .byte <so1a,<so1b\nso1hi:  .byte >so1a,>so1b\n",
+        "so2lo:  .byte <so2a,<so2b\nso2hi:  .byte >so2a,>so2b\n",
+    ]
+    for x, s in zip("ab", songs, strict=True):
+        out += [rows(f"so1{x}", s[0]), rows(f"so2{x}", s[1])]
+    out += [
+        split("fpallo", "fpalhi", music.frequencies(music.PAL_HZ)),
+        split("fntslo", "fntshi", music.frequencies(music.NTSC_HZ)),
+    ]
+    # ---- texts can be long, so they stand at the very end
+    labels = [f"tx{i}" for i in range(len(texts))]
+    out += [
+        rows("txrow", [t[0] for t in texts]),
+        rows("txat", [(40 - len(t[3])) // 2 if t[1] is None else t[1] for t in texts]),
+        rows("txcol", [t[2] for t in texts]),
+        "".join(f"        .byte <{n}\n" if i else f"txlo:   .byte <{n}\n" for i, n in enumerate(labels)),
+        "".join(f"        .byte >{n}\n" if i else f"txhi:   .byte >{n}\n" for i, n in enumerate(labels)),
+    ]
+    out += [rows(n, [*assets.codes(t[3]), 0]) for n, t in zip(labels, texts, strict=True)]
+    return "".join(out)

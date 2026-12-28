@@ -162,7 +162,15 @@ def _sprite(rows12: list[str]) -> bytes:
     return bytes(out) + b"\0"
 
 
-def read_art(path: Path) -> dict[str, list[str]]:
+def sprite(lines: list[str]) -> bytes:
+    """A drawing of 12 by 21 dots."""
+    if len(lines) != 21 or any(len(x) != 12 for x in lines):
+        raise ValueError("A sprite is 12 by 21 dots.")
+    return _sprite(lines)
+
+
+def read_art(path: Path, size: tuple[int, int] | None = (6, 21)) -> dict[str, list[str]]:
+    """The drawings of a file. ``size``: of a half that is mirrored; None: parts of whole sprites, 12 dots wide."""
     art: dict[str, list[str]] = {}
     name = ""
     for line in path.read_text(encoding="utf-8").splitlines():
@@ -172,7 +180,7 @@ def read_art(path: Path) -> dict[str, list[str]]:
         elif line and not line.startswith("#"):
             art[name].append(line)
     for name, lines in art.items():
-        wide, tall = (12, 42) if name.startswith("boss") else (6, 21)
+        wide, tall = (12, len(lines)) if size is None else (12, 42) if name.startswith("boss") else size
         if len(lines) != tall or any(len(x) != wide or set(x) - set(_DOT) for x in lines):
             raise ValueError(f"The drawing {name} is not {wide} by {tall} dots.")
     return art

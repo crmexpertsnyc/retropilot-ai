@@ -1,0 +1,332 @@
+"""Game Studio: the lane game engine, its words, and how the studio tells kinds of games apart."""
+
+import hashlib
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+from app.gamestudio import checks, emulator, engines, logic, release
+from app.gamestudio.build import assemble, build
+from app.gamestudio.engines import from_text, service_lanes, studio
+from app.gamestudio.engines.service_lanes.design import LaneSpec, auto_plan, change
+from app.gamestudio.spec import GameSpec, Unsupported
+
+ASK = "A lane game: serve customers at four counters called Phones, Desks, Mail and Vault. 3 levels and 5 lives"
+EXAMPLE = json.loads(Path(service_lanes.__file__).with_name("example.json").read_text(encoding="utf-8"))
+LONG = """# PROJECT: THE VERY LONG NAME OF A SHOP GAME
+## A Corner Games Production
+### Presented by Nobody At All
+Customers come closer in four lanes. The player can lose one life. Include power-ups and a boss.
+# 1. SCREEN
+The four counters represent:
+1. **FRUIT** — apples and more
+2. **BREAD** — warm
+3. **CHEESE** — old
+4. **FISH** — fresh
+# 2. CUSTOMER TYPES
+## The Stroller
+Slow and common.
+## The Runner
+Moves quickly.
+## The Collector
+Wants multiple things.
+## The Star
+Rare, big reward.
+## The Dreamer
+Comes and goes.
+# 3. LEVELS
+## Level 1: Opening Day
+Few people.
+## Level 2: Holiday Sale
+Many people.
+"""
+
+
+@pytest.fixture(scope="module")
+def small():
+    spec = LaneSpec(title="TINY SHOP", levels=2, customers_per_level=5)
+    return spec, build(spec)
+
+
+def machine(spec, b, seed=None):
+    m = logic.Machine(b.prg, b.symbols)
+    for _ in range(5):
+        m.frame()
+    m.frame(logic.FIRE)
+    while m.frame().state != "play":
+        pass
+    return m, b.symbols
+
+
+def put(m, y, i, *, at, kind=0, state=1, need=1):
+    for name, v in (("cst", state), ("cx", at), ("cty", kind), ("cneed", need), ("ctm", 5)):
+        m.memory[y[name] + i] = v
+
+
+# ------------------------------------------------------------------ words
+def test_the_studio_knows_which_kind_of_game_is_meant():
+    spec, notes = from_text(ASK)
+    assert (spec.genre, spec.levels, spec.lives, notes) == ("service-lanes", 3, 5, [])
+    assert spec.lane_names == ["PHONES", "DESKS", "MAIL", "VAULT"]
+    assert from_text(ASK) == (spec, notes)
+    assert from_text("a waiter serves plates in a busy diner")[0].gives == "PLATE"
+    assert from_text("Shoot aliens who attack the coffee shop")[0].genre == "space-shooter"
+    # an idea without an engine is never turned into something else in silence
+    for text in ("a business simulation", "a racing game with lanes", "a platformer", "serve customers on the Amiga"):
+        with pytest.raises(Unsupported):
+            from_text(text)
+    assert "no puzzle engine" in from_text("a puzzle in space")[1][0]
+
+
+def test_a_long_description_is_read_by_its_headings():
+    spec, notes = from_text(LONG)
+    assert spec.title == "TVLNOASG: THE GAME" and spec.author == "CORNER GAMES" and spec.presents == "PRESENTED BY NOBODY AT ALL"
+    assert spec.lane_names == ["FRUIT", "BREAD", "CHEESE", "FISH"] and spec.lives == 3
+    assert spec.guest_names == ["STROLLER", "RUNNER", "COLLECTOR", "STAR"]
+    assert [x.name for x in spec.plan] == ["OPENING DAY", "HOLIDAY SALE"]
+    told = " ".join(notes)
+    assert "Dreamer" in told and "power-ups; bosses" in told and "at most 21 letters" in told
+
+
+def test_wishes_change_a_lane_game():
+    old = LaneSpec()
+    for text, field, value in (
+        ("make the customers faster", "customer_speed", 125),
+        ("make the packages slower", "throw_speed", 75),
+        ("make it easier", "difficulty", "easy"),
+        ("add 2 levels", "levels", 7),
+        ("add a life", "lives", 4),
+        ("more customers", "customers_per_level", 16),
+        ("remove the music", "music", False),
+        ('call it "Night Shift"', "title", "NIGHT SHIFT"),
+        ("rename counter 2 to Help Desk", "lane_names", ["COUNTER 1", "HELP DESK", "COUNTER 3", "COUNTER 4"]),
+    ):
+        new, done = change(old, text)
+        assert getattr(new, field) == value and done, text
+    assert change(old, "make it taste of soup") == (old, [])
+    new, done = change(old, "Level 2 should have only 3 counters. Level 3 should be all vips")
+    assert (new.plan[1].lanes, new.plan[2].who, len(new.plan)) == (3, ["vip"], 5)
+    assert len(done) == 2 and new.plan[0] == auto_plan(old)[0]
+    assert len(change(new, "add 2 levels")[0].plan) == 7
+    assert change(new, "delete level 1")[0].plan[0].lanes == 3
+
+
+def test_a_lane_design_has_limits():
+    for bad in ({"levels": 13}, {"lane_names": ["A"]}, {"guest": "€€"}, {"bosses": 1}, {"plan": [{"lanes": 5}]},
+                {"plan": [{"customers": 60, "gap": 250}]}, {"lane_names": ["A", "B", "C", "THIRTEEN LONG"]}):  # fmt: skip
+        with pytest.raises(ValidationError):
+            LaneSpec(**bad)
+    assert isinstance(engines.load({"title": "OLD"}), GameSpec)  # designs from before there were two kinds
+
+
+# ------------------------------------------------------------------ building
+FULL = {
+    "title": "W" * 21, "tagline": "W" * 32, "presents": "W" * 38, "author": "W" * 28, "guest": "W" * 10, "gives": "W" * 10,
+    "gets": "W" * 10, "level_word": "W" * 8, "lane_names": ["W" * 12] * 4, "guest_names": ["W" * 10] * 4, "ranks": ["W" * 18] * 6,
+    "win_lines": ["W" * 38] * 3, "end_lines": ["W" * 38] * 2,
+    "plan": [{"name": "W" * 24, "who": ["easy", "hurried", "demanding", "vip"]}] * 12,
+}  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {},
+        EXAMPLE,
+        FULL,
+        {"levels": 1, "lives": 1, "customers_per_level": 4, "palette": "ice", "joystick_port": 1, "music": False},
+        {
+            "levels": 12,
+            "difficulty": "hard",
+            "customers_per_level": 40,
+            "customer_speed": 250,
+            "throw_speed": 60,
+            "palette": "ember",
+        },
+        {"difficulty": "easy", "customer_speed": 40, "sound_effects": False, "extra_life": False, "palette": "toxic"},
+        {"plan": [{"lanes": 2, "customers": 3, "speed": 220, "gap": 15, "who": ["vip"]}], "palette": "violet"},
+    ],
+)
+def test_every_corner_of_a_lane_design_builds_and_starts(fields):
+    spec = LaneSpec(**fields)
+    b = build(spec)
+    assert b.symbols["sfxsave"] < b.symbols["chars"] == 0x2000 and b.symbols["pics"] == 0x2800
+    m, _ = machine(spec, b)
+    for _ in range(400):
+        t = m.frame()
+    assert t.lives <= spec.lives and t.level == 1
+    assert release.manual(spec).startswith(f"# {spec.title}") and release.cover(spec)[:4] == b"\x89PNG"
+
+
+@pytest.mark.skipif(not shutil.which("64tass"), reason="64tass is not installed")
+def test_another_assembler_gives_the_same_lane_game(small, tmp_path):
+    (tmp_path / "g.asm").write_text(small[1].source, encoding="utf-8")
+    subprocess.run(["64tass", "-q", "-a", "--cbm-prg", "-o", "g.prg", "g.asm"], cwd=tmp_path, check=True, capture_output=True)
+    assert (tmp_path / "g.prg").read_bytes() == small[1].prg
+
+
+def test_the_shooter_did_not_change():
+    """The shared parts moved to files of their own. Games of engine 1.3.0 still have the same bytes."""
+    b = build(GameSpec())
+    assert hashlib.sha256(b.prg + b.d64).hexdigest()[:20] == "5a5abbf0af40d8de3540"
+
+
+# ------------------------------------------------------------------ rules
+def test_the_rules_of_lanes_hold_on_both_tv_standards(small):
+    got = checks.logic_test(small[1], small[0])
+    assert got["ok"], [c for c in got["checks"] if not c["ok"]]
+    assert {c["id"] for c in got["checks"]} >= {"move-PAL", "level-NTSC", "last-level", "time-NTSC", "over-PAL"}
+
+
+def test_a_served_guest_sends_something_back(small):
+    m, y = machine(*small)
+    put(m, y, 0, at=60)
+    m.frame(logic.FIRE)
+    for _ in range(40):
+        t = m.frame()
+        if t.kills:
+            break
+    assert (t.kills, t.score, m.memory[y["cst"]], m.memory[y["ist"]]) == (1, 100, 2, 2)
+    for _ in range(80):
+        t = m.frame()
+    assert (t.bosses, t.score, t.lives) == (1, 600, 3)  # caught, since the player stood there
+
+
+def test_who_wants_two_things_is_pushed_back_first(small):
+    m, y = machine(*small)
+    put(m, y, 0, at=60, kind=2, need=2)
+    m.frame(logic.FIRE)
+    while m.memory[y["cst"]] == 1:
+        m.frame()
+    before = m.memory[y["cx"]]
+    for _ in range(10):
+        t = m.frame()
+    assert m.memory[y["cx"]] > before and t.kills == 0 and m.memory[y["cneed"]] == 1
+
+
+def lose(m, y, reason):
+    """Plays on until something went wrong; it must cost one life, once, and the game must go on."""
+    for _ in range(400):
+        t = m.frame()
+        if m.memory[y["why"]]:
+            break
+    assert (m.memory[y["why"]], t.lives, t.weapon) == (reason, 2, 1)
+    assert (m.memory[y["combo"]], m.memory[y["mult"]], m.memory[y["perfect"]]) == (0, 1, 0)
+    for _ in range(150):
+        t = m.frame()
+    assert (t.state, t.lives, m.memory[y["why"]], m.memory[y["pdead"]]) == ("play", 2, 0, 0)
+
+
+def test_each_mistake_costs_one_life(small):
+    m, y = machine(*small)
+    put(m, y, 5, at=40)
+    lose(m, y, 1)  # waited too long
+    m, y = machine(*small)
+    m.memory[y["spawntm"]] = 250
+    for lane in range(4):
+        m.memory[y["cst"] + 4 * lane] = 0
+    m.frame(logic.FIRE)
+    lose(m, y, 2)  # nobody there
+    m, y = machine(*small)
+    m.memory[y["ist"] + 9], m.memory[y["ix"] + 9] = 2, 60
+    lose(m, y, 3)  # came back while the player was in another lane
+
+
+def test_holding_fire_throws_once_and_combos_count(small):
+    m, y = machine(*small)
+    put(m, y, 0, at=150, kind=2, need=9)
+    for _ in range(30):
+        m.frame(logic.FIRE)
+    assert sum(m.memory[y["ist"] + i] == 1 for i in range(3)) == 1
+    m, y = machine(*small)
+    m.memory[y["combo"]] = 9
+    put(m, y, 0, at=40)
+    m.frame(logic.FIRE)
+    while not (t := m.frame()).kills:
+        pass
+    assert (m.memory[y["mult"]], t.score) == (3, 300)
+
+
+def test_the_lanes_go_round_and_only_open_ones_count():
+    spec = LaneSpec(plan=[{"lanes": 3, "customers": 5}])
+    m, y = machine(spec, build(spec))
+    seen = []
+    for stick in (logic.UP, 0, logic.UP, 0, logic.DOWN, 0, logic.DOWN):
+        seen.append(m.frame(stick).x)
+    assert seen == [2, 2, 1, 1, 2, 2, 0]
+
+
+def test_the_high_score_of_a_lane_game_stays_on_its_disk(small):
+    spec, b = small
+    disk = dict(service_lanes.disk_files(spec))
+    m = logic.Machine(b.prg, b.symbols, disk=disk)
+    for _ in range(5):
+        m.frame()
+    m.frame(logic.FIRE)
+    m.frame()
+    for i, d in enumerate((0, 1, 2, 3, 0, 0)):
+        m.memory[b.symbols["score"] + i] = d
+    m.memory[b.symbols["lives"]], m.memory[b.symbols["state"]], m.memory[b.symbols["pdead"]] = 0, 2, 1
+    assert m.frame().state == "over"
+    assert disk["HISCORE"][6:12] == bytes((0, 1, 2, 3, 0, 0))
+    assert studio(spec).matches(ASK) and studio(GameSpec()).matches("a space shooter")
+
+
+def test_the_emulator_report_of_lanes_is_judged():
+    kind = studio(LaneSpec())
+    say = lambda **t: {"state": 2, "pal": True, "x": 0, "kills": 5, "score": 900, "worst": 170, **t}  # noqa: E731
+    steps = [
+        {"do": "find", "sameProgram": True}, {"id": "begun", "telemetry": say(state=1)},
+        {"id": "ready", "met": True, "telemetry": say()},
+        {"id": "down", "telemetry": say(x=1)}, {"id": "up", "telemetry": say()}, {"id": "pause", "telemetry": say(state=6)},
+        {"id": "resume", "telemetry": say()}, {"id": "played", "telemetry": say()},
+    ]  # fmt: skip
+    report = {"ok": True, "steps": steps, "fps": 50}
+    assert emulator.judge(report, True, kind)["ok"]
+    steps[3]["telemetry"]["x"] = 0
+    bad = emulator.judge(report, True, kind)
+    assert [c["id"] for c in bad["checks"] if not c["ok"]] == ["down", "up"]
+
+
+# ------------------------------------------------------------------ in the app
+@pytest.fixture
+def web(app_client):
+    with app_client(GAME_STUDIO_ENABLED=True, APP_PASSWORD_HASH="") as c:
+        yield c
+
+
+def test_a_lane_game_goes_through_the_studio(web):
+    r = web.post("/api/gamestudio/games", json={"text": LONG})
+    assert r.status_code == 200, r.text
+    g = r.json()
+    at = f"/api/gamestudio/games/{g['id']}"
+    assert g["spec"]["genre"] == "service-lanes" and g["engine"]["id"] == "c64-service-lanes" and len(g["levels"]) == 2
+    g = web.post(f"{at}/change", json={"text": "make it easier"}).json()
+    assert g["understood"] and g["spec"]["difficulty"] == "easy"
+    g = web.put(f"{at}/design", json={"guest": "buyer", "plan": g["plan"][:1]}).json()
+    assert (g["spec"]["guest"], g["spec"]["levels"]) == ("BUYER", 1)
+    assert web.put(f"{at}/design", json={"genre": "space-shooter"}).status_code >= 400
+    assert web.post(f"{at}/try", json={"level": 1}).status_code == 200
+    web.post(f"{at}/approve-design", json={"version": g["version"]})
+    g = web.post(f"{at}/builds").json()
+    b = g["builds"][0]
+    assert b["ok"] and b["provenance"]["engine"]["id"] == "c64-service-lanes"
+    g = web.post(f"{at}/builds/{b['id']}/test/logic").json()
+    assert g["builds"][0]["tests"]["logic"]["ok"]
+    g = web.post(f"{at}/builds/{b['id']}/package", json={"version": "0.1.0"}).json()
+    assert g["builds"][0]["packages"][0]["draft"]
+    r = web.post("/api/gamestudio/games", json={"text": "a business simulation"})
+    assert r.status_code >= 400 and "lane games" in r.text
+
+
+def test_trying_a_level_begins_there():
+    spec = LaneSpec(**EXAMPLE)
+    prg, symbols = assemble(service_lanes.generate(spec, first=2))
+    m = logic.Machine(prg, symbols)
+    m.frame()
+    m.frame(logic.FIRE)
+    assert m.frame().level == 3

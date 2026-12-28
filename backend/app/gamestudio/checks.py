@@ -7,7 +7,7 @@ from typing import Any
 
 from . import logic
 from .build import Build
-from .engines.space_shooter import levels
+from .engines import studio
 from .spec import GameSpec
 
 
@@ -17,8 +17,8 @@ def check(ident: str, label: str, ok: bool, seen: str) -> dict[str, Any]:
 
 def logic_test(build: Build, spec: GameSpec) -> dict[str, Any]:
     """The game's rules on both television standards: starts, controls, a full level by a simple pilot, the end of a game."""
-    out, facts = [], {}
-    longest = [min(30000, max(4000, x["longest"] * 5 // 4 + 500)) for x in levels(spec)]
+    out, facts, kind = [], {}, studio(spec)
+    longest = [min(30000, max(4000, x["longest"] * 5 // 4 + 500)) for x in kind.levels(spec)]
     began = time.perf_counter()
     for pal in (True, False):
         tv = "PAL" if pal else "NTSC"
@@ -39,18 +39,19 @@ def logic_test(build: Build, spec: GameSpec) -> dict[str, Any]:
             )
             for _ in range(10):  # before the first enemy comes
                 t = m.frame()
-            x0 = t.x
-            for _ in range(20):
-                t = m.frame(logic.LEFT)
-            x1 = t.x
-            for _ in range(20):
-                t = m.frame(logic.RIGHT)
-            out.append(check(f"move-{tv}", f"The ship follows the joystick ({tv})", x1 < x0 and t.x > x1, f"{x0}, {x1}, {t.x}"))
+            seen, right = [t.x], []
+            for _, _, stick, pictures, grows in kind.MOVES:
+                for _ in range(pictures):
+                    t = m.frame(stick)
+                right.append(t.x > seen[-1] if grows else t.x < seen[-1])
+                seen.append(t.x)
+                m.frame()
+            out.append(check(f"move-{tv}", f"{kind.FOLLOWS} ({tv})", all(right), ", ".join(map(str, seen))))
             since = len(m.used)
             ends = set()
             for _ in range(longest[0]):
                 m.memory[build.symbols["lives"]] = max(m.memory[build.symbols["lives"]], 2)
-                t = m.frame(logic.pilot(m))
+                t = m.frame(kind.pilot(m))
                 ends.add(t.state)
                 if t.level > 1 or t.state == "win":
                     break
@@ -59,7 +60,7 @@ def logic_test(build: Build, spec: GameSpec) -> dict[str, Any]:
                     f"level-{tv}",
                     f"The first level can be finished ({tv})",
                     "clear" in ends or t.level > 1 or t.state == "win",
-                    f"{t.kills} hits, {t.score} points",
+                    f"{t.kills} {kind.WINS[1]}, {t.score} points",
                 )
             )
             if pal and spec.levels > 1:  # the hardest level, to measure the time for one picture
@@ -67,11 +68,13 @@ def logic_test(build: Build, spec: GameSpec) -> dict[str, Any]:
                 m.memory[build.symbols["state"]], m.memory[build.symbols["timer"]] = 3, 1
                 for _ in range(longest[-1]):
                     m.memory[build.symbols["lives"]] = max(m.memory[build.symbols["lives"]], 2)
-                    t = m.frame(logic.pilot(m))
+                    t = m.frame(kind.pilot(m))
                     if t.state == "win":
                         break
                 out.append(
-                    check("last-level", "The last level can be finished", t.state == "win", f"{t.state}, {t.bosses} bosses")
+                    check(
+                        "last-level", "The last level can be finished", t.state == "win", f"{t.state}, {t.bosses} {kind.WINS[2]}"
+                    )
                 )
             play = sorted(m.used[since:])
             usual = play[int(len(play) * 0.99)]
@@ -88,7 +91,7 @@ def logic_test(build: Build, spec: GameSpec) -> dict[str, Any]:
             m.memory[build.symbols["lives"]], m.memory[build.symbols["state"]] = 0, 2
             m.memory[build.symbols["pdead"]] = 1
             t = m.frame()
-            out.append(check(f"over-{tv}", f"A game without ships is over ({tv})", t.state == "over", t.state))
+            out.append(check(f"over-{tv}", f"A game without lives is over ({tv})", t.state == "over", t.state))
         except logic.Crash as exc:
             out.append(check(f"crash-{tv}", f"Runs without a crash ({tv})", False, str(exc)))
     return {

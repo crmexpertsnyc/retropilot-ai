@@ -15,7 +15,7 @@ from app.ai import costs
 from app.gamestudio import checks, emulator, logic, release
 from app.gamestudio.agents import AGENTS, Agent, AgentStopped, Runner
 from app.gamestudio.build import BuildError, assemble, build, sha256
-from app.gamestudio.engines import ENGINES
+from app.gamestudio.engines import ENGINES, load
 from app.gamestudio.engines.space_shooter import levels
 from app.gamestudio.platforms import PLATFORMS
 from app.gamestudio.spec import GameSpec, Unsupported, auto_plan, change, from_text
@@ -84,9 +84,9 @@ def test_the_registry_is_complete():
         assert {"id", "version", "license", "parameters", "limitations", "platforms", "genres"} <= set(e.info)
         folder = checks.logic.__file__.rsplit("logic", 1)[0] + "engines/" + e.generate.__module__.rsplit(".", 1)[-1]
         assert "$0340" in Path(folder, "README.md").read_text(encoding="utf-8")
-        example = GameSpec(**json.loads(Path(folder, "example.json").read_text(encoding="utf-8")))
+        example = load(json.loads(Path(folder, "example.json").read_text(encoding="utf-8")))
         assert build(example).d64
-        assert set(e.info["parameters"]) <= set(GameSpec.model_fields)
+        assert set(e.info["parameters"]) <= set(e.studio.Spec.model_fields)
 
 
 def test_the_same_design_gives_the_same_files(small):
@@ -516,7 +516,7 @@ def _finish(m, y, score):
 def test_the_high_score_stays_on_the_disk(small):
     spec, b = small
     y = b.symbols
-    (name, first), = ENGINES["c64-space-shooter"].disk_files(spec)
+    ((name, first),) = ENGINES["c64-space-shooter"].disk_files(spec)
     assert name == "HISCORE" and first in b.d64
     disk = {name: first}
 
@@ -526,11 +526,11 @@ def test_the_high_score_stays_on_the_disk(small):
     m = logic.Machine(b.prg, y, disk=disk)
     assert shown(m) == 5000
     _finish(m, y, 4999)
-    assert disk == {name: first}                            # no record, nothing written
+    assert disk == {name: first}  # no record, nothing written
     m = logic.Machine(b.prg, y, disk=disk)
     _finish(m, y, 12340)
     assert len(disk[name]) == 13 and disk[name] != first
-    for _ in range(300):                                    # the game goes on as if nothing had happened
+    for _ in range(300):  # the game goes on as if nothing had happened
         t = m.frame()
     assert t.state == "over"
     m = logic.Machine(b.prg, y, disk=disk)
@@ -539,7 +539,7 @@ def test_the_high_score_stays_on_the_disk(small):
 
 def test_only_the_games_own_disk_is_written(small):
     spec, b = small
-    (name, first), = ENGINES["c64-space-shooter"].disk_files(spec)
+    ((name, first),) = ENGINES["c64-space-shooter"].disk_files(spec)
     other = ENGINES["c64-space-shooter"].disk_files(GameSpec(title="ANOTHER"))[0][1]
     broken = first[:-1] + bytes((first[-1] ^ 1,))
     for disk in (None, {}, {name: other}, {name: broken}, {name: first[:-1]}, {"LETTER": b"dear"}):

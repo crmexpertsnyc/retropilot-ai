@@ -8,7 +8,7 @@ opened from the development environment, so those rows need a look by a person.
 | Part | License | Use | Checked |
 |---|---|---|---|
 | RetroPilot's 6502 assembler | MIT | Builds every game | This repository |
-| Space shooter engine, art, music rules | MIT, original | In every game; its notice is in each package | This repository |
+| Space shooter and service lanes engines, art, music rules | MIT, original | In every game; its notice is in each package | This repository |
 | EmulatorJS, VICE x64sc core | GPL | Browser Play and VICE tests; never in a game package | `THIRD_PARTY_NOTICES.md` |
 | Playwright, Chromium | Apache-2.0, BSD | Only for VICE tests, only on the studio's computer; not shipped | From general knowledge |
 | 64tass | GPL | Optional, compares bytes in a test; not shipped | From general knowledge |
