@@ -56,6 +56,11 @@ class VersionBody(BaseModel):
     version: int = Field(ge=1)
 
 
+class TryBody(BaseModel):
+    level: int = Field(ge=1, le=20)
+    plan: list[dict[str, Any]] | None = Field(None, max_length=20)
+
+
 class TitleBody(BaseModel):
     title: str = Field(max_length=40)
 
@@ -107,6 +112,16 @@ async def change(pid: str, body: TextBody, s: GameStudio = Depends(person)):
 @router.put("/games/{pid}/design", summary="Change fields of the design; adds a version")
 async def edit(pid: str, body: dict[str, Any], s: GameStudio = Depends(person)):
     return await s.edit(pid, body)
+
+
+@router.post("/games/{pid}/try", summary="A program that begins at one level, to try it, also before the levels are saved")
+async def try_level(pid: str, body: TryBody, s: GameStudio = Depends(person)):
+    return await _run(s.try_level(pid, body.level, body.plan))
+
+
+@router.api_route("/games/{pid}/try.prg", methods=["GET", "HEAD"], include_in_schema=False)
+def tried(pid: str, s: GameStudio = Depends(studio)):
+    return FileResponse(s.tried(pid), media_type="application/octet-stream", headers={"Cache-Control": "private, no-cache"})
 
 
 @router.post("/games/{pid}/revert", summary="Go back to an older design; adds a version")

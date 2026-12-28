@@ -1,4 +1,4 @@
-; RetroPilot engine: space shooter, version 1.2.0. Copyright (c) the RetroPilot authors, MIT license.
+; RetroPilot engine: space shooter, version 1.3.0. Copyright (c) the RetroPilot authors, MIT license.
 ; Vertical shooter for the Commodore 64: 8 sprites, character shots, smooth stars, SID music and effects.
 ; The part below "GENERATED" (settings, levels, art, music, texts) is written for each game from its design.
 ; It uses KERNAL routines only to read and write the high score on its own disk. Written for the assembler in app/library/asm6502.py;
@@ -714,11 +714,12 @@ newgame:
 ng1:    STA score,X
         DEX
         BPL ng1
-        STA level
         STA kills
         STA bdone
         STA shield
         STA hiflag
+        LDA #FIRSTLEVEL         ; not 0 only in a copy made to try one level
+        STA level
         LDA #1
         STA weapon
         LDA #NLIVES

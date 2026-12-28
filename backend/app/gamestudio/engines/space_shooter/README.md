@@ -1,6 +1,6 @@
 # Space shooter engine for the C64
 
-Version 1.2.0, MIT license, original code. One player, stars that scroll down, waves of four kinds of enemies, bosses, things to
+Version 1.3.0, MIT license, original code. One player, stars that scroll down, waves of four kinds of enemies, bosses, things to
 catch, SID music and effects. `generate(spec)` gives one 6502 source text for `app/library/asm6502.py`.
 
 ## Files
@@ -37,6 +37,7 @@ the numbers, one long scattered wave each.
 | `row` | centered, at most 6 | all in one picture, after the screen is empty |
 
 Weavers swing far, so waves with them use the middle half of the screen. New enemies of one level may come for at most 3 minutes.
+`generate(spec, first=n)` makes a copy whose games begin at level n + 1, to try a level. Builds always begin at the first.
 The tables `lvfirst` and `wv...` stand at the end of the program: 8 bytes for each wave.
 
 ## Memory

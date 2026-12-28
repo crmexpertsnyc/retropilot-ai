@@ -23,7 +23,7 @@ HERE = Path(__file__).resolve().parent
 class Engine:
     id: str
     info: dict[str, Any]
-    generate: Callable[[GameSpec], str]
+    generate: Callable[..., str]
     disk_files: Callable[[GameSpec], list[tuple[str, bytes]]] = lambda spec: []
 
     @property

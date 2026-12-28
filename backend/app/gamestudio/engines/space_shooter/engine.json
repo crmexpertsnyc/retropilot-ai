@@ -1,7 +1,7 @@
 {
   "id": "c64-space-shooter",
   "name": "Space shooter",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "platforms": ["c64"],
   "genres": ["space-shooter"],
   "license": "MIT",

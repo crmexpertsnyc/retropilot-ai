@@ -52,6 +52,7 @@ switch, and the page `/game-studio`. It is behind the setting `GAME_STUDIO_ENABL
    To try: a real drive and the drive of an Ultimate. The app's library mounts disks read-only, so scores are not saved from there.
 4. Done on 2026-12-28 (engine 1.2.0): level and wave editor on the Game Studio page, see the engine's README. A design without `plan`
    gets its levels from the numbers as before. The AI may not fill in `plan` yet.
+   Engine 1.3.0: "Try level" plays one level in the browser, also before it is saved. It makes `try.prg`, not a build.
 5. Only then the platformer engine (see [implementation-roadmap.md](implementation-roadmap.md)).
 
 ## How to go on

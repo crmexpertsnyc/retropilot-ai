@@ -31,3 +31,5 @@
 .gs-hunter { fill: #f08a80; }
 .gs-bruiser { fill: #e0b060; }
 @media (max-width: 560px) { .gs-waves > li { flex-direction: column; } }
+.gs-trial { display: block; width: 100%; aspect-ratio: 4 / 3; max-height: 70vh; border: 0; border-radius: 8px; background: #000; }
+@media (max-width: 560px) { .gs-trial { aspect-ratio: auto; height: 65vh; } }

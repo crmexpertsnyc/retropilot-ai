@@ -42,6 +42,7 @@ export const gameStudio = {
   change: (id: string, text: string, ai: boolean) => post<GameProject>(`${at(id)}/change`, { text, ai }),
   edit: (id: string, fields: Design) => request<GameProject>('PUT', `${at(id)}/design`, fields),
   saveLevels: (id: string, plan: Level[]) => request<GameProject>('PUT', `${at(id)}/design`, { plan }),
+  tryLevel: (id: string, level: number, plan: Level[]) => post<{ sha256: string; joystickPort: number }>(`${at(id)}/try`, { level, plan }),
   revert: (id: string, version: number) => post<GameProject>(`${at(id)}/revert`, { version }),
   approveDesign: (id: string, version: number) => post<GameProject>(`${at(id)}/approve-design`, { version }),
   nameChecked: (id: string, title: string) => post<GameProject>(`${at(id)}/name-checked`, { title }),

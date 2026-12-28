@@ -84,10 +84,13 @@
         noteError(text)
         window.parent.postMessage({ type: 'c64-load-error', text }, location.origin) // → compatibility log
       }
-      const id = Number(params.get('id'))
-      if (!id) return fail('No game selected.')
+      const id = Number(params.get('id')) || 0
+      const trial = params.get('try') // a level of the Game Studio: not in the library
       let info
-      try {
+      if (/^[0-9a-f]{12}$/.test(trial || '')) {
+        info = { title: 'Try a level', roms: {}, files: [{ url: '/api/gamestudio/games/' + trial + '/try.prg?v=' + encodeURIComponent(params.get('v') || '') }] }
+      } else if (!id) return fail('No game selected.')
+      else try {
         const r = await fetch('/api/games/' + id + '/emulator')
         info = await r.json()
         if (!r.ok) return fail(info.detail || 'This title cannot be played here.')
@@ -520,6 +523,7 @@
         if (window.EJS_emulator?.started && gestured && !window.__allowUnload) { ev.preventDefault(); ev.returnValue = '' }
       })
 
+      if (trial) { joyArrows = joySpace = true; window.__allowUnload = true } // nobody else chooses the keys here, and nothing can be lost
       const remoteState = { u: 0, d: 0, l: 0, r: 0, f: 0 }
       window.c64 = {
         typing(on) { joyArrows = joySpace = !on; spaceBoth = false },

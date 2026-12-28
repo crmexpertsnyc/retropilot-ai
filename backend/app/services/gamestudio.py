@@ -23,7 +23,7 @@ from app.ai import costs
 from app.gamestudio import checks, emulator, logic, release
 from app.gamestudio import spec as design
 from app.gamestudio.agents import Runner
-from app.gamestudio.build import Build, BuildError, build, file_name, sha256
+from app.gamestudio.build import Build, BuildError, build, file_name, sha256, trial
 from app.gamestudio.command_center import CommandCenter, NotConnected, event
 from app.gamestudio.engines import ENGINES
 from app.gamestudio.engines.space_shooter import levels
@@ -365,19 +365,50 @@ class GameStudio:
             self._store(d)
             return {**self.get(pid), "understood": new != old, "answer": changes}
 
+    @staticmethod
+    def _with(old: GameSpec, fields: dict[str, Any]) -> GameSpec:
+        try:
+            return old.changed(fields)
+        except ValidationError as exc:
+            e = exc.errors()[0]
+            raise StorageError(f"{_place(e['loc'])}: {e['msg'].removeprefix('Value error, ')}") from None
+
     async def edit(self, pid: str, fields: dict[str, Any]) -> dict[str, Any]:
         async with self._locks[pid]:
             d = self._load(pid)
             old = self._spec(d)
-            try:
-                new = old.changed(fields)
-            except ValidationError as exc:
-                e = exc.errors()[0]
-                raise StorageError(f"{_place(e['loc'])}: {e['msg'].removeprefix('Value error, ')}") from None
+            new = self._with(old, fields)
             if new != old:
                 self._add(d, new, "Changed by hand", _differences(old, new), "person")
                 self._store(d)
             return self.get(pid)
+
+    async def try_level(self, pid: str, level: int, plan: list[dict[str, Any]] | None) -> dict[str, Any]:
+        """A program that begins at one level, also with levels that are not saved yet. Not a build: it can't be released."""
+        async with self._locks[pid]:
+            d = self._load(pid)
+            spec = self._spec(d)
+            if plan is not None:
+                spec = self._with(spec, {"plan": plan})
+            if level > spec.levels:
+                raise StorageError("There is no such level.")
+
+            async def work() -> bytes:
+                return await asyncio.to_thread(trial, spec, level)
+
+            try:
+                prg = await self.agents.run("build", work, lambda _: None)
+            except BuildError as exc:
+                raise StorageError(f"The level can't be built: {exc.problems[0]['message']}") from None
+            (self._folder(pid) / "try.prg").write_bytes(prg)
+            return {"sha256": sha256(prg), "joystickPort": spec.joystick_port}
+
+    def tried(self, pid: str) -> Path:
+        self._load(pid)
+        path = self._folder(pid) / "try.prg"
+        if not path.is_file():
+            raise StorageError("There is no such file.")
+        return path
 
     async def revert(self, pid: str, version: int) -> dict[str, Any]:
         async with self._locks[pid]:

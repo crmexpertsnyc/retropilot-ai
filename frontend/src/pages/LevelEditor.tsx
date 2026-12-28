@@ -24,8 +24,8 @@ function Num({ label, value, min, max, step = 1, set }: { label: string; value: 
 }
 
 /** A drawing belongs to one version of the design. When that changes in another way, it is dropped. */
-export function LevelEditor({ plan, version, own, busy, save, onDirty }: {
-  plan: Level[]; version: number; own: boolean; busy: boolean; save: (plan: Level[]) => Promise<void>; onDirty: (version: number | null) => void
+export function LevelEditor({ plan, version, own, busy, save, tryLevel, onDirty }: {
+  plan: Level[]; version: number; own: boolean; busy: boolean; save: (plan: Level[]) => Promise<void>; tryLevel?: (level: number, plan: Level[]) => void; onDirty: (version: number | null) => void
 }) {
   const [drawn, setDrawn] = useState<{ version: number; levels: Level[] } | null>(null)
   const [at, setAt] = useState(0)
@@ -54,6 +54,7 @@ export function LevelEditor({ plan, version, own, busy, save, onDirty }: {
       </div>
       <label className="gs-check"><input type="checkbox" checked={level.boss} disabled={!level.boss && bosses >= 10} onChange={(e) => put({ boss: e.target.checked })} />A boss at the end</label>
       <div className="row-actions">
+        {tryLevel && <button type="button" className="btn btn-sm" disabled={busy || tooLong >= 0} onClick={() => tryLevel(n + 1, levels)}>Try level {n + 1}</button>}
         <button type="button" className="btn btn-sm" disabled={levels.length >= MAX_LEVELS} onClick={() => { change([...levels.slice(0, n + 1), structuredClone({ ...level, boss: false }), ...levels.slice(n + 1)]); setAt(n + 1) }}>Copy level</button>
         <button type="button" className="btn btn-sm" disabled={n === 0} onClick={() => { change(moved(levels, n, -1)); setAt(n - 1) }}>Move earlier</button>
         <button type="button" className="btn btn-sm" disabled={n === levels.length - 1} onClick={() => { change(moved(levels, n, 1)); setAt(n + 1) }}>Move later</button>

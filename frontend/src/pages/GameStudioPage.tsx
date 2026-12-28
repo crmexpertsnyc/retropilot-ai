@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Card, Empty, Modal, Stat, formatBytes } from '../components/common'
@@ -6,6 +6,7 @@ import { useToast } from '../components/Toasts'
 import { BROWSER_PLAY } from '../edition'
 import { api, errorMessage } from '../services/api'
 import { gameStudio } from '../services/gameStudio'
+import type { Level } from '../services/levelPlan'
 import type { Design, GameBuild, GameProject, StudioOverview, TestKind } from '../services/gameStudio'
 import { LevelEditor } from './LevelEditor'
 import './platform.css'
@@ -167,6 +168,7 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
   const [ai, setAi] = useState(false)
   const [form, setForm] = useState<Design | null>(null)
   const [drawn, setDrawn] = useState<number | null>(null)
+  const [trial, setTrial] = useState<{ level: number; src: string } | null>(null)
   const { busy, run } = useJob()
   const reload = useCallback(() => gameStudio.game(id).then(setG, (e) => setProblem(errorMessage(e))), [id])
   useEffect(() => { void reload() }, [reload])
@@ -175,6 +177,7 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
 
   if (!g) return <div className="page"><button className="btn btn-ghost gs-back" onClick={back}>← All games</button>{problem ? <Empty>{problem}</Empty> : <p className="muted">Loading…</p>}</div>
   const s = form ?? g.spec
+  const showLevel = (level: number, plan: Level[]) => run('try', async () => { const r = await gameStudio.tryLevel(id, level, plan); setTrial({ level, src: `/emulator/play.html?try=${id}&v=${r.sha256}&port=${r.joystickPort}` }) })
   const drawing = drawn === g.version
   const own = Array.isArray(g.spec.plan) && g.spec.plan.length > 0
   const stage = studio.stages.indexOf(g.stage)
@@ -219,7 +222,7 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
         </details>
         <details>
           <summary>Levels and waves</summary>
-          <LevelEditor plan={g.plan} version={g.version} own={own} busy={!!busy} onDirty={setDrawn}
+          <LevelEditor plan={g.plan} version={g.version} own={own} busy={!!busy} onDirty={setDrawn} tryLevel={BROWSER_PLAY ? showLevel : undefined}
             save={(plan) => new Promise((done, failed) => { void act('levels', async () => { try { const r = await gameStudio.saveLevels(id, plan); setForm(null); done(); return r } catch (e) { failed(e); throw e } }) })} />
         </details>
         <details>
@@ -237,6 +240,8 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
         </div>
       </Card>
 
+      {trial && <Trial {...trial} close={() => setTrial(null)} />}
+
       {build && <BuildCard key={build.id} g={g} b={build} studio={studio} busy={busy} act={act} run={run} />}
 
       {g.builds.length > 1 && <Card title="Older builds">
@@ -251,6 +256,23 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
             <span className="muted small">{r.seconds} s</span><span className={`badge badge-${r.state === 'done' ? 'supported' : 'unsupported'}`}>{r.state}</span></li>))}</ul>
       </Card>
     </div>
+  )
+}
+
+/** One level in the browser. Closing it ends the game; nothing is kept. */
+function Trial({ level, src, close }: { level: number; src: string; close: () => void }) {
+  const frame = useRef<HTMLIFrameElement>(null)
+  useEffect(() => {
+    const heard = (e: MessageEvent) => { if (e.origin === window.location.origin && e.source === frame.current?.contentWindow && e.data?.type === 'c64-exit') close() }
+    window.addEventListener('message', heard)
+    return () => window.removeEventListener('message', heard)
+  })
+  return (
+    <Modal open title={`Level ${level}`} onClose={close}>
+      <iframe ref={frame} className="gs-trial" src={src} title={`Level ${level} in the emulator`} allow="autoplay; fullscreen; gamepad" allowFullScreen
+        onLoad={() => window.setTimeout(() => frame.current?.focus(), 300)} />
+      <p className="muted small">Fire starts the game. Arrow keys and Space, a gamepad or touch. After GAME OVER it begins at this level again.</p>
+    </Modal>
   )
 }
 

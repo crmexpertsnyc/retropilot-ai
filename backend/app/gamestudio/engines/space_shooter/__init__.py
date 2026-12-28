@@ -126,7 +126,8 @@ def disk_files(spec: GameSpec) -> list[tuple[str, bytes]]:
     return [("HISCORE", data + bytes((total & 255,)))]
 
 
-def generate(spec: GameSpec) -> str:
+def generate(spec: GameSpec, first: int = 0) -> str:
+    """The whole source. ``first``: the level a game begins with, only for trying it."""
     border, dark, light, ship, kinds, boss_colors, logo = PALETTES[spec.palette]
     skill = SKILL[spec.difficulty]
     lv, bo = levels(spec), _bosses(spec)
@@ -194,6 +195,7 @@ def generate(spec: GameSpec) -> str:
         "ESHOTCOL": 10 if spec.palette != "ember" else 1,
         "NLIVES": spec.lives,
         "NLEVELS": spec.levels,
+        "FIRSTLEVEL": first,
         "FIRERATE": _within(9 * 100 / spec.fire_rate, 4, 20),
         "DROPEVERY": 255 if not spec.power_ups else _within(7 * skill, 5, 14),
         "MAXWEAPON": 3,

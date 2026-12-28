@@ -621,3 +621,30 @@ def test_a_level_has_limits(studio):
     assert g2["version"] == 2 and "Changed by hand: level 2" in g2["versions"][0]["changes"]
     assert g2["levels"][1]["enemies"] == 3 and g2["plan"] == g2["spec"]["plan"]
     assert ok(c.put(at, json={"plan": []}))["plan"] == g["plan"]
+
+
+def test_a_level_can_be_tried_before_it_is_saved(studio):
+    c = studio
+    g = ok(c.post(f"{URL}/games", json={"text": "a space shooter with 3 levels"}))
+    at = f"{URL}/games/{g['id']}"
+    assert c.get(f"{at}/try.prg").status_code == 400
+    plan = [g["plan"][0], {"waves": [{"enemies": ["hunter"], "count": 2, "gap": 5, "pause": 1}]}]
+    got = ok(c.post(f"{at}/try", json={"level": 2, "plan": plan}))
+    prg = c.get(f"{at}/try.prg").content
+    assert hashlib.sha256(prg).hexdigest() == got["sha256"] and got["joystickPort"] == 2
+    b = build(GameSpec(**g["spec"]).changed({"plan": plan}))
+    assert len(prg) == len(b.prg) and sum(x != y for x, y in zip(prg, b.prg, strict=True)) == 1  # only where it begins
+    m = logic.Machine(prg, b.symbols)
+    for _ in range(5):
+        m.frame()
+    m.frame(logic.FIRE)
+    for _ in range(200):
+        t = m.frame()
+    assert t.level == 2 and t.state == "play"
+    assert m.memory[b.symbols["ety"] + 6] == 2
+    now = ok(c.get(at))
+    assert now["version"] == 1 and now["builds"] == [] and now["approved"] is None and now["runs"] == g["runs"]
+    assert c.post(f"{at}/try", json={"level": 3, "plan": plan}).status_code == 400
+    assert "Level 1" in c.post(f"{at}/try", json={"level": 1, "plan": [{"waves": []}]}).json()["detail"]
+    ok(c.put(f"{URL}/agents", json={"stopped": True}))
+    assert c.post(f"{at}/try", json={"level": 1}).status_code == 409
