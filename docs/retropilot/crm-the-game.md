@@ -1,0 +1,94 @@
+# CRM: The Game, the plan
+
+"Customer Relationship Management", a RetroPilot Games production, presented by CRM Experts Online.
+*Close deals. Keep customers happy. Survive the quarter.*
+
+This is the owner's idea of 2026-12-28, put in order. **Built** is in the engine `service-lanes` and can be played. All else is planned.
+
+## What it is
+
+An arcade game about running a business. The player stands on the left; customers come from the right in four lanes: Sales, Support,
+Success and Billing. Send a service package down the right lane, then be there when the contract comes back. It should be understood in 15
+seconds, last 3 to 10 minutes, and never be won by just pressing fire. Everything in it is original: no art, music, names or code of other games.
+
+## Stages
+
+A stage starts when a person has played the one before it and found it fun.
+
+| Stage | Content | State |
+|---|---|---|
+| 1 | Four lanes; New Lead, Angry and VIP; contracts, combos, lives, satisfaction; three levels; report; ranks; title screen | **Built**, waits for a playtest |
+| 2 | More customers, hazards, power-ups, eight levels with their own backgrounds, extra life rules | Eight levels and the Enterprise customer (wants two things) are **built**; the rest is planned |
+| 3 | Boss "The Broken CRM", bonus rounds, endless mode, demonstration on the title screen, instructions | Planned |
+| 4 | Web edition: touch, share card made on the device, installable | Planned; the C64 game already plays in the browser |
+| 5 | Online scores and challenges; store pages; marketing | Planned; needs accounts, costs and approval |
+
+## Customers
+
+| Customer | Behavior | State |
+|---|---|---|
+| New Lead | Slow, one package | Built |
+| Angry | Fast | Built |
+| Enterprise | Wants two packages, worth more | Built |
+| VIP | Rare, in a hurry, big reward | Built |
+| Hot Prospect | Fast, may vanish | Planned |
+| Loyal | Comes back with renewals | Planned |
+| Ghost Prospect | Disappears and returns | Planned |
+| Scope Creeper | Wants more and more | Planned |
+| Invoice Dodger | Pays late | Planned |
+
+## Hazards (planned)
+
+Spreadsheet Monster, Data Goblin, Churn Zombie, Competitor, Scope Creep, Cloud Crash, API Failure, Economic Recession. Each one is announced clearly before it
+strikes.
+
+## Power-ups (planned)
+
+Bonuses, never advertisements. Own symbols until brand artwork is approved.
+
+| Name | Effect |
+|---|---|
+| CRMCoPilot.AI, Revenue Intelligence | Shows who is worth most and who is most urgent |
+| EngageProCRM.AI, Automated Follow-Up | Serves some customers by itself for a short time |
+| CRM Experts Online, Emergency CRM Rescue | Repairs a counter, brings satisfaction back |
+| ElevAIT IQ, AI Agent Deployment | An agent looks after one lane for a short time |
+| Offline Founder, Business Continuity | Protects from cloud failures |
+
+## Levels
+
+Garage Startup 1985, Small Business 1990, Growing Agency 1995, Corporate CRM 2000, Cloud Revolution 2010, Automation Era 2020, AI Revolution 2027,
+Internet Apocalypse. Then endless play. The names and rising difficulty are built; own backgrounds and events are planned.
+
+## Bonus rounds (planned)
+
+Duplicate Data Cleanup, Pipeline Panic (30 seconds), Invoice Collection, Server Rescue, AI Automation Challenge.
+
+## Points
+
+| For | Points | State |
+|---|---|---|
+| New lead | 100 | Built |
+| Existing customer | 200 | Planned |
+| Angry customer (support) | 300 | Built |
+| Contract caught | 500 | Built |
+| Renewal | 750 | Planned |
+| Enterprise | 1,000 | Built |
+| VIP | 2,500 | Built |
+| Perfect quarter | 5,000 | Built |
+| Bonus round | up to 10,000 | Planned |
+
+Successes in a row: 5 count double, 10 three times, 20 four times, 30 five times. Cash is counted apart from points and shown only in the report.
+
+## Rules that stay
+
+- No registration, payment or contact data to play. No pop-ups, forms or advertisements during play.
+- Nothing is published, posted or uploaded without the owner's approval. Every brand address is checked before it is published.
+- No new running costs without approval.
+- A test on real hardware is only claimed when it took place.
+- The game comes before the branding.
+- Title: provisional until a trademark check. The C64 title has at most 21 letters, so the full name stands below it.
+
+## Try it
+
+Game Studio, "Example: lane game", or paste a whole description with headings. The studio takes over title, counters, customers and level
+names, and lists what the engine can't do yet. The example file of the engine is stage 1 of this plan.

@@ -1,0 +1,21 @@
+{
+  "title": "CRM: THE GAME",
+  "tagline": "CUSTOMER RELATIONSHIP MANAGEMENT",
+  "presents": "RETROPILOT GAMES PRESENTS",
+  "author": "BY CRM EXPERTS ONLINE",
+  "genre": "service-lanes",
+  "guest": "CUSTOMER",
+  "gives": "PACKAGE",
+  "gets": "CONTRACT",
+  "level_word": "QUARTER",
+  "lane_names": ["SALES", "SUPPORT", "SUCCESS", "BILLING"],
+  "guest_names": ["NEW LEAD", "ANGRY", "ENTERPRISE", "VIP"],
+  "ranks": ["INTERN", "SALES ASSOCIATE", "ACCOUNT MANAGER", "BUSINESS OWNER", "CEO", "BUSINESS LEGEND"],
+  "win_lines": ["CONGRATULATIONS!", "YOU SAVED THE BUSINESS."],
+  "end_lines": ["MANAGING CUSTOMERS IS HARD."],
+  "plan": [
+    {"name": "GARAGE STARTUP 1985", "speed": 80, "customers": 12, "gap": 125, "who": ["easy", "easy", "easy", "hurried"]},
+    {"name": "SMALL BUSINESS 1990", "speed": 105, "customers": 16, "gap": 100, "who": ["easy", "easy", "hurried", "easy", "vip", "easy", "hurried", "easy"]},
+    {"name": "GROWING AGENCY 1995", "speed": 130, "customers": 20, "gap": 78, "who": ["easy", "hurried", "easy", "hurried", "vip", "easy", "hurried", "easy"]}
+  ]
+}

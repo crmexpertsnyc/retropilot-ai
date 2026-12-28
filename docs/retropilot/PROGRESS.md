@@ -4,14 +4,14 @@ Read this first in a new session. It says what exists, what was checked and what
 
 ## State (2026-12-28): Phase 1 and the first engine
 
-Built: design from a sentence, one C64 engine (space shooter), build to PRG and D64, three kinds of tests, start on a C64 with
+Built: design from a sentence, the first C64 engine (space shooter), build to PRG and D64, three kinds of tests, start on a C64 with
 a check of its memory, playtest records, nine release gates, release package with a store draft, AI cost limit, agents with a stop
 switch, and the page `/game-studio`. It is behind the setting `GAME_STUDIO_ENABLED`, which is off.
 
 | Milestone criterion | State | Evidence |
 |---|---|---|
 | Sentence to structured design | Done | `test_gamestudio`: sentence, wishes, limits |
-| Reusable engine chosen from a registry | Done | `engines/`, one engine |
+| Reusable engine chosen from a registry | Done | `engines/`, two engines |
 | Original source made and changed | Done | `engine.asm` is new code; designs change by words or fields |
 | Playable PRG | Done | 10 levels and 3 bosses were played to the end in the rules test (with extra ships) |
 | Runs in an emulator | Done | VICE x64sc, PAL and NTSC: start, joystick, fire, pause, hits, speed |
@@ -21,6 +21,20 @@ switch, and the page `/game-studio`. It is behind the setting `GAME_STUDIO_ENABL
 | Release package | Done | ZIP with checksums; a draft until all gates are green |
 | itch.io listing | Draft text made | Nothing was uploaded |
 | Costs recorded | Done | Per game, with a limit |
+
+## Second engine (2026-12-28): lane games
+
+The owner wanted a lane game about customer relations next, made by the Game Studio itself, before the space shooter was tried on a real C64.
+Built: engine `service-lanes` 1.0.0, designs from a sentence or a long description, a level editor for it, the same three tests, cover,
+manual and package. The plan for the whole game is in [crm-the-game.md](crm-the-game.md); its first stage is the engine's example.
+
+- An idea that fits no engine is refused with a reason. Before, it became a space shooter without a word.
+- Parts used by both engines moved to `engines/common`. Space shooters still get the same bytes (a test holds the checksum).
+- Checked: rules on PAL and NTSC; VICE x64sc on PAL and NTSC; same bytes from 64tass; the way from the pasted plan to a build in a browser.
+- A test player that reacts after 0.4 seconds wins the normal game in about four minutes with 5 to 7 mistakes; one that needs 0.6 seconds
+  gets to level 2. That is a stand-in, not a person.
+- **Open:** a person has to play it. Nobody has heard its sounds. Nothing was tried on a real C64.
+- Pitfall: the test player had no mistakes, so it did not show that one mistake took all lives. The tests now make each mistake on purpose.
 
 ## Not verified
 
@@ -54,7 +68,8 @@ switch, and the page `/game-studio`. It is behind the setting `GAME_STUDIO_ENABL
    gets its levels from the numbers as before. Sentences about single levels ("level 3 should be all
    hunters from both sides") work by rule (`level_wish` in `spec.py`) and with AI (`set_levels` in its answer, checked like the rest).
    Engine 1.3.0: "Try level" plays one level in the browser, also before it is saved. It makes `try.prg`, not a build.
-5. Only then the platformer engine (see [implementation-roadmap.md](implementation-roadmap.md)).
+5. Lane games: play "CRM: THE GAME" and decide from that what stage 2 gets first.
+6. Then the platformer engine (see [implementation-roadmap.md](implementation-roadmap.md)).
 
 ## How to go on
 

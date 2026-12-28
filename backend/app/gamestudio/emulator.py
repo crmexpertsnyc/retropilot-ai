@@ -10,10 +10,12 @@ import os
 import shutil
 import tempfile
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 from .build import Build
 from .checks import check
+from .engines import ENGINES
 
 HERE = Path(__file__).resolve().parent
 PLAYER = HERE.parents[2] / "frontend" / "public" / "emulator" / "data"
@@ -29,7 +31,7 @@ def available(player: Path = PLAYER) -> dict[str, Any]:
     return {"ok": True, "why": None}
 
 
-def _steps() -> list[dict[str, Any]]:
+def _steps(kind: ModuleType) -> list[dict[str, Any]]:
     return [
         {"do": "find", "ms": 25000},
         {"do": "hold", "keys": [], "ms": 500},
@@ -37,20 +39,13 @@ def _steps() -> list[dict[str, Any]]:
         {"do": "hold", "keys": ["fire"], "ms": 140},
         {"do": "hold", "keys": [], "ms": 200, "id": "begun"},
         {"do": "until", "is": {"state": 2}, "ms": 6000, "id": "ready"},
-        {"do": "hold", "keys": ["left"], "ms": 500, "id": "left"},
-        {"do": "hold", "keys": ["right"], "ms": 500, "id": "right"},
-        {"do": "hold", "keys": [], "ms": 80},
-        {"do": "stopkey", "id": "pause"},
-        {"do": "stopkey", "id": "resume"},
-        {"do": "play", "ms": 9000, "least": {"kills": 2}},
-        {"do": "shot", "name": "play-1"},
-        {"do": "play", "ms": 6000, "least": {"kills": 7}, "id": "played"},
-        {"do": "shot", "name": "play-2"},
+        *kind.emulator_steps(),
     ]
 
 
 async def run(build: Build, out: Path, *, pal: bool = True, port: int = 2, player: Path = PLAYER) -> dict[str, Any]:
     out.mkdir(parents=True, exist_ok=True)
+    kind = ENGINES[build.provenance["engine"]["id"]].studio
     with tempfile.TemporaryDirectory() as tmp:
         prg = Path(tmp) / "game.prg"
         prg.write_bytes(build.prg)
@@ -60,7 +55,8 @@ async def run(build: Build, out: Path, *, pal: bool = True, port: int = 2, playe
             "out": str(out),
             "pal": pal,
             "port": port,
-            "steps": _steps(),
+            "steps": _steps(kind),
+            "symbols": build.symbols,
             "seconds": SECONDS - 15,
             "fixed": [build.symbols["start"], build.symbols["sfxsave"]],
             "chrome": os.environ.get("GAME_STUDIO_CHROME", ""),
@@ -103,7 +99,7 @@ async def run(build: Build, out: Path, *, pal: bool = True, port: int = 2, playe
         report = json.loads((out / "report.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return _failed(f"The emulator could not be started: {err.decode(errors='replace').strip()[-300:] or 'no message'}")
-    return judge(report, pal)
+    return judge(report, pal, kind)
 
 
 def _failed(why: str) -> dict[str, Any]:
@@ -116,7 +112,7 @@ def _failed(why: str) -> dict[str, Any]:
     }
 
 
-def judge(report: dict[str, Any], pal: bool) -> dict[str, Any]:
+def judge(report: dict[str, Any], pal: bool, kind: ModuleType = ENGINES["c64-space-shooter"].studio) -> dict[str, Any]:
     """The pass marks, apart from the run, so they can be tested without a browser."""
     steps = report.get("steps", [])
     by_id = {s.get("id") or s["do"]: s for s in steps}
@@ -124,7 +120,13 @@ def judge(report: dict[str, Any], pal: bool) -> dict[str, Any]:
     def seen(name: str) -> dict[str, Any]:
         return by_id.get(name, {}).get("telemetry") or {}
 
-    find, begun, left, right, played = by_id.get("find", {}), seen("begun"), seen("left"), seen("right"), seen("played")
+    find, begun, played = by_id.get("find", {}), seen("begun"), seen("played")
+    first, then = kind.MOVES
+
+    def moved(move: tuple, before: int | None, after: int | None) -> dict[str, Any]:
+        ok = before is not None and after is not None and (after > before if move[4] else after < before)
+        return check(move[0], move[1], ok, f"{before} to {after}")
+
     fps, want = report.get("fps", 0), 50 if pal else 60
     checks = [
         check("run", "The test ran to its end", report.get("ok"), "; ".join(report.get("problems", [])) or "no problems"),
@@ -136,18 +138,8 @@ def judge(report: dict[str, Any], pal: bool) -> dict[str, Any]:
             begun.get("state") in (1, 2) and by_id.get("ready", {}).get("met"),
             str(begun.get("state")),
         ),
-        check(
-            "left",
-            "The joystick moves the ship left",
-            left.get("x", 999) < seen("ready").get("x", 0),
-            f"{seen('ready').get('x')} to {left.get('x')}",
-        ),
-        check(
-            "right",
-            "The joystick moves the ship right",
-            right.get("x", 0) > left.get("x", 999),
-            f"{left.get('x')} to {right.get('x')}",
-        ),
+        moved(first, seen("ready").get("x"), seen(first[0]).get("x")),
+        moved(then, seen(first[0]).get("x"), seen(then[0]).get("x")),
         check(
             "pause",
             "RUN/STOP stops the game and lets it go on",
@@ -156,9 +148,9 @@ def judge(report: dict[str, Any], pal: bool) -> dict[str, Any]:
         ),
         check(
             "score",
-            "Shots hit enemies and give points",
+            kind.WINS[0],
             played.get("kills", 0) >= 1 and played.get("score", 0) > 0,
-            f"{played.get('kills')} hits, {played.get('score')} points",
+            f"{played.get('kills')} {kind.WINS[1]}, {played.get('score')} points",
         ),
         check("speed", f"About {want} pictures a second", abs(fps - want) <= want * 0.15, f"{fps}"),
     ]

@@ -1,0 +1,46 @@
+"""A simple player for the tests: goes where something is about to be lost, and throws only what is wanted."""
+
+from __future__ import annotations
+
+from ...logic import DOWN, FIRE, UP, Machine
+
+HOME, LATE = 14, 27
+
+
+def pilot(m: Machine) -> int:
+    y, mem = m.symbols, m.memory
+    if mem[y["state"]] != 2 or mem[y["pdead"]]:
+        return 0
+    lane, lanes, level = mem[y["lane"]], mem[y["nlanes"]], mem[y["level"]]
+    back = (mem[y["lvgtlo"] + level] + 256 * mem[y["lvgthi"] + level]) / 256
+    wishes = []  # (pictures left, lane, throw)
+    for n in range(lanes):
+        steps = min(abs(n - lane), lanes - abs(n - lane)) * 10
+        things = [(mem[y["ist"] + 3 * n + i], mem[y["ix"] + 3 * n + i]) for i in range(3)]
+        coming = [(x - HOME - 10) / back for s, x in things if s == 2]
+        if coming:
+            wishes.append((min(coming) - steps - 12, n, False))
+        out = sum(s == 1 for s, _ in things)
+        for i in sorted(range(4 * n, 4 * n + 4), key=lambda i: mem[y["cx"] + i]):
+            if not mem[y["cst"] + i] & 1:
+                continue
+            need = mem[y["cneed"] + i]
+            if out >= need:
+                out -= need
+                continue
+            at = level * 4 + mem[y["cty"] + i]
+            speed = (mem[y["lvsplo"] + at] + 256 * mem[y["lvsphi"] + at]) / 256
+            wishes.append(
+                ((mem[y["cx"] + i] - LATE) / speed - steps - 60 * need, n, len(coming) + sum(s == 1 for s, _ in things) < 3)
+            )
+            break
+    if not wishes:
+        return 0
+    soon = min(w for w in wishes)
+    # what comes back can't wait; everything else may be done on the way
+    if soon[2] is False and soon[0] > 25:
+        soon = min((w for w in wishes if w[2]), default=soon)
+    _, goal, throw = soon
+    if goal != lane:
+        return DOWN if (goal - lane) % lanes <= lanes // 2 else UP
+    return FIRE if throw and not m.joystick & FIRE else 0

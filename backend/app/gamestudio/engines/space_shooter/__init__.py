@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
-from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
 from ... import assets, music
 from ...spec import ROW, SKILL, GameSpec, Wave, auto_plan
+from ..common import FIRST_SCORE, score_file, score_id, source
+from ..common import rows as _bytes
+from ..common import split as _split
+from ..common import within as _within
 
 HERE = Path(__file__).resolve().parent
 KINDS = ("drifter", "weaver", "hunter", "bruiser")
@@ -20,22 +23,7 @@ PALETTES = {
     "violet": (0, 6, 1, 4, (14, 10, 3, 7), (4, 14), (6, 4, 14, 1)),
     "ice": (0, 11, 1, 15, (3, 14, 12, 10), (3, 15), (11, 12, 15, 1)),
 }
-FIRST_SCORE = (0, 0, 5, 0, 0, 0)
 POWER = {"weapon": 0, "shield": 1, "ship": 2, "bomb": 3}
-
-
-def _bytes(label: str, data) -> str:  # noqa: ANN001
-    data = [int(b) & 0xFF for b in data]
-    rows = [",".join(f"${b:02X}" for b in data[i : i + 16]) for i in range(0, len(data), 16)]
-    return f"{label}:\n" + "".join(f"        .byte {r}\n" for r in rows)
-
-
-def _split(lo: str, hi: str, words: list[int]) -> str:
-    return _bytes(lo, [w & 255 for w in words]) + _bytes(hi, [w >> 8 for w in words])
-
-
-def _within(v: float, low: int, high: int) -> int:
-    return max(low, min(high, round(v)))
 
 
 def _course(wave: Wave) -> tuple[int, int, int, int]:
@@ -112,18 +100,8 @@ def _sine(size: int) -> list[int]:
     return [round(size * sin(2 * pi * i / 256)) for i in range(256)]
 
 
-def _score_id(spec: GameSpec) -> bytes:
-    """The mark in the file with the high score. The number keeps two games from taking each other's file."""
-    return b"RPHS" + sha256(spec.title.encode()).digest()[:2]
-
-
 def disk_files(spec: GameSpec) -> list[tuple[str, bytes]]:
-    """Files next to the program on the disk. The game writes its high score only where it finds this one."""
-    data = _score_id(spec) + bytes(FIRST_SCORE)
-    total = 0x5A
-    for b in reversed(data):  # as hssum in engine.asm adds, with the carry
-        total = (total & 255) + b + (total >> 8)
-    return [("HISCORE", data + bytes((total & 255,)))]
+    return score_file(spec.title)
 
 
 def generate(spec: GameSpec, first: int = 0) -> str:
@@ -217,7 +195,7 @@ def generate(spec: GameSpec, first: int = 0) -> str:
     const |= {"PHLO": across & 255, "PHHI": across >> 8, "PVLO": down & 255, "PVHI": down >> 8}
     const |= {m[0]: len(title) + i for i, m in enumerate(more)}
     out = [
-        (HERE / "engine.asm").read_text(encoding="utf-8"),
+        source(HERE / "engine.asm"),
         f"; {spec.title}: made from its design, see design.json\n",
         "".join(f"{k:<9} = {v}\n" for k, v in const.items()),
     ]
@@ -271,7 +249,7 @@ def generate(spec: GameSpec, first: int = 0) -> str:
         _bytes("sinwide", _sine(40)),
         _bytes("logocol", [logo[i] for i in (0, 1, 2, 3, 3, 2, 1, 0, 0, 1, 2)]),
         _bytes("hidef", FIRST_SCORE),
-        _bytes("hsid", _score_id(spec)),
+        _bytes("hsid", score_id(spec.title)),
     ]
     # ---- texts
     at = [(40 - len(t[3])) // 2 if t[1] is None else t[1] for t in texts]

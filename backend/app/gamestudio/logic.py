@@ -113,9 +113,9 @@ class Machine:
         return t
 
     def frame(self, joystick: int = 0) -> Telemetry:
-        """One picture: the work after the raster line 251, up to the next wait."""
+        """One picture: the work after the raster line the engine waits for, up to the next wait."""
         self.joystick = joystick
-        line = 251 * self.line_cycles
+        line = self.symbols.get("frameline", 251) * self.line_cycles
         self.cycles += (line - self.cycles) % self.budget
         before = self.cycles
         self.pc = self.symbols["waitframe"] + 7  # behind the loop: the RTS

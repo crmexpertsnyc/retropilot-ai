@@ -6,19 +6,15 @@ import { useToast } from '../components/Toasts'
 import { BROWSER_PLAY } from '../edition'
 import { api, errorMessage } from '../services/api'
 import { gameStudio } from '../services/gameStudio'
+import { EXAMPLES, gameKind, listWith } from '../services/gameKinds'
+import type { LaneLevel } from '../services/lanePlan'
 import type { Level } from '../services/levelPlan'
 import type { Design, GameBuild, GameProject, StudioOverview, TestKind } from '../services/gameStudio'
-import { LevelEditor } from './LevelEditor'
+import { LaneEditor, LevelEditor } from './LevelEditor'
 import './platform.css'
 import './gameStudio.css'
 
-const EXAMPLE = 'Create a Commodore 64 space shooter with ten levels, joystick support, original SID music, three boss battles, power-ups and a high-score system.'
 const TESTS: [TestKind, string][] = [['logic', 'Rules'], ['emulator-pal', 'VICE, PAL'], ['emulator-ntsc', 'VICE, NTSC']]
-const NUMBERS: [string, string, number, number][] = [
-  ['levels', 'Levels', 1, 20], ['bosses', 'Bosses', 0, 10], ['lives', 'Ships', 1, 9], ['enemies_per_level', 'Enemies in the first level', 4, 60],
-  ['enemy_speed', 'Enemy speed %', 40, 250], ['enemy_fire', 'Enemy fire %', 20, 250], ['player_speed', 'Ship speed %', 60, 180],
-  ['fire_rate', 'Fire rate %', 50, 200], ['boss_strength', 'Boss strength %', 30, 250],
-]
 const CHOICES: [string, string, string[]][] = [
   ['difficulty', 'Difficulty', ['easy', 'normal', 'hard']], ['palette', 'Colors', ['ocean', 'ember', 'toxic', 'violet', 'ice']],
   ['mood', 'Music', ['heroic', 'dark', 'tense', 'calm']],
@@ -56,7 +52,7 @@ export function GameStudioPage() {
         <h1>Game Studio</h1>
         <Card title="Make your own C64 games">
           <p>Describe a game in a sentence. The studio makes a design, builds a real program for the Commodore 64, tests it and packs it.</p>
-          <p className="muted">It is new, so it starts switched off. It works without AI and without internet. The first engine makes space shooters.</p>
+          <p className="muted">It is new, so it starts switched off. It works without AI and without internet. It makes space shooters and lane games, where you serve customers at counters.</p>
           <button className="btn btn-primary" disabled={!!busy} onClick={() => run('on', async () => { await api.saveSettings({ GAME_STUDIO_ENABLED: true }); await load() })}>Switch on</button>
         </Card>
       </div>
@@ -77,13 +73,14 @@ function Overview({ all, reload, open }: { all: StudioOverview; reload: () => Pr
       <h1>Game Studio</h1>
       <Card title="New game">
         <label className="field">What should the game be like?
-          <textarea rows={3} maxLength={1000} value={text} placeholder={EXAMPLE} onChange={(e) => setText(e.target.value)} />
+          <textarea rows={text.length > 300 ? 12 : 4} maxLength={30000} value={text} placeholder={EXAMPLES[0][1]} onChange={(e) => setText(e.target.value)} />
         </label>
+        <p className="muted small">A sentence is enough. You can also paste a whole description with headings. The studio makes space shooters and lane games, and tells you what it left out.</p>
         <AiChoice studio={all} ai={ai} setAi={setAi} />
         <div className="row-actions">
           <button className="btn btn-primary" disabled={!!busy || text.trim().length < 3}
             onClick={() => run('new', async () => { const g = await gameStudio.create(text, ai); await reload(); open(g.id) })}>{busy === 'new' ? 'Designing…' : 'Make a design'}</button>
-          {!text && <button className="btn btn-ghost" onClick={() => setText(EXAMPLE)}>Use the example</button>}
+          {!text && EXAMPLES.map(([label, example]) => <button key={label} className="btn btn-ghost" onClick={() => setText(example)}>Example: {label.toLowerCase()}</button>)}
         </div>
       </Card>
 
@@ -177,9 +174,15 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
 
   if (!g) return <div className="page"><button className="btn btn-ghost gs-back" onClick={back}>← All games</button>{problem ? <Empty>{problem}</Empty> : <p className="muted">Loading…</p>}</div>
   const s = form ?? g.spec
-  const showLevel = (level: number, plan: Level[]) => run('try', async () => { const r = await gameStudio.tryLevel(id, level, plan); setTrial({ level, src: `/emulator/play.html?try=${id}&v=${r.sha256}&port=${r.joystickPort}` }) })
-  const drawing = drawn === g.version
+  const kind = gameKind(g.spec.genre)
+  const lanes = g.spec.genre === 'service-lanes'
+  const showLevel = (level: number, plan: unknown[]) => run('try', async () => { const r = await gameStudio.tryLevel(id, level, plan); setTrial({ level, src: `/emulator/play.html?try=${id}&v=${r.sha256}&port=${r.joystickPort}` }) })
   const own = Array.isArray(g.spec.plan) && g.spec.plan.length > 0
+  const drawing = drawn === g.version
+  const levelProps = <L,>() => ({
+    plan: g.plan as L[], version: g.version, own, busy: !!busy, onDirty: setDrawn, tryLevel: BROWSER_PLAY ? (level: number, plan: L[]) => void showLevel(level, plan) : undefined,
+    save: (plan: L[]) => new Promise<void>((done, failed) => { void act('levels', async () => { try { const r = await gameStudio.saveLevels(id, plan); setForm(null); done(); return r } catch (e) { failed(e); throw e } }) }),
+  })
   const stage = studio.stages.indexOf(g.stage)
   const approved = g.approved === g.version
   const build = g.builds[0]
@@ -195,25 +198,27 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
         {g.notes.map((n) => <p key={n} className="muted">{n}</p>)}
         <form onSubmit={(e) => { e.preventDefault(); void act('wish', async () => { const r = await gameStudio.change(id, wish, ai); if (r.understood) { setWish(''); setForm(null) } return r }) }}>
           <label className="field">What should change?
-            <input value={wish} maxLength={1000} placeholder="Level 3 should be all hunters from both sides" onChange={(e) => setWish(e.target.value)} /></label>
+            <input value={wish} maxLength={1000} placeholder={kind.wish} onChange={(e) => setWish(e.target.value)} /></label>
           <AiChoice studio={studio} ai={ai} setAi={setAi} />
           <div className="row-actions"><button className="btn" disabled={!!busy || wish.trim().length < 3}>{busy === 'wish' ? 'Changing…' : 'Change'}</button></div>
         </form>
         {g.understood !== undefined && <div role="status">
           {g.understood ? <ul>{g.answer?.map((a) => <li key={a}>{a}</li>)}</ul>
-            : <p>Nothing was changed: the studio did not understand that. Try “add 2 levels”, “make it easier” or “add a row of 5 weavers to level 2”, or change the fields below.</p>}</div>}
+            : <p>Nothing was changed: the studio did not understand that. Try {kind.hint}, or change the fields below.</p>}</div>}
         <details>
           <summary>All fields</summary>
           <div className="gs-form">
-            {([['title', 'Title', 21], ['tagline', 'Line under the title', 32], ['author', 'Made by', 28]] as const).map(([k, label, max]) => (
+            {kind.texts.map(([k, label, max]) => (
               <label key={k} className="field">{label}<input value={String(s[k])} maxLength={max} onChange={(e) => setForm({ ...s, [k]: e.target.value })} /></label>))}
-            {NUMBERS.map(([k, label, min, max]) => (
-              <label key={k} className="field">{own && k === 'enemies_per_level' ? 'Enemies (changes all waves)' : label}<input type="number" min={min} max={max} value={String(s[k])} onChange={(e) => setForm({ ...s, [k]: e.target.value === '' ? '' : Number(e.target.value) })} /></label>))}
+            {kind.lists.flatMap(([k, label, count, max]) => Array.from({ length: count }, (_, i) => (
+              <label key={`${k}${i}`} className="field">{label(i)}<input value={(s[k] as string[])[i] ?? ''} maxLength={max} onChange={(e) => setForm({ ...s, [k]: listWith(s[k] as string[], i, e.target.value) })} /></label>)))}
+            {kind.numbers.map(([k, label, min, max]) => (
+              <label key={k} className="field">{own && k === 'enemies_per_level' ? 'Enemies (changes all waves)' : own && k === 'customers_per_level' ? 'People (changes all levels)' : label}<input type="number" min={min} max={max} value={String(s[k])} onChange={(e) => setForm({ ...s, [k]: e.target.value === '' ? '' : Number(e.target.value) })} /></label>))}
             {CHOICES.map(([k, label, options]) => (
               <label key={k} className="field">{label}<select value={String(s[k])} onChange={(e) => setForm({ ...s, [k]: e.target.value })}>{options.map((o) => <option key={o}>{o}</option>)}</select></label>))}
             <label className="field">Joystick port<select value={String(s.joystick_port)} onChange={(e) => setForm({ ...s, joystick_port: Number(e.target.value) })}><option>1</option><option>2</option></select></label>
           </div>
-          {([['music', 'Music'], ['sound_effects', 'Sound effects'], ['extra_life', 'An extra ship every 10,000 points']] as const).map(([k, label]) => (
+          {([['music', 'Music'], ['sound_effects', 'Sound effects'], ['extra_life', kind.extraLife]] as const).map(([k, label]) => (
             <label key={k} className="gs-check"><input type="checkbox" checked={!!s[k]} onChange={(e) => setForm({ ...s, [k]: e.target.checked })} />{label}</label>))}
           <div className="row-actions">
             <button className="btn" disabled={!!busy || !form} onClick={() => act('edit', async () => { const r = await gameStudio.edit(id, Object.fromEntries(Object.entries(form!).filter(([k, v]) => v !== g.spec[k]))); setForm(null); return r })}>Save fields</button>
@@ -221,9 +226,8 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
           </div>
         </details>
         <details>
-          <summary>Levels and waves</summary>
-          <LevelEditor plan={g.plan} version={g.version} own={own} busy={!!busy} onDirty={setDrawn} tryLevel={BROWSER_PLAY ? showLevel : undefined}
-            save={(plan) => new Promise((done, failed) => { void act('levels', async () => { try { const r = await gameStudio.saveLevels(id, plan); setForm(null); done(); return r } catch (e) { failed(e); throw e } }) })} />
+          <summary>{kind.levels}</summary>
+          {lanes ? <LaneEditor {...levelProps<LaneLevel>()} guests={g.spec.guest_names as string[]} /> : <LevelEditor {...levelProps<Level>()} />}
         </details>
         <details>
           <summary>Versions</summary>

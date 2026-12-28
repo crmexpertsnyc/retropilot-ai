@@ -116,6 +116,43 @@ try {
       const ok = (t) => t && Object.entries(s.is || {}).every(([k, v]) => t[k] === v) && Object.entries(s.least || {}).every(([k, v]) => t[k] >= v)
       while (!ok(t) && Date.now() < until) { await page.waitForTimeout(60); t = await read() }
       done.met = ok(t)
+    } else if (s.do === 'play' && s.pilot === 'lanes') {
+      // the same simple player as in engines/service_lanes/pilot.py
+      const at = Object.fromEntries(s.symbols.map((n) => [n, job.symbols[n]]))
+      const until = Math.min(stop, Date.now() + s.ms)
+      let t = await read(), fired = false
+      while (Date.now() < until && t && t.state === 2 && !(s.least && Object.entries(s.least).every(([k, v]) => t[k] >= v))) {
+        const wish = await page.evaluate((y) => {
+          const h = heap(), m = (a) => h[ram + a], lane = m(y.lane), lanes = m(y.nlanes), level = m(y.level), wishes = []
+          const back = (m(y.lvgtlo + level) + 256 * m(y.lvgthi + level)) / 256
+          for (let n = 0; n < lanes; n++) {
+            const d = Math.abs(n - lane), steps = Math.min(d, lanes - d) * 10
+            const things = [0, 1, 2].map((i) => [m(y.ist + 3 * n + i), m(y.ix + 3 * n + i)])
+            const coming = things.filter(([st]) => st === 2).map(([, x]) => (x - 24) / back)
+            if (coming.length) wishes.push([Math.min(...coming) - steps - 12, n, false])
+            const flying = things.filter(([st]) => st === 1).length
+            let out = flying
+            for (const i of [0, 1, 2, 3].map((i) => 4 * n + i).sort((a, b) => m(y.cx + a) - m(y.cx + b))) {
+              if (!(m(y.cst + i) & 1)) continue
+              const need = m(y.cneed + i)
+              if (out >= need) { out -= need; continue }
+              const kind = level * 4 + m(y.cty + i), speed = (m(y.lvsplo + kind) + 256 * m(y.lvsphi + kind)) / 256
+              wishes.push([(m(y.cx + i) - 27) / speed - steps - 60 * need, n, coming.length + flying < 3])
+              break
+            }
+          }
+          wishes.sort((a, b) => a[0] - b[0])
+          let soon = wishes[0]
+          if (soon && !soon[2] && soon[0] > 25) soon = wishes.find((w) => w[2]) || soon
+          if (!soon) return null
+          return soon[1] === lane ? (soon[2] ? 'fire' : null) : (soon[1] - lane + lanes) % lanes <= lanes / 2 ? 'down' : 'up'
+        }, at)
+        fired = wish === 'fire' && !fired
+        await press(wish === 'fire' ? (fired ? ['fire'] : []) : wish ? [wish] : [])
+        await page.waitForTimeout(wish === 'fire' ? 45 : 30)
+        t = await read()
+      }
+      await press([])
     } else if (s.do === 'play') {
       // a simple pilot: goes left and right and keeps firing
       const until = Math.min(stop, Date.now() + s.ms)

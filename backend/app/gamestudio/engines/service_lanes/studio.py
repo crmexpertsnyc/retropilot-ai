@@ -1,0 +1,105 @@
+"""What the studio has to know about lane games: words, a test player, the cover and the texts of the package."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from ... import assets
+from ...logic import DOWN, UP
+from ..common.cover import Cover, about_score, start
+from . import GET, GIVE, HERE, PALETTES, POINTS, SKIN, THEMES, levels
+from .design import LaneLevel, LaneSpec, auto_plan, change, from_text, level_changes, matches, short
+from .pilot import pilot
+
+Spec, Level = LaneSpec, LaneLevel
+# id, what the test says, joystick, pictures, and whether the lane's number grows
+MOVES = (("down", "The joystick goes to the next lane", DOWN, 5, True), ("up", "The joystick goes back a lane", UP, 5, False))
+FOLLOWS = "The player follows the joystick"
+WINS = ("People are served and give points", "served", "caught")
+AI = "a lane game: guests come closer at counters, the player serves them and catches what comes back"
+AI_LEVELS = ""
+SYMBOLS = ("lane", "nlanes", "level", "cst", "cx", "cty", "cneed", "ist", "ix", "lvsplo", "lvsphi", "lvgtlo", "lvgthi")
+
+
+def emulator_steps() -> list[dict[str, Any]]:
+    play = {"do": "play", "pilot": "lanes", "symbols": SYMBOLS}
+    return [
+        {"do": "hold", "keys": ["down"], "ms": 120, "id": "down"},
+        {"do": "hold", "keys": [], "ms": 80},
+        {"do": "hold", "keys": ["up"], "ms": 120, "id": "up"},
+        {"do": "hold", "keys": [], "ms": 80},
+        {"do": "stopkey", "id": "pause"},
+        {"do": "stopkey", "id": "resume"},
+        {**play, "ms": 11000, "least": {"kills": 2}},
+        {"do": "shot", "name": "play-1"},
+        {**play, "ms": 8000, "least": {"kills": 5}, "id": "played"},
+        {"do": "shot", "name": "play-2"},
+    ]
+
+
+def cover(spec: LaneSpec) -> bytes:
+    _, dark, player, kinds, logo = PALETTES[spec.palette]
+    counter, front, _, _ = THEMES[0]
+    c, art = Cover((10, 10, 20)), assets.read_art(HERE / "art.txt", None)
+    for lane, y in enumerate((230, 366)):
+        c.box(0, y + 84, c.width, y + 95, counter)
+        c.box(0, y + 100, c.width, y + 122, front)
+        who = ("easy", "demanding") if lane else ("hurried", "vip")
+        for n, x in enumerate((330, 490)):
+            color = kinds[("easy", "hurried", "demanding", "vip").index(who[n])]
+            c.sprite(art[who[n]] + art[f"legs{n}"], x, y, 4, {"1": dark, "2": color, "3": SKIN})
+    c.sprite(art["throw"] + art["playerlegs"], 40, 230, 4, {"1": dark, "2": player, "3": SKIN})
+    c.sprite(art["give"], 180, 226, 4, {"1": dark, "2": GIVE, "3": SKIN})
+    c.sprite(art["get0"], 130, 366, 4, {"1": dark, "2": GET, "3": SKIN})
+    c.logo(spec.title, logo)
+    return c.png()
+
+
+def _many(word: str) -> str:
+    return word.lower() + "s"
+
+
+def manual(spec: LaneSpec) -> str:
+    extra = " Every 50,000 points give you one more." if spec.extra_life else ""
+    what = ("slow", "fast", "wants two things, one after the other", "rare and in a hurry")
+    guests = "\n".join(f"| {n.capitalize()} | {p:,} | {w} |" for n, p, w in zip(spec.guest_names, POINTS, what, strict=True))
+    gives, gets, guest = spec.gives.lower(), spec.gets.lower(), spec.guest.lower()
+    return f"""# {spec.title}
+
+{spec.tagline.capitalize().rstrip(".")}.
+
+{start(spec.joystick_port)}
+
+## Play
+
+- Up and down change the lane. Right walks along the counter to catch something sooner, left walks back.
+- Fire sends one {gives} down the lane. Holding fire does nothing more.
+- Whoever was served sends a {gets} back. Be in that lane when it arrives.
+- RUN/STOP stops the game. Fire or RUN/STOP goes on.
+- There are {spec.levels} levels. You have {spec.lives} {"life" if spec.lives == 1 else "lives"}.{extra}
+
+You lose a life when a {guest} reaches the end of the counter, when nobody was there for the {gives} you sent, and when a
+{gets} comes back and you are in another lane.
+
+| Who | Points | |
+|---|---|---|
+{guests}
+| A {gets} caught | 500 | |
+
+Points count two times after 5 successes in a row, three times after 10, four times after 20 and five times after 30. One
+mistake ends the row. A level without a mistake gives 5,000 points.
+
+{about_score("d64" in spec.formats)}
+"""
+
+
+def listing(spec: LaneSpec) -> dict[str, str]:
+    """The parts of a store page that depend on the kind of game."""
+    return {
+        "kind": "arcade game",
+        "tags": "commodore-64, arcade, retro, 8-bit, management, homebrew",
+        "content": f"{spec.levels} levels, four kinds of {_many(spec.guest)}, combos",
+    }
+
+
+__all__ = ["Level", "Spec", "auto_plan", "change", "from_text", "level_changes", "levels", "matches", "pilot", "short"]

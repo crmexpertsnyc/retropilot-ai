@@ -391,6 +391,11 @@ OTHER_GENRES = {
     "adventure": r"adventure|rpg|role.?playing|quest",
     "racing": r"racing|racer|driving",
 }
+SHOOTER = r"shoot|shmup|\bspace|\baliens?\b|galax|\bstar(s|ship|ships)?\b"
+KINDS_OF_GAMES = (
+    "The studio can make space shooters, and lane games where you serve customers at counters. Use words like "
+    "“space shooter” or “serve customers in four lanes”."
+)
 OTHER_PLATFORMS = r"\b(amiga|nes|nintendo|game ?boy|atari|ms-?dos|genesis|mega ?drive|mega65|zx|spectrum|snes)\b"
 PALETTE_WORDS = {
     "ocean": "blue ocean sea water navy",
@@ -421,11 +426,12 @@ def from_text(text: str) -> tuple[GameSpec, list[str]]:
     low = " ".join(text.lower().split())
     if m := re.search(OTHER_PLATFORMS, low):
         raise Unsupported(f"Games for the {m[1]} can't be made yet. The Commodore 64 is the first platform.")
-    shooter = re.search(r"shoot|shmup|space|alien|galax|star", low)
+    shooter = re.search(SHOOTER, low)
     if not shooter:
         for genre, pattern in OTHER_GENRES.items():
             if re.search(pattern, low):
-                raise Unsupported(f"There is no {genre} engine yet. The space shooter is the first one.")
+                raise Unsupported(f"There is no {genre} engine yet. {KINDS_OF_GAMES}")
+        raise Unsupported(f"It is not clear what kind of game this is. {KINDS_OF_GAMES}")
     v: dict[str, Any] = {"music_seed": zlib.crc32(low.encode())}
     single: list[str] = []  # what is said about single levels; the rest is about the whole game
     whole: list[str] = []
@@ -471,6 +477,8 @@ def from_text(text: str) -> tuple[GameSpec, list[str]]:
     if re.search(r"\b(commercial|sell|for sale)\b", low):
         v["use"] = "commercial"
     notes = []
+    if not re.search(r"shoot|shmup", low) and (other := next((g for g, p in OTHER_GENRES.items() if re.search(p, low)), None)):
+        notes.append(f"There is no {other} engine yet. This became a space shooter.")
     if re.search(r"high.?scores?", low):
         notes.append("The high score is saved on the game's disk (D64). A game started as a PRG keeps it until the C64 is off.")
     if re.search(r"two.?player|2.?player|co-?op|multiplayer", low):
@@ -510,25 +518,8 @@ def change(spec: GameSpec, text: str) -> tuple[GameSpec, list[str]]:
         return after, [*told, *more]
     low = " ".join(text.lower().split())
     v = spec.model_dump(exclude={"plan"})
-    much = 40 if re.search(r"\b(much|a lot|way|far)\b", low) else 10 if re.search(r"\b(slightly|a bit|a little)\b", low) else 25
-    done: list[str] = []
-
-    def nudge(field: str, label: str, up: bool, step: int = much) -> None:
-        info = GameSpec.model_fields[field]
-        low_, high = (
-            next(m.ge for m in info.metadata if hasattr(m, "ge")),
-            next(m.le for m in info.metadata if hasattr(m, "le")),
-        )
-        new = max(low_, min(high, v[field] + (step if up else -step)))
-        if new != v[field]:
-            done.append(f"{label}: {v[field]} to {new}")
-            v[field] = new
-
-    def put(field: str, label: str, value: Any) -> None:
-        if v[field] != value:
-            done.append(f"{label}: {_words(v[field])} to {_words(value)}")
-            v[field] = value
-
+    w = Wishes(GameSpec, v, low)
+    done, nudge, put = w.done, w.nudge, w.put
     more, less = r"\b(faster|quicker|speed up)\b", r"\b(slower|slow down)\b"
     who_enemy = re.search(r"\b(enem\w+|aliens?|invaders?)\b", low)
     who_player = re.search(r"\b(player|ship|my|joystick|controls?|movement|responsive\w*)\b", low)
@@ -566,41 +557,69 @@ def change(spec: GameSpec, text: str) -> tuple[GameSpec, list[str]]:
         nudge("enemies_per_level", "Enemies in a level", True, 6)
     elif re.search(r"\b(fewer|less) enemies\b", low):
         nudge("enemies_per_level", "Enemies in a level", False, 6)
-    if re.search(r"\b(easier|too hard)\b", low):
-        put("difficulty", "Difficulty", {"hard": "normal"}.get(v["difficulty"], "easy"))
-    elif re.search(r"\b(harder|more difficult|too easy)\b", low):
-        put("difficulty", "Difficulty", {"easy": "normal"}.get(v["difficulty"], "hard"))
     if re.search(r"\b(more|fewer|less) (shots|bullets|fire)\b|shoot (more|less)", low):
         nudge("enemy_fire", "Enemy fire", bool(re.search(r"\bmore\b", low)))
     if "boss" in low and re.search(r"\b(stronger|tougher|weaker)\b", low):
         nudge("boss_strength", "Boss strength", "weaker" not in low)
-    if re.search(r"\b(colou?rs?|palette|look)\b", low) or re.search(r"\bmake it (blue|red|green|purple|white)\b", low):
-        order = list(PALETTE_WORDS)
-        put("palette", "Colors", _by_word(low, PALETTE_WORDS) or order[(order.index(v["palette"]) + 1) % len(order)])
-    if re.search(r"\b(remove|no|without|turn off|switch off)( the)? (background )?music", low):
-        put("music", "Music", False)
-    elif re.search(r"\b(music|soundtrack|tune|melody)\b", low):
-        if not v["music"]:
-            put("music", "Music", True)
-        if x := _by_word(low, MOOD_WORDS):
-            put("mood", "Mood of the music", x)
-        if re.search(r"\b(new|another|different|change|other)\b", low):
-            v["music_seed"] = (v["music_seed"] * 1103515245 + 12345) & 0xFFFFFFFF
-            done.append("A new tune was made")
-    if re.search(r"\b(remove|no|without|turn off)( the)? (sound|sfx|effects)", low):
-        put("sound_effects", "Sound effects", False)
-    if m := re.search(
-        r"(?:rename(?: it)? to|call it|change the title to|title to)\s+[\"“']?([^\"”]+?)[\"”']?\s*$", text.strip(), re.I
-    ):
-        put("title", "Title", GameSpec(title=m[1][:21]).title)
-    if m := re.search(r"(?:tagline|subtitle|slogan) (?:to|is|:)\s*[\"“']?([^\"”]+?)[\"”']?\s*$", text.strip(), re.I):
-        put("tagline", "Line under the title", GameSpec(tagline=m[1][:32]).tagline)
-    if m := re.search(r"port (1|2|one|two)\b", low):
-        put("joystick_port", "Joystick port", _number(m[1]))
+    w.basics(text)
     new = spec.changed(v) if done else spec
     if done and new.bosses < v["bosses"]:
         done.append(f"There is one boss at most in each level, so there are {new.bosses}")
     return new, done
+
+
+class Wishes:
+    """Collects what a sentence changes in the numbers of a design, for every kind of game."""
+
+    def __init__(self, model: type[BaseModel], values: dict[str, Any], low: str):
+        self.model, self.v, self.low, self.done = model, values, low, []
+        lot, bit = re.search(r"\b(much|a lot|way|far)\b", low), re.search(r"\b(slightly|a bit|a little)\b", low)
+        self.much = 40 if lot else 10 if bit else 25
+
+    def nudge(self, field: str, label: str, up: bool, step: int | None = None) -> None:
+        info = self.model.model_fields[field].metadata
+        low, high = next(m.ge for m in info if hasattr(m, "ge")), next(m.le for m in info if hasattr(m, "le"))
+        step = self.much if step is None else step
+        new = max(low, min(high, self.v[field] + (step if up else -step)))
+        if new != self.v[field]:
+            self.done.append(f"{label}: {self.v[field]} to {new}")
+            self.v[field] = new
+
+    def put(self, field: str, label: str, value: Any) -> None:
+        if self.v[field] != value:
+            self.done.append(f"{label}: {_words(self.v[field])} to {_words(value)}")
+            self.v[field] = value
+
+    def basics(self, text: str) -> None:
+        """Difficulty, colors, music, effects, title, joystick port."""
+        low, v, put, done = self.low, self.v, self.put, self.done
+        if re.search(r"\b(easier|too hard)\b", low):
+            put("difficulty", "Difficulty", {"hard": "normal"}.get(v["difficulty"], "easy"))
+        elif re.search(r"\b(harder|more difficult|too easy)\b", low):
+            put("difficulty", "Difficulty", {"easy": "normal"}.get(v["difficulty"], "hard"))
+        if re.search(r"\b(colou?rs?|palette|look)\b", low) or re.search(r"\bmake it (blue|red|green|purple|white)\b", low):
+            order = list(PALETTE_WORDS)
+            put("palette", "Colors", _by_word(low, PALETTE_WORDS) or order[(order.index(v["palette"]) + 1) % len(order)])
+        if re.search(r"\b(remove|no|without|turn off|switch off)( the)? (background )?music", low):
+            put("music", "Music", False)
+        elif re.search(r"\b(music|soundtrack|tune|melody)\b", low):
+            if not v["music"]:
+                put("music", "Music", True)
+            if x := _by_word(low, MOOD_WORDS):
+                put("mood", "Mood of the music", x)
+            if re.search(r"\b(new|another|different|change|other)\b", low):
+                v["music_seed"] = (v["music_seed"] * 1103515245 + 12345) & 0xFFFFFFFF
+                done.append("A new tune was made")
+        if re.search(r"\b(remove|no|without|turn off)( the)? (sound|sfx|effects)", low):
+            put("sound_effects", "Sound effects", False)
+        if m := re.search(
+            r"(?:rename(?: it)? to|call it|change the title to|title to)\s+[\"“']?([^\"”]+?)[\"”']?\s*$", text.strip(), re.I
+        ):
+            put("title", "Title", " ".join(assets.clean(m[1][:21]).split()) or v["title"])
+        if m := re.search(r"(?:tagline|subtitle|slogan) (?:to|is|:)\s*[\"“']?([^\"”]+?)[\"”']?\s*$", text.strip(), re.I):
+            put("tagline", "Line under the title", " ".join(assets.clean(m[1][:32]).split()))
+        if m := re.search(r"port (1|2|one|two)\b", low):
+            put("joystick_port", "Joystick port", _number(m[1]))
 
 
 def _words(v: Any) -> str:
