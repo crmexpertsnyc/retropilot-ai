@@ -22,6 +22,7 @@ something from outside). The state is the one after this phase.
 | Sentence to design, wishes, versions, going back | Implemented | `gamestudio/spec.py`, `services/gamestudio.py` |
 | Engine Registry, space shooter engine, lane game engine | Implemented | `gamestudio/engines` |
 | Finished example games with one click | Implemented | `POST /api/gamestudio/examples/{engine}` |
+| Hazards and a boss in lane games | Implemented | engine `service-lanes` 1.2.0 |
 | Own logo and named power-ups in lane games | Implemented | `gamestudio/picture.py`, engine 1.1.0 |
 | Design from a long description with headings | Implemented | Lane games: title, counters, people, level names; the rest is listed as left out |
 | Platformer, puzzle, adventure, racing engines | New | One at a time |

@@ -18,8 +18,8 @@ A stage starts when a person has played the one before it and found it fun.
 | Stage | Content | State |
 |---|---|---|
 | 1 | Four lanes; New Lead, Angry and VIP; contracts, combos, lives, satisfaction; three levels; report; ranks; title screen; logo | **Built**, waits for a playtest |
-| 2 | More customers, hazards, power-ups, eight levels with their own backgrounds, extra life rules | Eight levels, the Enterprise customer (wants two things) and five power-ups are **built**; the rest is planned |
-| 3 | Boss "The Broken CRM", bonus rounds, endless mode, demonstration on the title screen, instructions | Planned |
+| 2 | More customers, hazards, power-ups, eight levels with their own backgrounds, extra life rules | Eight levels, the Enterprise customer (wants two things) five power-ups and four hazards are **built**; own backgrounds are planned |
+| 3 | Boss "The Broken CRM", bonus rounds, endless mode, demonstration on the title screen, instructions | The boss is **built**; the rest is planned |
 | 4 | Web edition: touch, share card made on the device, installable | Planned; the C64 game already plays in the browser |
 | 5 | Online scores and challenges; store pages; marketing | Planned; needs accounts, costs and approval |
 
@@ -37,10 +37,23 @@ A stage starts when a person has played the one before it and found it fun.
 | Scope Creeper | Wants more and more | Planned |
 | Invoice Dodger | Pays late | Planned |
 
-## Hazards (planned)
+## Hazards
 
-Spreadsheet Monster, Data Goblin, Churn Zombie, Competitor, Scope Creep, Cloud Crash, API Failure, Economic Recession. Each one is announced clearly before it
-strikes.
+Each one is announced with its name and a sound 3.6 seconds before it strikes. Only one is there at a time, and never together with a power-up.
+
+| Hazard | In the game | State |
+|---|---|---|
+| Cloud Crash | One counter goes dark and stands still for 6 seconds | Built |
+| Data Goblin | Packages fly at half speed for 8 seconds | Built |
+| Economic Recession | Everybody hurries for 6 seconds | Built. Less revenue is planned |
+| Spreadsheet Monster | Two more customers come | Built |
+| Churn Zombie, Competitor, Scope Creep, API Failure | | Planned |
+
+## The boss: The Broken CRM (built)
+
+It waits in the last level, Internet Apocalypse, moves from counter to counter and takes 16 packages. Customers keep coming until it is beaten, and
+hazards strike as in the other levels. The CRM Experts Online power-up repairs a part of it: one hit. Beating it gives 10,000 points. What the plan
+says it generates (duplicates, corrupted data, unpaid invoices) is so far only the hazards of that level.
 
 ## Power-ups (built)
 
@@ -56,7 +69,7 @@ own drawings, not the logos of the products.
 | ElevAIT IQ, AI Agent Deployment | An agent helps | Contracts in other lanes are caught for 12 seconds |
 | Offline Founder, Business Continuity | Protection | The next mistake is free, for 20 seconds |
 
-Planned, because there is nothing for them to act on yet: repairing counters, removing duplicate records, cloud failures.
+Planned: removing duplicate records.
 
 ## Brand
 
@@ -68,7 +81,7 @@ Planned, because there is nothing for them to act on yet: repairing counters, re
 ## Levels
 
 Garage Startup 1985, Small Business 1990, Growing Agency 1995, Corporate CRM 2000, Cloud Revolution 2010, Automation Era 2020, AI Revolution 2027,
-Internet Apocalypse. Then endless play. The names and rising difficulty are built; own backgrounds and events are planned.
+Internet Apocalypse. Then endless play. The names and rising difficulty and hazards are built; own backgrounds are planned.
 
 ## Bonus rounds (planned)
 

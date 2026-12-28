@@ -47,6 +47,17 @@ The owner played "CRM: THE GAME" and asked for their brand in it. Built in engin
 - Checked: each effect by a test; the rules test on PAL and NTSC; VICE on PAL and NTSC; an upload in a browser.
 - **Open:** what the owner thought of difficulty and fun; the web address (see [crm-the-game.md](crm-the-game.md)); nobody heard the new sounds.
 
+## Hazards, boss and eight levels (2026-12-28)
+
+Engine `service-lanes` 1.2.0. The owner asked for all of the suggested additions; this is the first part.
+
+- **Hazards:** four with fixed effects and names of your own, announced first, chosen for each level. **Boss:** in the last level, or where you want it.
+  Both can be read from a long description, changed with a sentence, in the fields and in the level editor.
+- **CRM: THE GAME** has all eight levels of its plan now, with The Broken CRM at the end. A button on the page opens it ready to play.
+- An extra life comes every 100,000 points, not 50,000: simulated players with slow reactions had up to nine lives in the longer game.
+- Checked: each effect by a test, all levels to the end by the test player, simulated slow players, VICE on PAL and NTSC (first level).
+- **Open:** a person has to play it.
+
 ## Not verified
 
 - Anything on a real C64, C64 Ultimate or TeensyROM.

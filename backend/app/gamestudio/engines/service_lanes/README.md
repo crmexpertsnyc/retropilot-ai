@@ -1,6 +1,6 @@
 # Service lanes engine for the C64
 
-Version 1.1.0, MIT license, original code and art. (The names and the logo in `example.json` are trademarks of CRM Experts Online and not under this license.) One player behind up to four counters. Guests come closer from the right; the player
+Version 1.2.0, MIT license, original code and art. (The names and the logo in `example.json` are trademarks of CRM Experts Online and not under this license.) One player behind up to four counters. Guests come closer from the right; the player
 sends something down a lane, and whoever was served sends something back that has to be caught. What the people, things, counters,
 levels and ranks are called comes from the design, so the same engine makes an office, a diner or a shop.
 
@@ -14,7 +14,7 @@ levels and ranks are called comes from the design, so the same engine makes an o
 | `studio.py` | What the studio needs: test player, steps for VICE, cover, manual, store text |
 | `pilot.py` | The test player. `emulator_run.mjs` holds the same rules for VICE |
 | `art.txt` | People from two parts, 15 rows and 6 rows of legs, looking left; and the things. `.` empty, `1` shared dark, `2` own color, `3` skin |
-| `engine.json`, `example.json` | Facts for the Engine Registry; the example game "CRM: THE GAME", three levels |
+| `engine.json`, `example.json` | Facts for the Engine Registry; the example game "CRM: THE GAME", eight levels |
 
 ## Rules
 
@@ -23,7 +23,7 @@ levels and ranks are called comes from the design, so the same engine makes an o
 - A life is lost when a guest reaches the end, when a thing leaves by the door unwanted, and when something comes back to a lane the
   player is not in. The game says which it was. The people who were not served yet come again.
 - Points: 100, 300, 1,000 and 2,500 for the four kinds, 500 for a catch, times two after 5 successes in a row, then 10, 20, 30 for up
-  to five. A level without a mistake: 5,000. Each 10 % of satisfaction at the end of a level: 100. An extra life every 50,000 points.
+  to five. A level without a mistake: 5,000. Each 10 % of satisfaction at the end of a level: 100. An extra life every 100,000 points.
 - The third kind wants two things. After the first it steps back.
 - Satisfaction begins at 80 %, plus 3 for each guest served, minus 15 for a mistake. Cash is only shown in the report.
 
@@ -41,6 +41,26 @@ thing (`ist` = 3) and is caught like an answer. The five come one after the othe
 | 5 | The next mistake costs nothing, all step back | up to 20 s |
 
 Names are `boost_names`, up to 18 letters. A mistake or the end of a level ends what works.
+
+## Hazards
+
+`plan[].hazards` says which can happen in a level; one of up to four is drawn by lot. Only one is there at a time, never together with a power-up, and not
+for the last two guests. `hz` is the hazard, `hzw` counts while it is announced (3.6 seconds, a sound and a text), `hzleft` while it lasts.
+
+| `hz` | In a design | Effect | Time |
+|---|---|---|---|
+| 1 | `stop` | One lane stands still: guests, things and throwing. It is dark; the others go on | 6 s |
+| 2 | `slow` | What the player sends flies at half speed | 8 s |
+| 3 | `hurry` | Guests walk 1.5 times as fast | 6 s |
+| 4 | `crowd` | Two more guests come | at once |
+
+A mistake ends the hazard. Names are `hazard_names`, up to 20 letters.
+
+## The boss
+
+A level with `boss` has a machine instead of an end of guests: `customers` is how many hits it takes. It uses the last of the four places for people in
+every lane (`cst` = 5 where it is, 4 where it is not), so sprite 7, twice as wide. It changes the lane after about 4 seconds, sooner after a hit, never
+while something flies to it. The power-up for a fresh start hits it too. When it is beaten all go home and it gives 10,000 points on top.
 
 ## Pages before a game
 

@@ -14,7 +14,10 @@ def pilot(m: Machine) -> int:
     lane, lanes, level = mem[y["lane"]], mem[y["nlanes"]], mem[y["level"]]
     back = (mem[y["lvgtlo"] + level] + 256 * mem[y["lvgthi"] + level]) / 256
     wishes = []  # (pictures left, lane, throw)
+    halted = mem[y["hzlane"]] if mem[y["hz"]] == 1 and not mem[y["hzw"]] else -1
     for n in range(lanes):
+        if n == halted:
+            continue
         steps = min(abs(n - lane), lanes - abs(n - lane)) * 10
         things = [(mem[y["ist"] + 3 * n + i], mem[y["ix"] + 3 * n + i]) for i in range(3)]
         coming = [(x - HOME - 10) / back for s, x in things if s == 2]

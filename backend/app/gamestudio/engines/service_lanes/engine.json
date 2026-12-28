@@ -1,7 +1,7 @@
 {
   "id": "c64-service-lanes",
   "name": "Service lanes",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "platforms": ["c64"],
   "genres": ["service-lanes"],
   "license": "MIT",

@@ -10,6 +10,7 @@ interface GameKind {
 
 const TITLE: TextField[] = [['title', 'Title', 21], ['tagline', 'Line under the title', 32], ['author', 'Made by', 28]]
 const BOOSTS = ['double points', 'all slow down', 'a fresh start', 'catches for you', 'one mistake is free']
+const HAZARD_LABELS = ['a counter stops', 'what you send is slow', 'all hurry', 'two more people']
 const ROLE = ['Slow', 'Fast', 'Wants two things', 'Rare']
 
 const KINDS: Record<string, GameKind> = {
@@ -24,17 +25,18 @@ const KINDS: Record<string, GameKind> = {
     hint: '“add 2 levels”, “make it easier” or “add a row of 5 weavers to level 2”', levels: 'Levels and waves',
   },
   'service-lanes': {
-    texts: [...TITLE, ['presents', 'Line above the title', 38], ['guest', 'One of the people is a…', 10], ['gives', 'You send a…', 10], ['gets', 'You catch a…', 10], ['level_word', 'A level is called', 8], ['logo_line', 'Line under the logo', 38]],
+    texts: [...TITLE, ['presents', 'Line above the title', 38], ['guest', 'One of the people is a…', 10], ['gives', 'You send a…', 10], ['gets', 'You catch a…', 10], ['level_word', 'A level is called', 8], ['logo_line', 'Line under the logo', 38], ['boss_name', 'The boss is called', 18]],
     lists: [
       ['lane_names', (i) => `Counter ${i + 1}`, 4, 12], ['guest_names', (i) => `Who: ${ROLE[i].toLowerCase()}`, 4, 10], ['ranks', (i) => `Rank ${i + 1}`, 6, 18],
-      ['win_lines', (i) => `When you win, line ${i + 1}`, 3, 38], ['end_lines', (i) => `At the end, line ${i + 1}`, 2, 38], ['boost_names', (i) => `Power-up: ${BOOSTS[i]}`, 5, 18],
+      ['win_lines', (i) => `When you win, line ${i + 1}`, 4, 38], ['end_lines', (i) => `At the end, line ${i + 1}`, 2, 38], ['boost_names', (i) => `Power-up: ${BOOSTS[i]}`, 5, 18],
+      ['hazard_names', (i) => `Hazard: ${HAZARD_LABELS[i]}`, 4, 20],
     ],
     numbers: [
       ['levels', 'Levels', 1, 12], ['lives', 'Lives', 1, 9], ['customers_per_level', 'People in the first level', 4, 40],
       ['customer_speed', 'Their speed %', 40, 250], ['throw_speed', 'Throwing speed %', 60, 160],
     ],
-    extraLife: 'An extra life every 50,000 points', wish: 'Level 2 should have only 3 counters',
-    hint: '“add 2 levels”, “make it easier”, “more customers in level 2”, “no power-ups” or “rename counter 1 to Phones”', levels: 'Levels',
+    extraLife: 'An extra life every 100,000 points', wish: 'Level 2 should have only 3 counters',
+    hint: '“add 2 levels”, “make it easier”, “more customers in level 2”, “add a boss”, “no hazards” or “rename counter 1 to Phones”', levels: 'Levels',
   },
 }
 export const gameKind = (genre: unknown): GameKind => KINDS[String(genre)] ?? KINDS['space-shooter']

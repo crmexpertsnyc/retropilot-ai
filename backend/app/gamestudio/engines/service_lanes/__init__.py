@@ -8,7 +8,7 @@ from typing import Any
 from ... import assets, music, picture
 from ...spec import SKILL
 from ..common import FIRST_SCORE, rows, score_file, score_id, source, split, within
-from .design import KINDS, LaneSpec, auto_plan
+from .design import HAZARDS, KINDS, LaneSpec, auto_plan
 
 HERE = Path(__file__).resolve().parent
 FRAMELINE = 59  # just above the first lane; the others follow every 40 lines
@@ -24,6 +24,7 @@ PALETTES = {
 ICONS = [list(range(at, at + 3)) for at in (64, 67, 70, 73, 76, 79, 82, 86, 89, 92)]
 ICON_DOTS = ("23", "12", "23", "2", "23")  # which dots of the sprite are seen in one color
 SKIN, GIVE, GET = 10, 8, 1
+BOSS_COLOR = 15
 BOOST_COLORS = (7, 3, 14, 13, 10)  # as bocol in engine.asm
 PACE = (1.0, 1.9, 0.85, 1.6)  # how fast each kind walks
 NEEDS = (1, 1, 2, 1)
@@ -75,7 +76,11 @@ def levels(spec: LaneSpec) -> list[dict[str, Any]]:
                 "speeds": [within(speed * p, 12, 500) for p in PACE],
                 "back": within(200 * (0.5 + 0.5 * level.speed / 100 * skill), 130, 700),
                 "mix": [KINDS.index(level.who[n % len(level.who)]) for n in range(8)],
-                "longest": round(level.customers * gap + 133 * 256 / max(12, speed) + 400),
+                "boss": level.boss,
+                "hazards": [HAZARDS.index(level.hazards[n % len(level.hazards)]) + 1 if level.hazards else 0 for n in range(4)],
+                "longest": level.customers * 600 + 2000
+                if level.boss
+                else round((1.5 if level.hazards else 1) * level.customers * gap + 133 * 256 / max(12, speed) + 400),
             }
         )
     return out
@@ -95,7 +100,7 @@ def pictures() -> tuple[list[bytes], dict[str, int]]:
         number[kind] = 160 + len(out)
         out += [assets.sprite(art[kind] + art[f"legs{i}"]) for i in (0, 1)]
         out += [assets.sprite(mirror(art[f"{kind}glad"] + art[f"legs{i}"])) for i in (0, 1)]
-    for n in ("give", "get0", "get1", *(f"boost{i}" for i in range(5))):
+    for n in ("give", "get0", "get1", *(f"boost{i}" for i in range(5)), "boss0", "boss1"):
         number[n] = 160 + len(out)
         out.append(assets.sprite(art[n]))
     return out, number
@@ -133,6 +138,11 @@ def _icons(chars: bytearray) -> None:
             for c in range(3):
                 byte = sum((3 if d in on else 0) << (6 - 2 * n) for n, d in enumerate(line[c * 4 : c * 4 + 4]))
                 chars[ICONS[2 * i + r // 8][c] * 8 + r % 8] = byte
+
+
+def hazards(spec: LaneSpec) -> list[str]:
+    """What each hazard does, in the row above the lanes."""
+    return ["COUNTER STOPS", f"SLOW {spec.gives}S", "ALL IN A HURRY", "TWO MORE COME"]
 
 
 def packed(data: list[int]) -> list[int]:
@@ -185,6 +195,8 @@ def generate(spec: LaneSpec, first: int = 0) -> str:
     pics, number = pictures()
     gives, gets, guest, word = spec.gives, spec.gets, spec.guest, spec.level_word
     grey = 12
+    win_rows = (1, 2, 4, 5) if len(spec.win_lines) > 3 else (1, 3, 5)
+    haz = list(zip(spec.hazard_names, hazards(spec), strict=True))
     # ---- texts: row, column (None: in the middle), color, text
     used = sorted({k for x in lv for k in x["mix"]})  # only who comes in this game stands on the title screen
     shown = [(round((i + 0.5) * 40 / len(used)), kinds[k], spec.guest_names[k]) for i, k in enumerate(used)]
@@ -224,7 +236,7 @@ def generate(spec: LaneSpec, first: int = 0) -> str:
         ("TSAVE", 20, None, grey, "SAVING"),
         ("TRANK", 21, 6, grey, "YOUR RANK"),
         *((f"TRANKS{i or ''}", 21, 18, 7, r) for i, r in enumerate(spec.ranks)),
-        *((f"TWIN{i or ''}", 1 + 2 * i, None, 13 if i else 7, x or " ") for i, x in enumerate(spec.win_lines)),
+        *((f"TWIN{i or ''}", win_rows[i], None, 13 if i else 7, x or " ") for i, x in enumerate(spec.win_lines)),
         *((f"TEND{i or ''}", 23 + i, None, 15, x or " ") for i, x in enumerate(spec.end_lines)),
     ]
     names = [x["name"] or " " for x in lv]
@@ -237,6 +249,11 @@ def generate(spec: LaneSpec, first: int = 0) -> str:
         *((f"THELPI{i}", 4 + 4 * (i // 2) + i % 2, 4, BOOST_COLORS[i // 2], ICONS[i]) for i in range(10)),
         ("THELPF", 24, None, grey, f"PRESS FIRE IN PORT {spec.joystick_port}"),
         *((f"TBOOST{i or ''}", 2, None, BOOST_COLORS[i], f"{n}: {does[i][1]}") for i, n in enumerate(spec.boost_names)),
+        *((f"TWARN{i or ''}", 2, None, 10, f"WARNING: {n}") for i, n in enumerate(spec.hazard_names)),
+        *((f"THAZ{i or ''}", 2, None, 10, f"{n}: {d}") for i, (n, d) in enumerate(haz)),
+        ("TBOSS", 2, None, 7, f"SEND {gives}S TO {spec.boss_name}"),
+        ("TBOSSWIN", 2, None, 13, f"{spec.boss_name} IS BEATEN!"),
+        ("THITS", 1, 35 - max(10, len(guest)), grey, "HITS TO GO".rjust(max(10, len(guest)) + 1)[-11:]),
         ("TLOGO", 22, None, 0 if image and image.ground else 1, spec.logo_line or " "),
     ]
     texts = title + [m[1:] for m in more] + [(1, 0, 15, n) for n in names]
@@ -271,6 +288,8 @@ def generate(spec: LaneSpec, first: int = 0) -> str:
         "SPPLAYER": number["player"],
         "SPGIVE": number["give"],
         "SPGET": number["get0"],
+        "SPBOSS": number["boss0"],
+        "BOSSCOL": BOSS_COLOR,
         "SPBOOST": number["boost0"],
         "BOOSTSON": int(spec.boosts),
         "HASLOGO": int(image is not None and not first),
@@ -283,21 +302,6 @@ def generate(spec: LaneSpec, first: int = 0) -> str:
         source(HERE / "engine.asm"),
         f"; {spec.title}: made from its design, see design.json\n",
         "".join(f"{k:<9} = {v}\n" for k, v in const.items()),
-    ]
-    # ---- levels
-    out += [
-        rows("lvlanes", [x["lanes"] for x in lv]),
-        rows("lvcount", [x["customers"] for x in lv]),
-        rows("lvgap", [x["gap"] for x in lv]),
-        split("lvsplo", "lvsphi", [s for x in lv for s in x["speeds"]]),
-        split("lvgtlo", "lvgthi", [x["back"] for x in lv]),
-        rows("lvmix", [k for x in lv for k in x["mix"]]),
-        rows("lvtens", [48 + (i + 1) // 10 for i in range(len(lv))]),
-        rows("lvones", [48 + (i + 1) % 10 for i in range(len(lv))]),
-        rows("lvname", [len(title) + len(more) + i for i in range(len(lv))]),
-        rows("lvtheme", [32 * (i % len(THEMES)) for i in range(len(lv))]),
-        rows("tilecol", [t[TILES[c][1]] if c in TILES else 1 for t in THEMES for c in range(96, 128)]),
-        rows("rankat", ranks_at(spec)),
     ]
     # ---- kinds of guests
     out += [
@@ -313,14 +317,15 @@ def generate(spec: LaneSpec, first: int = 0) -> str:
         rows("hidef", FIRST_SCORE),
         rows("hsid", score_id(spec.title)),
     ]
-    # ---- effects: step, throw, (none), wants more, served, caught, something went wrong, the five power-ups
+    # ---- effects: step, throw, (none), wants more, served, caught, something went wrong, the five power-ups,
+    # an alarm, the boss is hit
     out += [
-        rows("sflen", (2, 7, 4, 9, 14, 16, 40, 26, 34, 30, 18, 24)),
-        rows("sfstart", (0xF0, 0x18, 0x1C, 0x20, 0x20, 0x30, 0x28, 0x18, 0x50, 0x10, 0x60, 0x0C)),
-        rows("sfstep", (0, 4, -2, -1, 3, 4, -1, 5, -2, 2, -5, 1)),
-        rows("sfwave", (0x80, 0x10, 0x10, 0x40, 0x10, 0x10, 0x20, 0x20, 0x10, 0x10, 0x20, 0x20)),
-        rows("sfad", (0x00, 0x08, 0x08, 0x08, 0x09, 0x09, 0x0B, 0x0A, 0x0B, 0x0B, 0x09, 0x0A)),
-        rows("sfsr", (0x00,) * 12),
+        rows("sflen", (2, 7, 4, 9, 14, 16, 40, 26, 34, 30, 18, 24, 36, 12)),
+        rows("sfstart", (0xF0, 0x18, 0x1C, 0x20, 0x20, 0x30, 0x28, 0x18, 0x50, 0x10, 0x60, 0x0C, 0x30, 0x38)),
+        rows("sfstep", (0, 4, -2, -1, 3, 4, -1, 5, -2, 2, -5, 1, 2, -4)),
+        rows("sfwave", (0x80, 0x10, 0x10, 0x40, 0x10, 0x10, 0x20, 0x20, 0x10, 0x10, 0x20, 0x20, 0x10, 0x80)),
+        rows("sfad", (0x00, 0x08, 0x08, 0x08, 0x09, 0x09, 0x0B, 0x0A, 0x0B, 0x0B, 0x09, 0x0A, 0x0B, 0x0A)),
+        rows("sfsr", (0x00,) * 14),
     ]
     # ---- characters and sprites have fixed places; the room and the tunes come behind them
     chars = bytearray(assets.charset(spec.title))
@@ -341,6 +346,23 @@ def generate(spec: LaneSpec, first: int = 0) -> str:
         rows("songtempo", [s[2] for s in songs]),
         "so1lo:  .byte <so1a,<so1b\nso1hi:  .byte >so1a,>so1b\n",
         "so2lo:  .byte <so2a,<so2b\nso2hi:  .byte >so2a,>so2b\n",
+    ]
+    # ---- levels
+    out += [
+        rows("lvlanes", [x["lanes"] for x in lv]),
+        rows("lvcount", [x["customers"] for x in lv]),
+        rows("lvgap", [x["gap"] for x in lv]),
+        split("lvsplo", "lvsphi", [s for x in lv for s in x["speeds"]]),
+        split("lvgtlo", "lvgthi", [x["back"] for x in lv]),
+        rows("lvmix", [k for x in lv for k in x["mix"]]),
+        rows("lvtens", [48 + (i + 1) // 10 for i in range(len(lv))]),
+        rows("lvones", [48 + (i + 1) % 10 for i in range(len(lv))]),
+        rows("lvname", [len(title) + len(more) + i for i in range(len(lv))]),
+        rows("lvboss", [int(x["boss"]) for x in lv]),
+        rows("lvhaz", [h for x in lv for h in x["hazards"]]),
+        rows("lvtheme", [32 * (i % len(THEMES)) for i in range(len(lv))]),
+        rows("tilecol", [t[TILES[c][1]] if c in TILES else 1 for t in THEMES for c in range(96, 128)]),
+        rows("rankat", ranks_at(spec)),
     ]
     for x, s in zip("ab", songs, strict=True):
         out += [rows(f"so1{x}", s[0]), rows(f"so2{x}", s[1])]

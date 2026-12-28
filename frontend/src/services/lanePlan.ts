@@ -1,8 +1,10 @@
 /** Levels of a lane game: the same limits as in backend/app/gamestudio/engines/service_lanes/design.py. */
 export const GUESTS = ['easy', 'hurried', 'demanding', 'vip'] as const
 export type Guest = (typeof GUESTS)[number]
+export const HAZARDS = ['stop', 'slow', 'hurry', 'crowd'] as const
+export type Hazard = (typeof HAZARDS)[number]
 /** `gap` is in pictures, 50 in a second. `who` is drawn by lot: a kind that stands there twice comes twice as often. */
-export interface LaneLevel { name: string; lanes: number; speed: number; customers: number; gap: number; who: Guest[] }
+export interface LaneLevel { name: string; lanes: number; speed: number; customers: number; gap: number; who: Guest[]; hazards: Hazard[]; boss: boolean }
 
 export const MAX_LANE_LEVELS = 12
 const PLACES = 8

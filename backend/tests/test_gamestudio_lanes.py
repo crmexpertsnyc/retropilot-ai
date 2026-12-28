@@ -22,7 +22,8 @@ EXAMPLE = json.loads(Path(service_lanes.__file__).with_name("example.json").read
 LONG = """# PROJECT: THE VERY LONG NAME OF A SHOP GAME
 ## A Corner Games Production
 ### Presented by Nobody At All
-Customers come closer in four lanes. The player can lose one life. Include power-ups and a boss.
+Customers come closer in four lanes. The player can lose one life. Include power-ups, a boss called The Big Till, and
+bonus rounds.
 # 1. SCREEN
 The four counters represent:
 1. **FRUIT** — apples and more
@@ -48,6 +49,11 @@ Bonus points and revenue.
 ## Umbrella
 Protects from rain.
 ## Free Parking
+# 2c. HAZARDS
+## Blackout
+Temporarily disables a counter.
+## Coach Trip — many
+Additional customers come.
 # 3. LEVELS
 ## Level 1: Opening Day
 Few people.
@@ -110,7 +116,8 @@ def test_a_long_description_is_read_by_its_headings():
     assert spec.guest_names == ["STROLLER", "RUNNER", "COLLECTOR", "STAR"]
     assert [x.name for x in spec.plan] == ["OPENING DAY", "HOLIDAY SALE"]
     told = " ".join(notes)
-    assert "Dreamer" in told and "yet, so they are not in the game: bosses" in told and "at most 21 letters" in told
+    assert "Dreamer" in told and "yet, so they are not in the game: bonus rounds" in told and "at most 21 letters" in told
+    assert spec.boss_name == "THE BIG TILL" and spec.plan[-1].boss
 
 
 def test_wishes_change_a_lane_game():
@@ -148,9 +155,11 @@ def test_a_lane_design_has_limits():
 FULL = {
     "title": "W" * 21, "tagline": "W" * 32, "presents": "W" * 38, "author": "W" * 28, "guest": "W" * 10, "gives": "W" * 10,
     "gets": "W" * 10, "level_word": "W" * 8, "lane_names": ["W" * 12] * 4, "guest_names": ["W" * 10] * 4, "ranks": ["W" * 18] * 6,
-    "win_lines": ["W" * 38] * 3, "end_lines": ["W" * 38] * 2, "boost_names": ["W" * 18] * 5, "logo_line": "W" * 38,
+    "win_lines": ["W" * 38] * 4, "end_lines": ["W" * 38] * 2, "boost_names": ["W" * 18] * 5,
+    "hazard_names": ["W" * 20] * 4, "boss_name": "W" * 18, "logo_line": "W" * 38,
     "logo": picture.convert(noise()).text(),
-    "plan": [{"name": "W" * 24, "who": ["easy", "hurried", "demanding", "vip"]}] * 12,
+    "plan": [{"name": "W" * 24, "who": ["easy", "hurried", "demanding", "vip"],
+              "hazards": ["stop", "slow", "hurry", "crowd"], "boss": True}] * 12,
 }  # fmt: skip
 
 
@@ -405,6 +414,133 @@ def test_power_ups_come_by_themselves_or_never():
             seen |= m.memory[y["bokind"]]
         assert bool(seen) == on
         assert ("Power-ups" in release.manual(spec)) == on
+
+
+# ------------------------------------------------------------------ what goes wrong, and the boss
+def strike(m, y, which, lane=1):
+    """One hazard, from its warning until it begins."""
+    m.memory[y["hz"]], m.memory[y["hzlane"]], m.memory[y["hzw"]] = which, lane, 2
+    while m.memory[y["hzw"]]:
+        m.frame()
+
+
+def test_hazards_do_what_their_page_says(small):
+    m, y = quiet(small)
+    strike(m, y, 1)
+    put(m, y, 4, at=100)
+    put(m, y, 8, at=100)
+    for _ in range(20):
+        m.frame()
+    assert m.memory[y["cx"] + 4] == 100 > m.memory[y["cx"] + 8]
+    while m.memory[y["lane"]] != 1:
+        m.frame(logic.DOWN)
+    m.frame()
+    m.frame(logic.FIRE)
+    assert not any(m.memory[y["ist"] + 3 + i] for i in range(3))  # nothing can be sent there
+    while m.memory[y["hz"]]:
+        t = m.frame()
+    for _ in range(10):
+        t = m.frame()
+    assert m.memory[y["cx"] + 4] < 100 and t.lives == 3
+
+    way = []
+    for which in (0, 2):
+        m, y = quiet(small)
+        if which:
+            strike(m, y, which)
+        m.frame(logic.FIRE)
+        for _ in range(12):
+            m.frame()
+        way.append(m.memory[y["ix"]])
+    assert way[1] < way[0]
+
+    steps = []
+    for which in (0, 3):
+        m, y = quiet(small)
+        if which:
+            strike(m, y, which)
+        put(m, y, 4, at=150)
+        for _ in range(40):
+            m.frame()
+        steps.append(150 - m.memory[y["cx"] + 4])
+    assert steps[0] * 1.3 < steps[1] < steps[0] * 1.7
+
+    m, y = quiet(small)
+    before = m.memory[y["left"]], m.memory[y["tospawn"]]
+    m.memory[y["hz"]], m.memory[y["hzw"]] = 4, 1
+    for _ in range(4):
+        m.memory[y["botm"]] = 250
+        m.frame()
+    assert m.memory[y["left"]] == before[0] + 2 and m.memory[y["tospawn"]] >= before[1] + 1
+
+
+def test_hazards_come_by_themselves_with_a_warning_or_never():
+    for on in (True, False):
+        spec = LaneSpec(boosts=False, plan=[{"customers": 30, "hazards": ["stop", "slow", "hurry", "crowd"] if on else []}])
+        m, y = machine(spec, build(spec))
+        warned, seen = 0, set()
+        for _ in range(1600):
+            m.memory[y["lives"]] = 3
+            before = m.memory[y["hz"]]
+            m.frame(studio(spec).pilot(m))
+            now = m.memory[y["hz"]]
+            if now and not before:
+                assert m.memory[y["hzw"]] >= 40  # over three seconds before it strikes
+                warned += 1
+            seen.add(now)
+        assert (warned >= 2) == on and (len(seen) > 1) == on
+        assert ("What can go wrong" in release.manual(spec)) == on
+
+
+def test_the_boss_takes_its_hits_and_then_the_level_is_done():
+    spec = LaneSpec(plan=[{"customers": 16, "boss": True}])
+    m, y = machine(spec, build(spec))
+    assert m.memory[y["left"]] == 16 and m.memory[0xD01D] == 0x80
+    slot = m.memory[y["bosslot"]]
+    assert (m.memory[y["cst"] + slot], m.memory[y["cx"] + slot]) == (5, 138)
+    for _ in range(300):
+        t = m.frame(studio(spec).pilot(m))
+    assert m.memory[y["left"]] < 16 and t.lives == 3
+    been = set()
+    while t.state == "play":
+        m.memory[y["lives"]] = 3
+        t = m.frame(studio(spec).pilot(m))
+        been.add(m.memory[y["bosslot"]])
+        assert sum(m.memory[y["cst"] + i] == 5 for i in range(16)) <= 1
+    assert t.state in ("clear", "win") and len(been) > 1 and t.score >= 10_000
+    m.frame()
+    while t.state != "win":
+        t = m.frame()
+    assert m.memory[0xD01D] == 0  # nobody else is that wide
+
+
+def test_a_fresh_start_hits_the_boss_but_never_beats_it():
+    spec = LaneSpec(plan=[{"customers": 5, "boss": True}])
+    b = build(spec)
+    for left, then in ((5, 4), (1, 1)):
+        m, y = machine(spec, b)
+        for i in range(12):
+            m.memory[y["ist"] + i] = 0
+        m.memory[y["left"]] = left
+        catch(m, y, 3)
+        assert m.memory[y["left"]] == then
+
+
+def test_words_for_hazards_and_the_boss():
+    spec, notes = from_text(LONG)
+    assert spec.hazard_names == ["BLACKOUT", "WET FLOOR", "RUSH HOUR", "COACH TRIP"] and spec.hazards
+    for text, field, value in (
+        ("remove the boss", "boss", False),
+        ("no hazards", "hazards", False),
+        ("call the boss Old Till", "boss_name", "OLD TILL"),
+    ):
+        new, done = change(spec, text)
+        assert getattr(new, field) == value and done, text
+    assert not any(x.hazards for x in change(spec, "no hazards")[0].plan)
+    assert change(LaneSpec(), "add a boss")[0].boss
+    assert change(spec, "rename hazard 3 to Sale Day")[0].hazard_names[2] == "SALE DAY"
+    boss = change(LaneSpec(**{**EXAMPLE, "plan": EXAMPLE["plan"][:3]}), "add a boss")[0].plan
+    assert [x.boss for x in boss] == [False, False, True]
 
 
 # ------------------------------------------------------------------ the logo

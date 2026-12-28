@@ -65,13 +65,31 @@ def _many(word: str) -> str:
     return word.lower() + "s"
 
 
+HAZARD_TEXT = (
+    "one lane stands still, and nothing can be sent there",
+    "the things you send are slow",
+    "everybody walks faster",
+    "two more people come",
+)
+
+
 def manual(spec: LaneSpec) -> str:
-    extra = " Every 50,000 points give you one more." if spec.extra_life else ""
+    extra = " Every 100,000 points give you one more." if spec.extra_life else ""
     what = ("slow", "fast", "wants two things, one after the other", "rare and in a hurry")
     guests = "\n".join(f"| {n.capitalize()} | {p:,} | {w} |" for n, p, w in zip(spec.guest_names, POINTS, what, strict=True))
     gives, gets, guest = spec.gives.lower(), spec.gets.lower(), spec.guest.lower()
     boosts = "\n".join(f"- **{n.title()}**: {d[0].lower()}." for n, d in zip(spec.boost_names, effects(spec), strict=True))
     boosts = f"\n## Power-ups\n\nNow and then one comes down a lane. Catch it in its lane; missing one is free.\n\n{boosts}\n"
+    hazards = "\n".join(f"- **{n.title()}**: {what}." for n, what in zip(spec.hazard_names, HAZARD_TEXT, strict=True))
+    hazards = (
+        "\n## What can go wrong\n\nFrom time to time something goes wrong for a few seconds. "
+        "A warning tells you a moment before.\n\n"
+        f"{hazards.replace('things you send', gives + 's')}\n"
+    )
+    boss = (
+        f"\n## {spec.boss_name.title()}\n\nIt waits in the last level and goes from lane to lane. Send {gives}s to it, "
+        "and look after the others who come.\n"
+    )
     return f"""# {spec.title}
 
 {spec.tagline.capitalize().rstrip(".")}.
@@ -96,7 +114,7 @@ You lose a life when a {guest} reaches the end of the counter, when nobody was t
 
 Points count two times after 5 successes in a row, three times after 10, four times after 20 and five times after 30. One
 mistake ends the row. A level without a mistake gives 5,000 points.
-{boosts if spec.boosts else ""}
+{boosts if spec.boosts else ""}{hazards if spec.hazards else ""}{boss if spec.boss else ""}
 {about_score("d64" in spec.formats)}
 """
 
@@ -104,10 +122,12 @@ mistake ends the row. A level without a mistake gives 5,000 points.
 def listing(spec: LaneSpec) -> dict[str, str]:
     """The parts of a store page that depend on the kind of game."""
     boosts = "five power-ups, " if spec.boosts else ""
+    hazards = "hazards, " if spec.hazards else ""
+    boss = "a boss, " if spec.boss else ""
     return {
         "kind": "arcade game",
         "tags": "commodore-64, arcade, retro, 8-bit, management, homebrew",
-        "content": f"{spec.levels} levels, four kinds of {_many(spec.guest)}, {boosts}combos",
+        "content": f"{spec.levels} levels, four kinds of {_many(spec.guest)}, {boosts}{hazards}{boss}combos",
     }
 
 
