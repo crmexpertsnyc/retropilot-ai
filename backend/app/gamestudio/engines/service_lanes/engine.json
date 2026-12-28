@@ -9,11 +9,12 @@
   "summary": "One-player lane game: serve the guests who come closer at up to four counters and catch what comes back.",
   "features": ["four lanes", "four kinds of guests", "guests who want several things", "returning items to catch", "combos", "satisfaction",
     "a report after each level", "ranks", "scoring", "lives", "extra lives", "names for counters, guests, levels and ranks", "sound effects",
-    "music", "pause", "five power-ups with names of your own", "a page with your own logo", "high score, saved on the game's disk", "PAL and NTSC"],
+    "music", "pause", "five power-ups with names of your own", "four hazards", "a boss", "bonus rounds",
+    "backdrops", "a page with your own logo", "high score, saved on the game's disk", "PAL and NTSC"],
   "parameters": ["title", "tagline", "presents", "author", "difficulty", "levels", "lives", "customers_per_level", "customer_speed",
     "throw_speed", "extra_life", "palette", "joystick_port", "music", "sound_effects", "mood", "music_seed", "guest", "gives", "gets",
     "level_word", "lane_names", "guest_names", "ranks", "win_lines", "end_lines",
-    "boosts", "boost_names", "logo", "logo_line", "plan"],
+    "boosts", "boost_names", "hazards", "hazard_names", "bonus", "boss", "boss_name", "logo", "logo_line", "sprites", "colors", "plan"],
   "limitations": ["The high score is saved only when the game was started from its own disk", "One player", "At most 12 levels",
-    "At most 4 guests and 3 things in a lane at once", "No hazards, bosses or bonus rounds yet", "One SID chip"]
+    "At most 4 guests and 3 things in a lane at once", "One boss, in one level at a time", "One SID chip"]
 }

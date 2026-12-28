@@ -1,0 +1,158 @@
+"""What the studio has to know about platform games: words, a test player, the cover and the texts of the package."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from ... import assets
+from ...logic import LEFT, RIGHT
+from ..common.cover import Cover, about_score, start
+from . import HERE, LOOKS, PALETTES, THING_COLORS, THINGS, colors, drawings, levels, problems, tile_set, tiles
+from .design import PlatformLevel, PlatformSpec, auto_plan, change, from_text, level_changes, matches, short
+from .pilot import pilot, plan
+
+Spec, Level = PlatformSpec, PlatformLevel
+# id, what the test says, joystick, pictures, and whether the place grows
+MOVES = (
+    ("right", "The joystick moves the player to the right", RIGHT, 10, True),
+    ("left", "The joystick moves the player to the left", LEFT, 8, False),
+)
+FOLLOWS = "The player follows the joystick"
+WINS = ("Coins and keys are found and give points", "found", "enemies beaten")
+AI = "a platform game: the player runs and jumps through levels of up to five screens, finds the keys and reaches the door"
+AI_LEVELS = " In a level change only name, theme, time and speed; never send rooms: the studio draws and tests those itself."
+
+
+def emulator_steps() -> list[dict[str, Any]]:
+    play = {"do": "play", "pilot": "plan", "count": "rtime"}
+    return [
+        {"do": "hold", "keys": ["right"], "ms": 260, "id": "right"},
+        {"do": "hold", "keys": [], "ms": 80},
+        {"do": "hold", "keys": ["left"], "ms": 160, "id": "left"},
+        {"do": "hold", "keys": [], "ms": 80},
+        {"do": "stopkey", "id": "pause"},
+        {"do": "stopkey", "id": "resume"},
+        {**play, "ms": 12000, "least": {"kills": 1}},
+        {"do": "shot", "name": "play-1"},
+        {**play, "ms": 9000, "least": {"kills": 4}, "id": "played"},
+        {"do": "shot", "name": "play-2"},
+    ]
+
+
+def draw_room(c: Cover, room: list[str], theme: str, x: int, y: int, scale: int = 2, first: int = 0) -> None:
+    """A screen of a level as the game shows it, without enemies. A dot of the C64 is 2 by 1, here times ``scale``."""
+    art, (ground, one, two, own) = tiles(), LOOKS[theme]
+    rows = room[first:]
+    c.box(x, y, x + 320 * scale - 1, y + len(rows) * 16 * scale - 1, ground)
+
+    def put(name: str, row: int, col: int, color: int) -> None:
+        for r, line in enumerate(art[name]):
+            for d, dot in enumerate(line):
+                if dot != ".":
+                    a, b = x + (col * 16 + d * 2) * scale, y + (row * 16 + r) * scale
+                    c.box(a, b, a + 2 * scale - 1, b + scale - 1, {"1": one, "2": two, "3": color}[dot])
+
+    for r, line in enumerate(rows):
+        for col, what in enumerate(line):
+            if what == "#":
+                above = room[r + first - 1][col] if r + first else "."
+                put(f"{theme}{int(above == '#')}", r, col, own[0])
+            elif what == "=":
+                put(f"{theme}2", r, col, own[2])
+            elif what in "^oKESL":
+                n = "^oKESL".index(what)
+                put(THINGS[n], r, col, THING_COLORS[n])
+                if what == "E" and r:
+                    put("doortop", r - 1, col, THING_COLORS[7])
+
+
+def cover(spec: PlatformSpec) -> bytes:
+    logo, paint = PALETTES[spec.palette][2], colors(spec)
+    level = levels(spec)[0]
+    room, theme = level["rooms"][0], level["theme"]
+    c, art = Cover((10, 10, 20)), assets.with_own(HERE / "art.txt", None, spec.sprites)
+    top = 500 - 11 * 32
+    draw_room(c, [x.replace("P", ".") for x in room], theme, -5, top)
+    who = {"w": "walker0", "j": "jumper1", "f": "flyer0", "s": "spiky0", "P": "hero1"}
+    for r, line in enumerate(room):
+        for col, what in enumerate(line):
+            if what in who:
+                own = paint["player" if what == "P" else who[what][:-1]]
+                x, y = col * 32 + 16 - 24 - 5, top + (r + 1) * 32 - 42
+                c.sprite(art[who[what]], x, y, 2, {"1": paint["dark"], "2": own, "3": paint["light"]})
+    c.logo(spec.title, logo)
+    return c.png()
+
+
+def manual(spec: PlatformSpec) -> str:
+    extra = " Every 10,000 points give you one more." if spec.extra_life else ""
+    cells = "".join(r for x in levels(spec) for room in x["rooms"] for r in room)
+    known = {
+        "w": "| Walker | goes to and fro on its ground | jump on it: 200 |",
+        "j": "| Jumper | jumps high on its place, then rests | jump on it: 200 |",
+        "f": "| Flyer | flies to and fro | jump on it: 200 |",
+        "s": "| Spiky | goes to and fro, with a sharp back | can't be beaten, keep away |",
+    }
+    foes = "\n".join(v for k, v in known.items() if k in cells)
+    foes = f"\n## Who is in your way\n\n| Who | What it does | Points |\n|---|---|---|\n{foes}\n" if foes else ""
+    things = "- A spring throws you up high. A heart is one more life.\n" if "S" in cells or "L" in cells else ""
+    return f"""# {spec.title}
+
+{spec.tagline.capitalize().rstrip(".")}.
+
+{start(spec.joystick_port)}
+
+## Play
+
+- Left and right walk. Fire or up jumps; hold it longer to jump higher.
+- Find all keys of a level, then stand in front of the door. The number of keys still missing is at the top.
+- Walk out at the side to reach the next screen of the level. You can go back too.
+- Thin platforms can be jumped through from below.
+{things}- RUN/STOP stops the game. Fire or RUN/STOP goes on.
+- There are {spec.levels} levels. You have {spec.lives} {"life" if spec.lives == 1 else "lives"}.{extra}
+
+You lose a life when you touch spikes or an enemy, when you fall into a hole, and when the time is over. You go on where you came
+into the screen; what you found stays found. When the time is over you begin the level at its start, with the full time.
+
+| What | Points |
+|---|---|
+| A coin | 100 |
+| A key | 500 |
+| Each second left at the door | 10 |
+| All coins of a level | 5,000 |
+{foes}
+{about_score("d64" in spec.formats)}
+"""
+
+
+def listing(spec: PlatformSpec) -> dict[str, str]:
+    """The parts of a store page that depend on the kind of game."""
+    lv = levels(spec)
+    screens = sum(len(x["rooms"]) for x in lv)
+    kinds = sum(any(k in r for x in lv for room in x["rooms"] for r in room) for k in "wjfs")
+    foes = f", {['', 'one kind', 'two kinds', 'three kinds', 'four kinds'][kinds]} of enemies" if kinds else ""
+    return {
+        "kind": "platform game",
+        "tags": "commodore-64, platformer, retro, 8-bit, arcade, homebrew",
+        "content": f"{spec.levels} levels with {screens} screens{foes}, keys, coins and springs"
+        if any("S" in r for x in lv for room in x["rooms"] for r in room)
+        else f"{spec.levels} levels with {screens} screens{foes}, keys and coins",
+    }
+
+
+__all__ = [
+    "Level",
+    "Spec",
+    "auto_plan",
+    "change",
+    "drawings",
+    "from_text",
+    "level_changes",
+    "levels",
+    "matches",
+    "pilot",
+    "plan",
+    "problems",
+    "short",
+    "tile_set",
+]

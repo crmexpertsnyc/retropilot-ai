@@ -5,6 +5,7 @@ everybody else plays the build in Browser Play, which uses the same core."""
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import os
 import shutil
@@ -84,11 +85,13 @@ async def run(build: Build, out: Path, *, pal: bool = True, port: int = 2, playe
             str(HERE / "emulator_run.mjs"),
             str(Path(tmp) / "job.json"),
             env=env,
-            stdout=asyncio.subprocess.DEVNULL,
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
+            limit=1 << 20,
         )
         try:
-            _, err = await asyncio.wait_for(proc.communicate(), SECONDS + 15)
+            err = await asyncio.wait_for(_talk(proc, build, kind), SECONDS + 15)
         except (TimeoutError, asyncio.CancelledError) as exc:
             proc.kill()
             await proc.wait()
@@ -100,6 +103,22 @@ async def run(build: Build, out: Path, *, pal: bool = True, port: int = 2, playe
     except (OSError, ValueError):
         return _failed(f"The emulator could not be started: {err.decode(errors='replace').strip()[-300:] or 'no message'}")
     return judge(report, pal, kind)
+
+
+async def _talk(proc: asyncio.subprocess.Process, build: Build, kind: ModuleType) -> bytes:
+    """Answers the script's questions until it ends: what a test player would do with this memory of the C64."""
+    errors = asyncio.create_task(proc.stderr.read())
+    while line := await proc.stdout.readline():
+        try:
+            asked = json.loads(line)
+            memory = base64.b64decode(asked["plan"])
+        except (ValueError, KeyError, TypeError):
+            continue
+        plan = await asyncio.to_thread(kind.plan, memory, build.symbols)
+        proc.stdin.write(json.dumps(plan).encode() + b"\n")
+        await proc.stdin.drain()
+    await proc.wait()
+    return await errors
 
 
 def _failed(why: str) -> dict[str, Any]:

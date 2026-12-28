@@ -1,0 +1,314 @@
+"""A design as source for the platform game: the fixed engine, and behind it the settings and data of this game."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+from ... import assets, music
+from ...spec import SKILL
+from ..common import FIRST_SCORE, rows, score_file, score_id, source, split, within
+from .design import COLORS, THEMES, PlatformSpec, auto_plan, theme_of
+from .model import BOB, GRAVITY, HOP, JUMP, SPRING_UP, WALK, explore, numbers
+
+HERE = Path(__file__).resolve().parent
+FRAMELINE = 251  # below the picture
+# shared dark, player, logo colors (dark to light)
+PALETTES = {
+    "ocean": (11, 14, (6, 14, 3, 1)),
+    "ember": (11, 10, (2, 8, 10, 7)),
+    "toxic": (11, 13, (11, 5, 13, 1)),
+    "violet": (11, 4, (6, 4, 14, 1)),
+    "ice": (11, 3, (11, 12, 15, 1)),
+}
+FOES = ("walker", "jumper", "flyer", "spiky")
+FOE_COLORS = (8, 5, 4, 2)
+SKIN = 1
+PACE = (110, 0, 150, 90)  # how fast each kind moves, in 1/256 of 2 dots a step
+PICTURES = ("hero0", "hero1", "hero2", "herojump", "herodead", *(f"{k}{i}" for k in FOES for i in (0, 1)), "puff")
+THINGS = ("spikes", "coin", "key", "door", "spring", "heart", "dooropen", "doortop")  # cells 3 to 8, and two more
+THING_COLORS = (1, 7, 3, 7, 5, 2, 7, 7)
+# background, two shared colors, and the own colors (0 to 7) of ground, inside, platform and what is far away
+LOOKS = {
+    "woods": (0, 9, 8, (5, 5, 5, 6)),
+    "cave": (0, 11, 12, (3, 3, 3, 6)),
+    "castle": (0, 9, 8, (7, 7, 7, 6)),
+    "snow": (6, 14, 1, (3, 3, 3, 3)),
+    "works": (0, 11, 12, (4, 4, 4, 6)),
+}
+FIRST_TILE = 96
+
+
+def levels(spec: PlatformSpec) -> list[dict[str, Any]]:
+    """What each level asks of the player. Also used to describe the game in its design."""
+    out = []
+    for i, level in enumerate(spec.plan or auto_plan(spec)):
+        speed = SKILL[spec.difficulty] * spec.enemy_speed / 100 * level.speed / 100
+        out.append(
+            {
+                "name": level.name,
+                "theme": theme_of(spec, level, i),
+                "time": level.time,
+                "speeds": [within(p * speed, 20, 250) if p else 0 for p in PACE],
+                "rooms": level.rooms,
+                "longest": level.time * 60 + 1000,
+            }
+        )
+    return out
+
+
+@lru_cache(maxsize=64)
+def _checked(level: tuple[tuple[str, ...], ...]) -> tuple[str, ...]:
+    return tuple(explore([list(x) for x in level]))
+
+
+def problems(spec: PlatformSpec) -> list[str]:
+    """Levels drawn by a person that can't be finished. Those made from numbers were tried when they were made."""
+    return [
+        f"Level {n}, {what}" for n, level in enumerate(spec.plan, 1) for what in _checked(tuple(tuple(x) for x in level.rooms))
+    ]
+
+
+def disk_files(spec: PlatformSpec) -> list[tuple[str, bytes]]:
+    return score_file(spec.title)
+
+
+def colors(spec: PlatformSpec) -> dict[str, int]:
+    """The palette by name, with the colors a person chose."""
+    dark, player, _ = PALETTES[spec.palette]
+    return dict(zip(COLORS, (dark, SKIN, player, *FOE_COLORS), strict=True)) | spec.colors
+
+
+def drawings(spec: PlatformSpec) -> dict[str, Any]:
+    """What a person can draw again: pictures as rows of dots, and the colors."""
+    label = {"hero0": "You", "hero1": "You, step 1", "hero2": "You, step 2", "herojump": "You, jumping", "herodead": "You, hurt"}
+    label |= {f"{k}{i}": f"{k.capitalize()}, picture {i + 1}" for k in FOES for i in (0, 1)} | {"puff": "Cloud"}
+    first, now, paint = (assets.read_art(HERE / "art.txt", None), assets.with_own(HERE / "art.txt", None, spec.sprites), colors(spec))
+    names = ("Shared dark", "Shared light", "You", *(k.capitalize() for k in FOES))
+    return {
+        "colors": [{"id": i, "label": n, "color": paint[i]} for i, n in zip(COLORS, names, strict=True)],
+        "shared": ["dark", "light"],
+        "pictures": [
+            {
+                "id": n,
+                "label": label[n],
+                "mirror": False,
+                "color": "light" if n == "puff" else "player" if n.startswith("hero") else n[:-1],
+                "below": None,
+                "rows": now[n],
+                "original": first[n],
+            }
+            for n in PICTURES
+        ],
+    }
+
+
+def pictures(spec: PlatformSpec) -> list[bytes]:
+    """Everybody looking to the right, then all of them looking to the left."""
+    art = assets.with_own(HERE / "art.txt", None, spec.sprites)
+    return [assets.sprite([x[::-1] if left else x for x in art[n]]) for left in (False, True) for n in PICTURES]
+
+
+def tiles() -> dict[str, list[str]]:
+    art: dict[str, list[str]] = {}
+    for line in (HERE / "tiles.txt").read_text(encoding="utf-8").splitlines():
+        if line.startswith("="):
+            here = art.setdefault(line[1:].strip(), [])
+        elif line and not line.startswith("#"):
+            here.append(line)
+    if any(len(x) != 16 or any(len(r) != 8 or set(r) - set(".123") for r in x) for x in art.values()):
+        raise ValueError("A tile is 8 by 16 dots.")
+    return art
+
+
+def tile_chars(dots: list[str]) -> bytes:
+    """Four characters: above left and right, below left and right."""
+    return bytes(
+        sum(int(d.replace(".", "0")) << (6 - 2 * n) for n, d in enumerate(dots[r + y][c : c + 4]))
+        for r in (0, 8)
+        for c in (0, 4)
+        for y in range(8)
+    )
+
+
+def look(theme: str) -> dict[str, Any]:
+    """The colors of a theme by name, for the page that draws levels."""
+    ground, one, two, own = LOOKS[theme]
+    return {"ground": ground, "one": one, "two": two, "own": own}
+
+
+def tile_set() -> dict[str, Any]:
+    """The tiles as dots and their colors, so the page can show a level as the game does."""
+    art = tiles()
+    return {
+        "tiles": art,
+        "looks": {t: look(t) for t in THEMES},
+        "things": {n: c for n, c in zip(THINGS, THING_COLORS, strict=True)},
+    }
+
+
+def generate(spec: PlatformSpec, first: int = 0) -> str:
+    """The whole source. ``first``: the level a game begins with, only for trying it."""
+    logo, paint = PALETTES[spec.palette][2], colors(spec)
+    lv = levels(spec)
+    grey = 12
+    pic = {n: 160 + i for i, n in enumerate(PICTURES)}
+    used = [n for n in range(4) if any("wjfs"[n] in r for x in lv for room in x["rooms"] for r in room)]
+    places = [40, *(40 + round((i + 1) * 100 / max(len(used), 1)) for i in range(len(used)))]  # in steps of 2 dots
+    where = {-1: places[0], **dict(zip(used, places[1:], strict=True))}
+    # ---- texts: row, column (None: in the middle), color, text
+    title = [
+        (1, None, grey, spec.presents or " "),
+        (7, None, logo[2], spec.tagline or " "),
+        (9, 10, 1, "HIGH SCORE"),
+        (11, None, 15, "FIND ALL KEYS, THEN REACH THE DOOR"),
+        (19, None, 11, "LEFT, RIGHT, AND FIRE OR UP TO JUMP"),
+        (24, None, grey, spec.author or " "),
+    ]
+    win = [2, 4, 6, 8] if len(spec.win_lines) > 3 else [3, 5, 7]
+    more = [
+        ("THUD", 0, 1, 3, "SCORE"),
+        ("THUD2", 0, 15, 3, "L"),
+        ("THUD3", 0, 22, 3, "KEYS"),
+        ("THUD4", 0, 29, 3, "TIME"),
+        ("THUD5", 0, 38, 2, [85]),
+        ("TREADY", 1, None, 7, "GET READY"),
+        ("TPAUSE", 1, None, 7, "PAUSE - FIRE TO GO ON"),
+        ("TLATE", 1, None, 7, "THE TIME IS OVER"),
+        ("TOPEN", 1, None, 7, "THE DOOR IS OPEN!"),
+        ("TCLEAR", 8, None, 13, "LEVEL COMPLETE"),
+        ("TTIME", 11, 11, grey, "TIME LEFT"),
+        ("TLEFT", 13, 11, grey, "COINS LEFT"),
+        ("TALL", 13, None, 7, "ALL COINS FOUND! 5000 BONUS"),
+        ("TOVER", 8, None, 10, "GAME OVER"),
+        ("TSCORE", 13, 14, grey, "SCORE"),
+        ("THIGH", 16, None, 7, "NEW HIGH SCORE!"),
+        ("TFIRE", 22, None, 7, f"PRESS FIRE IN PORT {spec.joystick_port}"),
+        ("TSAVE", 20, None, grey, "SAVING"),
+        *((f"TWIN{i or ''}", win[i], None, 13 if i else 7, x or " ") for i, x in enumerate(spec.win_lines)),
+    ]
+    texts = title + [m[1:] for m in more] + [(1, None, 1, x["name"] or " ") for x in lv]
+    themes = [t for t in THEMES if any(x["theme"] == t for x in lv)]  # only those of this game
+    jump, up = JUMP & 0xFFFF, SPRING_UP & 0xFFFF
+    const = {
+        "JOYPORT": "$DC00" if spec.joystick_port == 2 else "$DC01",
+        "FRAMELINE": FRAMELINE,
+        "MCOL1": paint["dark"],
+        "MCOL2": paint["light"],
+        "PCOL": paint["player"],
+        "NLIVES": spec.lives,
+        "NLEVELS": spec.levels,
+        "FIRSTLEVEL": first,
+        "WALKLO": WALK,
+        "GRAV": GRAVITY,
+        "JUMPHI": jump >> 8,
+        "JUMPLO": jump & 255,
+        "SPRINGHI": up >> 8,
+        "SPRINGLO": up & 255,
+        "EXTRALIFE": int(spec.extra_life),
+        "MUSICON": int(spec.music),
+        "SOUNDON": int(spec.sound_effects),
+        "LEADAD": "$09",
+        "LEADSR": "$68",
+        "BASSAD": "$09",
+        "BASSSR": "$49",
+        "NTITLE": len(title),
+        "NHUD": 5,
+        "NWIN": len(spec.win_lines),
+        "TFIREROW": 22,
+        "TSAVEROW": 20,
+        "SPHERO": pic["hero0"],
+        "SPPUFF": pic["puff"],
+        "SPLEFT": len(PICTURES),
+        "FIRSTTHEME": FIRST_TILE + 4 * len(THINGS),
+    }
+    const |= {m[0]: len(title) + i for i, m in enumerate(more)}
+    middle = [where.get(i, 0) for i in range(-1, 4)]
+    left = [x * 2 + 12 for x in middle]
+    out = [
+        source(HERE / "engine.asm"),
+        f"; {spec.title}: made from its design, see design.json\n",
+        "".join(f"{k:<9} = {v}\n" for k, v in const.items()),
+        rows("foepic", [pic[f"{k}0"] for k in FOES]),
+        rows("foecol", [paint[k] for k in FOES]),
+        rows("titlex", left),
+        rows("titlehi", [x >> 8 for x in left]),
+        rows("titlesp", [pic["hero0"], *(pic[f"{k}0"] for k in FOES)]),
+        rows("titlecol", [paint["player"], *(paint[k] for k in FOES)]),
+        rows("titleon", [int(i in where) for i in range(-1, 4)]),
+        split("scrlo", "scrhi", [0x400 + 40 * r for r in range(25)]),
+        rows("logocol", [logo[i] for i in (0, 1, 2, 3, 3, 2, 1, 0, 0, 1, 2)]),
+        rows("hidef", FIRST_SCORE),
+        rows("hsid", score_id(spec.title)),
+        rows("bob", BOB),
+        rows("hop", HOP),
+        rows("tileat", [0, 0, 0, *(FIRST_TILE + 4 * i for i in range(len(THINGS)))]),
+        rows("tilecol", [0, 0, 0, *(8 + c for c in THING_COLORS)]),
+        # ---- effects: step, coin, jump, beaten or spring, key, level done, hurt
+        rows("sflen", (2, 8, 10, 12, 20, 36, 34)),
+        rows("sfstart", (0xF0, 0x38, 0x10, 0x30, 0x28, 0x18, 0x50)),
+        rows("sfstep", (0, 3, 2, -3, 3, 2, -2)),
+        rows("sfwave", (0x80, 0x10, 0x10, 0x20, 0x10, 0x10, 0x20)),
+        rows("sfad", (0x00, 0x08, 0x08, 0x09, 0x09, 0x0B, 0x0B)),
+        rows("sfsr", (0x00,) * 7),
+        # ---- levels
+        rows("lvrooms", [len(x["rooms"]) for x in lv]),
+        rows("lvtime", [x["time"] for x in lv]),
+        rows("lvtheme", [themes.index(x["theme"]) for x in lv]),
+        rows("lvspeed", [s for x in lv for s in x["speeds"]]),
+        rows("lvtens", [48 + (i + 1) // 10 for i in range(len(lv))]),
+        rows("lvones", [48 + (i + 1) % 10 for i in range(len(lv))]),
+        rows("lvname", [len(title) + len(more) + i for i in range(len(lv))]),
+    ]
+    starts = [next((r, line.index("P")) for r, line in enumerate(x["rooms"][0]) if "P" in line) for x in lv]
+    out += [
+        rows("lvstartx", [c * 8 + 4 for _, c in starts]),
+        rows("lvstarty", [r * 16 + 16 for r, _ in starts]),
+        rows("thback", [LOOKS[t][0] for t in themes]),
+        rows("thmc1", [LOOKS[t][1] for t in themes]),
+        rows("thmc2", [LOOKS[t][2] for t in themes]),
+        rows("thcols", [8 + c for t in themes for c in LOOKS[t][3]]),
+        # characters and sprites have fixed places; levels, tunes and texts come behind them
+        "        * = $2000\n",
+        rows("chars", assets.charset(spec.title)),
+        "        * = $2800\n",
+        rows("pics", b"".join(pictures(spec))),
+        "        * = $3800\n",
+    ]
+    art = tiles()
+    chars = bytearray(assets.charset("")[: FIRST_TILE * 8])
+    chars[85 * 8 : 86 * 8] = bytes.fromhex("0066FFFFFF7E3C18")  # a heart
+    for n in (*THINGS, *(f"{t}{i}" for t in themes for i in range(4))):
+        chars += tile_chars(art[n])
+    songs = [music.compose(spec.music_seed, spec.mood, 8), music.compose(spec.music_seed + 1, spec.mood, 8)]
+    out += [
+        rows("playchars", chars),
+        "        * = $4000\n",
+        rows("fartab", [int((i * 73 + (i * i >> 3)) % 17 == 0) for i in range(256)]),
+        rows("songlen", [len(s[0]) for s in songs]),
+        rows("songtempo", [s[2] for s in songs]),
+        "so1lo:  .byte <so1a,<so1b\nso1hi:  .byte >so1a,>so1b\n",
+        "so2lo:  .byte <so2a,<so2b\nso2hi:  .byte >so2a,>so2b\n",
+    ]
+    for x, s in zip("ab", songs, strict=True):
+        out += [rows(f"so1{x}", s[0]), rows(f"so2{x}", s[1])]
+    out += [
+        split("fpallo", "fpalhi", music.frequencies(music.PAL_HZ)),
+        split("fntslo", "fntshi", music.frequencies(music.NTSC_HZ)),
+        "".join(f"{'lvdatlo:' if not i else ''}        .byte <ld{i}\n" for i in range(len(lv))),
+        "".join(f"{'lvdathi:' if not i else ''}        .byte >ld{i}\n" for i in range(len(lv))),
+    ]
+    for i, x in enumerate(lv):
+        cells = [c for room in x["rooms"] for c in numbers(room)[:220]]
+        out.append(rows(f"ld{i}", [a << 4 | b for a, b in zip(cells[::2], cells[1::2], strict=True)]))
+    labels = [f"tx{i}" for i in range(len(texts))]
+    out += [
+        rows("txrow", [t[0] for t in texts]),
+        rows("txat", [(40 - len(t[3])) // 2 if t[1] is None else t[1] for t in texts]),
+        rows("txcol", [t[2] for t in texts]),
+        "".join(f"        .byte <{n}\n" if i else f"txlo:   .byte <{n}\n" for i, n in enumerate(labels)),
+        "".join(f"        .byte >{n}\n" if i else f"txhi:   .byte >{n}\n" for i, n in enumerate(labels)),
+    ]
+    out += [rows(n, [*(assets.codes(t[3]) if isinstance(t[3], str) else t[3]), 0]) for n, t in zip(labels, texts, strict=True)]
+    return "".join(out)
