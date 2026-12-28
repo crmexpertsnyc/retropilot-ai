@@ -54,6 +54,14 @@ class TextBody(BaseModel):
     ai: bool = False
 
 
+class NewBody(TextBody):
+    """``studio`` or ``engine``: chosen by a person, and stronger than the words of the text."""
+
+    studio: str = Field("", max_length=30)
+    engine: str = Field("", max_length=40)
+    sure: bool = False
+
+
 class VersionBody(BaseModel):
     version: int = Field(ge=1)
 
@@ -92,8 +100,13 @@ def overview(c: Container = Depends(get_container)):
 
 
 @router.post("/games", summary="A new game from a sentence")
-async def create(body: TextBody, s: GameStudio = Depends(person)):
-    return await _run(s.create(body.text, body.ai))
+async def create(body: NewBody, s: GameStudio = Depends(person)):
+    return await _run(s.create(body.text, body.ai, body.studio, body.engine, body.sure))
+
+
+@router.post("/match", summary="What kinds of games a text sounds like. Nothing is made")
+def match(body: TextBody, s: GameStudio = Depends(studio)):
+    return {"matches": s.match(body.text)}
 
 
 @router.post("/examples/{engine}", summary="Open the finished game that comes with an engine, built and ready to play")

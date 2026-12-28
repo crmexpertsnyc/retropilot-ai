@@ -24,7 +24,7 @@ from app.gamestudio import checks, emulator, logic, music, picture, release
 from app.gamestudio.agents import Runner
 from app.gamestudio.build import Build, BuildError, build, file_name, sha256, trial
 from app.gamestudio.command_center import CommandCenter, NotConnected, event
-from app.gamestudio.engines import ENGINES, choose, from_text, load, studio
+from app.gamestudio.engines import ENGINES, STUDIOS, catalog, choose, fitting, from_text, load, studio
 from app.gamestudio.platforms import PLATFORMS
 from app.gamestudio.spec import GameSpec
 from app.ultimate.client import UltimateError
@@ -154,6 +154,7 @@ class GameStudio:
                 {
                     "id": d["id"],
                     "title": self._spec(d).title,
+                    "studio": choose(self._spec(d).platform, self._spec(d).genre).info["studio"],
                     "stage": self._stage(d),
                     "version": d["version"],
                     "updatedAt": d["updatedAt"],
@@ -171,8 +172,9 @@ class GameStudio:
                 "approved": sum(bool(b["approved"]) for b in good),
                 "usd": round(sum(d["usd"] for d in docs), 4),
             },
+            "studios": catalog(),
             "engines": [e.info for e in ENGINES.values()],
-            "examples": [{"engine": e.id, "title": e.example["title"]} for e in ENGINES.values()],
+            "examples": [{"engine": e.id, "studio": e.info["studio"], "title": e.example["title"]} for e in ENGINES.values()],
             "platforms": [p.to_dict() for p in PLATFORMS.values()],
             "ai": {
                 "configured": about["configured"],
@@ -248,9 +250,11 @@ class GameStudio:
             pass
 
     # -------------------------------------------------------------- design
-    async def _ask_ai(self, d: dict[str, Any], text: str, before: GameSpec | None) -> tuple[GameSpec, list[str]]:
+    async def _ask_ai(
+        self, d: dict[str, Any], text: str, before: GameSpec | None, start: GameSpec | None = None
+    ) -> tuple[GameSpec, list[str]]:
         s, about = self.c.settings, self.c.ask.provider.describe()
-        base = before or from_text(text)[0]
+        base = before or start or from_text(text)[0]
         kind = studio(base)
         if not about["configured"]:
             raise StorageError("No AI model is set up. The studio's own rules work without one.")
@@ -381,12 +385,20 @@ class GameStudio:
                 return await self.build(d["id"])
             return self.get(d["id"])
 
-    async def create(self, text: str, ai: bool = False) -> dict[str, Any]:
+    @staticmethod
+    def match(text: str) -> list[dict[str, str]]:
+        """What kinds of games a text sounds like, for a person to choose from. Nothing is made."""
+        found = [ENGINES[i].info for i, _ in fitting(text)]
+        return [{"engine": e["id"], "name": e["name"], "studio": e["studio"], "in": STUDIOS[e["studio"]][0]} for e in found]
+
+    async def create(
+        self, text: str, ai: bool = False, studio: str = "", engine: str = "", sure: bool = False
+    ) -> dict[str, Any]:
         d = self._new(text)
 
         async def work() -> tuple[GameSpec, list[str]]:
-            spec, notes = from_text(text)  # also says early what can't be made
-            return await self._ask_ai(d, text, None) if ai else (spec, notes)
+            spec, notes = from_text(text, studio, engine, sure)  # also says early what can't be made
+            return await self._ask_ai(d, text, None, spec) if ai else (spec, notes)
 
         runs: list[dict[str, Any]] = []
         spec, d["notes"] = await self.agents.run("design", work, runs.append)

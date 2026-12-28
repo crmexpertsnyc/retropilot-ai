@@ -6,12 +6,12 @@ import { useToast } from '../components/Toasts'
 import { BROWSER_PLAY } from '../edition'
 import { api, errorMessage } from '../services/api'
 import { gameStudio } from '../services/gameStudio'
-import { EXAMPLES, gameKind, listWith } from '../services/gameKinds'
+import { EXAMPLES, gameKind, listWith, question } from '../services/gameKinds'
 import type { LaneLevel } from '../services/lanePlan'
 import type { Level } from '../services/levelPlan'
 import type { PlatformLevel } from '../services/platformPlan'
 import type { Drawings } from '../services/sprites'
-import type { Design, GameBuild, GameProject, StudioOverview, TestKind } from '../services/gameStudio'
+import type { Design, GameBuild, GameProject, Match, StudioOverview, TestKind } from '../services/gameStudio'
 import { LaneEditor, LevelEditor } from './LevelEditor'
 import { PlatformEditor } from './PlatformEditor'
 import { SpriteEditor } from './SpriteEditor'
@@ -67,42 +67,69 @@ export function GameStudioPage() {
 }
 
 function Overview({ all, reload, open }: { all: StudioOverview; reload: () => Promise<void>; open: (id: string) => void }) {
+  const [params, setParams] = useSearchParams()
+  const wanted = params.get('studio') ?? ''
+  const studio = all.studios.find((x) => x.id === wanted)
   const [text, setText] = useState('')
   const [ai, setAi] = useState(false)
+  const [asked, setAsked] = useState<Match[] | null>(null)
   const [limit, setLimit] = useState(String(all.ai.limit))
   const { busy, run } = useJob()
   const n = all.numbers
+  const name = (id: string) => all.studios.find((x) => x.id === id)?.name ?? id
+  const engines = all.engines.filter((e) => !studio || e.studio === studio.id)
+  const projects = all.projects.filter((p) => !studio || p.studio === studio.id)
+  const examples = [...all.examples].reverse().filter((x) => !studio || x.studio === studio.id)
+  const choose = (id: string) => { setAsked(null); setParams(id ? { studio: id } : {}) }
+  const make = (choice: { studio?: string; engine?: string; sure?: boolean }) => run('new', async () => { const g = await gameStudio.create(text, ai, choice); await reload(); open(g.id) })
+  /** Words never change what a person chose. When both disagree, or words fit several studios, the person says which. */
+  const begin = async () => {
+    const found = (await gameStudio.match(text).catch(() => ({ matches: [] as Match[] }))).matches
+    if (question(found, studio?.id ?? '')) return setAsked(found)
+    await make(studio ? { studio: studio.id } : {})
+  }
   return (
     <div className="page">
       <h1>Game Studio</h1>
-      <Card title="New game">
+      <div className="gs-studios" role="group" aria-label="Choose a studio">
+        <button className={studio ? '' : 'on'} aria-pressed={!studio} onClick={() => choose('')}><strong>All studios</strong><span>Describe any game, and the studio finds the right place for it.</span></button>
+        {all.studios.map((x) => <button key={x.id} className={x === studio ? 'on' : ''} aria-pressed={x === studio} onClick={() => choose(x.id)}><strong>{x.name}</strong><span>{x.summary}</span></button>)}
+      </div>
+      <Card title={studio ? `New game in ${studio.name}` : 'New game'}>
         <label className="field">What should the game be like?
-          <textarea rows={text.length > 300 ? 12 : 4} maxLength={30000} value={text} placeholder={EXAMPLES[0][1]} onChange={(e) => setText(e.target.value)} />
+          <textarea rows={text.length > 300 ? 12 : 4} maxLength={30000} value={text} placeholder={EXAMPLES[engines[0].id]} onChange={(e) => { setText(e.target.value); setAsked(null) }} />
         </label>
-        <p className="muted small">A sentence is enough. You can also paste a whole description with headings. The studio makes space shooters, platform games and lane games, and tells you what it left out.</p>
+        <p className="muted small">A sentence is enough. You can also paste a whole description with headings. {studio ? `${studio.name} makes` : 'The studio makes'} {engines.map((e) => `${e.ask}s`).join(', ').replace(/, ([^,]*)$/, ' and $1')}, and tells you what it left out.</p>
         <AiChoice studio={all} ai={ai} setAi={setAi} />
+        {asked && <div role="alert">
+          <p>{studio ? `This sounds like something for ${asked[0].in}, not for ${studio.name}.` : 'This could become several kinds of games. Which one do you want?'}</p>
+          <div className="row-actions">
+            {asked.map((m) => <button key={m.engine} className="btn" disabled={!!busy} onClick={() => make({ engine: m.engine })}>{m.name} ({m.in})</button>)}
+            {studio && engines.map((e) => <button key={e.id} className="btn btn-ghost" disabled={!!busy} onClick={() => make({ engine: e.id, sure: true })}>Make it a {e.ask} anyway</button>)}
+          </div>
+        </div>}
         <div className="row-actions">
-          <button className="btn btn-primary" disabled={!!busy || text.trim().length < 3}
-            onClick={() => run('new', async () => { const g = await gameStudio.create(text, ai); await reload(); open(g.id) })}>{busy === 'new' ? 'Designing…' : 'Make a design'}</button>
-          {!text && EXAMPLES.map(([label, example]) => <button key={label} className="btn btn-ghost" onClick={() => setText(example)}>Example text: {label.toLowerCase()}</button>)}
+          <button className="btn btn-primary" disabled={!!busy || text.trim().length < 3} onClick={() => void begin()}>{busy === 'new' ? 'Designing…' : 'Make a design'}</button>
+          {!text && engines.filter((e) => EXAMPLES[e.id]).map((e) => <button key={e.id} className="btn btn-ghost" onClick={() => setText(EXAMPLES[e.id])}>Example text: {e.ask}</button>)}
         </div>
       </Card>
 
       <Card title="Finished examples">
         <p className="muted small">Open one to play it, then change it as you like. What you change is your own copy.</p>
         <div className="row-actions">
-          {[...all.examples].reverse().map((x) => <button key={x.engine} className="btn" disabled={!!busy}
+          {examples.map((x) => <button key={x.engine} className="btn" disabled={!!busy}
             onClick={() => run(x.engine, async () => { const g = await gameStudio.example(x.engine); await reload(); open(g.id) })}>{busy === x.engine ? 'Building…' : `Open ${x.title}`}</button>)}
         </div>
       </Card>
 
       <Card title="Games">
-        {all.projects.length === 0 && <Empty>No games yet.</Empty>}
-        {all.projects.length > 0 && <ul className="pane-list">
-          {all.projects.map((p) => (
+        {projects.length === 0 && <Empty>{studio ? `No games in ${studio.name} yet.` : 'No games yet.'}</Empty>}
+        {projects.length > 0 && <ul className="pane-list">
+          {projects.map((p) => (
             <li key={p.id}>
               <button className="btn btn-ghost grow" onClick={() => open(p.id)}>{p.title}</button>
               <button className="btn btn-sm" disabled={!!busy} aria-label={`Copy ${p.title}`} onClick={() => run(p.id, async () => { const g = await gameStudio.copy(p.id); await reload(); open(g.id) })}>Copy</button>
+              {!studio && <span className="muted small">{name(p.studio)}</span>}
               <span className="badge badge-unknown">{p.stage}</span>
               <span className="muted small">{when(p.updatedAt)}</span>
             </li>
@@ -186,7 +213,7 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
   const [trial, setTrial] = useState<{ level: number; src: string } | null>(null)
   const { busy, run } = useJob()
   const version = g?.version
-  const needArt = artOpen || levelsOpen && g?.spec.genre === 'platformer'
+  const needArt = artOpen || levelsOpen && g?.engine.editor === 'blocks'
   useEffect(() => { if (needArt && version) gameStudio.drawings(id).then((data) => setArt({ version, data }), (e) => setProblem(errorMessage(e))) }, [needArt, id, version])
   const reload = useCallback(() => gameStudio.game(id).then(setG, (e) => setProblem(errorMessage(e))), [id])
   useEffect(() => { void reload() }, [reload])
@@ -196,7 +223,7 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
   if (!g) return <div className="page"><button className="btn btn-ghost gs-back" onClick={back}>← All games</button>{problem ? <Empty>{problem}</Empty> : <p className="muted">Loading…</p>}</div>
   const s = form ?? g.spec
   const kind = gameKind(g.spec.genre)
-  const lanes = g.spec.genre === 'service-lanes'
+  const { editor, actions } = g.engine, lanes = editor === 'lanes'
   const showLevel = (level: number, plan: unknown[]) => run('try', async () => { const r = await gameStudio.tryLevel(id, level, plan); setTrial({ level, src: `/emulator/play.html?try=${id}&v=${r.sha256}&port=${r.joystickPort}` }) })
   const own = Array.isArray(g.spec.plan) && g.spec.plan.length > 0
   const drawing = drawn === g.version || painted === g.version
@@ -246,7 +273,7 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
             {form && <button className="btn btn-ghost" onClick={() => setForm(null)}>Undo</button>}
           </div>
         </details>
-        {lanes && <details>
+        {actions.includes('logo') && <details>
           <summary>Your logo</summary>
           {g.spec.logo && <img className="gs-logo" src={gameStudio.logo(id, g.version)} alt="The logo as the C64 shows it" />}
           <p className="muted small">It is shown before the title. The C64 has 16 colors, one for each block of 8 by 8 dots, so simple logos look best. Use a logo you may use.</p>
@@ -277,7 +304,7 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
         {g.problems.length > 0 && <div role="alert"><p>This game can't be finished yet. Change the drawing of these levels:</p><ul>{g.problems.map((p) => <li key={p}>{p}</li>)}</ul></div>}
         <details onToggle={(e) => setLevelsOpen(e.currentTarget.open)}>
           <summary>{kind.levels}</summary>
-          {g.spec.genre === 'platformer' ? <PlatformEditor {...levelProps<PlatformLevel>()} art={art?.version === g.version ? art.data : null} theme={String(g.spec.theme)} />
+          {editor === 'blocks' ? <PlatformEditor {...levelProps<PlatformLevel>()} art={art?.version === g.version ? art.data : null} theme={String(g.spec.theme)} />
             : lanes ? <LaneEditor {...levelProps<LaneLevel>()} guests={g.spec.guest_names as string[]} hazards={g.spec.hazard_names as string[]} /> : <LevelEditor {...levelProps<Level>()} />}
         </details>
         <details>

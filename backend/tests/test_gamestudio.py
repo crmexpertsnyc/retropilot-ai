@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from app.ai import costs
-from app.gamestudio import checks, emulator, logic, release
+from app.gamestudio import checks, emulator, engines, logic, release
 from app.gamestudio.agents import AGENTS, Agent, AgentStopped, Runner
 from app.gamestudio.build import BuildError, assemble, build, sha256
 from app.gamestudio.engines import ENGINES, load
@@ -87,6 +87,60 @@ def test_the_registry_is_complete():
         example = load(json.loads(Path(folder, "example.json").read_text(encoding="utf-8")))
         assert build(example).d64
         assert set(e.info["parameters"]) <= set(e.studio.Spec.model_fields)
+
+
+def _tiny(ident="test-tiny", genre="tiny", **more):
+    """An engine that is only for these tests: it borrows the rules of the shooter and has a genre of its own."""
+    from app.gamestudio.engines import Engine
+
+    old = ENGINES["c64-space-shooter"]
+    info = {**old.info, "id": ident, "genres": [genre], "studio": "arcade", "ask": "tiny game", **more}
+    return Engine(ident, info, old.generate, old.studio)
+
+
+def test_a_new_engine_needs_no_change_of_the_page_or_the_service(monkeypatch):
+    more = dict(ENGINES)
+    engines.register(more, _tiny())
+    monkeypatch.setattr(engines, "ENGINES", more)
+    arcade = next(x for x in engines.catalog() if x["id"] == "arcade")
+    assert arcade["engines"] == ["c64-service-lanes", "c64-space-shooter", "test-tiny"]
+    assert engines.choose("c64", "tiny").id == "test-tiny"
+    assert "adventure" not in {x["id"] for x in engines.catalog()} or any(e.info["studio"] == "adventure" for e in more.values())
+    assert load({"title": "OLD GAME"}).genre == "space-shooter"  # a design from the first days has no genre
+
+
+@pytest.mark.parametrize(
+    "wrong",
+    [
+        {"ident": "c64-platformer"},
+        {"genre": "platformer"},
+        {"studio": "dance"},
+        {"editor": "../../evil"},
+        {"input": "mind"},
+        {"actions": ["shell"]},
+    ],
+)
+def test_an_engine_that_is_in_the_way_is_refused(wrong):
+    more = dict(ENGINES)
+    with pytest.raises(ValueError):
+        engines.register(more, _tiny(**wrong))
+    assert more == ENGINES
+
+
+def test_the_choice_of_a_person_is_stronger_than_words():
+    find = engines.from_text
+    assert find("run and jump through a cave, 3 levels", "platform")[0].genre == "platformer"
+    assert find("three levels, very hard", engine="c64-space-shooter")[0].genre == "space-shooter"
+    assert find("serve customers at four counters", "arcade")[0].genre == "service-lanes"
+    assert find("a space shooter with aliens", "arcade")[0].genre == "space-shooter"
+    with pytest.raises(engines.Conflict) as e:
+        find("a space shooter with aliens", "platform")
+    assert e.value.offers[0] == "c64-space-shooter" and "Arcade Studio" in str(e.value)
+    assert find("a space shooter with aliens", "platform", sure=True)[0].genre == "platformer"
+    with pytest.raises(engines.Conflict, match="Which kind"):
+        find("something nice and blue", "arcade")
+    with pytest.raises(Unsupported):
+        find("anything", "racing")
 
 
 def test_the_same_design_gives_the_same_files(small):
@@ -402,6 +456,19 @@ def test_from_a_sentence_to_a_package(studio, monkeypatch):
 
     # a changed design starts again, and its evidence does not carry over
     assert ok(c.post(f"{at}/change", json={"text": "add 1 level"}))["stage"] == "DESIGN"
+
+
+def test_the_page_can_ask_before_a_game_is_made(studio):
+    got = ok(studio.post(f"{URL}/match", json={"text": "jump over aliens in a platform game in space"}))["matches"]
+    assert {x["engine"] for x in got} == {"c64-platformer", "c64-space-shooter"}
+    r = studio.post(f"{URL}/games", json={"text": "a space shooter with aliens", "studio": "platform"})
+    assert r.status_code == 400 and "Arcade Studio" in r.json()["detail"]
+    assert ok(studio.get(URL))["projects"] == []
+    made = ok(studio.post(f"{URL}/games", json={"text": "a space shooter with aliens", "studio": "arcade"}))
+    assert made["engine"]["studio"] == "arcade" and made["engine"]["editor"] == "waves"
+    seen = ok(studio.get(URL))
+    assert seen["projects"][0]["studio"] == "arcade"
+    assert all(e in [x["id"] for x in seen["engines"]] for s in seen["studios"] for e in s["engines"])
 
 
 def test_a_changed_build_is_noticed(studio):

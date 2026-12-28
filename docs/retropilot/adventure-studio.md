@@ -67,3 +67,15 @@ Assumptions found that an adventure breaks: `spec.lives` and `spec.levels` in `c
 
 One new engine folder (`engines/adventure`), one new editor in the page, one mailbox in `play.html`, and small optional hooks in the shared
 parts. No new app, database, build service or AI gateway. No change of saved designs: platform and genre still name the engine.
+
+## Phase 1: one Game Studio with several workspaces (done, 2026-12-28)
+
+- `engine.json` names `studio`, `editor`, `input`, `actions` and `ask`. `engines.register` refuses two engines with the same id or the same
+  genre on the same platform, and names that do not exist. `engines.catalog()` lists only studios that have an engine.
+- `POST /games` takes `studio`, `engine` and `sure`; `POST /match` says what a text sounds like. A choice wins; when the text is about something
+  else, the answer says so (`Conflict`) and nothing is made. Opening or changing a saved game never looks at words.
+- The page: a row of studios (`?studio=arcade` is an address), games and examples of the chosen studio, and a question when words and choice
+  disagree. What a game gets on the page follows from its engine (`editor`, `actions`).
+- Checked: `test_gamestudio.py` (56 pass, with an engine that exists only in the test), `gameKinds.test.ts`, and Chromium at 1200 and 390 px: all
+  three examples open with their own parts, copy, deep link, the question. Star Patrol and CRM: THE GAME are the same bytes as before. The
+  platform games differ from the baseline by the boss (engine 1.2.0), which was committed before this phase; their levels are the same.
