@@ -11,12 +11,14 @@ from dataclasses import dataclass, field
 from math import pi, sin
 from typing import Any
 
-from ...logic import FIRE, LEFT, RIGHT, UP
+from ...logic import DOWN, FIRE, LEFT, RIGHT, UP
 
 COLS, ROWS = 20, 11
-LETTERS = ".#=^oKESL"  # what stands for 0 to 8 in the engine's cells
-WALL, THIN, SPIKES, COIN, KEY, DOOR, SPRING, HEART, FOES = 1, 2, 3, 4, 5, 6, 7, 8, 10
-FOE_LETTERS = "wjfs"
+LETTERS = ".#=^oKESLH"  # what stands for 0 to 9 in the engine's cells
+WALL, THIN, SPIKES, COIN, KEY, DOOR, SPRING, HEART, LADDER, FOES = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
+FOE_LETTERS = "wjfsmu"  # the last two are platforms that move: to the sides, and up and down
+LIFTS = 4  # kinds of enemies from here on are moving platforms
+LIFT_X, LIFT_Y = 96, 128  # their steps, in 1/256 of 2 dots and of a line
 WALK = 192  # a step to the side, in 1/256 of 2 dots
 GRAVITY = 56  # in 1/256 of a line
 JUMP, SPRING_UP = -0x466, -0x633
@@ -49,16 +51,36 @@ class Body:
     ground: bool = False
     jumping: bool = False
     joy: int = 0
+    climb: bool = False
+    ride: int = 0  # the place of the moving platform below the feet, from 1
 
 
 @dataclass
 class Foe:
+    """An enemy, or a moving platform: then ``y`` is its upper edge, and ``base`` of a lift is that in 1/256."""
+
     kind: int
     x: int
     y: int
     base: int
     left: bool
     speed: int = 0
+    place: int = 0  # which one of the six in the engine
+
+
+@dataclass(frozen=True)
+class Lift:
+    """A moving platform before a step, and its upper edge after it."""
+
+    place: int
+    kind: int
+    x: int
+    y: int
+    left: bool
+    after: int
+
+    def under(self, x: int) -> bool:
+        return abs(x - self.x) < 15
 
 
 @dataclass
@@ -74,14 +96,59 @@ def beside(cells: bytes, x: int, y: int) -> bool:
 
 
 def below(cells: bytes, x: int, y: int) -> bool:
-    return at(cells, x - 3, y) in (WALL, THIN) or at(cells, x + 2, y) in (WALL, THIN)
+    """Is there ground, a platform or the upper end of a ladder at this line?"""
+
+    def floor(x: int) -> bool:
+        what = at(cells, x, y)
+        return what in (WALL, THIN) or what == LADDER and (y < 16 or at(cells, x, y - 16) != LADDER)
+
+    return floor(x - 3) or floor(x + 2)
 
 
-def step(cells: bytes, b: Body, joy: int, rooms: tuple[bool, bool] = (True, True)) -> Step:  # noqa: C901 - as the engine does it
-    """One step. ``rooms``: is there a screen to the left, and to the right?"""
-    x, y, v, ground, jumping = b.x, b.y, b.v, b.ground, b.jumping
-    if joy & ~b.joy & (FIRE | UP) and ground:
-        v, ground, jumping = JUMP, False, True
+def head(cells: bytes, x: int, line: int) -> bool:
+    return at(cells, x - 3, line) == WALL or at(cells, x + 2, line) == WALL
+
+
+def solid(cells: bytes, x: int, y: int) -> bool:
+    return at(cells, x, y) in (WALL, THIN, LADDER)
+
+
+def at_ladder(cells: bytes, b: Body) -> bool:
+    return at(cells, b.x >> 8, (b.y >> 8) - 1) == LADDER
+
+
+def over_ladder(cells: bytes, b: Body) -> bool:
+    return at(cells, b.x >> 8, b.y >> 8) == LADDER
+
+
+def _climb(cells: bytes, b: Body, joy: int, here: bool) -> Body | None:
+    """A step up or down a ladder. None: the player does not climb."""
+    x, y = b.x >> 8, b.y >> 8
+    middle = x & ~7 | 4
+    near = x + (middle > x) - (middle < x)
+    if joy & UP and here:
+        if not head(cells, near, y - 19):
+            y -= 1
+        top = at(cells, near, y - 1) != LADDER
+        return Body(near << 8, y << 8, 0, top, False, joy, not top)
+    if joy & DOWN and (b.ground or b.climb) and at(cells, x, y) == LADDER:
+        return Body(near << 8, y + 1 << 8, 0, False, False, joy, True)
+    return None
+
+
+def step(  # noqa: C901 - as the engine does it
+    cells: bytes, b: Body, joy: int, rooms: tuple[bool, bool] = (True, True), lifts: tuple[Lift, ...] = ()
+) -> Step:
+    """One step. ``rooms``: is there a screen to the left, and to the right? ``lifts``: the moving platforms at this moment."""
+    x, y, v, ground, jumping, climb, ride = b.x, b.y, b.v, b.ground, b.jumping, b.climb, b.ride
+    here, new = at_ladder(cells, b), joy & ~b.joy
+    if (new & FIRE or new & UP and not here) and (ground or climb):
+        v, ground, jumping, climb, ride = JUMP, False, True, False, 0
+    climbed = _climb(cells, Body(x, y, v, ground, jumping, joy, climb, ride), joy, here) if v >= 0 else None
+    if climbed:
+        return _touch(cells, climbed, False)
+    if climb and joy & DOWN and not joy & UP and v >= 0:  # the lower end
+        climb, ground = False, True
     if joy & RIGHT:
         n = x + WALK
         if n >> 8 >= 158:
@@ -98,8 +165,14 @@ def step(cells: bytes, b: Body, joy: int, rooms: tuple[bool, bool] = (True, True
             x = n
     px = x >> 8
     dead = False
-    if ground and not below(cells, px, y >> 8):
-        ground, v = False, 0
+    if climb and at(cells, px, (y >> 8) - 1) == LADDER:
+        return _touch(cells, Body(x, y, v, False, jumping, joy, True), False)
+    climb = False
+    if ground:
+        if not (ride and y >> 8 & 15) and below(cells, px, y >> 8):
+            ride = 0
+        elif not any(i.place + 1 == ride and i.under(px) for i in lifts):
+            ground, v, ride = False, 0, 0
     if not ground:
         v += GRAVITY
         if v >= 0:
@@ -112,12 +185,33 @@ def step(cells: bytes, b: Body, joy: int, rooms: tuple[bool, bool] = (True, True
             if y < 0:
                 y = v = 0
                 jumping = False
-            elif at(cells, px - 3, (y >> 8) - 18) == WALL or at(cells, px + 2, (y >> 8) - 18) == WALL:
+            elif head(cells, px, (y >> 8) - 18):
                 y, v, jumping = (((y >> 8) - 18 & 0xF0) + 34) << 8, 0, False
         elif y >> 8 >= 190:
             dead = True
         elif (y >> 8 & 0xF0) >= old and below(cells, px, y >> 8):
             y, v, ground, jumping = (y >> 8 & 0xF0) << 8, 0, True, False
+        else:
+            for i in sorted(lifts, key=lambda i: -i.place):
+                if old <= i.y <= y >> 8 and i.under(px):
+                    y, v, ground, jumping, ride = i.y << 8, 0, True, False, i.place + 1
+                    break
+    if on := next((i for i in lifts if ride and i.place + 1 == ride), None):
+        if on.kind == LIFTS:
+            n = x + (-LIFT_X if on.left else LIFT_X)
+            if 3 <= n >> 8 < 158 and not beside(cells, (n >> 8) + (-3 if on.left else 2), y >> 8):
+                x = n
+        elif on.after != on.y:
+            if head(cells, px, on.after - 18):
+                ride, ground = 0, False
+            else:
+                y = on.after << 8
+    return _touch(cells, Body(x, y, v, ground, jumping, joy, False, ride), dead)
+
+
+def _touch(cells: bytes, b: Body, dead: bool) -> Step:
+    """What the player touches at the end of a step."""
+    px, y = b.x >> 8, b.y
     touched = []
     for n, (dx, dy) in enumerate(((-2, 2), (1, 2), (-2, 14), (1, 14))):
         line = (y >> 8) - dy
@@ -125,29 +219,42 @@ def step(cells: bytes, b: Body, joy: int, rooms: tuple[bool, bool] = (True, True
             continue
         cell = (line >> 4) * COLS + (px + dx >> 3)
         what = cells[cell]
-        if what in (COIN, KEY, HEART) or what == DOOR and ground:
+        if what in (COIN, KEY, HEART) or what == DOOR and b.ground:
             touched.append(cell)
         elif n < 2 and what == SPIKES and line & 15 >= 4:
             dead = True
-        elif n < 2 and what == SPRING and v >= 0 and line & 15 >= 8:
-            v, ground, jumping = SPRING_UP, False, False
-    return Step(Body(x, y, v, ground, jumping, joy), dead, 0, tuple(touched))
+        elif n < 2 and what == SPRING and b.v >= 0 and line & 15 >= 8:
+            b = Body(b.x, y, SPRING_UP, False, False, b.joy)
+    return Step(b, dead, 0, tuple(touched))
 
 
 def move_foe(cells: bytes, f: Foe, rtime: int) -> None:
     if f.kind == 1:
         f.y = f.base - HOP[rtime & 127]
         return
+    if f.kind == LIFTS + 1:
+        before = f.y
+        f.base += LIFT_Y if f.left else -LIFT_Y
+        f.y = f.base >> 8
+        x, line = f.x >> 8, f.y + 8 if f.left else f.y - 19
+        if f.y != before and ((f.y >= 160 if f.left else f.y < 33) or any(solid(cells, i, line) for i in (x - 12, x, x + 11))):
+            f.left = not f.left
+        return
     before = f.x >> 8
     f.x += -f.speed if f.left else f.speed
     now = f.x >> 8
+    if f.kind == LIFTS:
+        ahead = now - 13 if f.left else now + 12
+        if now != before and (not 0 <= ahead < WIDTH or solid(cells, ahead, f.y)):
+            f.left = not f.left
+        return
     if now != before:
         ahead = now - 5 if f.left else now + 4
         if (
             not 0 <= ahead < WIDTH
             or at(cells, ahead, f.base - 1) == WALL
             or f.kind != 2
-            and at(cells, ahead, f.base) not in (WALL, THIN)
+            and at(cells, ahead, f.base) not in (WALL, THIN, LADDER)
         ):
             f.left = not f.left
     if f.kind == 2:
@@ -171,15 +278,30 @@ class Scene:
 
     def __post_init__(self) -> None:
         self._now = [Foe(**vars(f)) for f in self.foes]
-        self._there: list[list[tuple[int, int]]] = [[(f.x >> 8, f.y) for f in self._now]]
+        self.timed = bool(self.foes)
+        self._there: list[list[tuple[int, int]]] = [self._foes()]
+        self._lifts: list[tuple[Lift, ...]] = []
+
+    def _foes(self) -> list[tuple[int, int]]:
+        return [(f.x >> 8, f.y) for f in self._now if f.kind < LIFTS]
 
     def foes_at(self, t: int) -> list[tuple[int, int]]:
         """Where the enemies are after ``t`` more steps."""
         while len(self._there) <= t:
+            before = [(f, f.x >> 8, f.y, f.left) for f in self._now if f.kind >= LIFTS]
             for f in self._now:
                 move_foe(self.cells, f, self.rtime + len(self._there))
-            self._there.append([(f.x >> 8, f.y) for f in self._now])
+            self._there.append(self._foes())
+            self._lifts.append(tuple(Lift(f.place, f.kind, x, y, left, f.y) for f, x, y, left in before))
         return self._there[t]
+
+    def lifts_at(self, t: int) -> tuple[Lift, ...]:
+        """The moving platforms as the step after ``t`` steps finds them."""
+        self.foes_at(t + 1)
+        return self._lifts[t]
+
+    def step(self, b: Body, joy: int, t: int = 0) -> Step:
+        return step(self.cells, b, joy, self.rooms, self.lifts_at(t) if self.timed else ())
 
 
 # what a player can do on the ground: joystick, steps with the button, steps to the side; 0: until the ground is reached
@@ -187,40 +309,58 @@ _JUMPS = [(d, high, side) for d in (RIGHT, LEFT) for high, side in ((0, 0), (0, 
 
 
 def way(  # noqa: C901
-    scene: Scene, body: Body, goal: set[int] | int, most: int = 6000, late: int = 1500
+    scene: Scene, body: Body, goal: set[int] | int, most: int = 6000, late: int = 1500, land: bool = False, rough: int = 3
 ) -> list[int] | None:
-    """The joystick for each step up to ``goal``: one of these cells, or 1 and -1 for out at the right and the left."""
-    timed = bool(scene.foes)
+    """The joystick for each step up to ``goal``: one of these cells, or 1 and -1 for out at the right and the left.
+    ``land``: what is reached in the air only counts if there is a way down from there.
+    ``rough``: how alike two places of a moving platform are, for screens without enemies."""
+    timed, enemies = scene.timed, any(f.kind < LIFTS for f in scene.foes)
     xs = [(c % COLS) * 8 + 4 for c in goal] if isinstance(goal, set) else [WIDTH if goal > 0 else 0]
+    # ladders and lifts can mean a long way up. Without them the search stays as it was, and so do the levels made with it
+    tall = isinstance(goal, set) and (LADDER in scene.cells or any(f.kind >= LIFTS for f in scene.foes))
+    spots = [((c % COLS) * 8 + 4, c // COLS * 16 + 16) for c in goal] if tall else []
 
     def far(b: Body) -> float:
+        if tall:
+            return min(abs(x - (b.x >> 8)) / 0.75 + abs(y - (b.y >> 8)) for x, y in spots)
         return min(abs(x - (b.x >> 8)) for x in xs) / 0.75
 
     def done(s: Step) -> bool:
         return bool(goal.intersection(s.touched)) if isinstance(goal, set) else s.out == goal
 
-    def run(b: Body, t: int, inputs: list[int], until: bool) -> tuple[Body, int, list[int], bool] | None:
-        """Does this. ``until``: goes on with the last one until there is ground again."""
+    def safe(b: Body, t: int) -> bool:
+        def down(b: Body, inputs: list[int]) -> bool:
+            for n in range(400):
+                if b.ground:
+                    return True
+                s = scene.step(b, inputs[min(n, len(inputs) - 1)], t + n)
+                if s.dead or s.out:
+                    return False
+                b = s.body
+            return False
+
+        return not land or isinstance(goal, int) or b.climb or any(down(b, x) for x in _falls(b))
+
+    def run(b: Body, t: int, inputs: list[int]) -> tuple[Body, int, list[int], bool] | None:
+        """Does this, and goes on with the last one until there is ground or a ladder again."""
         used = []
         n = 0
-        while n < len(inputs) or (until or not b.ground) and not b.ground and n < 400:
+        while n < len(inputs) or not (b.ground or b.climb) and n < 400:
             j = inputs[min(n, len(inputs) - 1)]
-            s = step(scene.cells, b, j, scene.rooms)
+            s = scene.step(b, j, t)
             t, n = t + 1, n + 1
             used.append(j)
             if done(s):
-                return s.body, t, used, True
+                return (s.body, t, used, True) if safe(s.body, t) else None
             if s.dead or s.out or t > scene.safe and timed and meets(s.body, scene.foes_at(t)):
                 return None
             b = s.body
-        return (b, t, used, False) if b.ground else None
+        return (b, t, used, False) if b.ground or b.climb else None
 
-    if body.ground:
+    if body.ground or body.climb:
         starts = [(body, 0, [], False)]
-    else:  # in the air: down first, straight or to a side, perhaps only for a moment, with the button still held or not
-        held = body.joy & (FIRE | UP)
-        falls = [[d | b] * n + [b] for b in ({0, held}) for d in (0, RIGHT, LEFT) for n in ((90, 8, 18) if d else (1,))]
-        starts = [x for inputs in falls if (x := run(body, 0, inputs, True))]
+    else:  # in the air: down first
+        starts = [x for inputs in _falls(body) if (x := run(body, 0, inputs))]
         if end := next((x for x in starts if x[3]), None):
             return end[2]
     count = 0
@@ -233,13 +373,20 @@ def way(  # noqa: C901
     seen = set()
     while todo and count < most:
         _, _, t, b, me = heapq.heappop(todo)
-        key = (b.x >> 9, b.y >> 12, t >> 3 if timed else 0)
+        # without enemies only the moving platforms make one moment different from another, and they come back
+        lifts_only = timed and not enemies
+        when = tuple((i.x >> rough, i.y >> rough, i.left) for i in scene.lifts_at(t)) if lifts_only else t >> 3 if timed else 0
+        key = (b.x >> (10 if lifts_only else 9), b.y >> 12, when, b.climb, b.ride)
         if key in seen or t > late:
             continue
         seen.add(key)
         acts = [([RIGHT] * 6, False), ([LEFT] * 6, False)]
         if timed:
             acts.append(([0] * 8, False))
+        if at_ladder(scene.cells, b):
+            acts.append(([UP] * 16, False))
+        if (b.ground or b.climb) and over_ladder(scene.cells, b):
+            acts.append(([DOWN] * 16, False))
         for d, high, side in _JUMPS:
             up = [d] + [d | FIRE] * (high or 90)
             if high:
@@ -249,7 +396,7 @@ def way(  # noqa: C901
             acts.append((up, True))
         for inputs, jump in acts:
             # after a jump the button is let go when the ground is reached
-            got = _jump(scene, b, t, inputs, done, timed) if jump else run(b, t, inputs, False)
+            got = _jump(scene, b, t, inputs, done, safe, timed) if jump else run(b, t, inputs)
             if got is None:
                 continue
             nb, nt, used, end = got
@@ -265,15 +412,21 @@ def way(  # noqa: C901
     return None
 
 
-def _jump(scene: Scene, b: Body, t: int, inputs: list[int], done, timed: bool):  # noqa: ANN001, ANN202
+def _falls(b: Body) -> list[list[int]]:
+    """Ways down: straight or to a side, perhaps only for a moment, with the button still held or not."""
+    held = b.joy & (FIRE | UP)
+    return [[d | x] * n + [x] for x in ({0, held}) for d in (0, RIGHT, LEFT) for n in ((90, 8, 18) if d else (1,))]
+
+
+def _jump(scene: Scene, b: Body, t: int, inputs: list[int], done, safe, timed: bool):  # noqa: ANN001, ANN202
     used = []
     for n in range(400):
         j = inputs[min(n, len(inputs) - 1)]
-        s = step(scene.cells, b, j, scene.rooms)
+        s = scene.step(b, j, t)
         t += 1
         used.append(j)
         if done(s):
-            return s.body, t, used, True
+            return (s.body, t, used, True) if safe(s.body, t) else None
         if s.dead or s.out or t > scene.safe and timed and meets(s.body, scene.foes_at(t)):
             return None
         b = s.body
@@ -287,8 +440,12 @@ def foes_of(cells: bytes, speeds: tuple[int, ...] = (0, 0, 0, 0)) -> list[Foe]:
     out: list[Foe] = []
     for i, what in enumerate(cells[:220]):
         if what >= FOES and len(out) < 6:
-            y = i // COLS * 16 + 16
-            out.append(Foe(what - FOES, (i % COLS * 8 + 4) << 8, y, y, len(out) % 2 == 1, speeds[what - FOES]))
+            x, y, kind, n = (i % COLS * 8 + 4) << 8, i // COLS * 16 + 16, what - FOES, len(out)
+            if kind >= LIFTS:
+                y -= 16
+                out.append(Foe(kind, x, y, y if kind == LIFTS else y << 8, False, LIFT_X, n))
+            else:
+                out.append(Foe(kind, x, y, y, n % 2 == 1, speeds[kind], n))
     return out
 
 
@@ -305,13 +462,18 @@ def explore(rooms: list[list[str]], alone: tuple[bool, bool] | None = None, spee
     for n, room in enumerate(rooms):
         cells = bytearray(numbers(room))
         last = n == len(rooms) - 1 and is_last
-        now = [0, foes_of(cells, speeds) if speeds else []]
+        now = [0, [f for f in foes_of(cells, speeds or (0, 0, 0, 0)) if speeds or f.kind >= LIFTS]]
 
         def go(goal: set[int] | int, cells: bytes, body: Body, last: bool = last, now: list[Any] = now) -> Body | None:
             scene = Scene(cells, now[1], now[0], rooms=(False, not last))
-            found = way(scene, body, goal, most=5000 if now[1] else 6000)
-            for j in found or []:
-                body = step(cells, body, j, scene.rooms).body
+            only_lifts = bool(now[1]) and all(f.kind >= LIFTS for f in now[1])
+            if only_lifts:
+                found = way(scene, body, goal, 16000, 4000, rough=4) or way(scene, body, goal, 16000, 4000)
+            else:
+                found = way(scene, body, goal, 5000 if now[1] else 6000)
+            for t, j in enumerate(found or []):
+                body = scene.step(body, j, t).body
+            for _ in found or []:
                 now[0] += 1
                 for f in now[1]:
                     move_foe(cells, f, now[0])

@@ -33,15 +33,15 @@ from ...spec import (
     _which,
 )
 from ..common.words import fits, level_names, plain, sections_of, title_of
-from .layout import make
+from .layout import adorn, make
 from .model import COLS, ROWS
 
 GENRE = "platformer"
 WORDS = r"\bplatform(?:er|ers|ing|s)?\b|\bjump(?:s|ing)?\b|\brun and jump\b|\bjump and run\b|\bjump'?n'?run\b|\bspikes?\b"
-WORDS += r"|\bsprings?\b|\bcoins?\b|\bkeys?\b|\bcaves?\b|\bcastles?\b|\bside.?view\b"
+WORDS += r"|\bsprings?\b|\bcoins?\b|\bkeys?\b|\bcaves?\b|\bcastles?\b|\bside.?view\b|\bladders?\b"
 SURE = r"\bplatform(?:er|ers| games?)\b|\b(?:run and jump|jump and run|jump'?n'?run)\b"
 MAX_LEVELS, MAX_ROOMS, MAX_FOES, MAX_COINS, MAX_KEYS = 12, 5, 6, 99, 9
-TILES = ".#=^oKESLPwjfs"
+TILES = ".#=^oKESLPwjfsHmu"
 Theme = Literal["auto", "woods", "cave", "castle", "snow", "works"]
 THEMES: tuple[Theme, ...] = ("woods", "cave", "castle", "snow", "works")
 THEME_WORDS = (
@@ -60,14 +60,17 @@ NAMES = {
 }
 NOT_YET = (
     (r"\bscroll\w*", "scrolling (the screen changes when the player walks out at its side)"),
-    (r"\bladders?\b|\bclimb\w*|\bropes?\b", "ladders and climbing"),
-    (r"\bmoving platforms?\b|\belevators?\b|\blifts?\b", "platforms that move"),
+    (r"\bropes?\b|\bvines?\b", "ropes (ladders are there)"),
     (r"\bboss(?:es)?\b", "a boss"),
     (r"\bpower.?ups?\b|\bweapons?\b|\bshoot\w*|\bguns?\b|\bswords?\b", "weapons and power-ups"),
     (r"\bwater\b|\bswim\w*", "water to swim in"),
     (r"two.?player|2.?player|co-?op\b|multiplayer", "two players"),
     (r"leader.?boards?", "online leaderboards"),
 )
+
+
+LADDERS = r"\bladders?\b"
+MOVING = r"\bmoving platforms?\b|\bplatforms? that moves?\b|\belevators?\b|\blifts?\b"
 
 
 class PlatformLevel(BaseModel):
@@ -82,7 +85,7 @@ class PlatformLevel(BaseModel):
         max_length=MAX_ROOMS,
         description="screens from left to right, each 11 rows of 20 letters: . nothing, # ground, = platform to jump through "
         "from below, ^ spikes, o coin, K key, E door (last screen), S spring, L life, P start (first screen), "
-        "w walker, j jumper, f flyer, s spiky",
+        "w walker, j jumper, f flyer, s spiky, H ladder, m platform that moves to the sides, u platform that moves up and down",
     )
 
     @field_validator("name")
@@ -98,8 +101,12 @@ class PlatformLevel(BaseModel):
                 raise ValueError(f"screen {n} is not {COLS} by {ROWS} blocks")
             if set("".join(room)) - set(TILES):
                 raise ValueError(f"screen {n} has letters that mean nothing")
-            if sum(x in "wjfs" for x in "".join(room)) > MAX_FOES:
-                raise ValueError(f"screen {n} has more than {MAX_FOES} enemies")
+            if sum(x in "wjfsmu" for x in "".join(room)) > MAX_FOES:
+                raise ValueError(f"screen {n} has more than {MAX_FOES} enemies and moving platforms")
+            for line in room:
+                for c, x in enumerate(line):
+                    if x in "mu" and (not 0 < c < COLS - 1 or line[c - 1] in "#=H" or line[c + 1] in "#=H"):
+                        raise ValueError(f"screen {n}: a moving platform is 3 blocks wide and needs a free block at both sides")
         everything = ["".join(x) for x in v]
         if [x.count("P") for x in everything] != [1] + [0] * (len(v) - 1):
             raise ValueError("a level needs one start, in its first screen")
@@ -113,7 +120,7 @@ class PlatformLevel(BaseModel):
 
 
 ART = Path(__file__).with_name("art.txt")
-COLORS = ("dark", "light", "player", "walker", "jumper", "flyer", "spiky")
+COLORS = ("dark", "light", "player", "walker", "jumper", "flyer", "spiky", "lift")
 
 
 class PlatformSpec(BaseModel):
@@ -136,6 +143,8 @@ class PlatformSpec(BaseModel):
     enemies: int = Field(100, ge=0, le=200, description="percent; 0: none")
     enemy_speed: int = Field(100, ge=40, le=250, description="percent")
     theme: Theme = Field("auto", description="how the levels look; auto: another one each time")
+    ladders: bool = Field(False, description="ladders in levels made by the studio")
+    moving_platforms: bool = Field(False, description="moving platforms in levels made by the studio")
     extra_life: bool = True
     palette: Palette = "ocean"
     joystick_port: Literal[1, 2] = 2
@@ -245,7 +254,15 @@ def auto_level(spec: PlatformSpec, i: int, seed: int | None = None) -> PlatformL
         speed=round(85 + 45 * t),
         rooms=[
             list(x)
-            for x in make(spec.layout_seed if seed is None else seed, i, spec.screens_per_level, round(hard, 2), spec.enemies)
+            for x in make(
+                spec.layout_seed if seed is None else seed,
+                i,
+                spec.screens_per_level,
+                round(hard, 2),
+                spec.enemies,
+                spec.ladders,
+                spec.moving_platforms,
+            )
         ],
     )
 
@@ -309,6 +326,8 @@ def from_text(text: str) -> tuple[PlatformSpec, list[str]]:
         v["sound_effects"] = False
     if re.search(r"\b(no|without)( any)? (enem\w+|monsters?|baddies)\b", low):
         v["enemies"] = 0
+    for name, what in (("ladders", LADDERS), ("moving_platforms", MOVING)):
+        v[name] = not re.search(rf"\b(?:no|without)(?: any)? (?:{what})", low)
     if not long:
         # one look for all levels only when the text is not about single ones
         about = re.sub(r"[\"“][^\"”]*[\"”]", " ", low)
@@ -351,8 +370,12 @@ def _s(n: int, word: str) -> str:
 
 def describe(x: PlatformLevel) -> str:
     cells = "".join("".join(r) for r in x.rooms)
-    foes = sum(cells.count(c) for c in "wjfs")
-    return f"{_s(len(x.rooms), 'screen')}, {_s(cells.count('K'), 'key')}, {_s(cells.count('o'), 'coin')}, " + (
+    foes, lifts = (sum(cells.count(c) for c in x) for x in ("wjfs", "mu"))
+    ladders = sum(
+        b == "H" and a != "H" for room in x.rooms for a, b in zip("." * COLS + "".join(room), "".join(room), strict=False)
+    )
+    more = (f", {_s(ladders, 'ladder')}" if ladders else "") + (f", {_s(lifts, 'moving platform')}" if lifts else "")
+    return f"{_s(len(x.rooms), 'screen')}, {_s(cells.count('K'), 'key')}, {_s(cells.count('o'), 'coin')}{more}, " + (
         "no enemies" if not foes else f"{foes} enemies" if foes > 1 else "1 enemy"
     )
 
@@ -387,6 +410,24 @@ def short(spec: PlatformSpec) -> str:
     )
 
 
+def _more(text: str) -> str:
+    """Which of them a wish adds: H, M, both or none."""
+    if not re.search(r"\b(?:add|with|more|put|give|have|want|include)\b", text):
+        return ""
+    return "".join(
+        k
+        for k, p in (("H", LADDERS), ("M", MOVING))
+        if re.search(p, text) and not re.search(rf"\b(?:no|without)(?: any)? (?:{p})", text)
+    )
+
+
+def _adorned(rooms: list[list[str]], what: str, who: str) -> list[list[str]]:
+    new = adorn(rooms, zlib.crc32(repr(rooms).encode()), "H" in what, "M" in what)
+    if new == rooms:
+        raise Unsupported(f"{who} has no room for that. You can draw it in the level editor.")
+    return new
+
+
 def level_wish(spec: PlatformSpec, text: str) -> PlatformSpec | None:  # noqa: C901
     """A sentence about certain levels. None: it is not about that."""
     low = " ".join(text.lower().split())
@@ -410,6 +451,8 @@ def level_wish(spec: PlatformSpec, text: str) -> PlatformSpec | None:  # noqa: C
             x["name"], done = fits(name[1], 24) or name[1][:24], True
         if theme := _theme(about):
             x["theme"], done = theme, True
+        if more := _more(about):
+            x["rooms"], done = _adorned(x["rooms"], more, f"Level {i + 1}"), True
         if re.search(r"\b(no|without|remove)\b.*\b(enem\w+|monsters?)\b", about):
             x["rooms"], done = [[re.sub("[wjfs]", ".", r) for r in room] for room in x["rooms"]], True
         elif re.search(r"\b(new|another|different|other|redesign|change)\b(?! (?:name|color))", about) and not name and not theme:
@@ -462,17 +505,29 @@ def change(spec: PlatformSpec, text: str) -> tuple[PlatformSpec, list[str]]:
     if re.search(r"\b(new|other|different|another) (?:set of )?(layouts?|levels|maps?|screens)\b", low):
         v["layout_seed"], v["plan"] = (v["layout_seed"] * 1103515245 + 12345) & 0xFFFFFFFF, []
         w.done.append("All levels were made anew")
+    for name, label, what, k in (("ladders", "Ladders", LADDERS, "H"), ("moving_platforms", "Moving platforms", MOVING, "M")):
+        if re.search(rf"\b(?:no|without|remove)(?: the| all| any)* (?:{what})", low):
+            w.put(name, label, False)
+        elif k in _more(low):
+            if spec.plan and "plan" not in v:
+                old = v.get("own") or [x.model_dump() for x in spec.plan]
+                new = [{**x, "rooms": adorn(x["rooms"], zlib.crc32(repr(x["rooms"]).encode()), k == "H", k == "M")} for x in old]
+                if new == old:
+                    raise Unsupported("There is no room for that in these levels. You can draw it in the level editor.")
+                v["own"], v[name] = new, True
+                w.done.append(f"{label} were added")
+            else:
+                w.put(name, label, True)
+    if own := v.pop("own", None):
+        v["plan"] = own
     named = re.search(r"\b(?:rename|call it|title|tagline|subtitle|slogan)\b", low)
     if not named and (theme := _theme(low)):
         w.put("theme", "Look of the levels", theme)
     if (
         spec.plan
         and "plan" not in v
-        and (v["screens_per_level"], max(v["enemies"], spec.enemies))
-        != (
-            spec.screens_per_level,
-            spec.enemies,
-        )
+        and (v["screens_per_level"], max(v["enemies"], spec.enemies), v["ladders"], v["moving_platforms"])
+        != (spec.screens_per_level, spec.enemies, spec.ladders, spec.moving_platforms)
     ):
         w.done.append("The levels you have stay as they are; this counts for new ones")
     w.basics(text)

@@ -1,4 +1,4 @@
-; RetroPilot engine: platformer, version 1.0.0. Copyright (c) the RetroPilot authors, MIT license.
+; RetroPilot engine: platformer, version 1.1.0. Copyright (c) the RetroPilot authors, MIT license.
 ; Run and jump through levels of up to five screens on the Commodore 64: find the keys, reach the door. The screens change when
 ; the player walks out at the side; nothing scrolls. No interrupts. "model.py" moves in the same way, step by step: whoever
 ; changes the way things move here changes it there too.
@@ -19,9 +19,10 @@ gamezp  = $CE00
 kernzp  = $CF00
 HSLEN   = 13
 
-; enemies: six in a screen. x counts in steps of 2 dots, y is the line of the feet
+; enemies and moving platforms: six in a screen. x counts in steps of 2 dots, y is the line of the feet. Of a moving platform
+; y is its upper edge; it is 24 steps wide, and exf of a lift belongs to y
 est     = $C000         ; 0 none, 1 there, 2 and more: beaten, and how long that is still shown
-ek      = $C008         ; 0 walker, 1 jumper, 2 flyer, 3 spiky
+ek      = $C008         ; 0 walker, 1 jumper, 2 flyer, 3 spiky, 4 a platform moving sideways, 5 a lift
 exf     = $C010
 ex      = $C018
 ey      = $C020
@@ -112,6 +113,10 @@ dcol    = $5C
 keepx   = $5D
 late    = $5E           ; the time was over: begin the level again
 allgot  = $5F           ; every coin was found
+climb   = $60           ; on a ladder
+ride    = $61           ; 0, or the number of the moving platform below the feet, from 1
+atl     = $62           ; there is a ladder at the feet
+wide    = $63           ; the sprites of double width
 
 WALL    = 1
 THIN    = 2
@@ -121,7 +126,9 @@ KEYC    = 5
 DOOR    = 6
 SPRING  = 7
 HEART   = 8
+LADDER  = 9
 FOES    = 10
+LIFTS   = 4             ; kinds from here on are moving platforms
 
 ; states
 STITLE  = 0
@@ -284,6 +291,8 @@ ps2:    LDA shon,X
         BPL ps2
         LDA msb
         STA $D015
+        LDA wide
+        STA $D01D
         RTS
 
 runstate:
@@ -391,6 +400,7 @@ clr1:   LDA #32
 clr2:   STA shon,X
         DEX
         BPL clr2
+        STA wide
         RTS
 
 ; include text
@@ -623,11 +633,18 @@ af4:    ASL A
         ASL A
         ASL A
         ADC #16
-        STA ey,X
+        LDY what
+        CPY #LIFTS
+        BCC af5
+        SBC #16                 ; a platform: its upper edge. It begins to the right or up
+af5:    STA ey,X
         STA eyb,X
-        TXA                     ; every other one begins to the left
+        LDA #0
+        CPY #LIFTS
+        BCS af6
+        TXA                     ; every other enemy begins to the left
         AND #1
-        STA edir,X
+af6:    STA edir,X
         RTS
 
 ; Y: a cell of this screen. Draws its four characters
@@ -666,6 +683,11 @@ dctheme:
         ADC thtile
         JMP dcput
 dc2:    BCC dc4                 ; nothing
+        CMP #LADDER
+        BNE dc2a
+        LDA #11
+        BNE dc3
+dc2a:
         CMP #HEART+1
         BCS dc4
         CMP #DOOR
@@ -976,6 +998,8 @@ again:  LDA enx
         STA coyote
         STA walk
         STA pdead
+        STA climb
+        STA ride
         LDA #75
         STA safe
         JMP drawroom
@@ -1006,11 +1030,19 @@ dp0:    LDA pdead
 dp1:    JSR clock
         INC rtime
         JSR jump
+        JSR climber
+        BCS dp6
         JSR sideways
         LDA drawn               ; a new screen: go on with the next picture
         BNE dp3
-        JSR updown
-        JSR movefoes
+        LDA climb
+        BEQ dp5
+        JSR inladder            ; went off the ladder at its side?
+        BEQ dp6
+        LDA #0
+        STA climb
+dp5:    JSR updown
+dp6:    JSR movefoes
         JSR touch
         LDA state
         CMP #SPLAY
@@ -1230,18 +1262,28 @@ dz1:    LDX #SPLAY
 
 ; ---------------------------------------------------------------- the player
 ; up or the button. It may come a moment too early or too late
-jump:   LDA joyold
+jump:   LDA #0
+        STA atl
+        JSR inladder
+        BNE ju0
+        INC atl
+ju0:    LDA joyold
         EOR #$FF
         AND joy
         AND #$11
         BEQ ju1
-        LDA #5
+        LDY atl                 ; at a ladder up climbs, only the button jumps
+        BEQ ju2
+        AND #$10
+        BEQ ju1
+ju2:    LDA #5
         STA jbuf
 ju1:    LDA jbuf
         BEQ ju9
         DEC jbuf
         LDA ground
         ORA coyote
+        ORA climb
         BEQ ju9
         LDA #JUMPHI
         STA vy
@@ -1251,10 +1293,93 @@ ju1:    LDA jbuf
         STA jbuf
         STA ground
         STA coyote
+        STA climb
+        STA ride
         LDA #1
         STA jumping
         JMP sfx
 ju9:    RTS
+
+; Z: there is a ladder at the feet
+inladder:
+        LDY py
+        DEY
+        LDA px
+        JSR cell
+        CMP #LADDER
+        RTS
+
+; up and down a ladder, one line in a step. Carry: that was the whole step
+climber:
+        LDA vy                  ; not while going up in a jump
+        BMI la9
+        LDA joy
+        LSR A
+        BCC la3
+        LDA atl
+        BEQ la3
+        JSR center
+        LDA py
+        SEC
+        SBC #19
+        JSR headat
+        BCS la1
+        DEC py
+la1:    JSR inladder
+        BEQ la2
+        LDA #0                  ; the upper end: stand on it
+        STA climb
+        INC ground
+        SEC
+        RTS
+la2:    LDA #1
+        STA climb
+        SEC
+        RTS
+la3:    LDA joy
+        AND #2
+        BEQ la9
+        LDA ground
+        ORA climb
+        BEQ la9
+        LDY py
+        LDA px
+        JSR cell
+        CMP #LADDER
+        BNE la4
+        JSR center
+        INC py
+        JMP la2
+la4:    LDA climb               ; the lower end
+        BEQ la9
+        LDA #0
+        STA climb
+        INC ground
+la9:    CLC
+        RTS
+
+; one step nearer to the middle of the ladder, and nothing else moves the player
+center: LDA px
+        AND #$F8
+        ORA #4
+        CMP px
+        BEQ ce2
+        BCS ce1
+        DEC px
+        BCC ce2
+ce1:    INC px
+ce2:    INC walk
+        LDA #0
+        STA pxf
+        STA pyf
+        STA vy
+        STA vyf
+        STA ground
+        STA jumping
+        STA jbuf
+        STA coyote
+        STA ride
+        RTS
 
 sideways:
         LDA joy
@@ -1316,6 +1441,8 @@ enter:  STA px
         STA enx
         LDA #0
         STA pxf
+        STA climb
+        STA ride
         LDA face
         STA enface
         JSR drawroom
@@ -1361,27 +1488,64 @@ wallat: STA probe
 wt1:    SEC
         RTS
 
+; A: line. Carry: there is ground at the head
+headat: STA probe
+        TAY
+        LDA px
+        SEC
+        SBC #3
+        JSR cell
+        CMP #WALL
+        BEQ wt1
+        LDY probe
+        LDA px
+        CLC
+        ADC #2
+        JSR cell
+        CMP #WALL
+        BEQ wt1
+        CLC
+        RTS
+
 ; carry: there is something to stand on below the feet
 support:
         LDA px
         SEC
         SBC #3
-        LDY py
+        JSR floor
+        BCS su2
+        LDA px
+        CLC
+        ADC #2
+; A: x. Carry: ground, a platform or the upper end of a ladder
+floor:  LDY py
         JSR cell
         BEQ su1
         CMP #THIN+1
-        BCC su2
-su1:    LDA px
-        CLC
-        ADC #2
-        LDY py
-        JSR cell
-        BEQ su3
-        CMP #THIN+1
-        BCC su2
-su3:    CLC
+        BCC su3
+        CMP #LADDER
+        BNE su1
+        CPY #20
+        BCC su3
+        TYA
+        SBC #20
+        TAY
+        LDA (mptr),Y
+        CMP #LADDER
+        BEQ su1
+su3:    SEC
+su2:    RTS
+su1:    CLC
         RTS
-su2:    SEC
+
+; carry clear: the player is above or below the moving platform X
+over:   LDA px
+        SEC
+        SBC ex,X
+        BCS ov1
+        EOR #$FF
+        ADC #1
+ov1:    CMP #15
         RTS
 
 updown: LDA coyote
@@ -1389,10 +1553,24 @@ updown: LDA coyote
         DEC coyote
 ud0:    LDA ground
         BEQ air
-        JSR support
-        BCC ud1
+        LDA ride
+        BEQ ud2
+        LDA py                  ; a lift between two rows of blocks: only that counts
+        AND #15
+        BNE ud3
+ud2:    JSR support
+        BCC ud3
+        LDA #0
+        STA ride
+        RTS
+ud3:    LDX ride
+        BEQ ud1
+        DEX
+        JSR over
+        BCS ud1
         RTS
 ud1:    LDA #0
+        STA ride
         STA ground
         STA vy
         STA vyf
@@ -1443,24 +1621,9 @@ ai3:    LDA py
         BEQ ai6
 ai4:    SEC
         SBC #18
-        TAY
-        LDA px
-        SEC
-        SBC #3
-        JSR cell
-        CMP #WALL
-        BEQ ai5
-        LDA py
-        SEC
-        SBC #18
-        TAY
-        LDA px
-        CLC
-        ADC #2
-        JSR cell
-        CMP #WALL
-        BEQ ai5
-sw9b:   RTS
+        JSR headat
+        BCS ai5
+        RTS
 ai5:    LDA py                  ; the head hits the ground above
         SEC
         SBC #18
@@ -1483,12 +1646,12 @@ falling:
         JMP oops
 fa1:    AND #$F0
         CMP oldy
-        BCC sw9b
+        BCC fa3
         JSR support
-        BCC sw9b
+        BCC fa3
         LDA py
         AND #$F0
-        STA py
+fa2:    STA py
         LDA #1
         STA ground
         LDA #0
@@ -1496,6 +1659,27 @@ fa1:    AND #$F0
         STA vy
         STA vyf
         STA jumping
+        RTS
+fa3:    LDX #5                  ; or on a moving platform
+fa4:    LDA est,X
+        BEQ fa5
+        LDA ek,X
+        CMP #LIFTS
+        BCC fa5
+        LDA ey,X                ; its edge is between the old line and the new one
+        CMP oldy
+        BCC fa5
+        CMP py
+        BEQ fa6
+        BCS fa5
+fa6:    JSR over
+        BCS fa5
+        LDA ey,X
+        STX ride
+        INC ride
+        BNE fa2
+fa5:    DEX
+        BPL fa4
         RTS
 
 ; ---------------------------------------------------------------- what the player touches
@@ -1577,6 +1761,8 @@ to6:    LDA vy                  ; a spring
         STA ground
         STA jumping
         STA coyote
+        STA climb
+        STA ride
         LDA #2
         JMP sfx
 to8:    DEX
@@ -1633,7 +1819,10 @@ mf2:    LDY ek,X
         CPY #1
         BNE mf6
         JMP mfjump
-mf6:
+mf6:    CPY #LIFTS
+        BCC mf7
+        JMP mflift
+mf7:
         LDA level               ; how fast this kind is in this level
         ASL A
         ASL A
@@ -1681,6 +1870,8 @@ mf4:    STA probe
         BEQ mfturn
         CMP #THIN+1
         BCC mf5
+        CMP #LADDER
+        BEQ mf5
 mfturn: LDA edir,X
         EOR #1
         STA edir,X
@@ -1707,11 +1898,152 @@ mfjump: LDA rtime
         STA ey,X
         JMP mf8
 
+; Z here: a platform that moves sideways, and takes the player along
+mflift: BNE mfvert
+        JSR riding
+        BNE ml3
+        LDA edir,X
+        BNE ml1
+        LDA pxf
+        CLC
+        ADC #LIFTX
+        STA nxf
+        LDA px
+        ADC #0
+        STA nx
+        CMP #158
+        BCS ml3
+        ADC #2
+        BNE ml2
+ml1:    LDA pxf
+        SEC
+        SBC #LIFTX
+        STA nxf
+        LDA px
+        SBC #0
+        STA nx
+        CMP #3
+        BCC ml3
+        SBC #3
+ml2:    JSR wallat
+        BCS ml3
+        JSR sw3
+ml3:    LDA edir,X
+        BNE ml4
+        LDA exf,X
+        CLC
+        ADC #LIFTX
+        STA exf,X
+        BCC ml6
+        INC ex,X
+        LDA ex,X
+        CLC
+        ADC #12
+        CMP #160
+        BCS mlturn
+        BCC ml5
+ml4:    LDA exf,X
+        SEC
+        SBC #LIFTX
+        STA exf,X
+        BCS ml6
+        DEC ex,X
+        LDA ex,X
+        SEC
+        SBC #13
+        BCC mlturn
+ml5:    LDY ey,X
+        STY probe
+        JSR solid
+        BCC ml6
+mlturn: JMP mfturn
+ml6:    JMP mf8
+
+; a lift
+mfvert: LDA edir,X
+        BNE mv1
+        LDA exf,X
+        SEC
+        SBC #LIFTY
+        STA exf,X
+        BCS ml6
+        DEC ey,X
+        LDA ey,X
+        CMP #33
+        BCC mv2
+        SBC #19                 ; there has to be room for the player above it
+        JMP mv3
+mv1:    LDA exf,X
+        CLC
+        ADC #LIFTY
+        STA exf,X
+        BCC ml6
+        INC ey,X
+        LDA ey,X
+        CMP #160
+        BCS mv2
+        ADC #8
+mv3:    JSR solid3
+        BCC mv4
+mv2:    LDA edir,X
+        EOR #1
+        STA edir,X
+mv4:    JSR riding
+        BNE ml6
+        LDA ey,X
+        SEC
+        SBC #18
+        JSR headat
+        BCS mv5
+        LDA ey,X
+        STA py
+        JMP mf8
+mv5:    LDA #0                  ; ground above the head: the lift goes on without the player
+        STA ride
+        STA ground
+        JMP mf8
+
+; Z: the player stands on the moving platform X
+riding: TXA
+        CLC
+        ADC #1
+        CMP ride
+        RTS
+
+; A: line. Carry: there is anything solid there, as wide as the lift X
+solid3: STA probe
+        LDA ex,X
+        SEC
+        SBC #12
+        JSR solid
+        BCS so9
+        LDA ex,X
+        JSR solid
+        BCS so9
+        LDA ex,X
+        CLC
+        ADC #11
+; A: x, probe: line
+solid:  LDY probe
+        JSR cell
+        BEQ so1
+        CMP #THIN+1
+        BCC so2
+        CMP #LADDER
+        BEQ so2
+so1:    CLC
+        RTS
+so2:    SEC
+so9:    RTS
+
 ; does the player meet one?
 meet:   LDX #5
 me1:    LDA est,X
         CMP #1
         BNE me8
+        LDA ek,X
+        CMP #LIFTS
+        BCS me8
         LDA px
         SEC
         SBC ex,X
@@ -1731,7 +2063,8 @@ me3:    CMP #14
         BCS me8
         CMP #4
         BCC mehit
-        LDY ground
+        LDA ground
+        ORA climb
         BNE mehit
         LDY vy
         BMI mehit
@@ -1806,7 +2139,16 @@ setsprites:
         AND #4
         BEQ ss1
         DEC shon
-ss1:    LDA ground
+ss1:    LDA climb
+        BEQ ss1b
+        LDA walk
+        AND #8
+        BEQ ss1a
+        LDA #SPLEFT
+ss1a:   CLC
+        ADC #SPCLIMB
+        BNE ss6
+ss1b:   LDA ground
         BEQ ss2
         LDA walk
         BEQ ss3
@@ -1826,12 +2168,17 @@ ss4:    CLC
         BNE ss6
 ss5:    LDA #SPHERO+4
 ss6:    STA shp
+        LDA #0
+        STA wide
         LDX #6
 sf1b:   LDA est-1,X
         BNE sf2b
         STA shon,X
         BEQ sf7b
-sf2b:   LDA ex-1,X
+sf2b:   LDA ek-1,X
+        CMP #LIFTS
+        BCS sflift
+        LDA ex-1,X
         LDY exf-1,X
         JSR sprx
         LDA ey-1,X
@@ -1864,6 +2211,32 @@ sf7b:   DEX
         BNE sf1b
         STX shon+7
         RTS
+sflift: BNE sl1                 ; a platform of double width; exf of a lift is not for x
+        LDY exf-1,X
+        JMP sl2
+sl1:    LDY #0
+sl2:    LDA ex-1,X
+        JSR sprx
+        LDA shx,X
+        SEC
+        SBC #12
+        STA shx,X
+        BCS sl3
+        DEC shhi,X
+sl3:    LDA ey-1,X
+        CLC
+        ADC #66
+        STA shy,X
+        LDA #LIFTCOL
+        STA shc,X
+        LDA #SPLIFT
+        STA shp,X
+        LDA #1
+        STA shon,X
+        LDA bits,X
+        ORA wide
+        STA wide
+        BNE sf7b
 
 ; A, Y: x in steps and its fraction. X: sprite. The left edge is 6 steps before the middle
 sprx:   STA tmp
@@ -1887,6 +2260,7 @@ walkpic:
         .byte 1,0,2,0
 toucx:  .byte $FE,1,$FE,1
 toucy:  .byte 2,2,14,14
+bits:   .byte 1,2,4,8,16,32,64,128
 row20:  .byte 0,20,40,60,80,100,120,140,160,180,200,220,220,220,220,220
 dtwice: .byte 0,2,4,6,8,10,12,14,16,18,20,22,24,26,28,30,32,34,36,38
 mark1:  .byte $52,$50,$47,$53,1

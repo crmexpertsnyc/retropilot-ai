@@ -34,6 +34,11 @@ test('what is too much is said', () => {
   assert.equal(mistake(level(rooms)), '')
   const crowd = Array.from({ length: 7 }, (_, i) => i).reduce((r, i) => withBlock(r, 0, i * 2 + 3, 5, 'f'), rooms)
   assert.match(mistake(level(crowd)), /6 enemies/)
+  assert.match(mistake(level(withBlock(rooms, 0, 0, 5, 'm'))), /3 blocks wide/)
+  assert.match(mistake(level(withBlock(withBlock(rooms, 0, 6, 5, 'u'), 0, 7, 5, '#'))), /3 blocks wide/)
+  const lift = level(withBlock(withBlock(rooms, 0, 6, 5, 'u'), 0, 12, 5, 'H'))
+  assert.equal(mistake(lift), '')
+  assert.equal(summary(lift), 'no keys, no coins, 1 moving platform, no enemies')
   assert.equal(summary(level(withBlock(rooms, 0, 4, 4, 'K'))), '1 key, no coins, no enemies')
 })
 
