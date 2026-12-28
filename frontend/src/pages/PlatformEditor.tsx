@@ -23,14 +23,15 @@ function block(pen: CanvasRenderingContext2D, art: Drawings, look: string, room:
   else if (THINGS[letter]) {
     tile(THINGS[letter], art.things![THINGS[letter]])
     if (letter === 'E' && y > 0) tile('doortop', art.things!.doortop, y - 1)
-  } else if (letter === 'P' || FOE[letter] || LIFTS.includes(letter)) {
+  } else if (letter === 'P' || letter === 'B' || FOE[letter] || LIFTS.includes(letter)) {
     const lift = LIFTS.includes(letter)
-    const pic = art.pictures.find((p) => p.id === (lift ? 'lift' : FOE[letter] ?? 'hero0'))!
+    const pic = art.pictures.find((p) => p.id === (lift ? 'lift' : letter === 'B' ? 'boss0' : FOE[letter] ?? 'hero0'))!
     const color = (id: string) => art.palette[art.colors.find((c) => c.id === id)!.color]
     pic.rows.forEach((r, i) => [...r].forEach((dot, j) => {
       if (dot === '.') return
       pen.fillStyle = color(dot === '1' ? art.shared[0] : dot === '3' ? art.shared[1] : pic.color)
       if (lift) pen.fillRect(x * 16 - 16 + j * 4, y * 16 + i, 4, 1)
+      else if (letter === 'B') pen.fillRect(x * 16 - 16 + j * 4, y * 16 - 26 + i * 2, 4, 2)
       else pen.fillRect(x * 16 - 4 + j * 2, y * 16 - 5 + i, 2, 1)
     }))
     if (lift) { // the way it goes
@@ -102,7 +103,7 @@ function Rooms({ art, look, level, put }: { art: Drawings; look: string; level: 
   const [past, setPast] = useState<string[][][]>([])
   const rooms = level.rooms, n = Math.min(at, rooms.length - 1)
   const change = (next: string[][]) => { if (next !== rooms) { setPast((p) => [...p.slice(-99), rooms]); put({ rooms: next }) } }
-  const here = letter === 'P' && n > 0 ? 'The start is always in the first screen.' : letter === 'E' && n < rooms.length - 1 ? 'The door is always in the last screen.' : ''
+  const here = letter === 'P' && n > 0 ? 'The start is always in the first screen.' : letter === 'E' && n < rooms.length - 1 ? 'The door is always in the last screen.' : letter === 'B' && n < rooms.length - 1 ? 'The boss is always in the last screen.' : ''
   return <>
     <div className="gs-tabs" role="group" aria-label="Screen">
       {rooms.map((_, i) => <button key={i} type="button" className={`btn btn-sm ${i === n ? 'btn-primary' : ''}`} aria-pressed={i === n} onClick={() => setAt(i)}>Screen {i + 1}</button>)}
@@ -134,6 +135,7 @@ export function PlatformEditor({ art, theme, ...props }: LevelEditorProps<Platfo
             <label className="field">Look<select value={level.theme} onChange={(e) => put({ theme: e.target.value })}>{LOOKS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></label>
             <Num label="Time in seconds" value={level.time} min={30} max={250} set={(v) => put({ time: Math.round(v) })} />
             <Num label="Enemy speed %" value={level.speed} min={40} max={220} set={(v) => put({ speed: Math.round(v) })} />
+            {level.rooms[level.rooms.length - 1].some((r) => r.includes('B')) && <Num label="Hits the boss takes" value={level.boss_hits} min={1} max={6} set={(v) => put({ boss_hits: Math.round(v) })} />}
           </div>
           {art?.tiles ? <Rooms key={`${props.version} ${n}`} art={art} look={look} level={level} put={put} /> : <p className="muted">Loading…</p>}
         </>

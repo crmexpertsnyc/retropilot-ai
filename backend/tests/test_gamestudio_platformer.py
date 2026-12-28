@@ -308,6 +308,78 @@ def test_a_moving_platform_takes_the_player_along():
     assert mem[y["ride"]] == 1 and min(seen) == 32 and max(seen) == 136
 
 
+ARENA = level("...===.......===....", ".P..........B.....E.", "#" * 20, "#" * 20, boss_hits=2)
+
+
+@pytest.mark.parametrize("pal", [True, False])
+def test_the_boss_guards_the_door_and_is_beaten_from_above(pal):
+    m = machine(game(ARENA), pal)
+    y, hits, lives = m.symbols, [], m.report().lives
+    for _ in range(5000):
+        t = m.frame(ENGINE.studio.pilot(m))
+        hits.append(m.memory[y["bhp"]])
+        if t.state != "play":
+            break
+    assert (t.state, t.bosses, t.lives) == ("clear", 1, lives) and sorted(set(hits)) == [0, 1, 2]
+    assert m.way.missed == 0  # it moved as the model said
+
+
+def test_the_door_stays_closed_and_the_boss_hurts():
+    m = machine(game(ARENA))
+    y = m.symbols
+    m.memory[y["safe"]], m.memory[y["bstun"]] = 0, 200
+    m.memory[y["px"]] = 18 * 8 + 4  # in front of the door
+    assert run(m, 0, 20).state == "play"
+    m.memory[y["bhp"]] = 0
+    assert run(m, 0, 20).state == "clear"
+    m = machine(game(ARENA))
+    lives = m.report().lives
+    m.memory[y["safe"]] = 0
+    m.memory[y["bx"]] = m.memory[y["px"]] + 14  # it walks into the player
+    run(m, 0, 400)
+    assert m.report().lives < lives and m.memory[y["bhp"]] == 2
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_the_model_moves_the_boss_as_the_program_does(seed):
+    r = random.Random(seed)
+    m = machine(game(level("...............#....", ".P.........B...#..E.", "######.#############", "######.#############")))
+    y, stick = m.symbols, 0
+    m.memory[y["px"]] = 20
+    for n in range(1200):
+        m.memory[y["safe"]] = 200
+        if n % 20 == 0:
+            stick = r.choice([0, logic.LEFT, logic.RIGHT, logic.FIRE | logic.RIGHT])
+        if m.memory[y["pdead"]] or m.report().state != "play":
+            break
+        there = scene(y, m.memory)
+        before = m.memory[y["bstun"]]
+        m.frame(stick)
+        if m.memory[y["bstun"]] <= before:
+            assert (m.memory[y["bx"]], m.memory[y["by"]]) == there.boss_at(1)[:2]
+    assert n > 50
+
+
+def test_the_boss_in_words_and_where_it_may_stand():
+    spec, _ = from_text("platform game with 3 levels and a boss")
+    assert spec.boss and [any("B" in x for x in r["rooms"][-1]) for r in studio(spec).levels(spec)] == [False, False, True]
+    assert not from_text("platform game with 3 levels")[0].boss
+    assert not from_text("platform game with 3 levels and no boss")[0].boss
+    more, said = change(from_text("platform game with 3 levels")[0], "add a boss")
+    assert more.boss and said
+    hard, _ = change(more, "the boss in level 3 needs 5 hits")
+    assert hard.plan[2].boss_hits == 5
+    assert not change(hard, "remove the boss")[0].boss
+    for rows in (
+        ("B" + "." * 19, "#" * 20),
+        (".B..B...............", "#" * 20),
+        ("....B...............", "###.################"),
+    ):
+        with pytest.raises(ValidationError):
+            level(*[x.replace(".", "P", 1) if i == 0 and "P" not in x else x for i, x in enumerate(rows)])
+    assert "The boss" in ENGINE.studio.manual(more) and "a boss" in ENGINE.studio.listing(more)["content"]
+
+
 def test_a_level_can_be_tried_alone():
     m = logic.Machine(trial(engines.load(ENGINE.example), 3), build(engines.load(ENGINE.example)).symbols)
     m.frame()
@@ -414,7 +486,7 @@ def test_a_platform_game_from_words():
     assert isinstance(spec, PlatformSpec)
     assert (spec.title, spec.levels, spec.screens_per_level, spec.lives, spec.difficulty) == ("FROST PEAK", 4, 2, 6, "hard")
     assert spec.theme == "snow" and {x["theme"] for x in studio(spec).levels(spec)} == {"snow"}
-    assert spec.ladders and spec.moving_platforms and any("boss" in n and "ladder" not in n for n in notes)
+    assert spec.ladders and spec.moving_platforms and spec.boss and not any("boss" in n or "ladder" in n for n in notes)
     for text in ("a platformer for the C64", "jump and run in a cave", "Run and jump over spikes and find the keys"):
         assert from_text(text)[0].genre == "platformer"
     assert from_text("a space shooter with ten levels")[0].genre == "space-shooter"

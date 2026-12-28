@@ -33,7 +33,7 @@ from ...spec import (
     _which,
 )
 from ..common.words import fits, level_names, plain, sections_of, title_of
-from .layout import adorn, make
+from .layout import adorn, make, with_boss
 from .model import COLS, ROWS
 
 GENRE = "platformer"
@@ -41,7 +41,7 @@ WORDS = r"\bplatform(?:er|ers|ing|s)?\b|\bjump(?:s|ing)?\b|\brun and jump\b|\bju
 WORDS += r"|\bsprings?\b|\bcoins?\b|\bkeys?\b|\bcaves?\b|\bcastles?\b|\bside.?view\b|\bladders?\b"
 SURE = r"\bplatform(?:er|ers| games?)\b|\b(?:run and jump|jump and run|jump'?n'?run)\b"
 MAX_LEVELS, MAX_ROOMS, MAX_FOES, MAX_COINS, MAX_KEYS = 12, 5, 6, 99, 9
-TILES = ".#=^oKESLPwjfsHmu"
+TILES = ".#=^oKESLPwjfsHmuB"
 Theme = Literal["auto", "woods", "cave", "castle", "snow", "works"]
 THEMES: tuple[Theme, ...] = ("woods", "cave", "castle", "snow", "works")
 THEME_WORDS = (
@@ -61,7 +61,6 @@ NAMES = {
 NOT_YET = (
     (r"\bscroll\w*", "scrolling (the screen changes when the player walks out at its side)"),
     (r"\bropes?\b|\bvines?\b", "ropes (ladders are there)"),
-    (r"\bboss(?:es)?\b", "a boss"),
     (r"\bpower.?ups?\b|\bweapons?\b|\bshoot\w*|\bguns?\b|\bswords?\b", "weapons and power-ups"),
     (r"\bwater\b|\bswim\w*", "water to swim in"),
     (r"two.?player|2.?player|co-?op\b|multiplayer", "two players"),
@@ -70,6 +69,7 @@ NOT_YET = (
 
 
 LADDERS = r"\bladders?\b"
+BOSS = r"\bboss(?:es)?\b"
 MOVING = r"\bmoving platforms?\b|\bplatforms? that moves?\b|\belevators?\b|\blifts?\b"
 
 
@@ -80,12 +80,14 @@ class PlatformLevel(BaseModel):
     theme: Theme = Field("auto", description="how it looks")
     time: int = Field(150, ge=30, le=250, description="seconds")
     speed: int = Field(100, ge=40, le=220, description="percent, on top of the game's enemy speed")
+    boss_hits: int = Field(3, ge=1, le=6, description="how often a boss (B) has to be jumped on")
     rooms: list[list[str]] = Field(
         min_length=1,
         max_length=MAX_ROOMS,
         description="screens from left to right, each 11 rows of 20 letters: . nothing, # ground, = platform to jump through "
         "from below, ^ spikes, o coin, K key, E door (last screen), S spring, L life, P start (first screen), "
-        "w walker, j jumper, f flyer, s spiky, H ladder, m platform that moves to the sides, u platform that moves up and down",
+        "w walker, j jumper, f flyer, s spiky, H ladder, m platform that moves to the sides, u platform that moves up and down, "
+        "B boss, at most one, in the last screen, with ground below it",
     )
 
     @field_validator("name")
@@ -112,6 +114,13 @@ class PlatformLevel(BaseModel):
             raise ValueError("a level needs one start, in its first screen")
         if [x.count("E") for x in everything] != [0] * (len(v) - 1) + [1]:
             raise ValueError("a level needs one door, in its last screen")
+        if any("B" in x for x in everything[:-1]) or everything[-1].count("B") > 1:
+            raise ValueError("a level has at most one boss, in its last screen")
+        for r, line in enumerate(v[-1]):
+            if (c := line.find("B")) >= 0 and not (
+                3 < r < ROWS - 1 and 0 < c < COLS - 1 and all(x in "#=H" for x in v[-1][r + 1][c - 1 : c + 2])
+            ):
+                raise ValueError("a boss is 3 blocks wide: it needs ground below all of it, and 4 rows above it")
         if sum(x.count("K") for x in everything) > MAX_KEYS:
             raise ValueError(f"a level has at most {MAX_KEYS} keys")
         if sum(x.count("o") for x in everything) > MAX_COINS:
@@ -120,7 +129,7 @@ class PlatformLevel(BaseModel):
 
 
 ART = Path(__file__).with_name("art.txt")
-COLORS = ("dark", "light", "player", "walker", "jumper", "flyer", "spiky", "lift")
+COLORS = ("dark", "light", "player", "walker", "jumper", "flyer", "spiky", "lift", "boss")
 
 
 class PlatformSpec(BaseModel):
@@ -145,6 +154,7 @@ class PlatformSpec(BaseModel):
     theme: Theme = Field("auto", description="how the levels look; auto: another one each time")
     ladders: bool = Field(False, description="ladders in levels made by the studio")
     moving_platforms: bool = Field(False, description="moving platforms in levels made by the studio")
+    boss: bool = Field(False, description="a boss at the end of the last level the studio makes")
     extra_life: bool = True
     palette: Palette = "ocean"
     joystick_port: Literal[1, 2] = 2
@@ -247,23 +257,16 @@ def auto_level(spec: PlatformSpec, i: int, seed: int | None = None) -> PlatformL
     theme = THEMES[i % len(THEMES)] if spec.theme == "auto" else spec.theme
     turn = i // len(THEMES) if spec.theme == "auto" else i
     hard = {"easy": 0.0, "normal": 0.15, "hard": 0.35}[spec.difficulty] + 0.65 * t
+    seed = spec.layout_seed if seed is None else seed
+    rooms = make(seed, i, spec.screens_per_level, round(hard, 2), spec.enemies, spec.ladders, spec.moving_platforms)
+    if spec.boss and i == spec.levels - 1:
+        rooms = with_boss(rooms, seed, more=False)
     return PlatformLevel(
         name=NAMES[theme][turn] if turn < 3 else "",
         theme=theme,
         time=min(250, 60 + 30 * spec.screens_per_level),
         speed=round(85 + 45 * t),
-        rooms=[
-            list(x)
-            for x in make(
-                spec.layout_seed if seed is None else seed,
-                i,
-                spec.screens_per_level,
-                round(hard, 2),
-                spec.enemies,
-                spec.ladders,
-                spec.moving_platforms,
-            )
-        ],
+        rooms=[list(x) for x in rooms],
     )
 
 
@@ -326,8 +329,9 @@ def from_text(text: str) -> tuple[PlatformSpec, list[str]]:
         v["sound_effects"] = False
     if re.search(r"\b(no|without)( any)? (enem\w+|monsters?|baddies)\b", low):
         v["enemies"] = 0
-    for name, what in (("ladders", LADDERS), ("moving_platforms", MOVING)):
+    for name, what in (("ladders", LADDERS), ("moving_platforms", MOVING), ("boss", BOSS)):
         v[name] = not re.search(rf"\b(?:no|without)(?: any)? (?:{what})", low)
+    v["boss"] = v["boss"] and bool(re.search(BOSS, low))  # only when it is asked for
     if not long:
         # one look for all levels only when the text is not about single ones
         about = re.sub(r"[\"“][^\"”]*[\"”]", " ", low)
@@ -345,6 +349,11 @@ def from_text(text: str) -> tuple[PlatformSpec, list[str]]:
         plan = [x.model_dump() for x in auto_plan(spec)]
         for n, name in names.items():
             plan[n - 1] |= {"name": name, "theme": _theme(name) or plan[n - 1]["theme"]}
+        spec = spec.changed({"plan": plan})
+    if spec.boss and re.search(rf"{BOSS} (?:\w+ ){{0,4}}(?:every|each|all)\b|\b(?:every|each|all) (?:\w+ ){{0,5}}boss", low):
+        plan = [x.model_dump() for x in spec.plan or auto_plan(spec)]
+        for i, x in enumerate(plan):
+            x["rooms"] = with_boss(x["rooms"], spec.layout_seed + i, more=False)
         spec = spec.changed({"plan": plan})
     if not long:
         for part in _clauses(text):
@@ -375,6 +384,7 @@ def describe(x: PlatformLevel) -> str:
         b == "H" and a != "H" for room in x.rooms for a, b in zip("." * COLS + "".join(room), "".join(room), strict=False)
     )
     more = (f", {_s(ladders, 'ladder')}" if ladders else "") + (f", {_s(lifts, 'moving platform')}" if lifts else "")
+    more += ", a boss" if "B" in cells else ""
     return f"{_s(len(x.rooms), 'screen')}, {_s(cells.count('K'), 'key')}, {_s(cells.count('o'), 'coin')}{more}, " + (
         "no enemies" if not foes else f"{foes} enemies" if foes > 1 else "1 enemy"
     )
@@ -396,6 +406,8 @@ def level_changes(old: PlatformSpec, new: PlatformSpec) -> list[str]:
             more.append(f"looks like {x.theme}")
         if before and x.time != before.time:
             more.append(f"time {before.time} to {x.time}")
+        if before and x.boss_hits != before.boss_hits:
+            more.append(f"hits of the boss {before.boss_hits} to {x.boss_hits}")
         if before and x.speed != before.speed:
             more.append(f"enemy speed {before.speed} to {x.speed}")
         out.append(f"Level {i + 1}: {'; '.join(more) or 'changed'}")
@@ -411,18 +423,21 @@ def short(spec: PlatformSpec) -> str:
 
 
 def _more(text: str) -> str:
-    """Which of them a wish adds: H, M, both or none."""
+    """Which of them a wish adds: H, M, B, more than one or none."""
     if not re.search(r"\b(?:add|with|more|put|give|have|want|include)\b", text):
         return ""
     return "".join(
         k
-        for k, p in (("H", LADDERS), ("M", MOVING))
-        if re.search(p, text) and not re.search(rf"\b(?:no|without)(?: any)? (?:{p})", text)
+        for k, p in (("H", LADDERS), ("M", MOVING), ("B", BOSS))
+        if re.search(p, text) and not re.search(rf"\b(?:no|without)(?: any| an?| the)? (?:{p})", text)
     )
 
 
 def _adorned(rooms: list[list[str]], what: str, who: str) -> list[list[str]]:
-    new = adorn(rooms, zlib.crc32(repr(rooms).encode()), "H" in what, "M" in what)
+    seed = zlib.crc32(repr(rooms).encode())
+    new = adorn(rooms, seed, "H" in what, "M" in what)
+    if "B" in what:
+        new = with_boss(new, seed, more=True) or rooms
     if new == rooms:
         raise Unsupported(f"{who} has no room for that. You can draw it in the level editor.")
     return new
@@ -453,6 +468,10 @@ def level_wish(spec: PlatformSpec, text: str) -> PlatformSpec | None:  # noqa: C
             x["theme"], done = theme, True
         if more := _more(about):
             x["rooms"], done = _adorned(x["rooms"], more, f"Level {i + 1}"), True
+        if re.search(rf"\b(?:no|without|remove)\b.*{BOSS}", about):
+            x["rooms"], done = [[r.replace("B", ".") for r in room] for room in x["rooms"]], True
+        elif hits := re.search(rf"{BOSS}.*?\b{_NUM} (?:hits?|times)\b|\b{_NUM} hits?\b.*{BOSS}", about):
+            x["boss_hits"], done = max(1, min(6, _number(hits[1] or hits[2]))), True
         if re.search(r"\b(no|without|remove)\b.*\b(enem\w+|monsters?)\b", about):
             x["rooms"], done = [[re.sub("[wjfs]", ".", r) for r in room] for room in x["rooms"]], True
         elif re.search(r"\b(new|another|different|other|redesign|change)\b(?! (?:name|color))", about) and not name and not theme:
@@ -505,6 +524,23 @@ def change(spec: PlatformSpec, text: str) -> tuple[PlatformSpec, list[str]]:
     if re.search(r"\b(new|other|different|another) (?:set of )?(layouts?|levels|maps?|screens)\b", low):
         v["layout_seed"], v["plan"] = (v["layout_seed"] * 1103515245 + 12345) & 0xFFFFFFFF, []
         w.done.append("All levels were made anew")
+    if re.search(rf"\b(?:no|without|remove)(?: the| all| any| an?)* (?:{BOSS})", low):
+        v["boss"] = False
+        if any("B" in r for x in spec.plan for r in x.rooms[-1]):
+            v["own"] = [{**x.model_dump(), "rooms": [[r.replace("B", ".") for r in q] for q in x.rooms]} for x in spec.plan]
+        if spec.boss or "own" in v:
+            w.done.append("The boss was taken out")
+    elif "B" in _more(low):
+        if spec.plan and "plan" not in v:
+            old = [x.model_dump() for x in spec.plan]
+            rooms = with_boss(old[-1]["rooms"], spec.layout_seed, more=True)
+            if rooms is None:
+                raise Unsupported("The last level has no room for a boss. You can draw it in the level editor.")
+            if rooms != old[-1]["rooms"]:
+                v["own"], v["boss"] = [*old[:-1], {**old[-1], "rooms": rooms}], True
+                w.done.append("A boss waits at the end of the last level")
+        else:
+            w.put("boss", "Boss at the end", True)
     for name, label, what, k in (("ladders", "Ladders", LADDERS, "H"), ("moving_platforms", "Moving platforms", MOVING, "M")):
         if re.search(rf"\b(?:no|without|remove)(?: the| all| any)* (?:{what})", low):
             w.put(name, label, False)

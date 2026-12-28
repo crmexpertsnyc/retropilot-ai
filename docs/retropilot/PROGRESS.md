@@ -87,6 +87,12 @@ words the studio understands ("add ladders", "add moving platforms to level 2").
   instead. Before that the studio called a lift level impossible that is not.
 - Pitfall: labels and constants in the assembler are the same name whatever their case (`ladder` and `LADDER`).
 
+## A boss in platform games (2026-12-28)
+
+Platformer engine 1.2.0: one boss in the last screen of a level, in the editor, in words ("add a boss", "the boss in level 3 needs 5 hits")
+and at the end of a game made by lot. The test player beat it on PAL and NTSC with 1, 3 and 6 hits, and program and model agree in every step.
+It was beaten in VICE on PAL and NTSC too. **Open:** a person has to play it. Scrolling, asked for at the same time, waits until Adventure Studio is done.
+
 ## Not verified
 
 - Anything on a real C64, C64 Ultimate or TeensyROM.

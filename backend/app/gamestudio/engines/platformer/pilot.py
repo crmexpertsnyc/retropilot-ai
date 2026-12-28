@@ -3,10 +3,10 @@ which the program did something else than the model said, so a test can compare 
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from ...logic import Machine
-from .model import COIN, COLS, DOOR, KEY, LIFT_X, LIFTS, Body, Foe, Scene, way
+from .model import BOSS, COIN, COLS, DOOR, KEY, LIFT_X, LIFTS, Body, Boss, Foe, Scene, meets_boss, way
 
 
 @dataclass
@@ -55,7 +55,11 @@ def scene(y: dict[str, int], mem: bytes | bytearray) -> Scene:
 
     foes = [foe(i) for i in range(6) if one("est", i) == 1]
     rooms = (mem[y["rm"]] > 0, mem[y["rm"]] < mem[y["lastrm"]])
-    return Scene(bytes(mem[at : at + 256]), foes, mem[y["rtime"]], mem[y["safe"]], rooms)
+    boss = None
+    if mem[y["bon"]] and mem[y["bhp"]]:
+        x = mem[y["bx"]] << 8 | mem[y["bxf"]]
+        boss = Boss(x, mem[y["by"]], mem[y["byb"]], mem[y["bdir"]] == 1, mem[y["bspeed"]], mem[y["bt"]], mem[y["bstun"]])
+    return Scene(bytes(mem[at : at + 256]), foes, mem[y["rtime"]], mem[y["safe"]], rooms, boss)
 
 
 def plan(mem: bytes | bytearray, y: dict[str, int]) -> list[int]:
@@ -68,6 +72,8 @@ def plan(mem: bytes | bytearray, y: dict[str, int]) -> list[int]:
         goals.append(1)
     elif mem[y["keys"]] and KEY not in cells and there.rooms[0]:
         goals.append(-1)  # a key was left behind
+    elif there.boss:
+        goals.append(BOSS)
     else:
         goals.append({i for i, x in enumerate(cells) if x == DOOR})
     coins = {i for i, x in enumerate(cells) if x == COIN}
@@ -102,5 +108,8 @@ def pilot(m: Machine) -> int:
     me.todo = me.todo or plan(mem, y)
     me.joy = me.todo.pop(0)
     me.last = now
-    me.expect = scene(y, mem).step(here, me.joy).body
+    there = scene(y, mem)
+    me.expect = there.step(here, me.joy).body
+    if meets_boss(me.expect, there.boss_at(1)) == "hit":
+        me.expect = replace(me.expect, v=-0x400, jumping=True)
     return me.joy

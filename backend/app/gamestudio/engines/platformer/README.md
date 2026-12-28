@@ -58,6 +58,11 @@ before version 1.1.0 keeps its levels (a test holds their checksum). A game made
   the level begins again.
 - Enemies turn at walls and edges and never leave their screen.
 
+- The boss (`B`, once, in the last screen) is in `boss.asm`, which only games with a boss get. It walks for 112 steps, blinks for 32, leaps
+  for 48, and turns at walls and edges. A hit from above counts when the feet are 16 to 29 lines above its own; then it rests for 50 steps
+  and gets faster. The door needs all keys and a beaten boss. It keeps its hits when the player loses a life.
+- `boss` in a design puts one at the end of the last level made by lot; "add a boss" works for one level too.
+
 ## Report
 
 `$0340` as in the other engines. Here `kills` counts coins and keys, `bosses` beaten enemies, `x` and `boss_hp` are where the player is,
@@ -65,4 +70,4 @@ and `weapon` is the screen.
 
 ## Known limits
 
-No weapons or bosses. Never tried on a real C64.
+No weapons. Never tried on a real C64.

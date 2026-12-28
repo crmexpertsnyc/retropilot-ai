@@ -1,4 +1,4 @@
-; RetroPilot engine: platformer, version 1.1.0. Copyright (c) the RetroPilot authors, MIT license.
+; RetroPilot engine: platformer, version 1.2.0. Copyright (c) the RetroPilot authors, MIT license.
 ; Run and jump through levels of up to five screens on the Commodore 64: find the keys, reach the door. The screens change when
 ; the player walks out at the side; nothing scrolls. No interrupts. "model.py" moves in the same way, step by step: whoever
 ; changes the way things move here changes it there too.
@@ -117,6 +117,18 @@ climb   = $60           ; on a ladder
 ride    = $61           ; 0, or the number of the moving platform below the feet, from 1
 atl     = $62           ; there is a ladder at the feet
 wide    = $63           ; the sprites of double width
+; the boss: it waits in the last screen and has sprite 7 for itself
+bhp     = $64           ; hits it still takes; 0: beaten, or there is none
+bon     = $65           ; it is in this screen
+bx      = $66           ; as the enemies have them
+bxf     = $67
+by      = $68
+byb     = $69
+bdir    = $6A           ; 0 right, 1 left
+bt      = $6B           ; 0 to 111 it walks, to 143 it warns, to 191 it leaps
+bstun   = $6C           ; it was hit: for a moment nothing happens
+bspeed  = $6D
+bmax    = $6E           ; the hits at the beginning of the level
 
 WALL    = 1
 THIN    = 2
@@ -126,6 +138,9 @@ KEYC    = 5
 DOOR    = 6
 SPRING  = 7
 HEART   = 8
+BWARN   = 112
+BLEAP   = 144
+BEND    = 192
 LADDER  = 9
 FOES    = 10
 LIFTS   = 4             ; kinds from here on are moving platforms
@@ -206,9 +221,10 @@ tv3:    LDA #$1B
         LDA #0
         STA $D020
         STA $D015
-        STA $D017
         STA $D01D
         STA $D01B
+        LDA #$80                ; the boss is of double height
+        STA $D017
         LDA #$FF
         STA $D01C
         LDA #MCOL1
@@ -551,7 +567,14 @@ dr1:    STA est,X
         STA shon,X
         DEX
         BPL dr1
-        LDY #0
+        STA bon
+        LDX rm
+        CPX lastrm
+        BNE dr1a
+        LDA bhp
+        BEQ dr1a
+        JSR addboss
+dr1a:   LDY #0
 dr2:    STY cellno
         JSR drawcell
         LDY cellno
@@ -692,9 +715,12 @@ dc2a:
         BCS dc4
         CMP #DOOR
         BNE dc3
-        LDY keys
-        BNE dc3
+        LDA keys
+        ORA bhp
+        BNE dc2b
         LDA #9                  ; the open door
+        BNE dc3
+dc2b:   LDA #DOOR
 dc3:    TAX
         LDA tilecol,X
         STA what
@@ -820,7 +846,23 @@ hu2:    LDA num,X
         STA screen+34,X
         DEX
         BPL hu2
-        RTS
+        LDA bmax                ; the hits of the boss, as long as it is there
+        BEQ hu5
+        LDX #0
+hu3:    LDY #32
+        LDA bon
+        BEQ hu4
+        CPX bhp
+        BCS hu4
+        LDY #85
+hu4:    TYA
+        STA screen+73,X
+        LDA #7
+        STA $D800+73,X
+        INX
+        CPX #6
+        BNE hu3
+hu5:    RTS
 
 ; ---------------------------------------------------------------- title
 gotitle:
@@ -952,6 +994,12 @@ goready:
         ADC #FIRSTTHEME
         STA thtile
         JSR unpack
+        LDX level
+        LDA lvbosshp,X
+        STA bhp
+        STA bmax
+        LDA lvbosssp,X
+        STA bspeed
         LDA #0
         STA allgot
         JSR fromstart
@@ -1043,11 +1091,13 @@ dp1:    JSR clock
         STA climb
 dp5:    JSR updown
 dp6:    JSR movefoes
+        JSR moveboss
         JSR touch
         LDA state
         CMP #SPLAY
         BNE dp4
         JSR meet
+        JSR meetboss
         LDA safe
         BEQ dp3
         DEC safe
@@ -1731,6 +1781,7 @@ to3:    CMP #HEART
 to4:    CMP #DOOR
         BNE to5
         LDA keys
+        ORA bhp
         ORA pdead
         BNE to8
         LDA ground
@@ -1780,7 +1831,13 @@ take:   JSR sfx
 
 ; the last key: the door opens, if it is in this screen
 opendoor:
+        LDA bhp
+        BEQ od0
         LDX #1
+        JSR wipeall
+        LDX #TBOSS
+        JMP print
+od0:    LDX #1
         JSR wipeall
         LDX #TOPEN
         JSR print
@@ -2209,8 +2266,7 @@ sf3b:   LDA rtime
 sf6b:   STA shp,X
 sf7b:   DEX
         BNE sf1b
-        STX shon+7
-        RTS
+        JMP bosspic
 sflift: BNE sl1                 ; a platform of double width; exf of a lift is not for x
         LDY exf-1,X
         JMP sl2

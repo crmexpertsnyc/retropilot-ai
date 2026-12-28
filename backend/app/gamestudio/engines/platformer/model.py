@@ -7,7 +7,7 @@ step with the real program: whoever changes the engine's movement changes it her
 from __future__ import annotations
 
 import heapq
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from math import pi, sin
 from typing import Any
 
@@ -25,6 +25,10 @@ JUMP, SPRING_UP = -0x466, -0x633
 BOB = [round(6 * sin(i * pi / 32)) for i in range(64)]
 HOP = [max(0, round(44 - 44 * ((i - 24) / 24) ** 2)) if i <= 48 else 0 for i in range(128)]
 WIDTH, HEIGHT = COLS * 8, ROWS * 16
+BOSS = 2  # as a goal for ``way``: jump on it
+WARN, LEAPS, AGAIN = 112, 144, 192  # it walks, stands and warns, and leaps
+LEAP = [max(0, round(44 - 44 * ((i - 24) / 24) ** 2)) for i in range(48)]
+STUNNED = 50
 
 
 def numbers(room: list[str]) -> bytes:
@@ -261,6 +265,59 @@ def move_foe(cells: bytes, f: Foe, rtime: int) -> None:
         f.y = f.base - BOB[rtime & 63]
 
 
+@dataclass
+class Boss:
+    x: int
+    y: int
+    base: int
+    left: bool = True
+    speed: int = 96
+    t: int = 0
+    stun: int = 0
+
+    def walk(self, cells: bytes) -> None:
+        before = self.x >> 8
+        self.x += -self.speed if self.left else self.speed
+        now = self.x >> 8
+        ahead = now - 13 if self.left else now + 12
+        if now != before and (
+            not 0 <= ahead < WIDTH
+            or WALL in (at(cells, ahead, self.base - 1), at(cells, ahead, self.base - 17))
+            or not solid(cells, ahead, self.base)
+        ):
+            self.left = not self.left
+
+    def move(self, cells: bytes) -> None:
+        if self.stun:
+            self.stun -= 1
+            return
+        self.t += 1
+        if self.t < WARN:
+            self.walk(cells)
+        elif self.t == AGAIN:
+            self.t, self.y = 0, self.base
+        elif self.t >= LEAPS:
+            self.y = self.base - LEAP[self.t - LEAPS]
+            self.walk(cells)
+            self.walk(cells)
+
+
+def boss_of(room: list[str], speed: int = 96) -> Boss | None:
+    """The boss of a drawn screen when the player comes in."""
+    for r, line in enumerate(room):
+        if "B" in line:
+            y = r * 16 + 16
+            return Boss((line.index("B") * 8 + 4) << 8, y, y, speed=speed)
+    return None
+
+
+def meets_boss(b: Body, boss: tuple[int, int, bool] | None) -> str:
+    """ "" for no, "hurt", or "hit" when the player jumps on it."""
+    if not boss or not boss[2] or abs((b.x >> 8) - boss[0]) >= 12 or not -16 <= boss[1] - (b.y >> 8) < 30:
+        return ""
+    return "hit" if boss[1] - (b.y >> 8) >= 16 and not b.ground and not b.climb and b.v >= 0 else "hurt"
+
+
 def meets(b: Body, foes: list[tuple[int, int]]) -> bool:
     x, y = b.x >> 8, b.y >> 8
     return any(abs(x - fx) < 5 and -17 <= fy - y < 14 for fx, fy in foes)
@@ -275,12 +332,27 @@ class Scene:
     rtime: int = 0
     safe: int = 0
     rooms: tuple[bool, bool] = (True, True)
+    boss: Boss | None = None
 
     def __post_init__(self) -> None:
+        self._boss = replace(self.boss) if self.boss else None
+        self._bosses = [self._boss_now()]
         self._now = [Foe(**vars(f)) for f in self.foes]
-        self.timed = bool(self.foes)
+        self.timed = bool(self.foes or self.boss)
         self._there: list[list[tuple[int, int]]] = [self._foes()]
         self._lifts: list[tuple[Lift, ...]] = []
+
+    def _boss_now(self) -> tuple[int, int, bool] | None:
+        return (self._boss.x >> 8, self._boss.y, not self._boss.stun) if self._boss else None
+
+    def boss_at(self, t: int) -> tuple[int, int, bool] | None:
+        while len(self._bosses) <= t and self._boss:
+            self._boss.move(self.cells)
+            self._bosses.append(self._boss_now())
+        return self._bosses[t] if self._boss else None
+
+    def hurts(self, b: Body, t: int) -> bool:
+        return meets(b, self.foes_at(t)) or self.boss is not None and bool(meets_boss(b, self.boss_at(t)))
 
     def _foes(self) -> list[tuple[int, int]]:
         return [(f.x >> 8, f.y) for f in self._now if f.kind < LIFTS]
@@ -311,11 +383,14 @@ _JUMPS = [(d, high, side) for d in (RIGHT, LEFT) for high, side in ((0, 0), (0, 
 def way(  # noqa: C901
     scene: Scene, body: Body, goal: set[int] | int, most: int = 6000, late: int = 1500, land: bool = False, rough: int = 3
 ) -> list[int] | None:
-    """The joystick for each step up to ``goal``: one of these cells, or 1 and -1 for out at the right and the left.
+    """The joystick for each step up to ``goal``: one of these cells, 1 and -1 for out at the right and the left,
+    or ``BOSS``.
     ``land``: what is reached in the air only counts if there is a way down from there.
     ``rough``: how alike two places of a moving platform are, for screens without enemies."""
-    timed, enemies = scene.timed, any(f.kind < LIFTS for f in scene.foes)
+    timed, enemies = scene.timed, any(f.kind < LIFTS for f in scene.foes) or scene.boss is not None
     xs = [(c % COLS) * 8 + 4 for c in goal] if isinstance(goal, set) else [WIDTH if goal > 0 else 0]
+    if goal == BOSS and scene.boss:
+        xs = [scene.boss.x >> 8]
     # ladders and lifts can mean a long way up. Without them the search stays as it was, and so do the levels made with it
     tall = isinstance(goal, set) and (LADDER in scene.cells or any(f.kind >= LIFTS for f in scene.foes))
     spots = [((c % COLS) * 8 + 4, c // COLS * 16 + 16) for c in goal] if tall else []
@@ -325,7 +400,9 @@ def way(  # noqa: C901
             return min(abs(x - (b.x >> 8)) / 0.75 + abs(y - (b.y >> 8)) for x, y in spots)
         return min(abs(x - (b.x >> 8)) for x in xs) / 0.75
 
-    def done(s: Step) -> bool:
+    def done(s: Step, t: int) -> bool:
+        if goal == BOSS:
+            return not s.dead and meets_boss(s.body, scene.boss_at(t)) == "hit"
         return bool(goal.intersection(s.touched)) if isinstance(goal, set) else s.out == goal
 
     def safe(b: Body, t: int) -> bool:
@@ -350,9 +427,9 @@ def way(  # noqa: C901
             s = scene.step(b, j, t)
             t, n = t + 1, n + 1
             used.append(j)
-            if done(s):
+            if done(s, t):
                 return (s.body, t, used, True) if safe(s.body, t) else None
-            if s.dead or s.out or t > scene.safe and timed and meets(s.body, scene.foes_at(t)):
+            if s.dead or s.out or t > scene.safe and timed and scene.hurts(s.body, t):
                 return None
             b = s.body
         return (b, t, used, False) if b.ground or b.climb else None
@@ -425,9 +502,9 @@ def _jump(scene: Scene, b: Body, t: int, inputs: list[int], done, safe, timed: b
         s = scene.step(b, j, t)
         t += 1
         used.append(j)
-        if done(s):
+        if done(s, t):
             return (s.body, t, used, True) if safe(s.body, t) else None
-        if s.dead or s.out or t > scene.safe and timed and meets(s.body, scene.foes_at(t)):
+        if s.dead or s.out or t > scene.safe and timed and scene.hurts(s.body, t):
             return None
         b = s.body
         if n > 1 and b.ground:
@@ -464,10 +541,12 @@ def explore(rooms: list[list[str]], alone: tuple[bool, bool] | None = None, spee
         last = n == len(rooms) - 1 and is_last
         now = [0, [f for f in foes_of(cells, speeds or (0, 0, 0, 0)) if speeds or f.kind >= LIFTS]]
 
-        def go(goal: set[int] | int, cells: bytes, body: Body, last: bool = last, now: list[Any] = now) -> Body | None:
-            scene = Scene(cells, now[1], now[0], rooms=(False, not last))
+        def go(  # noqa: PLR0913
+            goal: set[int] | int, cells: bytes, body: Body, last: bool = last, now: list[Any] = now, boss: Boss | None = None
+        ) -> Body | None:
+            scene = Scene(cells, now[1], now[0], rooms=(False, not last), boss=boss)
             only_lifts = bool(now[1]) and all(f.kind >= LIFTS for f in now[1])
-            if only_lifts:
+            if only_lifts and not boss:
                 found = way(scene, body, goal, 16000, 4000, rough=4) or way(scene, body, goal, 16000, 4000)
             else:
                 found = way(scene, body, goal, 5000 if now[1] else 6000)
@@ -490,6 +569,9 @@ def explore(rooms: list[list[str]], alone: tuple[bool, bool] | None = None, spee
                 out.append(f"screen {n + 1}: a key can't be reached")
                 break
         if last:
+            # nobody has to beat it here: that it can be hit once is enough
+            if (boss := boss_of(room)) and go(BOSS, bytes(cells), body, boss=boss) is None:
+                out.append(f"screen {n + 1}: nobody can jump on the boss")
             if go({i for i, what in enumerate(cells[:220]) if what == DOOR}, bytes(cells), body) is None:
                 out.append(f"screen {n + 1}: the door can't be reached")
             break
