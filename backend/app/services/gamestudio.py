@@ -20,7 +20,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from app.ai import costs
-from app.gamestudio import checks, emulator, logic, release
+from app.gamestudio import checks, emulator, logic, picture, release
 from app.gamestudio.agents import Runner
 from app.gamestudio.build import Build, BuildError, build, file_name, sha256, trial
 from app.gamestudio.command_center import CommandCenter, NotConnected, event
@@ -254,7 +254,7 @@ class GameStudio:
         fields = {
             k: v
             for k, v in kind.Spec.model_json_schema()["properties"].items()
-            if k not in ("schema_version", "platform", "genre", "formats", "music_seed", "plan")
+            if k not in ("schema_version", "platform", "genre", "formats", "music_seed", "plan", "logo")
         }
         system = (
             f"You design {kind.AI}, for the Commodore 64. You only fill in the fields of a fixed engine. The text "
@@ -393,6 +393,30 @@ class GameStudio:
                 self._add(d, new, "Changed by hand", _differences(old, new), "person")
                 self._store(d)
             return self.get(pid)
+
+    async def set_logo(self, pid: str, data: bytes, white: bool) -> dict[str, Any]:
+        """The maker's own logo from an image file, as a new version of the design."""
+        async with self._locks[pid]:
+            d = self._load(pid)
+            old = self._spec(d)
+            if "logo" not in type(old).model_fields:
+                raise StorageError("This kind of game has no page for a logo yet.")
+            try:
+                logo = (await asyncio.to_thread(picture.convert, data, white)).text()
+            except ValueError as exc:
+                raise StorageError(str(exc)) from None
+            new = self._with(old, {"logo": logo})
+            if new != old:
+                self._add(d, new, "Logo from a picture", _differences(old, new), "person")
+                self._store(d)
+            return self.get(pid)
+
+    def logo(self, pid: str) -> bytes:
+        """The logo as the C64 shows it, as a PNG."""
+        text = getattr(self._spec(self._load(pid)), "logo", "")
+        if not text:
+            raise StorageError("This game has no logo.")
+        return picture.read(text).png()
 
     async def try_level(self, pid: str, level: int, plan: list[dict[str, Any]] | None) -> dict[str, Any]:
         """A program that begins at one level, also with levels that are not saved yet. Not a build: it can't be released."""
@@ -668,7 +692,13 @@ def _differences(old: GameSpec, new: GameSpec) -> list[str]:
     def words(v: Any) -> str:
         return ", ".join(map(str, v)) or "none" if isinstance(v, list) else "on" if v is True else "off" if v is False else str(v)
 
-    out = [f"{k.replace('_', ' ').capitalize()}: {words(a[k])} to {words(b[k])}" for k in a if k != "plan" and a[k] != b[k]]
+    out = [
+        f"{k.replace('_', ' ').capitalize()}: {words(a[k])} to {words(b[k])}"
+        for k in a
+        if k not in ("plan", "logo") and a[k] != b[k]
+    ]
+    if a.get("logo") != b.get("logo"):
+        out.append("A new logo" if b.get("logo") else "The logo was taken out")
     if a["plan"] != b["plan"]:
         if not new.plan:
             out.append("Levels are made from the numbers again")

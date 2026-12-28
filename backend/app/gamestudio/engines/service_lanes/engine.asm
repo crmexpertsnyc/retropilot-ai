@@ -1,4 +1,4 @@
-; RetroPilot engine: service lanes, version 1.0.0. Copyright (c) the RetroPilot authors, MIT license.
+; RetroPilot engine: service lanes, version 1.1.0. Copyright (c) the RetroPilot authors, MIT license.
 ; A counter game for the Commodore 64: guests come closer in four lanes, the player hands things over and catches what
 ; comes back. The eight sprites are used again in every lane, so there can be 32. No interrupts.
 ; The part below "GENERATED" (settings, levels, art, music, texts) is written for each game from its design.
@@ -25,7 +25,7 @@ cx      = $C030
 cneed   = $C040
 ctm     = $C050
 ; things: three for each lane
-ist     = $C060         ; 0 free, 1 on its way to a guest, 2 coming back
+ist     = $C060         ; 0 free, 1 on its way to a guest, 2 coming back, 3 a power-up
 ixf     = $C070
 ix      = $C080
 ; what the sprites show: eight for each lane
@@ -99,6 +99,13 @@ num     = $58           ; 3 digits
 base    = $5B
 kind    = $5C
 left    = $5D           ; guests that were not served yet
+boon    = $5E           ; the power-up that works now, 1 to 5
+boleft  = $5F           ; how long still, in steps of 4 pictures
+bokind  = $60           ; the one that is on its way
+bonext  = $61
+botm    = $62           ; until the next one comes
+page    = $63           ; before a game: 0 title, 1 the power-ups, 2 the logo
+paget   = $64
 
 HOME    = 14            ; where the player stands
 FAR     = 74            ; how far the player may go along the counter
@@ -221,6 +228,9 @@ mark:   LDA mark1,X
         DEX
         BPL mark
         JSR gotitle
+        LDA #HASLOGO
+        BEQ main
+        JSR golo
 
 ; ---------------------------------------------------------------- main loop
 ; The sprites of a lane are set in the gap above it. All other work begins below the gap above the last lane.
@@ -391,7 +401,11 @@ tl3:    LDA score,X
 ; ---------------------------------------------------------------- screen
 ; include row
 
-clear:  LDX #0
+clear:  LDA #$18                ; as it was before the logo
+        STA $D018
+        LDX #0
+        STX $D021
+        STX $D020
 clr1:   LDA #32
         STA screen,X
         STA screen+$100,X
@@ -610,10 +624,115 @@ tt3:    LDA hiscore,X
         DEX
         BPL tt3
         LDX #0
-        JMP setsong
+        JSR setsong
+        LDA #0
+        STA page
+        LDA #150                ; 12 seconds
+        STA paget
+        RTS
+
+; the power-ups and what they do
+gohelp: LDA #1
+        STA page
+        LDA #150
+        STA paget
+        JSR clear
+        LDX #THELP
+gh1:    JSR printall
+        INX
+        CPX #THELP+22
+        BNE gh1
+        RTS
+
+; the logo has its own characters
+golo:   LDA #$0B                ; dark until it is drawn
+        STA $D011
+        JSR clear
+        LDA #2
+        STA page
+        LDA #75
+        STA paget
+        LDA #LOGO018
+        STA $D018
+        LDA #LOGOBG
+        STA $D021
+        STA $D020
+        LDA #<LOGOAT
+        STA ptr
+        LDA #>LOGOAT
+        STA ptr+1
+        LDA #<logomap
+        LDX #>logomap
+        JSR unpack
+        LDA #<LOGOAT
+        STA ptr
+        LDA #>LOGOAT
+        CLC
+        ADC #$D4
+        STA ptr+1
+        LDA #<logocells
+        LDX #>logocells
+        JSR unpack
+        LDX #TLOGO
+        JSR print
+        LDA #$1B
+        STA $D011
+        RTS
+
+; A, X: pairs of a number and a byte that comes so many times; 0 is the end. ptr: where to
+unpack: STA tptr
+        STX tptr+1
+un1:    LDY #0
+        LDA (tptr),Y
+        BEQ un5
+        TAX
+        INY
+        LDA (tptr),Y
+        DEY
+un2:    STA (ptr),Y
+        INC ptr
+        BNE un3
+        INC ptr+1
+un3:    DEX
+        BNE un2
+        LDA tptr
+        CLC
+        ADC #2
+        STA tptr
+        BCC un1
+        INC tptr+1
+        BNE un1
+un5:    RTS
+
+; title, power-ups and logo take turns, those there are
+nextpage:
+        LDA page
+        BEQ np1
+        CMP #1
+        BEQ np2
+        JMP gotitle
+np1:    LDA #BOOSTSON
+        BEQ np2
+        JMP gohelp
+np2:    LDA #HASLOGO
+        BEQ np3
+        JMP golo
+np3:    LDA page
+        BEQ np4
+        JMP gotitle
+np4:    RTS
 
 dotitle:
         LDA frame
+        AND #3
+        BNE dt0
+        DEC paget
+        BNE dt0
+        JSR nextpage
+dt0:    LDA page
+        BEQ dt00
+        JMP dt4
+dt00:   LDA frame
         LSR A
         LSR A
         LSR A
@@ -796,6 +915,7 @@ goready:
         STA lane
         LDA #HOME
         STA px
+        JSR noboost
         JSR room
         JSR hudtext
         LDX #TREADY
@@ -827,6 +947,7 @@ dp0:    LDA pdead
 dp1:    JSR moveplayer
         JSR throw
         JSR spawn
+        JSR boosts
         JSR movepeople
         JSR movethings
         LDA why
@@ -839,7 +960,10 @@ dp2:    JSR hud
         BNE dp9
         LDX #11                 ; everybody was served: is anything still on its way?
 dp3:    LDA ist,X
+        BEQ dp5
+        CMP #3
         BNE dp9
+dp5:
         DEX
         BPL dp3
         LDX #15
@@ -851,7 +975,18 @@ dp4:    LDA cst,X
 dp9:    RTS
 
 ; something went wrong: say what, and show where
-oops:   LDA #110
+oops:   LDA boon
+        CMP #5
+        BNE oo0
+        LDA #0                  ; this mistake is free
+        STA why
+        JSR noboost
+        JSR pushall
+        LDA #11
+        JSR sfx
+        LDX #2
+        JMP wipeall
+oo0:    LDA #110
         STA pdead
         DEC lives
         INC lost
@@ -906,6 +1041,7 @@ tr3:    LDA #0
 tr4:    LDA left                ; those who were not served come again
         STA tospawn
         JSR empty
+        JSR noboost
         LDA #50
         STA spawntm
         LDA #HOME
@@ -1124,6 +1260,17 @@ dz1:    LDA #SPLAY
         LDA joy                 ; this button press throws nothing
         STA joyold
         LDX #2
+        JSR wipeall
+        LDX boon                ; its name was under PAUSE
+        BNE boname
+        RTS
+
+; X: a power-up. Its name and what it does
+boname: TXA
+        CLC
+        ADC #TBOOST-1
+        TAX
+        JMP print
 
 ; X: row
 wipeall:
@@ -1215,6 +1362,104 @@ th2:    LDA #1
         JMP sfx
 th9:    RTS
 
+; ---------------------------------------------------------------- power-ups
+noboost:
+        LDA #0
+        STA boon
+        STA boleft
+        STA bokind
+        LDA #90
+        STA botm
+bo9:    RTS
+
+boosts: LDA #BOOSTSON
+        BEQ bo9
+        LDA frame
+        AND #3
+        BNE bo9
+        LDA boleft
+        BEQ bo1
+        DEC boleft
+        BNE bo1
+        LDA #0                  ; it is over
+        STA boon
+        LDX #2
+        JSR wipeall
+bo1:    LDA left                ; not for the last ones: it would come too late
+        CMP #3
+        BCC bo9
+        LDA bokind
+        BNE bo9
+        DEC botm
+        BNE bo9
+        JSR random
+        AND #3
+        TAY
+        CPY nlanes
+        BCC bo2
+        LDY #0
+bo2:    LDX itemat,Y            ; a free place in this lane
+        LDA #3
+        STA tmp
+bo3:    LDA ist,X
+        BEQ bo4
+        INX
+        DEC tmp
+        BNE bo3
+        LDA #10                 ; none: look again soon
+        STA botm
+        RTS
+bo4:    LDA #3
+        STA ist,X
+        LDA #0
+        STA ixf,X
+        LDA #DOOR
+        STA ix,X
+        LDY bonext              ; one after the other, so all are seen
+        INY
+        STY bokind
+        CPY #5
+        BCC bo5
+        LDY #0
+bo5:    STY bonext
+        LDA #130
+        STA botm
+        RTS
+
+gotboost:
+        LDX #2
+        JSR wipeall
+        LDX bokind
+        STX boon
+        LDA boticks-1,X
+        STA boleft
+        JSR boname
+        LDA boon
+        CLC
+        ADC #6
+        JSR sfx
+        LDA #0
+        STA bokind
+        LDA boon
+        CMP #3
+        BNE pu9
+        LDA #100
+        STA sat
+
+; everybody goes back a good way
+pushall:
+        LDX #15
+pu1:    LDA cst,X
+        CMP #1
+        BNE pu2
+        LDA #3
+        STA cst,X
+        LDA #40
+        STA ctm,X
+pu2:    DEX
+        BPL pu1
+pu9:    RTS
+
 ; ---------------------------------------------------------------- people
 spawn:  LDA tospawn
         BEQ sw9
@@ -1303,7 +1548,13 @@ mcleave:
         LDA #0
         STA cst,X
         BEQ mc9
-mcwalk: LDA cty,X
+mcwalk: LDA boon                ; slowly now: every other picture
+        CMP #2
+        BNE mcw1
+        LDA frame
+        LSR A
+        BCS mc9
+mcw1:   LDA cty,X
         CLC
         ADC levk
         TAY
@@ -1386,15 +1637,28 @@ miback: LDY level
         ADC #10
         CMP ix,X
         BCC mi9
+mi6:    STX ii
+        LDA ist,X
+        TAY
         LDA #0
         STA ist,X
-        STX ii
+        CPY #3
+        BEQ mi7
         JSR catch
-        LDX ii
+        JMP mi8
+mi7:    JSR gotboost
+mi8:    LDX ii
         JMP mi9
 mi5:    LDA ix,X
         CMP #HOME
-        BCS mi9
+        BCC mi10
+        JMP mi9
+mi10:   LDA ist,X
+        CMP #3
+        BEQ mi11
+        LDA boon                ; the helper catches it
+        CMP #4
+        BEQ mi6
         LDA #0
         STA ist,X
         LDA #3
@@ -1402,6 +1666,10 @@ miwrong:
         STA why
         LDA itlane,X
         STA whylane
+        JMP mi9
+mi11:   LDA #0                  ; a power-up nobody took does no harm
+        STA ist,X
+        STA bokind
         JMP mi9
 
 ; ii: the package, ci: the guest who gets it
@@ -1493,7 +1761,13 @@ su2:    LDX #1
         BCC su3
         INX
 su3:    STX mult
-        STX awn
+        LDA boon                ; double points
+        CMP #1
+        BNE su7
+        TXA
+        ASL A
+        TAX
+su7:    STX awn
 su4:    LDA aw1
         BEQ su5
         LDY #2
@@ -1619,7 +1893,23 @@ si1:    LDA ist,X
         STA shc,Y
         LDA #SPGIVE
         BNE si3
-si2:    LDA #GETCOL
+si2:    CMP #3
+        BNE si5
+        STX tmp                 ; a power-up: white and its own color in turn
+        LDX bokind
+        LDA frame
+        AND #8
+        BEQ si4
+        LDA #1
+        BNE si6
+si4:    LDA bocol-1,X
+si6:    STA shc,Y
+        TXA
+        CLC
+        ADC #SPBOOST-1
+        LDX tmp
+        JMP si3
+si5:    LDA #GETCOL
         STA shc,Y
         LDA frame
         LSR A
@@ -1652,6 +1942,8 @@ itshow: .byte 1,2,3,9,10,11,17,18,19,25,26,27
 itbit:  .byte 2,4,8,2,4,8,2,4,8,2,4,8
 lanerow: .byte 6,11,16,21
 closed: .byte 32,3,12,15,19,5,4,32,32,32,32,32
+bocol:  .byte 7,3,14,13,10
+boticks: .byte 125,125,35,150,250
 mark1:  .byte $52,$50,$47,$53,1
 
 ; ---------------------------------------------------------------- sound

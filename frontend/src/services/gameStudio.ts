@@ -1,4 +1,4 @@
-import { get, post, request } from './api'
+import { get, post, request, send } from './api'
 import type { LaneLevel } from './lanePlan'
 import type { Level } from './levelPlan'
 
@@ -42,6 +42,9 @@ export const gameStudio = {
   game: (id: string) => get<GameProject>(at(id)),
   change: (id: string, text: string, ai: boolean) => post<GameProject>(`${at(id)}/change`, { text, ai }),
   edit: (id: string, fields: Design) => request<GameProject>('PUT', `${at(id)}/design`, fields),
+  /** The picture as the C64 shows it. The version is in the address, so a new logo is seen at once. */
+  logo: (id: string, version: number) => `${at(id)}/logo.png?v=${version}`,
+  setLogo: (id: string, file: Blob, white: boolean) => send<GameProject>(`${at(id)}/logo?white=${white}`, file),
   saveLevels: (id: string, plan: unknown[]) => request<GameProject>('PUT', `${at(id)}/design`, { plan }),
   tryLevel: (id: string, level: number, plan: unknown[]) => post<{ sha256: string; joystickPort: number }>(`${at(id)}/try`, { level, plan }),
   revert: (id: string, version: number) => post<GameProject>(`${at(id)}/revert`, { version }),

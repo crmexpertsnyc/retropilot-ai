@@ -17,8 +17,8 @@ A stage starts when a person has played the one before it and found it fun.
 
 | Stage | Content | State |
 |---|---|---|
-| 1 | Four lanes; New Lead, Angry and VIP; contracts, combos, lives, satisfaction; three levels; report; ranks; title screen | **Built**, waits for a playtest |
-| 2 | More customers, hazards, power-ups, eight levels with their own backgrounds, extra life rules | Eight levels and the Enterprise customer (wants two things) are **built**; the rest is planned |
+| 1 | Four lanes; New Lead, Angry and VIP; contracts, combos, lives, satisfaction; three levels; report; ranks; title screen; logo | **Built**, waits for a playtest |
+| 2 | More customers, hazards, power-ups, eight levels with their own backgrounds, extra life rules | Eight levels, the Enterprise customer (wants two things) and five power-ups are **built**; the rest is planned |
 | 3 | Boss "The Broken CRM", bonus rounds, endless mode, demonstration on the title screen, instructions | Planned |
 | 4 | Web edition: touch, share card made on the device, installable | Planned; the C64 game already plays in the browser |
 | 5 | Online scores and challenges; store pages; marketing | Planned; needs accounts, costs and approval |
@@ -42,17 +42,28 @@ A stage starts when a person has played the one before it and found it fun.
 Spreadsheet Monster, Data Goblin, Churn Zombie, Competitor, Scope Creep, Cloud Crash, API Failure, Economic Recession. Each one is announced clearly before it
 strikes.
 
-## Power-ups (planned)
+## Power-ups (built)
 
-Bonuses, never advertisements. Own symbols until brand artwork is approved.
+Bonuses, never advertisements: one drifts down a lane now and then, catching it is optional, and missing it costs nothing. Each has its
+own symbol, sound and color, a name while it works, and a line on the page that takes turns with the title. The symbols are RetroPilot's
+own drawings, not the logos of the products.
 
-| Name | Effect |
-|---|---|
-| CRMCoPilot.AI, Revenue Intelligence | Shows who is worth most and who is most urgent |
-| EngageProCRM.AI, Automated Follow-Up | Serves some customers by itself for a short time |
-| CRM Experts Online, Emergency CRM Rescue | Repairs a counter, brings satisfaction back |
-| ElevAIT IQ, AI Agent Deployment | An agent looks after one lane for a short time |
-| Offline Founder, Business Continuity | Protects from cloud failures |
+| Name | The idea | In the game |
+|---|---|---|
+| CRMCoPilot.AI, Revenue Intelligence | Bonus sales | All points count twice for 10 seconds |
+| EngageProCRM.AI, Automated Follow-Up | Less impatience | Everybody walks slowly for 10 seconds |
+| CRM Experts Online, Emergency CRM Rescue | Satisfaction comes back | 100 % satisfaction, and everybody steps back |
+| ElevAIT IQ, AI Agent Deployment | An agent helps | Contracts in other lanes are caught for 12 seconds |
+| Offline Founder, Business Continuity | Protection | The next mistake is free, for 20 seconds |
+
+Planned, because there is nothing for them to act on yet: repairing counters, removing duplicate records, cloud failures.
+
+## Brand
+
+- The logo of CRM Experts Online stands on a page of its own before the title, made from the owner's file by the Game Studio.
+- `CRMEXPERTSONLINE.COM` stands under it and at the end of a game. **To do before anything is published:** the owner checks this address
+  in a browser. It could not be opened from where the game was made. The addresses of the other products are not in the game.
+- Names and logos of CRM Experts Online and its products belong to their owner. The MIT license of this repository does not cover them.
 
 ## Levels
 

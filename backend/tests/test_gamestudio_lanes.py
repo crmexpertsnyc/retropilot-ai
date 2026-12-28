@@ -1,15 +1,17 @@
 """Game Studio: the lane game engine, its words, and how the studio tells kinds of games apart."""
 
 import hashlib
+import io
 import json
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
+from PIL import Image, ImageDraw
 from pydantic import ValidationError
 
-from app.gamestudio import checks, emulator, engines, logic, release
+from app.gamestudio import checks, emulator, engines, logic, picture, release
 from app.gamestudio.build import assemble, build
 from app.gamestudio.engines import from_text, service_lanes, studio
 from app.gamestudio.engines.service_lanes.design import LaneSpec, auto_plan, change
@@ -38,12 +40,31 @@ Wants multiple things.
 Rare, big reward.
 ## The Dreamer
 Comes and goes.
+# 2b. POWER-UPS
+## Till Robot — an agent
+Automated agent for a while.
+## Golden Hour: Bonus
+Bonus points and revenue.
+## Umbrella
+Protects from rain.
+## Free Parking
 # 3. LEVELS
 ## Level 1: Opening Day
 Few people.
 ## Level 2: Holiday Sale
 Many people.
 """
+
+
+def noise(width=304, height=144):
+    """A picture with as much in it as possible: every block is different."""
+    return png(Image.effect_noise((width, height), 200).convert("RGB"))
+
+
+def png(img):
+    out = io.BytesIO()
+    img.save(out, "PNG")
+    return out.getvalue()
 
 
 @pytest.fixture(scope="module")
@@ -89,7 +110,7 @@ def test_a_long_description_is_read_by_its_headings():
     assert spec.guest_names == ["STROLLER", "RUNNER", "COLLECTOR", "STAR"]
     assert [x.name for x in spec.plan] == ["OPENING DAY", "HOLIDAY SALE"]
     told = " ".join(notes)
-    assert "Dreamer" in told and "power-ups; bosses" in told and "at most 21 letters" in told
+    assert "Dreamer" in told and "yet, so they are not in the game: bosses" in told and "at most 21 letters" in told
 
 
 def test_wishes_change_a_lane_game():
@@ -127,7 +148,8 @@ def test_a_lane_design_has_limits():
 FULL = {
     "title": "W" * 21, "tagline": "W" * 32, "presents": "W" * 38, "author": "W" * 28, "guest": "W" * 10, "gives": "W" * 10,
     "gets": "W" * 10, "level_word": "W" * 8, "lane_names": ["W" * 12] * 4, "guest_names": ["W" * 10] * 4, "ranks": ["W" * 18] * 6,
-    "win_lines": ["W" * 38] * 3, "end_lines": ["W" * 38] * 2,
+    "win_lines": ["W" * 38] * 3, "end_lines": ["W" * 38] * 2, "boost_names": ["W" * 18] * 5, "logo_line": "W" * 38,
+    "logo": picture.convert(noise()).text(),
     "plan": [{"name": "W" * 24, "who": ["easy", "hurried", "demanding", "vip"]}] * 12,
 }  # fmt: skip
 
@@ -155,6 +177,7 @@ def test_every_corner_of_a_lane_design_builds_and_starts(fields):
     spec = LaneSpec(**fields)
     b = build(spec)
     assert b.symbols["sfxsave"] < b.symbols["chars"] == 0x2000 and b.symbols["pics"] == 0x2800
+    assert not spec.logo or b.symbols["logochars"] == 0x3000
     m, _ = machine(spec, b)
     for _ in range(400):
         t = m.frame()
@@ -292,6 +315,151 @@ def test_the_emulator_report_of_lanes_is_judged():
     assert [c["id"] for c in bad["checks"] if not c["ok"]] == ["down", "up"]
 
 
+# ------------------------------------------------------------------ power-ups
+def catch(m, y, which):
+    """Lets one power-up come into the player's hands."""
+    m.memory[y["bokind"]], m.memory[y["ist"]], m.memory[y["ix"]] = which, 3, 30
+    for _ in range(12):
+        t = m.frame()
+    assert (m.memory[y["boon"]], m.memory[y["bokind"]], m.memory[y["ist"]]) == (which, 0, 0)
+    return t
+
+
+def quiet(small):
+    """In the game, with nobody there and nobody coming."""
+    m, y = machine(*small)
+    for _ in range(80):  # the first picture of a level is long over
+        m.memory[y["spawntm"]], m.memory[y["botm"]] = 250, 250
+        for i in range(16):
+            m.memory[y["cst"] + i] = 0
+        m.frame()
+    return m, y
+
+
+def test_power_ups_do_what_their_page_says(small):
+    m, y = quiet(small)
+    catch(m, y, 1)
+    put(m, y, 0, at=40)
+    m.frame(logic.FIRE)
+    while not (t := m.frame()).kills:
+        pass
+    assert t.score == 200  # double
+
+    m, y = quiet(small)
+    put(m, y, 4, at=150)
+    for _ in range(40):
+        m.frame()
+    usual = 150 - m.memory[y["cx"] + 4]
+    catch(m, y, 2)
+    before = m.memory[y["cx"] + 4]
+    for _ in range(40):
+        m.frame()
+    assert 0 < before - m.memory[y["cx"] + 4] <= usual // 2 + 1
+
+    m, y = quiet(small)
+    put(m, y, 4, at=60)
+    m.memory[y["sat"]] = 20
+    catch(m, y, 3)
+    assert m.memory[y["sat"]] == 100 and m.memory[y["cx"] + 4] > 60
+
+    m, y = quiet(small)
+    catch(m, y, 4)
+    m.memory[y["ist"] + 9], m.memory[y["ix"] + 9] = 2, 40  # comes back where the player is not
+    for _ in range(60):
+        t = m.frame()
+    assert (t.lives, t.bosses, t.score, m.memory[y["ist"] + 9]) == (3, 1, 500, 0)
+
+    m, y = quiet(small)
+    catch(m, y, 5)
+    put(m, y, 5, at=30)
+    while m.memory[y["boon"]]:
+        t = m.frame()
+    for _ in range(20):
+        t = m.frame()
+    assert (t.lives, m.memory[y["boon"]], m.memory[y["pdead"]]) == (3, 0, 0) and m.memory[y["cx"] + 5] > 30
+
+
+def test_a_power_up_ends_and_a_missed_one_costs_nothing(small):
+    m, y = quiet(small)
+    catch(m, y, 1)
+    row = slice(0x400 + 80, 0x400 + 120)
+    assert set(m.memory[row]) != {32}
+    for _ in range(4 * 125 + 8):
+        m.memory[y["spawntm"]], m.memory[y["botm"]] = 250, 250
+        t = m.frame()
+    assert m.memory[y["boon"]] == 0 and set(m.memory[row]) == {32}
+    m.memory[y["bokind"]], m.memory[y["ist"] + 6], m.memory[y["ix"] + 6] = 2, 3, 30
+    for _ in range(40):
+        t = m.frame()
+    assert (t.lives, m.memory[y["boon"]], m.memory[y["bokind"]], m.memory[y["ist"] + 6]) == (3, 0, 0, 0)
+
+
+def test_power_ups_come_by_themselves_or_never():
+    for on in (True, False):
+        spec = LaneSpec(levels=1, customers_per_level=30, boosts=on)
+        m, y = machine(spec, build(spec))
+        seen = 0
+        for _ in range(1500):
+            m.memory[y["lives"]] = 3
+            m.frame(studio(spec).pilot(m))
+            seen |= m.memory[y["bokind"]]
+        assert bool(seen) == on
+        assert ("Power-ups" in release.manual(spec)) == on
+
+
+# ------------------------------------------------------------------ the logo
+def test_a_logo_becomes_blocks_of_one_color():
+    img = Image.new("RGBA", (400, 200), (0, 0, 0, 0))
+    ImageDraw.Draw(img).rectangle((50, 50, 349, 149), fill=(255, 255, 255, 255))
+    got = picture.convert(png(img))
+    assert (got.wide, got.ground) == (picture.WIDE, 0) and set(got.colors) <= {0, 1} and 1 in got.colors
+    assert picture.read(got.text()) == got
+    paper = Image.new("RGB", (300, 300), "white")
+    ImageDraw.Draw(paper).ellipse((20, 20, 279, 279), fill=(0, 0, 160))
+    dark, light = picture.convert(png(paper)), picture.convert(png(paper), white=True)
+    assert dark.shapes[0] == bytes(8) and (dark.ground, light.ground) == (0, 1)  # the paper around it is gone
+    assert len(set(picture.convert(noise()).shapes)) <= picture.SHAPES
+
+
+def test_bad_pictures_are_refused():
+    good = picture.convert(noise(80, 40)).text()
+    for data in (b"", b"not a picture", b"<svg/>", png(Image.new("RGBA", (9, 9))), b"0" * (picture.MOST_BYTES + 1)):
+        with pytest.raises(ValueError):
+            picture.convert(data)
+    for text in ("x", good[:-8], good[4:], "A" * (picture.MOST_TEXT + 1)):
+        with pytest.raises(ValidationError):
+            LaneSpec(logo=text)
+
+
+def test_logo_title_and_power_ups_take_turns():
+    spec = LaneSpec(**EXAMPLE)
+    b = build(spec)
+    m, y = logic.Machine(b.prg, b.symbols), b.symbols
+    seen = []
+    for _ in range(2000):
+        m.frame()
+        here = (m.memory[y["page"]], m.memory[0xD018] & 0x0F)
+        if not seen or seen[-1] != here:
+            seen.append(here)
+    assert seen[:4] == [(2, 12), (0, 8), (1, 8), (2, 12)]
+    while m.memory[y["page"]] != 2:
+        m.frame()
+    m.frame(logic.FIRE)  # starts from any page, with the letters of the game
+    assert m.frame().state == "ready" and m.memory[0xD018] & 0x0F == 8
+
+
+def test_words_for_power_ups():
+    spec, notes = from_text(LONG)
+    assert spec.boost_names == ["GOLDEN HOUR", "SLOW MOTION", "FIRST AID", "TILL ROBOT", "UMBRELLA"]
+    assert any("Left out: Free Parking" in n for n in notes)
+    assert not from_text(ASK + ", no power-ups")[0].boosts
+    off, said = change(spec, "remove the power-ups")
+    assert not off.boosts and said
+    assert change(off, "add power-ups")[0].boosts
+    assert change(spec, "rename power-up 2 to Coffee Break")[0].boost_names[1] == "COFFEE BREAK"
+    assert not change(LaneSpec(**EXAMPLE), "remove the logo")[0].logo
+
+
 # ------------------------------------------------------------------ in the app
 @pytest.fixture
 def web(app_client):
@@ -321,6 +489,27 @@ def test_a_lane_game_goes_through_the_studio(web):
     assert g["builds"][0]["packages"][0]["draft"]
     r = web.post("/api/gamestudio/games", json={"text": "a business simulation"})
     assert r.status_code >= 400 and "lane games" in r.text
+
+
+def test_a_logo_goes_through_the_studio(web):
+    g = web.post("/api/gamestudio/games", json={"text": ASK}).json()
+    at = f"/api/gamestudio/games/{g['id']}"
+    assert web.get(f"{at}/logo.png").status_code >= 400
+    r = web.post(f"{at}/logo", content=noise(80, 40))
+    assert r.status_code == 200, r.text
+    g = r.json()
+    assert g["version"] == 2 and g["versions"][0]["changes"] == ["A new logo"]
+    assert web.get(f"{at}/logo.png").content[:4] == b"\x89PNG"
+    assert web.post(f"{at}/logo", content=b"nothing").status_code >= 400
+    assert web.post(f"{at}/logo", content=b"0" * (picture.MOST_BYTES + 1)).status_code == 413
+    web.post(f"{at}/approve-design", json={"version": 2})
+    b = web.post(f"{at}/builds").json()["builds"][0]
+    assert b["ok"] and "Logo" in [a["what"] for a in b["provenance"]["assets"]]
+    g = web.put(f"{at}/design", json={"logo": ""}).json()
+    assert g["versions"][0]["changes"] == ["The logo was taken out"]
+    shooter = web.post("/api/gamestudio/games", json={"text": "a space shooter"}).json()
+    r = web.post(f"/api/gamestudio/games/{shooter['id']}/logo", content=noise(80, 40))
+    assert r.status_code >= 400 and "logo" in r.text
 
 
 def test_trying_a_level_begins_there():

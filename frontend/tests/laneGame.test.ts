@@ -15,6 +15,12 @@ test('who comes is counted for eight people, as the engine draws them', () => {
   assert.equal(mix(level(['easy']), 'easy', 0).filter((k) => k === 'easy').length, 0)
 })
 
+test('power-ups and logo can be named', () => {
+  const kind = gameKind('service-lanes')
+  assert.ok(kind.texts.some(([k]) => k === 'logo_line'))
+  assert.deepEqual(kind.lists.filter(([k]) => k === 'boost_names').map(([, label, n, max]) => [label(0), n, max]), [['Power-up: double points', 5, 18]])
+})
+
 test('texts of a design', () => {
   assert.equal(gameKind('unknown'), gameKind('space-shooter'))
   assert.deepEqual(listWith(['A', 'B'], 1, ''), ['A'])

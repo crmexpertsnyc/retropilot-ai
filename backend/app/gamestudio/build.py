@@ -138,6 +138,7 @@ def _engine_hash(engine: Engine) -> str:
         *sorted((folder / "engines" / "common").glob("*")),
         folder / "assets.py",
         folder / "music.py",
+        folder / "picture.py",
     ]
     h = hashlib.sha256()
     for f in files:
@@ -185,6 +186,11 @@ def build(spec: GameSpec) -> Build:
                 "origin": f"composed by rule from the number {spec.music_seed} ({spec.mood}); no other tune was used",
                 "license": "MIT",
             },
+            *(
+                [{"what": "Logo", "origin": "from a picture of the maker of this game", "license": "not MIT, its owner's"}]
+                if getattr(spec, "logo", "")
+                else []
+            ),
             {"what": "Sound effects", "origin": "SID settings of the engine", "license": "MIT"},
         ],
         "contains_rom": False,

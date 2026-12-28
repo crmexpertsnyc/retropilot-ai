@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import re
 import zlib
+from itertools import permutations
 from math import ceil
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from ... import assets
+from ... import assets, picture
 from ...spec import (
     _ABOUT,
     _LEVEL,
@@ -110,9 +111,19 @@ class LaneSpec(BaseModel):
     )
     win_lines: list[str] = Field(["WELL DONE!", "EVERYBODY WAS SERVED"], min_length=1, max_length=3)
     end_lines: list[str] = Field([], max_length=2, description="shown under the result of a game")
+    boosts: bool = Field(True, description="power-ups to catch")
+    boost_names: list[str] = _texts(
+        18,
+        5,
+        ["JACKPOT", "SLOW MOTION", "FIRST AID", "HELPER", "SAFETY NET"],
+        "power-ups: double points; everybody slows down; satisfaction back to 100 and everybody steps back; "
+        "catches what comes back; the next mistake is free",
+    )
+    logo: str = Field("", max_length=picture.MOST_TEXT, description="a picture made by the studio from an image file")
+    logo_line: str = Field("", max_length=38, description="under the logo")
     plan: list[LaneLevel] = Field([], max_length=MAX_LEVELS, description="levels made by hand; empty: from the numbers above")
 
-    @field_validator("title", "tagline", "presents", "author", "guest", "gives", "gets", "level_word")
+    @field_validator("title", "tagline", "presents", "author", "guest", "gives", "gets", "level_word", "logo_line")
     @classmethod
     def _letters(cls, v: str) -> str:
         return " ".join(assets.clean(v).split())
@@ -124,15 +135,22 @@ class LaneSpec(BaseModel):
             raise ValueError("this needs letters or digits")
         return v
 
-    @field_validator("lane_names", "guest_names", "ranks", "win_lines", "end_lines")
+    @field_validator("lane_names", "guest_names", "ranks", "win_lines", "end_lines", "boost_names")
     @classmethod
     def _list(cls, v: list[str], info: Any) -> list[str]:
-        most = {"lane_names": 12, "guest_names": 10, "ranks": 18}.get(info.field_name, 38)
+        most = {"lane_names": 12, "guest_names": 10, "ranks": 18, "boost_names": 18}.get(info.field_name, 38)
         v = [" ".join(assets.clean(x).split()) for x in v]
         if any(len(x) > most for x in v):
             raise ValueError(f"at most {most} letters each")
-        if info.field_name in ("lane_names", "guest_names", "ranks") and not all(v):
+        if info.field_name in ("lane_names", "guest_names", "ranks", "boost_names") and not all(v):
             raise ValueError("each one needs letters or digits")
+        return v
+
+    @field_validator("logo")
+    @classmethod
+    def _logo(cls, v: str) -> str:
+        if v:
+            picture.read(v)
         return v
 
     @field_validator("formats")
@@ -235,7 +253,6 @@ THEMES = (
     (SHOP, r"\b(shop|store|market|shoppers?|supermarket)\b"),
 )
 NOT_YET = (
-    (r"power.?ups?", "power-ups"),
     (r"\bboss(es)?\b", "bosses"),
     (r"bonus (rounds?|levels?|games?)", "bonus rounds"),
     (r"\bhazards?\b|\bdisruptions?\b", "hazards that disturb a level"),
@@ -316,6 +333,31 @@ def _kinds(sections: list[tuple[int, str, str]]) -> tuple[dict[int, str], list[s
     return names, left
 
 
+def _boosts(sections: list[tuple[int, str, str]]) -> tuple[dict[int, str], list[str]]:
+    """Names for the five power-ups from a part about them, by what stands there about each, and those left out."""
+    at = next((i for i, s in enumerate(sections) if re.search(r"\bpower.?ups?\b", s[1], re.I)), None)
+    if at is None:
+        return {}, []
+    tests = (
+        r"\bbonus|\bdouble|\brevenue|\bpoints|\bhigh-value",
+        r"\bslow|\bimpatien|\bfreeze|\bpatien",
+        r"\brestor|\brepair|\brescue|\bheal",
+        r"\bagent\b|\bhelper|\bautomat|\bassistant",
+        r"\bprotect|\bshield|\bresilien|\binsurance",
+    )
+    found = []
+    for depth, head, body in sections[at + 1 :]:
+        if depth <= sections[at][0]:
+            break
+        name = _fits(re.split(r"\s+[—–-]\s+|:", head)[0], 18)
+        found.append((head, name, [len(re.findall(p, f"{head} {body}", re.I)) if name else 0 for p in tests]))
+    # the way to give them out that fits best for all together
+    some = [*range(min(len(found), 7)), *[-1] * 5]
+    best = max(set(permutations(some, 5)), key=lambda way: (sum(found[n][2][i] for i, n in enumerate(way) if n >= 0), way))
+    names = {i: found[n][1] for i, n in enumerate(best) if n >= 0 and found[n][2][i]}
+    return names, [head for head, name, _ in found if name not in names.values()]
+
+
 def _lanes(text: str) -> list[str]:
     """Four names from a list below a line about counters or lanes, or from "lanes called a, b, c and d"."""
     m = re.search(r"(?i)\b(?:counters|lanes|desks)\b[^\n]*:\s*\n((?:\s*(?:\d[.)]|[-*])\s+[^\n]+\n?){4})", text)
@@ -333,6 +375,11 @@ def _lanes(text: str) -> list[str]:
 def _level_names(text: str) -> dict[int, str]:
     found = re.findall(r"(?mi)^#*\s*(?:level|stage|day|quarter|world)\s+(\d{1,2})\s*[:.–—-]\s*(.+)$", text)
     return {int(n): _fits(name, 24) or _fits(name, 60)[:24].rsplit(" ", 1)[0] for n, name in found if 1 <= int(n) <= MAX_LEVELS}
+
+
+def _effects(names: list[str]) -> str:
+    does = ("double points", "all slow down", "satisfaction back to 100 %", "catches what comes back", "one mistake is free")
+    return "; ".join(f"{n} ({d})" for n, d in zip(names, does, strict=True))
 
 
 def from_text(text: str) -> tuple[LaneSpec, list[str]]:
@@ -389,6 +436,16 @@ def from_text(text: str) -> tuple[LaneSpec, list[str]]:
     if kinds:
         base = v.get("guest_names", LaneSpec.model_fields["guest_names"].default)
         v["guest_names"] = [kinds.get(i, base[i]) for i in range(4)]
+    boosts, more = _boosts(_sections(text))
+    if boosts:
+        base = LaneSpec.model_fields["boost_names"].default
+        v["boost_names"] = [boosts.get(i, base[i]) for i in range(5)]
+        notes.append(
+            f"There are five power-ups with fixed effects; yours got the one that fits best: {_effects(v['boost_names'])}."
+            + (f" Left out: {', '.join(more)}." if more else "")
+        )
+    if not long and re.search(r"\b(no|without)( any)? power.?ups?", low):
+        v["boosts"] = False
     spec = LaneSpec(**v)
     if names:
         plan = [x.model_dump() for x in auto_plan(spec)]
@@ -553,6 +610,24 @@ def change(spec: LaneSpec, text: str) -> tuple[LaneSpec, list[str]]:
             w.put("lane_names", "Counters", names)
         text = low = ""  # "rename lane 2 to X" is not about the title
         w.low = low
+    elif m := re.search(
+        r"(?i)\b(?:rename |call )?power.?up ([1-5]|one|two|three|four|five)(?: should be)?(?: called| named| to| is)? "
+        r"[\"“']?(.+?)[\"”']?$",
+        text,
+    ):
+        if name := _fits(m[2], 18):
+            names = list(v["boost_names"])
+            names[_number(m[1].lower()) - 1] = name
+            w.put("boost_names", "Power-ups", names)
+        text = low = ""
+        w.low = low
+    elif re.search(r"\b(no|without|remove|turn off|switch off)( the| all)? power.?ups?", low):
+        w.put("boosts", "Power-ups", False)
+    elif re.search(r"\b(add|with|turn on|switch on|want|bring back)( the| some)? power.?ups?", low):
+        w.put("boosts", "Power-ups", True)
+    if re.search(r"\b(remove|no|without|delete)( the| my| our)? logo\b", low) and v["logo"]:
+        v["logo"] = ""
+        w.done.append("The logo was taken out")
     w.basics(text)
     return (spec.changed(v) if w.done else spec), w.done
 

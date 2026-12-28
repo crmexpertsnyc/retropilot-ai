@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from ... import assets, music
+from ... import assets, music, picture
 from ...spec import SKILL
 from ..common import FIRST_SCORE, rows, score_file, score_id, source, split, within
 from .design import KINDS, LaneSpec, auto_plan
@@ -20,7 +20,11 @@ PALETTES = {
     "violet": (0, 6, 4, (3, 2, 5, 7), (6, 4, 14, 1)),
     "ice": (0, 11, 3, (13, 10, 14, 7), (11, 12, 15, 1)),
 }
+# the power-ups on the help page: 3 characters wide, 2 high, in free places of the character set
+ICONS = [list(range(at, at + 3)) for at in (64, 67, 70, 73, 76, 79, 82, 86, 89, 92)]
+ICON_DOTS = ("23", "12", "23", "2", "23")  # which dots of the sprite are seen in one color
 SKIN, GIVE, GET = 10, 8, 1
+BOOST_COLORS = (7, 3, 14, 13, 10)  # as bocol in engine.asm
 PACE = (1.0, 1.9, 0.85, 1.6)  # how fast each kind walks
 NEEDS = (1, 1, 2, 1)
 POINTS = (100, 300, 1000, 2500)
@@ -91,7 +95,7 @@ def pictures() -> tuple[list[bytes], dict[str, int]]:
         number[kind] = 160 + len(out)
         out += [assets.sprite(art[kind] + art[f"legs{i}"]) for i in (0, 1)]
         out += [assets.sprite(mirror(art[f"{kind}glad"] + art[f"legs{i}"])) for i in (0, 1)]
-    for n in ("give", "get0", "get1"):
+    for n in ("give", "get0", "get1", *(f"boost{i}" for i in range(5))):
         number[n] = 160 + len(out)
         out.append(assets.sprite(art[n]))
     return out, number
@@ -107,6 +111,58 @@ def room(spec: LaneSpec) -> list[int]:
         out += [96] * 40
         out += [97, 32, *assets.codes(name), 32, *[98] * (37 - len(name))]
     return out
+
+
+def effects(spec: LaneSpec) -> list[tuple[str, str]]:
+    """What each power-up does: for the help page, and shorter for the row above the lanes."""
+    return [
+        ("ALL POINTS COUNT TWICE", "DOUBLE POINTS"),
+        ("EVERYBODY WALKS SLOWLY", "ALL SLOW DOWN"),
+        ("EVERYBODY HAPPY, ALL STEP BACK", "A FRESH START"),
+        (f"CATCHES EVERY {spec.gets} FOR YOU", "AUTO CATCH"),
+        ("YOUR NEXT MISTAKE IS FREE", "MISTAKE COVERED"),
+    ]
+
+
+def _icons(chars: bytearray) -> None:
+    art = assets.read_art(HERE / "art.txt", None)
+    for i, on in enumerate(ICON_DOTS):
+        lines = [x for x in art[f"boost{i}"] if set(x) != {"."}]
+        for r in range(16):
+            line = lines[r - 2] if 2 <= r < 2 + len(lines) else "." * 12
+            for c in range(3):
+                byte = sum((3 if d in on else 0) << (6 - 2 * n) for n, d in enumerate(line[c * 4 : c * 4 + 4]))
+                chars[ICONS[2 * i + r // 8][c] * 8 + r % 8] = byte
+
+
+def packed(data: list[int]) -> list[int]:
+    """Pairs of a number and a byte that comes so many times; 0 is the end."""
+    out: list[int] = []
+    for b in data:
+        if out and out[-1] == b and out[-2] < 255:
+            out[-2] += 1
+        else:
+            out += [1, b]
+    return [*out, 0]
+
+
+def _logo_page(logo: picture.Picture) -> tuple[int, bytes, list[int], list[int]]:
+    """First row, characters (letters first), and rows of characters and colors, 40 wide."""
+    chars = bytearray(assets.charset("")[:512])  # letters are 0 to 63
+    codes: dict[bytes, int] = {bytes(8): 32}
+    cells, colors = [], []
+    side = (40 - logo.wide) // 2
+    rest = 40 - side - logo.wide
+    for r in range(logo.tall):
+        here = range(r * logo.wide, (r + 1) * logo.wide)
+        for i in here:
+            shape = logo.shapes[i]
+            if shape not in codes:
+                codes[shape] = len(chars) // 8
+                chars += shape
+        cells += [32] * side + [codes[logo.shapes[i]] for i in here] + [32] * rest
+        colors += [logo.ground] * side + [logo.colors[i] for i in here] + [logo.ground] * rest
+    return max(1, (21 - logo.tall) // 2), bytes(chars), cells, colors
 
 
 def _a(word: str) -> str:
@@ -172,6 +228,17 @@ def generate(spec: LaneSpec, first: int = 0) -> str:
         *((f"TEND{i or ''}", 23 + i, None, 15, x or " ") for i, x in enumerate(spec.end_lines)),
     ]
     names = [x["name"] or " " for x in lv]
+    does = effects(spec)
+    image = picture.read(spec.logo) if spec.logo else None
+    more += [
+        ("THELP", 1, None, 7, "CATCH THESE IN YOUR LANE"),
+        *((f"THELPN{i}", 4 + 4 * i, 8, BOOST_COLORS[i], n) for i, n in enumerate(spec.boost_names)),
+        *((f"THELPD{i}", 5 + 4 * i, 8, 15, d[0]) for i, d in enumerate(does)),
+        *((f"THELPI{i}", 4 + 4 * (i // 2) + i % 2, 4, BOOST_COLORS[i // 2], ICONS[i]) for i in range(10)),
+        ("THELPF", 24, None, grey, f"PRESS FIRE IN PORT {spec.joystick_port}"),
+        *((f"TBOOST{i or ''}", 2, None, BOOST_COLORS[i], f"{n}: {does[i][1]}") for i, n in enumerate(spec.boost_names)),
+        ("TLOGO", 22, None, 0 if image and image.ground else 1, spec.logo_line or " "),
+    ]
     texts = title + [m[1:] for m in more] + [(1, 0, 15, n) for n in names]
     throw = round(2.6 * 256 * spec.throw_speed / 100)
     const = {
@@ -204,7 +271,12 @@ def generate(spec: LaneSpec, first: int = 0) -> str:
         "SPPLAYER": number["player"],
         "SPGIVE": number["give"],
         "SPGET": number["get0"],
+        "SPBOOST": number["boost0"],
+        "BOOSTSON": int(spec.boosts),
+        "HASLOGO": int(image is not None and not first),
     }
+    top, logo_chars, cells, colors = _logo_page(image) if image else (0, b"", [], [])
+    const |= {"LOGOAT": 0x400 + 40 * top, "LOGOBG": image.ground if image else 0, "LOGO018": 0x1C}
     const |= {m[0]: len(title) + i for i, m in enumerate(more)}
     const.setdefault("TEND", 0)
     out = [
@@ -241,25 +313,29 @@ def generate(spec: LaneSpec, first: int = 0) -> str:
         rows("hidef", FIRST_SCORE),
         rows("hsid", score_id(spec.title)),
     ]
-    # ---- effects: step, throw, (none), wants more, served, caught, something went wrong
+    # ---- effects: step, throw, (none), wants more, served, caught, something went wrong, the five power-ups
     out += [
-        rows("sflen", (2, 7, 4, 9, 14, 16, 40)),
-        rows("sfstart", (0xF0, 0x18, 0x1C, 0x20, 0x20, 0x30, 0x28)),
-        rows("sfstep", (0, 4, -2, -1, 3, 4, -1)),
-        rows("sfwave", (0x80, 0x10, 0x10, 0x40, 0x10, 0x10, 0x20)),
-        rows("sfad", (0x00, 0x08, 0x08, 0x08, 0x09, 0x09, 0x0B)),
-        rows("sfsr", (0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00)),
+        rows("sflen", (2, 7, 4, 9, 14, 16, 40, 26, 34, 30, 18, 24)),
+        rows("sfstart", (0xF0, 0x18, 0x1C, 0x20, 0x20, 0x30, 0x28, 0x18, 0x50, 0x10, 0x60, 0x0C)),
+        rows("sfstep", (0, 4, -2, -1, 3, 4, -1, 5, -2, 2, -5, 1)),
+        rows("sfwave", (0x80, 0x10, 0x10, 0x40, 0x10, 0x10, 0x20, 0x20, 0x10, 0x10, 0x20, 0x20)),
+        rows("sfad", (0x00, 0x08, 0x08, 0x08, 0x09, 0x09, 0x0B, 0x0A, 0x0B, 0x0B, 0x09, 0x0A)),
+        rows("sfsr", (0x00,) * 12),
     ]
     # ---- characters and sprites have fixed places; the room and the tunes come behind them
     chars = bytearray(assets.charset(spec.title))
     for code, (data, _) in TILES.items():
         chars[code * 8 : code * 8 + 8] = bytes.fromhex(data)
+    _icons(chars)
     songs = [music.compose(spec.music_seed, spec.mood, 8), music.compose(spec.music_seed + 1, spec.mood, 8)]
     out += [
         "        * = $2000\n",
         rows("chars", chars),
         "        * = $2800\n",
         rows("pics", b"".join(pics)),
+        *(["        * = $3000\n", rows("logochars", logo_chars)] if image else []),
+        rows("logomap", packed(cells)),
+        rows("logocells", packed(colors)),
         rows("map", room(spec)),
         rows("songlen", [len(s[0]) for s in songs]),
         rows("songtempo", [s[2] for s in songs]),
@@ -281,5 +357,5 @@ def generate(spec: LaneSpec, first: int = 0) -> str:
         "".join(f"        .byte <{n}\n" if i else f"txlo:   .byte <{n}\n" for i, n in enumerate(labels)),
         "".join(f"        .byte >{n}\n" if i else f"txhi:   .byte >{n}\n" for i, n in enumerate(labels)),
     ]
-    out += [rows(n, [*assets.codes(t[3]), 0]) for n, t in zip(labels, texts, strict=True)]
+    out += [rows(n, [*(assets.codes(t[3]) if isinstance(t[3], str) else t[3]), 0]) for n, t in zip(labels, texts, strict=True)]
     return "".join(out)

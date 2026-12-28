@@ -1,8 +1,8 @@
 {
   "title": "CRM: THE GAME",
   "tagline": "CUSTOMER RELATIONSHIP MANAGEMENT",
-  "presents": "RETROPILOT GAMES PRESENTS",
-  "author": "BY CRM EXPERTS ONLINE",
+  "presents": "CRM EXPERTS ONLINE PRESENTS",
+  "author": "RETROPILOT GAMES",
   "genre": "service-lanes",
   "guest": "CUSTOMER",
   "gives": "PACKAGE",
@@ -12,7 +12,11 @@
   "guest_names": ["NEW LEAD", "ANGRY", "ENTERPRISE", "VIP"],
   "ranks": ["INTERN", "SALES ASSOCIATE", "ACCOUNT MANAGER", "BUSINESS OWNER", "CEO", "BUSINESS LEGEND"],
   "win_lines": ["CONGRATULATIONS!", "YOU SAVED THE BUSINESS."],
-  "end_lines": ["MANAGING CUSTOMERS IS HARD."],
+  "end_lines": ["MANAGING CUSTOMERS IS HARD.", "CRMEXPERTSONLINE.COM"],
+  "boosts": true,
+  "boost_names": ["CRMCOPILOT.AI", "ENGAGEPROCRM.AI", "CRM EXPERTS ONLINE", "ELEVAIT IQ", "OFFLINE FOUNDER"],
+  "logo_line": "CRMEXPERTSONLINE.COM",
+  "logo": "eNrVlc1u2kAQx9d1xVYqqlFOHKzuIzRSLhwinEOlXPoQSHmBHF0VsUZEcQ+ofoFKeZQ45cClEo8QRznk6opDHbHxdmZ2TSCEhqD00J+AYcfr3b/nY72zwyye4zjsHhwSlcN15rjGscSK4xGPO/e8XfHQwN62dF/NOBa8NfboHPZgc8acRdZ4Vu9adM3DseJ4SVxprNbLlhXsn+Jw+OFCau0KvRFRXpKF+9JclfplVHjCQxFrmE2n043EjUb9DEVpG780y58jw3X5u0D+fQuQcpUCZiTleimjiwv4VONCzePGoijNnpDivG/vd7tKKdpEBsGD5e+qPyAlQqRlnZ4Ly+9R3+kDOjbkRaFQ2trKdDn3PE+oosiRABG+b1Y9PLz7bqBhq9lELaiJxIThwRo5k0qPQ2r6fSsnntcZrJJl+Ur+RNBqhUCeNwjf95tNsIcAhxMKpFA8mhYKD3w7hgPd2gWwwyZxDJcmk/H4xyvGSAqsj1rwZDg9OT0BmKQHDtoQJwiUev1QT4FxAdtomHED/zgu9pUnTb6pY95Q4lN6HgGYLjdxzwrTR9XxUurlfFQHLs5v72L9RFEN2aCoPRFgUcCSRRbRGgLChLpVWZZGC0KVRHUtaTwYjIj7fFBCMqwHKAix4CeebC5LqQzr5lV6QMo1LH8psCFLlY9GgwHGZzab3d7eUjFSRoSA7PR6vfNzk6hN9VSUJTZYIEx2KO6O65EtQWtR6cE6gZbGmqTQVa+DwlL2sEuFgEejkgiC7fR4fJ5qDaIu0UKw4jxL0X+DWjzGFCULwmXFKxcTxphELVBkIwFNC0WoIWU474rEwLyND0MLbA+h1jpJYtd1oihOJpcYl3EccwSuJ3GcaM9LCEptpBR1fxjKX5CsMCwKLF3k+uYGhHG3LH9GEZzVz9ZDarTuQ4/FydkZnF2TJOZYlTwej290mVO8PYuCyGO9gZ4vn/HcgCqGDHbbFli6BtNcDQE7L9UW71tMAIXanu9aZ2lyhrbr+0Oy+34d7RGAFt4hU7RJPBigHQJoOZeyWucAVBc26dsAVR140OhQLslpmkvcw9/v6k8fO8fHYZe0HHU6pGW6t6f7X4fDb0mCWur1+lAH/IOUnCvsve1VPNLf3LH6YIuq0KVrn1ovW0gevjpx+zxl/zV/AMeSn6M=",
   "plan": [
     {"name": "GARAGE STARTUP 1985", "speed": 80, "customers": 12, "gap": 125, "who": ["easy", "easy", "easy", "hurried"]},
     {"name": "SMALL BUSINESS 1990", "speed": 105, "customers": 16, "gap": 100, "who": ["easy", "easy", "hurried", "easy", "vip", "easy", "hurried", "easy"]},
