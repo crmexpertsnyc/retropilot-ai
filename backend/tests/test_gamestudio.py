@@ -470,11 +470,29 @@ def test_ai_only_fills_in_checked_fields_and_only_when_allowed(studio):
     assert r.status_code == 400 and "may not send" in r.json()["detail"] and not cloud.asked
 
     at = f"{URL}/games/{g['id']}/change"
-    c.app.state.container.config.update({"GAME_STUDIO_CLOUD_AI": True, "GAME_STUDIO_USD_LIMIT": 0.05})
+    c.app.state.container.config.update({"GAME_STUDIO_CLOUD_AI": True, "GAME_STUDIO_USD_LIMIT": 0.07})
     box.provider = cloud
     assert ok(c.post(at, json={"text": "make it better", "ai": True}))["usd"] == pytest.approx(0.014)
     assert "limit is reached" in c.post(at, json={"text": "make it better", "ai": True}).json()["detail"]
     assert len(cloud.asked) == 1
+
+    # single levels: only what is given changes, and it is checked like everything else
+    row = {"enemies": ["hunter"], "count": 4, "formation": "row"}
+    box.provider = Model(True, {"set_levels": [{"level": 3, "boss": True, "waves": [row]}]})
+    before = ok(c.get(f"{URL}/games/{g['id']}"))
+    g3 = ok(c.post(at, json={"text": "a row of hunters in level 3", "ai": True}))
+    assert g3["answer"] == ["Bosses: 1 to 2", "Level 3: 4 hunters in a row, and a boss"]
+    assert g3["plan"][2]["speed"] == before["plan"][2]["speed"] and g3["plan"][3] == before["plan"][3]
+    for wrong in (
+        [{"level": 99}],
+        ["x"],
+        [{"level": 1, "waves": [{**row, "count": 7}]}],
+        [{"level": 1, "shell": 1}],
+        [{"level": 1, "speed": "x"}],
+    ):
+        box.provider = Model(True, {"design": {}, "set_levels": wrong})
+        assert "does not fit" in c.post(at, json={"text": "a row of hunters", "ai": True}).json()["detail"]
+    assert ok(c.get(f"{URL}/games/{g['id']}"))["version"] == g3["version"]
 
     box.provider = Model(True, {"design": {"levels": 400}})
     r = c.post(at, json={"text": "more levels", "ai": True})
@@ -618,7 +636,8 @@ def test_a_level_has_limits(studio):
         r = c.put(at, json={"plan": plan})
         assert r.status_code == 400 and words in r.json()["detail"], r.text
     g2 = ok(c.put(at, json={"plan": [g["plan"][0], {"boss": True, "waves": [wave]}]}))
-    assert g2["version"] == 2 and "Changed by hand: level 2" in g2["versions"][0]["changes"]
+    changes = g2["versions"][0]["changes"]
+    assert g2["version"] == 2 and "Level 2: 3 drifters, and a boss; speed 140 to 100; fire 157 to 100" in changes
     assert g2["levels"][1]["enemies"] == 3 and g2["plan"] == g2["spec"]["plan"]
     assert ok(c.put(at, json={"plan": []}))["plan"] == g["plan"]
 
@@ -648,3 +667,44 @@ def test_a_level_can_be_tried_before_it_is_saved(studio):
     assert "Level 1" in c.post(f"{at}/try", json={"level": 1, "plan": [{"waves": []}]}).json()["detail"]
     ok(c.put(f"{URL}/agents", json={"stopped": True}))
     assert c.post(f"{at}/try", json={"level": 1}).status_code == 409
+
+
+@pytest.mark.parametrize(
+    ("text", "answer"),
+    [
+        ("level 3 should be all hunters from both sides", ["Level 3: 20 hunters from both sides"]),
+        (
+            "levels 2 and 4 much harder",
+            ["Level 2: speed 76 to 106; fire 80 to 112", "Level 4: speed 119 to 167; fire 119 to 167"],
+        ),
+        ("add a boss to level 3", ["Level 3: 20 mixed enemies, and a boss"]),
+        ("no boss in the last level", ["Level 5: 24 mixed enemies"]),
+        (
+            "level 2: 5 hunters, then a row of drifters, then 8 bruisers as stairs to the left",
+            ["Level 2: 5 hunters, then 6 drifters in a row, then 8 bruisers as stairs to the left"],
+        ),
+        ("two rows of 4 hunters in level 1", ["Level 1: 2 times 4 hunters in a row"]),
+        ("start level 2 with a row of 5 bruisers", ["Level 2: 5 bruisers in a row, then 18 mixed enemies"]),
+        ("level 4 without hunters", ["Level 4: 22 weavers and bruisers"]),
+        ("add 5 enemies to level 1", ["Level 1: 21 drifters and weavers"]),
+        ("the first 2 levels only drifters", ["Level 1: 16 drifters", "Level 2: 18 drifters"]),
+        ("remove level 2", ["Levels: 5 to 4"]),
+        ("level 2 all weavers. Make the ship faster", ["Level 2: 18 weavers", "Ship speed: 100 to 125"]),
+        ("all levels faster", ["Enemy speed: 100 to 125"]),
+        ("set levels to 8", ["Levels: 5 to 8"]),
+        ("level 1 hello", []),
+    ],
+)
+def test_wishes_for_single_levels(text, answer):
+    spec = GameSpec(levels=5)
+    new, told = change(spec, text)
+    assert told == answer and (new != spec) == bool(answer)
+    assert GameSpec(**new.model_dump()) == new
+
+
+def test_a_first_sentence_can_name_levels():
+    text = "space shooter with 4 levels and 2 bosses. The last level has 3 rows of bruisers. No boss in level 2"
+    spec, _ = from_text(text)
+    assert (spec.levels, spec.bosses) == (4, 1) and [w.formation for w in spec.plan[3].waves] == ["row"] * 3
+    with pytest.raises(Unsupported, match="no level 9"):
+        change(spec, "level 9 with hunters")

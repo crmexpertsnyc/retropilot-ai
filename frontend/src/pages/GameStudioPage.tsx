@@ -195,13 +195,13 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
         {g.notes.map((n) => <p key={n} className="muted">{n}</p>)}
         <form onSubmit={(e) => { e.preventDefault(); void act('wish', async () => { const r = await gameStudio.change(id, wish, ai); if (r.understood) { setWish(''); setForm(null) } return r }) }}>
           <label className="field">What should change?
-            <input value={wish} maxLength={1000} placeholder="Make the enemies faster" onChange={(e) => setWish(e.target.value)} /></label>
+            <input value={wish} maxLength={1000} placeholder="Level 3 should be all hunters from both sides" onChange={(e) => setWish(e.target.value)} /></label>
           <AiChoice studio={studio} ai={ai} setAi={setAi} />
           <div className="row-actions"><button className="btn" disabled={!!busy || wish.trim().length < 3}>{busy === 'wish' ? 'Changing…' : 'Change'}</button></div>
         </form>
         {g.understood !== undefined && <div role="status">
           {g.understood ? <ul>{g.answer?.map((a) => <li key={a}>{a}</li>)}</ul>
-            : <p>Nothing was changed: the studio did not understand that. Try “add 2 levels” or “make it easier”, or change the fields below.</p>}</div>}
+            : <p>Nothing was changed: the studio did not understand that. Try “add 2 levels”, “make it easier” or “add a row of 5 weavers to level 2”, or change the fields below.</p>}</div>}
         <details>
           <summary>All fields</summary>
           <div className="gs-form">

@@ -51,7 +51,8 @@ switch, and the page `/game-studio`. It is behind the setting `GAME_STUDIO_ENABL
    was there after a reset; another disk was not touched. On a disk that refuses writing (error 73) the game went on.
    To try: a real drive and the drive of an Ultimate. The app's library mounts disks read-only, so scores are not saved from there.
 4. Done on 2026-12-28 (engine 1.2.0): level and wave editor on the Game Studio page, see the engine's README. A design without `plan`
-   gets its levels from the numbers as before. The AI may not fill in `plan` yet.
+   gets its levels from the numbers as before. Sentences about single levels ("level 3 should be all
+   hunters from both sides") work by rule (`level_wish` in `spec.py`) and with AI (`set_levels` in its answer, checked like the rest).
    Engine 1.3.0: "Try level" plays one level in the browser, also before it is saved. It makes `try.prg`, not a build.
 5. Only then the platformer engine (see [implementation-roadmap.md](implementation-roadmap.md)).
 

@@ -176,6 +176,215 @@ def _number(word: str) -> int:
     return int(word) if word.isdigit() else _NUMBERS[word]
 
 
+# ------------------------------------------------------------------ sentences about single levels
+_N = r"(\d{1,2}|" + "|".join(sorted(_WORDS.split()[1:], key=len, reverse=True)) + r")"
+_ORDINALS = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth")
+_ORDER = {w: n for n, w in enumerate(_ORDINALS, 1)}
+_LEVEL = r"(?:levels?|stages?)"
+_ABOUT = (
+    rf"\b(?:(?P<some>first|last) (?P<many>{_N[1:-1]}) {_LEVEL}|(?P<nth>last|final|{'|'.join(_ORDER)}) {_LEVEL}"
+    rf"|(?P<all>(?:every|each|all)(?: the)? {_LEVEL})"
+    rf"|{_LEVEL} (?P<list>{_N}(?:\s*(?:,|and|&|to|through|until|-)+\s*(?:{_LEVEL} )?{_N}\b)*)\b"
+    r"(?P<on> (?:on\b|onwards?|and (?:up|later)))?)"
+)
+_KINDS = r"(drifter|weaver|hunter|bruiser)s?\b"
+_SHAPES: list[tuple[Formation, str]] = [
+    ("sides", r"\b(both|two|alternating) sides\b|\bleft and (the )?right\b|\bsides\b"),
+    ("stairs-left", r"\b(stair\w*|diagonal\w*)\b.*\bleft\b|\bleft\b.*\b(stair\w*|diagonal\w*)\b"),
+    ("stairs-right", r"\b(stair\w*|diagonal\w*)\b"),
+    ("row", r"\b(rows?|lines?|side by side)\b"),
+    ("left", r"\bleft\b"),
+    ("right", r"\bright\b"),
+    ("middle", r"\b(middle|cent(er|re)|columns?|single file|snakes?)\b"),
+    ("scattered", r"\b(scattered|random\w*|all over|anywhere)\b"),
+]
+_IN_WORDS = {
+    "scattered": "",
+    "left": " in a column on the left",
+    "middle": " in a column in the middle",
+    "right": " in a column on the right",
+    "stairs-right": " as stairs to the right",
+    "stairs-left": " as stairs to the left",
+    "sides": " from both sides",
+    "row": " in a row",
+}
+
+
+def describe(level: Level) -> str:
+    """The waves of a level in words, equal ones counted together."""
+    out: list[tuple[str, int]] = []
+    for w in level.waves:
+        kinds = list(dict.fromkeys(w.enemies))
+        who = "mixed enemies" if len(kinds) > 2 else " and ".join(k if w.count == 1 == len(kinds) else f"{k}s" for k in kinds)
+        text = f"{w.count} {who}{_IN_WORDS[w.formation]}"
+        if out and out[-1][0] == text:
+            out[-1] = (text, out[-1][1] + 1)
+        else:
+            out.append((text, 1))
+    parts = [f"{n} times {t}" if n > 1 else t for t, n in out[:3]]
+    if len(out) > 3:
+        parts.append("more waves")
+    return ", then ".join(parts) + (", and a boss" if level.boss else "")
+
+
+def level_changes(old: list[Level], new: list[Level]) -> list[str]:
+    """What is different, one line for a level."""
+    out = []
+    for i, x in enumerate(new):
+        before = old[i] if i < len(old) else None
+        if x == before:
+            continue
+        more = []
+        if before is None or (x.waves, x.boss) != (before.waves, before.boss):
+            more.append(describe(x))
+        if before and x.speed != before.speed:
+            more.append(f"speed {before.speed} to {x.speed}")
+        if before and x.fire != before.fire:
+            more.append(f"fire {before.fire} to {x.fire}")
+        out.append(f"Level {i + 1}: {'; '.join(more)}")
+    return out if len(out) <= 6 else [*out[:5], f"and {len(out) - 5} more levels"]
+
+
+def _which(m: re.Match[str], levels: int) -> list[int]:
+    """The levels a text is about, from 0."""
+    if m["all"]:
+        return list(range(levels))
+    if m["some"]:
+        n = min(_number(m["many"]), levels)
+        return list(range(n) if m["some"] == "first" else range(levels - n, levels))
+    if m["nth"]:
+        n = levels if m["nth"] in ("last", "final") else _ORDER[m["nth"]]
+        found = {n}
+    else:
+        words = re.findall(rf"{_N}\b|(to|through|until|-)", m["list"])
+        found, upto, last = set(), False, 0
+        for number, dash in words:
+            if dash:
+                upto = True
+                continue
+            n = _number(number)
+            found |= set(range(last, n + 1)) if upto else {n}
+            last, upto = n, False
+        if m["on"]:
+            found |= set(range(last, levels + 1))
+    if bad := sorted(n for n in found if not 1 <= n <= levels):
+        raise Unsupported(f"There is no level {bad[0]}. The game has {levels} {'level' if levels == 1 else 'levels'}.")
+    return [n - 1 for n in sorted(found)]
+
+
+def _wave_words(text: str) -> dict[str, Any]:
+    """What a text says about a wave: enemies, formation, count, and how many such waves."""
+    v: dict[str, Any] = {}
+    kinds = list(dict.fromkeys(re.findall(_KINDS, text)))
+    if re.search(r"\b(all|four|every) (four )?kinds?\b|\bmix(ed)?\b", text) and not kinds:
+        kinds = ["drifter", "weaver", "hunter", "bruiser"]
+    if kinds:
+        main = re.search(rf"\bmostly {_KINDS}", text)
+        v["enemies"] = [main[1]] * 3 + [next((k for k in kinds if k != main[1]), main[1])] if main and len(kinds) > 1 else kinds
+    if shape := next((name for name, pattern in _SHAPES if re.search(pattern, text)), None):
+        v["formation"] = shape
+    if m := re.search(rf"\b{_N} (?:more |extra |new )?(?:\w+ )?(?:enem\w+|aliens|invaders|{_KINDS})", text) or re.search(
+        rf"\b(?:rows?|lines?|waves?|columns?|groups?|stairs) (?:of|with) {_N}\b", text
+    ):
+        v["count"] = _number(m[1])
+    if m := re.search(rf"\b{_N} (?:rows|lines|waves|columns|groups)\b", text):
+        v["times"] = _number(m[1])
+    return v
+
+
+def _waves(words: dict[str, Any], base: dict[str, Any]) -> list[dict[str, Any]]:
+    """Waves from words, the rest as in ``base``. Too many for one row become several rows."""
+    v = {**base, **{k: x for k, x in words.items() if k != "times"}}
+    times = words.get("times", 1)
+    if v["formation"] != "row":
+        return [v] * times
+    if "count" not in words and "times" in words:
+        v["count"] = ROW
+    rows = [min(ROW, v["count"] - i) for i in range(0, v["count"], ROW)]
+    return [{**v, "count": n} for n in rows] * times
+
+
+def level_wish(spec: GameSpec, text: str) -> GameSpec | None:
+    """A sentence about certain levels, worked into their waves. None: it is not about that."""
+    low = " ".join(text.lower().split())
+    m = re.search(_ABOUT, low)
+    if not m:
+        return None
+    rest = " ".join((low[: m.start()] + " " + low[m.end() :]).split())
+    much = 1.4 if re.search(r"\b(much|a lot|way|far)\b", rest) else 1.25
+    if re.search(r"\b(slightly|a bit|a little)\b", rest):
+        much = 1.1
+    old = spec.plan or auto_plan(spec)
+    plan = [x.model_dump() for x in old]
+    at, done = _which(m, len(plan)), False
+    if re.fullmatch(r"(please )?(remove|delete|drop)( the)?", rest) and not m["all"]:
+        plan = [x for i, x in enumerate(plan) if i not in at]
+        if not plan:
+            raise Unsupported("A game needs at least one level.")
+        return spec.changed({"plan": plan})
+    boss = None
+    if re.search(r"\bboss", rest) and not re.search(r"\b(stronger|tougher|weaker)\b", rest):
+        boss = not re.search(r"\b(no|without|remove|delete|drop)\b[^,]*\bboss", rest)
+    without = re.findall(rf"\b(?:no|without|remove)(?: the| any)? {_KINDS}", rest)
+    about = re.sub(rf"\b(?:no|without|remove)(?: the| any)? {_KINDS}", " ", rest)
+    parts = [w for p in re.split(r"\bthen\b|\bfollowed by\b", about) if (w := _wave_words(p))]
+    add = re.search(r"\b(add|another|extra|append|plus|one more|begin|start)\b", about)
+    more, less = re.search(r"\bmore (enem|aliens)", about), re.search(r"\b(fewer|less) (enem|aliens)", about)
+    for i in at:
+        x, new = plan[i], []
+        if boss is not None:
+            x["boss"], done = boss, True
+        if without:
+            for w in x["waves"]:
+                w["enemies"], done = [k for k in w["enemies"] if k not in without] or ["drifter"], True
+        if add and parts == [{"count": parts[0].get("count")}] if parts else False:  # "add 5 enemies"
+            w = x["waves"][-1]
+            x["waves"], done = [*x["waves"][:-1], *_waves({"count": w["count"] + parts[0]["count"]}, w)], True
+        elif parts and add:
+            for p in parts:
+                new += _waves(p, Wave(enemies=x["waves"][-1]["enemies"]).model_dump())
+            first = re.search(r"\b(begin|start|front|before)\b", about)
+            x["waves"], done = [*new, *x["waves"]] if first else [*x["waves"], *new], True
+        elif parts and (len(parts) > 1 or "count" in parts[0] or "times" in parts[0]):
+            for p in parts:
+                new += _waves(p, {**x["waves"][0], **({} if "count" in p or "times" in p else {"count": 6})})
+            x["waves"], done = new, True
+        elif parts:
+            x["waves"], done = [v for w in x["waves"] for v in _waves(parts[0], w)], True
+        elif add and re.search(r"\bwave\b", about):
+            x["waves"], done = [*x["waves"], Wave(enemies=x["waves"][-1]["enemies"]).model_dump()], True
+        elif more or less:
+            for w in x["waves"]:
+                n = round(w["count"] * (much if more else 1 / much))
+                w["count"], done = max(1, min(ROW if w["formation"] == "row" else 99, n)), True
+
+        def turn(field: str, up: bool, x: dict[str, Any] = x) -> None:
+            info = Level.model_fields[field].metadata
+            low_, high = next(m.ge for m in info if hasattr(m, "ge")), next(m.le for m in info if hasattr(m, "le"))
+            x[field] = max(low_, min(high, round(x[field] * (much if up else 1 / much))))
+
+        # for all levels together the game's own numbers are the better place
+        up, down = r"\b(faster|quicker|harder|more difficult|tougher|too easy)\b", r"\b(slower|easier|too hard)\b"
+        if not m["all"] and (way := re.search(f"{up}|{down}", about)):
+            turn("speed", bool(way[1]))
+            if not re.search(r"\b(faster|quicker|slower)\b", way[0]):
+                turn("fire", bool(way[1]))
+            done = True
+        shots = r"\b(?:(more)|less|fewer) (?:shots|bullets|fire)\b|\bshoot (?:(more)|less)\b"
+        if not m["all"] and (way := re.search(shots, about)):
+            turn("fire", bool(way[1] or way[2]))
+            done = True
+        if len(x["waves"]) > 12:
+            raise Unsupported(f"Level {i + 1} would get more than 12 waves.")
+    return spec.changed({"plan": plan}) if done else None
+
+
+def _clauses(text: str) -> list[str]:
+    one = rf"(?:and |but |make |in |the |let )*(?:{_LEVEL} \w|(?:last|final|first) {_LEVEL})"
+    parts = re.split(rf"[.;!?\n]+(?:\s|$)|,\s*(?={one})", text, flags=re.I)
+    return [p.strip() for p in parts if p and p.strip()]
+
+
 OTHER_GENRES = {
     "platformer": r"platform(er| game)|jump and run",
     "puzzle": r"puzzle|tetris|match.?3",
@@ -218,6 +427,17 @@ def from_text(text: str) -> tuple[GameSpec, list[str]]:
             if re.search(pattern, low):
                 raise Unsupported(f"There is no {genre} engine yet. The space shooter is the first one.")
     v: dict[str, Any] = {"music_seed": zlib.crc32(low.encode())}
+    single: list[str] = []  # what is said about single levels; the rest is about the whole game
+    whole: list[str] = []
+    for part in _clauses(text):
+        about = re.search(_ABOUT, part, re.I)
+        if not about or about["all"]:
+            whole.append(part)
+            continue
+        own = not re.search(rf"\b{_N} (?:\w+ )?{_LEVEL}\b", part[: about.start()], re.I)
+        whole += [] if own else [part[: about.start()]]
+        single.append(part if own else part[about.start() :])
+    low = " ".join(". ".join(whole).lower().split())
     if m := (
         re.search(r"(?:called|named|titled|title is|title:)\s+[\"“”'‘]([^\"“”]+?)[\"“”'’](?=[\s,.;!?]|$)", text, re.I)
         or re.search(r"(?:called|named|titled|title is|title:)\s+((?:[A-Z0-9][\w'-]*\s?){1,4})", text)
@@ -264,12 +484,30 @@ def from_text(text: str) -> tuple[GameSpec, list[str]]:
     spec = GameSpec(**v)
     if spec.bosses > spec.levels:
         notes.append("There is one boss at most in each level.")
-    return spec.fit(), notes
+    spec = spec.fit()
+    for part in single:
+        new = level_wish(spec, part)
+        if new is None:
+            notes.append(f"Not understood: “{part[:80]}”. Levels can be changed later.")
+        spec = new or spec
+    return spec, notes
 
 
 # ------------------------------------------------------------------ changes
 def change(spec: GameSpec, text: str) -> tuple[GameSpec, list[str]]:
     """A changed design and what changed, in words. An empty list: nothing in the text was understood."""
+    now, rest = spec, []
+    for part in _clauses(text):
+        new = level_wish(now, part)
+        if new is None:
+            rest.append(part)
+        now = new or now
+    if now is not spec:
+        told = level_changes(spec.plan or auto_plan(spec), now.plan)
+        if now.levels < spec.levels:
+            told = [f"Levels: {spec.levels} to {now.levels}"]
+        after, more = change(now, ". ".join(rest)) if rest else (now, [])
+        return after, [*told, *more]
     low = " ".join(text.lower().split())
     v = spec.model_dump(exclude={"plan"})
     much = 40 if re.search(r"\b(much|a lot|way|far)\b", low) else 10 if re.search(r"\b(slightly|a bit|a little)\b", low) else 25
@@ -322,6 +560,8 @@ def change(spec: GameSpec, text: str) -> tuple[GameSpec, list[str]]:
             ("bosses", "Bosses") if m[2].startswith("boss") else ("lives", "Lives") if m[2] == "lives" else ("levels", "Levels")
         )
         put(field, label, _number(m[1]))
+    elif m := re.search(rf"\blevels to {_NUM}\b", low):
+        put("levels", "Levels", _number(m[1]))
     elif re.search(r"\bmore enemies\b", low):
         nudge("enemies_per_level", "Enemies in a level", True, 6)
     elif re.search(r"\b(fewer|less) enemies\b", low):
