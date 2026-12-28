@@ -62,6 +62,8 @@ def summarize(result: Any) -> str:
         errors = result.get("errors")
         if errors:
             parts.append(f"{MISSED}{', '.join(errors) if isinstance(errors, dict | list) else errors}"[:120])
+        if result.get("later"):                     # a site that asked for a pause was reached; the rest follows
+            parts.append(str(result["later"])[:120])
         refused = result.get("refused")
         if refused:
             parts.append(f"{', '.join(refused)[:100]} {'turns' if len(refused) == 1 else 'turn'} automatic readers away")

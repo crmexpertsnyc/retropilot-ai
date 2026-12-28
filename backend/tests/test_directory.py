@@ -219,11 +219,33 @@ async def test_youtube_is_read_gently():
         return '<feed xmlns="http://www.w3.org/2005/Atom"></feed>'
     svc._fetch = fetch
     _, _, notes = await svc._channels(feeds)
-    assert asked == ["0", "1", "2"] and "YouTube" in notes                      # refused three times: it stops
+    assert asked == ["0", "1", "2"] and "8 channels left" in notes                      # refused three times: it stops
     working["on"] = True
     read, _, notes = await svc._channels(feeds)
     assert asked[3:6] == ["3", "4", "5"] and len(read) == 8 and not notes        # the untried ones go first
     assert (await svc._channels(feeds))[0] == []                                # just read: left alone
+
+
+async def test_a_restart_does_not_ask_every_channel_again(tmp_path):
+    """The reading times were forgotten: 44 channels at once after each restart, and YouTube refused."""
+    from datetime import timedelta
+
+    from app.services.scheduler import MISSED, summarize
+
+    def ago(hours):
+        return (datetime.now(UTC) - timedelta(hours=hours)).isoformat(timespec="seconds")
+    (tmp_path / "news-state.json").write_text(json.dumps({"checkedAt": ago(0), "lastOk": {
+        "youtube:a": ago(1), "youtube:b": ago(4), "youtube:c": ago(9), "youtube:d": "nonsense", "csdb": ago(1)}}), encoding="utf-8")
+    svc, asked = NewsService(None, None, data_path=lambda: tmp_path), []
+
+    async def fetch(url):
+        asked.append(url)
+        return '<feed xmlns="http://www.w3.org/2005/Atom"></feed>'
+    svc._fetch = fetch
+    await svc._channels([{"source": f"youtube:{n}", "label": n, "kind": "video", "url": n} for n in "abcd"])
+    assert asked == ["d", "c", "b"], "never read first, then the longest unread; the one of an hour ago waits"
+    line = summarize({"added": 2, "errors": {}, "later": "YouTube asked for a pause: 3 channels left for the next checks"})
+    assert line.startswith("2 added, YouTube asked") and MISSED not in line
 
 
 def test_everything_refreshes_at_least_weekly(app_client):

@@ -38,6 +38,7 @@ export interface NewsList {
   items: NewsItem[]
   counts: Record<string, number>
   state: { checkedAt: string | null; running: boolean; errors: Record<string, string>; intervalMinutes: number; stale?: boolean
+    later?: string | null
     closed?: { label: string; since: string; url: string }[]
     feeds: { source: string; label: string; kind: string; country?: string | null; lastOk?: string | null; old?: boolean; closed?: boolean }[] }
 }
@@ -245,6 +246,7 @@ export function NewsPage() {
       {st && Object.keys(st.errors).length > 0 && (
         <p className="muted small">Couldn't reach {Object.keys(st.errors).slice(0, 4).join(', ')}{Object.keys(st.errors).length > 4 ? ` and ${Object.keys(st.errors).length - 4} more` : ''} this time — it's tried again on the next check.</p>
       )}
+      {st?.later && <p className="muted small">{st.later}.</p>}
       {!!st?.closed?.length && (
         <p className="muted small">No longer {st.closed.length === 1 ? 'shares its' : 'share their'} news with apps like this one: {st.closed.map((c, n) => (
           <span key={c.label}>{n > 0 && ', '}<a href={c.url} target="_blank" rel="noopener noreferrer">{c.label} ↗</a></span>))}. The console asks once a day whether that has changed.</p>

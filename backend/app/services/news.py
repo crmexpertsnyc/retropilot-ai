@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import bisect
+import contextlib
 import html
 import json
 import logging
@@ -468,16 +469,16 @@ class NewsService:
         self._stats_lock = asyncio.Lock()
         self.rest = SiteRest()                                       # the shared one is set by the container
         self._lock = asyncio.Lock()
-        self.state: dict[str, Any] = {"checkedAt": None, "running": False, "errors": {}, "added": 0}
+        self.state: dict[str, Any] = {"checkedAt": None, "running": False, "errors": {}, "later": None, "added": 0}
         self.digest: dict[str, Any] | None = None
         self.last_ok: dict[str, str] = {}                            # source → when it last answered
+        self._read_at: dict[str, float] = {}                         # YouTube channel → when it was last read
         self.closed: dict[str, dict[str, Any]] = {}                  # feed address → {times, since, at}: see CLOSED
         self.hidden = None                                           # Hidden, set by itself
         self._data_path = data_path
         self._remember()
         self.directory: directory.DirectoryService | None = None     # set by the container
         self.retry_after = 3.0
-        self._read_at: dict[str, float] = {}                         # YouTube channel → when it was last read
 
     # ------------------------------------------------------------ kept over a restart
     @property
@@ -492,6 +493,12 @@ class NewsService:
         if isinstance(d, dict):
             self.state["checkedAt"], self.digest = d.get("checkedAt"), d.get("digest")
             self.last_ok = {str(k): str(v) for k, v in (d.get("lastOk") or {}).items()}
+            # the channels keep their three hours: asked all at once after every restart, YouTube refuses
+            for source, at in self.last_ok.items():
+                if source.startswith("youtube:"):
+                    with contextlib.suppress(ValueError, TypeError):
+                        age = (datetime.now(UTC) - datetime.fromisoformat(at)).total_seconds()
+                        self._read_at[source] = time.monotonic() - max(0.0, age)
             closed = d.get("closed")
             self.closed = {k: v for k, v in closed.items() if isinstance(v, dict) and {"times", "since", "at"} <= v.keys()} \
                 if isinstance(closed, dict) else {}
@@ -578,8 +585,8 @@ class NewsService:
                 await asyncio.sleep(self.retry_after)
                 return await self._one(feed)
 
-    async def _channels(self, feeds: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[Any], dict[str, str]]:
-        """YouTube channels one by one, the longest unread first. Returns (channels read, their items or error, notes)."""
+    async def _channels(self, feeds: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[Any], str | None]:
+        """YouTube channels one by one, the longest unread first. Returns (channels read, their items or error, note)."""
         now = time.monotonic()
         due = sorted((f for f in feeds if now - self._read_at.get(f["source"], -math.inf) >= VIDEO_EVERY),
                      key=lambda f: self._read_at.get(f["source"], -math.inf))
@@ -597,13 +604,15 @@ class NewsService:
                     refused += 1
                     self._read_at[f["source"]] = now - VIDEO_EVERY         # next time the untried ones go first
                     if refused >= VIDEO_STOP:
-                        return read, results, {"YouTube": "is limiting requests right now; the other channels follow later"}
+                        left = len(due) - len(read)
+                        return read, results, (f"YouTube asked for a pause: {left} channel{'s' * (left != 1)} "
+                                               "left for the next checks")
                     continue
             except Exception as exc:  # noqa: BLE001 - reported per channel
                 items = exc
             read.append(f)
             results.append(items)
-        return read, results, {}
+        return read, results, None
 
     async def _pouet_file(self, item: dict[str, Any]) -> None:
         """Can the console load this release? (Its file must be on CSDb or scene.org.)"""
@@ -648,7 +657,8 @@ class NewsService:
                 sites = [f for f in feeds if f["kind"] != "video"]
                 gate = asyncio.Semaphore(AT_ONCE)
                 results = await asyncio.gather(*(self._polite(f, gate) for f in sites), return_exceptions=True)
-                channels, videos, errors = await self._channels([f for f in feeds if f["kind"] == "video"])
+                channels, videos, later = await self._channels([f for f in feeds if f["kind"] == "video"])
+                errors: dict[str, str] = {}
                 items: list[dict[str, Any]] = []
                 ranks: dict[str, int] | None = None
                 for feed, r in zip(sites + channels, [*results, *videos], strict=True):
@@ -664,11 +674,12 @@ class NewsService:
                 added = self.store_items(items, ranks)
                 asked = {f["label"] for f in wanted} | {"YouTube"}
                 kept = {k: v for k, v in self.state["errors"].items() if k not in asked}
-                self.state.update(checkedAt=datetime.now(UTC).isoformat(), errors={**kept, **errors}, added=len(added))
+                self.state.update(checkedAt=datetime.now(UTC).isoformat(), errors={**kept, **errors}, later=later,
+                                  added=len(added))
                 self._keep()
                 if added and self.hub:
                     self.hub.publish("news", {"added": len(added), "titles": [a["title"] for a in added[:5]]})
-                return {"added": len(added), "errors": errors, "checkedAt": self.state["checkedAt"]}
+                return {"added": len(added), "errors": errors, "later": later, "checkedAt": self.state["checkedAt"]}
             finally:
                 self.state["running"] = False
 
