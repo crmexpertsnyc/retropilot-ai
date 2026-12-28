@@ -249,8 +249,24 @@
       const record = (step) => {
         if (recording && startedAt) recording.push({ ...step, at: Math.max(0, Date.now() - startedAt) })
       }
+      // Where a held key went. The mapping can change while it is down: letting go must reach the same place,
+      // or the joystick (or a C64 key) stays pressed for good.
+      const heldJoy = new Set(), heldKey = new Set()
+      const letGo = () => { for (const code of heldJoy) joy(code, false); heldJoy.clear() }
+      window.addEventListener('blur', letGo)
       const handle = (init, original) => {
         const down = init.type === 'keydown'
+        if (heldJoy.has(init.code) && (!down || init.repeat)) {
+          if (original) { original.preventDefault(); original.stopImmediatePropagation() }
+          if (!down) { heldJoy.delete(init.code); joy(init.code, false) }
+          return
+        }
+        if (heldKey.has(init.code) && (!down || init.repeat)) {
+          if (original) { original.preventDefault(); original.stopImmediatePropagation() }
+          if (!down) heldKey.delete(init.code)
+          deliver(init)
+          return
+        }
         if (down) lastKeyAt = Date.now()
         const kind = classify(init)
         if (down && !init.repeat) {
@@ -285,7 +301,8 @@
             if (down && !init.repeat) { pad('commodore', false); pad('runstop', true); runstopByR = true }
             else if (!down) { pad('runstop', false); runstopByR = false }
           }
-          else if (!(down && init.repeat)) (kind === 'joy' ? joy(init.code, down) : kind === 'fkey' ? fkeyAny(init.code, down) : pad(kind, down))
+          else if (kind === 'joy') { if (down && !init.repeat) { heldJoy.add(init.code); joy(init.code, true) } }
+          else if (!(down && init.repeat)) (kind === 'fkey' ? fkeyAny(init.code, down) : pad(kind, down))
           return
         }
         // Keep the browser from acting on keys the C64 needs (F5 reload, F1 help, F3 find, F7 caret browsing,
@@ -293,6 +310,7 @@
         if (original && ((init.keyCode >= 112 && init.keyCode <= 121) || [8, 9, 32, 33, 34, 35, 36, 37, 38, 39, 40].includes(init.keyCode))) original.preventDefault()
         const el = emuParent()
         if (!window.EJS_emulator?.started || !el) return
+        if (down && init.code in JOY && kind !== 'fire+space') heldKey.add(init.code)
         if (!original || !el.contains(original.target)) {
           if (original) { original.stopImmediatePropagation(); original.preventDefault() }
           deliver(init)

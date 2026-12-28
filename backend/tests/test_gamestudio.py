@@ -393,7 +393,8 @@ def test_from_a_sentence_to_a_package(studio, monkeypatch):
     z = zipfile.ZipFile(io.BytesIO(c.get(f"{to}/files/{p['file']}").content))
     assert not p["draft"] and any(n.endswith("screenshots/title.png") for n in z.namelist())
 
-    assert ok(c.post(f"{to}/library"))["builds"][0]["gameId"]
+    game_id = ok(c.post(f"{to}/library"))["builds"][0]["gameId"]
+    assert game_id and ok(c.get(f"/api/games/{game_id}/input-profile"))["joystickOnly"] is True
     pid = ok(c.post(f"{to}/editor"))["projectId"]
     assert ok(c.get(f"/api/projects/{pid}"))["check"] == []
     n = ok(c.get(URL))["numbers"]
