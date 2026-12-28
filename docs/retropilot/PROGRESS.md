@@ -31,6 +31,12 @@ switch, and the page `/game-studio`. It is behind the setting `GAME_STUDIO_ENABL
 - Tapes, cartridges and old emulator saves with the free C64 ROMs in Browser Play.
 - Design by a real AI model. The path was tested with stand-ins.
 
+## Tried by a person
+
+- 2026-12-28: the owner opened the example game (Star Patrol) on a phone, on a private test page with the same emulator core, the free
+  ROMs and touch controls, and said that it works. Nothing was said yet about sound, difficulty or controls, so this is not a full
+  playtest and no release gate is met by it.
+
 ## Decisions of the owner (2026-12-28)
 
 - Original C64 ROMs in Browser Play are replaced by free ones: done, see [browser-play-roms.md](browser-play-roms.md).
