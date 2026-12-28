@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from ...logic import Machine
-from .model import COIN, COLS, DOOR, KEY, Body, Foe, Scene, step, way
+from .model import COIN, COLS, DOOR, KEY, LIFT_X, LIFTS, Body, Foe, Scene, way
 
 
 @dataclass
@@ -32,6 +32,8 @@ def body(y: dict[str, int], mem: bytes | bytearray) -> Body:
         bool(mem[y["ground"]]),
         bool(mem[y["jumping"]]),
         mem[y["joy"]],
+        bool(mem[y["climb"]]),
+        mem[y["ride"]],
     )
 
 
@@ -44,7 +46,12 @@ def scene(y: dict[str, int], mem: bytes | bytearray) -> Scene:
 
     def foe(i: int) -> Foe:
         kind = one("ek", i)
-        return Foe(kind, one("ex", i) << 8 | one("exf", i), one("ey", i), one("eyb", i), one("edir", i) == 1, speeds[kind])
+        if kind >= LIFTS:
+            top, part = one("ey", i), one("exf", i)
+            side = kind == LIFTS
+            x = one("ex", i) << 8 | (part if side else 0)
+            return Foe(kind, x, top, top if side else top << 8 | part, one("edir", i) == 1, LIFT_X, i)
+        return Foe(kind, one("ex", i) << 8 | one("exf", i), one("ey", i), one("eyb", i), one("edir", i) == 1, speeds[kind], i)
 
     foes = [foe(i) for i in range(6) if one("est", i) == 1]
     rooms = (mem[y["rm"]] > 0, mem[y["rm"]] < mem[y["lastrm"]])
@@ -57,12 +64,18 @@ def plan(mem: bytes | bytearray, y: dict[str, int]) -> list[int]:
     cells = there.cells[:220]
     goals: list[set[int] | int] = [{i} for i, x in enumerate(cells) if x == KEY]
     goals.sort(key=lambda g: abs(min(g) % COLS * 8 + 4 - (here.x >> 8)))  # type: ignore[type-var]
-    goals.append(1 if there.rooms[1] else {i for i, x in enumerate(cells) if x == DOOR})
+    if there.rooms[1]:
+        goals.append(1)
+    elif mem[y["keys"]] and KEY not in cells and there.rooms[0]:
+        goals.append(-1)  # a key was left behind
+    else:
+        goals.append({i for i, x in enumerate(cells) if x == DOOR})
     coins = {i for i, x in enumerate(cells) if x == COIN}
     if not mem[y["got"]] and coins:
         goals.insert(0, coins)
     for goal in goals:
-        if found := way(there, here, goal, most=2500, late=900):
+        key = isinstance(goal, set) and cells[min(goal)] == KEY
+        if found := way(there, here, goal, most=6000 if key else 2500, late=1500 if key else 900, land=True):
             return found
     return [0] * 10  # nothing safe now: wait a moment
 
@@ -89,6 +102,5 @@ def pilot(m: Machine) -> int:
     me.todo = me.todo or plan(mem, y)
     me.joy = me.todo.pop(0)
     me.last = now
-    there = scene(y, mem)
-    me.expect = step(there.cells, here, me.joy, there.rooms).body
+    me.expect = scene(y, mem).step(here, me.joy).body
     return me.joy

@@ -72,6 +72,21 @@ Engine `service-lanes` 1.2.0. The owner asked for all of the suggested additions
   made levels in all five looks passed too.
 - Not verified: a real C64, how it sounds, and whether a person finds it fun or fair.
 
+## Ladders and moving platforms (2026-12-28)
+
+Platformer engine 1.1.0: ladders, platforms that move sideways, and lifts. They are in the level editor, in levels made by lot, and in the
+words the studio understands ("add ladders", "add moving platforms to level 2"). "CAVERN KEYS" has a new third level, "LADDERS AND LIFTS".
+
+- A design from before keeps its levels: both are off unless the design names them, and a test holds the checksum of old levels.
+- Checked: program and model compared step by step on ladders, platforms and lifts; the example won on PAL and NTSC, and generated games
+  won by the test player without losing a life; VICE on PAL and NTSC, also starting at the new level; editor, "Try level" and
+  "Play in the browser" with the keyboard in Chromium.
+- In VICE the test player lost one life in the new level. It plans exact steps and VICE answers a little late; the rules test loses none.
+- **Open:** a person has to play it: is climbing fast enough, are the platforms fair? Never tried on a real C64.
+- Pitfall: with moving platforms a search over time never ends, because every moment looks new. `way` compares where the platforms are
+  instead. Before that the studio called a lift level impossible that is not.
+- Pitfall: labels and constants in the assembler are the same name whatever their case (`ladder` and `LADDER`).
+
 ## Not verified
 
 - Anything on a real C64, C64 Ultimate or TeensyROM.
@@ -108,7 +123,8 @@ Engine `service-lanes` 1.2.0. The owner asked for all of the suggested additions
    Done on 2026-12-28: hazards, boss, bonus rounds and a background for each level. For all games: a picture and color editor, a
    tune picker, and a button that copies a game. The copy gets a number in its title, because a game finds its high scores by title.
 6. Platform games: done on 2026-12-28, see above. Next a person plays "CAVERN KEYS". What they say decides what comes first:
-   scrolling, ladders, moving platforms, or the puzzle engine (see [implementation-roadmap.md](implementation-roadmap.md)).
+   scrolling, a boss, or the puzzle engine (see [implementation-roadmap.md](implementation-roadmap.md)). Ladders and moving
+   platforms are built, see above.
 
 ## How to go on
 

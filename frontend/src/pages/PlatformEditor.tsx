@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
-import { BLOCKS, COLS, FOE, LOOKS, MAX_PLATFORM_LEVELS, MAX_ROOMS, ROWS, lookOf, mistake, plainRoom, summary, tidy, withBlock } from '../services/platformPlan'
+import { BLOCKS, COLS, FOE, LIFTS, LOOKS, MAX_PLATFORM_LEVELS, MAX_ROOMS, ROWS, lookOf, mistake, plainRoom, summary, tidy, withBlock } from '../services/platformPlan'
 import type { PlatformLevel } from '../services/platformPlan'
 import { line } from '../services/sprites'
 import type { Drawings } from '../services/sprites'
 import { Levels, Num } from './LevelEditor'
 import type { LevelEditorProps } from './LevelEditor'
 
-const THINGS: Record<string, string> = { '^': 'spikes', o: 'coin', K: 'key', E: 'door', S: 'spring', L: 'heart' }
+const THINGS: Record<string, string> = { '^': 'spikes', o: 'coin', K: 'key', E: 'door', S: 'spring', L: 'heart', H: 'ladder' }
 
 /** Draws one block, 16 by 16 dots, as the game shows it. */
 function block(pen: CanvasRenderingContext2D, art: Drawings, look: string, room: string[], x: number, y: number) {
@@ -23,14 +23,23 @@ function block(pen: CanvasRenderingContext2D, art: Drawings, look: string, room:
   else if (THINGS[letter]) {
     tile(THINGS[letter], art.things![THINGS[letter]])
     if (letter === 'E' && y > 0) tile('doortop', art.things!.doortop, y - 1)
-  } else if (letter === 'P' || FOE[letter]) {
-    const pic = art.pictures.find((p) => p.id === (FOE[letter] ?? 'hero0'))!
+  } else if (letter === 'P' || FOE[letter] || LIFTS.includes(letter)) {
+    const lift = LIFTS.includes(letter)
+    const pic = art.pictures.find((p) => p.id === (lift ? 'lift' : FOE[letter] ?? 'hero0'))!
     const color = (id: string) => art.palette[art.colors.find((c) => c.id === id)!.color]
     pic.rows.forEach((r, i) => [...r].forEach((dot, j) => {
       if (dot === '.') return
       pen.fillStyle = color(dot === '1' ? art.shared[0] : dot === '3' ? art.shared[1] : pic.color)
-      pen.fillRect(x * 16 - 4 + j * 2, y * 16 - 5 + i, 2, 1)
+      if (lift) pen.fillRect(x * 16 - 16 + j * 4, y * 16 + i, 4, 1)
+      else pen.fillRect(x * 16 - 4 + j * 2, y * 16 - 5 + i, 2, 1)
     }))
+    if (lift) { // the way it goes
+      pen.fillStyle = '#fff'
+      for (let i = 0; i < 3; i++) for (const side of [-1, 1]) {
+        if (letter === 'm') pen.fillRect(x * 16 + 8 + side * (6 - i) - (side < 0 ? 1 : 0), y * 16 + 12 - i, 1, 1 + 2 * i)
+        else pen.fillRect(x * 16 + 8 - i, y * 16 + 12 + side * (4 - i), 1 + 2 * i, 1)
+      }
+    }
   }
 }
 
@@ -119,7 +128,7 @@ export function PlatformEditor({ art, theme, ...props }: LevelEditorProps<Platfo
       {(level, n, put) => {
         const look = lookOf(level, n, theme)
         return <>
-          <p className="muted small">{level.rooms.length === 1 ? 'One screen' : `${level.rooms.length} screens`} with {summary(level)}. A jump is 2 blocks high and 3 wide; a spring throws you 5 blocks up.</p>
+          <p className="muted small">{level.rooms.length === 1 ? 'One screen' : `${level.rooms.length} screens`} with {summary(level)}. A jump is 2 blocks high and 3 wide; a spring throws you 5 blocks up. Moving platforms are 3 blocks wide and turn at ground, platforms and the edge of the screen; a lift leaves room for you above it.</p>
           <div className="gs-form" key={n}>
             <label className="field">Name<input value={level.name} maxLength={24} onChange={(e) => put({ name: e.target.value })} /></label>
             <label className="field">Look<select value={level.theme} onChange={(e) => put({ theme: e.target.value })}>{LOOKS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></label>

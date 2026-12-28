@@ -1,5 +1,6 @@
 """Game Studio: the platform game engine, its model of movement, its levels and its words."""
 
+import hashlib
 import json
 import random
 import shutil
@@ -13,7 +14,7 @@ from app.gamestudio.build import BuildError, assemble, build, trial
 from app.gamestudio.engines import from_text, platformer, studio
 from app.gamestudio.engines.platformer.design import PlatformLevel, PlatformSpec, auto_plan, change, theme_of
 from app.gamestudio.engines.platformer.layout import PACE, make
-from app.gamestudio.engines.platformer.model import explore, step
+from app.gamestudio.engines.platformer.model import at_ladder, explore, step
 from app.gamestudio.engines.platformer.pilot import body, scene
 from app.gamestudio.spec import Unsupported
 
@@ -92,6 +93,71 @@ def test_the_model_moves_as_the_program_does(seed):
             assert body(y, mem) == did.body
             seen += 1
     assert seen > 300
+
+
+ROOMS = {
+    "ladders": (
+        "....................",
+        "....==H====.........",
+        "......H....==.......",
+        "......H...###..H....",
+        ".P....H...###..H..E.",
+        "######H#############",
+        "######H.###########.",
+        "######H.############",
+    ),
+    "side": (
+        "..............==....",
+        "....=...............",
+        ".........m..........",
+        "....................",
+        ".P.......u........E.",
+        "###..........#######",
+        "###....m.....#######",
+        "###..........#######",
+    ),
+    "lift": (
+        "..........####......",
+        "...===..............",
+        "....................",
+        "....................",
+        ".P...u...........HE.",
+        "###......#.u.####H##",
+        "###......#...####H##",
+    ),
+}
+
+
+@pytest.mark.parametrize("name", ROOMS)
+def test_the_model_climbs_and_rides_as_the_program_does(name):
+    r = random.Random(3)
+    m = machine(game(level(*ROOMS[name])))
+    y, mem = m.symbols, m.memory
+    up, down, left, right, fire = logic.UP, logic.DOWN, logic.LEFT, logic.RIGHT, logic.FIRE
+    seen = climbed = rode = 0
+    for _ in range(250):
+        stick = r.choice([0, left, right, left, right, up, down, up, down, up | left, up | right, down | left, down | right])
+        for _ in range(r.randrange(3, 40)):
+            if mem[y["pdead"]] or mem[y["state"]] != 2:
+                m.frame()
+                continue
+            here, there = body(y, mem), scene(y, mem)
+            free, now = here.ground or here.climb, stick
+            if now & up and not here.joy & up and not free and not at_ladder(there.cells, here):
+                now &= ~up  # a button pressed in the air counts a moment later; the model leaves that out
+            if here.jumping and here.joy & fire or free and not here.joy & fire and r.random() < 0.05:
+                now |= fire
+            mem[y["safe"]], mem[y["time"]], mem[y["lives"]] = 5, 90, 5
+            did = there.step(here, now)
+            m.frame(now)
+            if mem[y["pdead"]] or mem[y["state"]] != 2:
+                continue
+            after = body(y, mem)
+            assert after == did.body
+            where = [[(f.x, f.y, f.base, f.left) for f in fs] for fs in (scene(y, mem).foes, there._now)]
+            assert where[0] == where[1]
+            seen, climbed, rode = seen + 1, climbed + after.climb, rode + (after.ride > 0)
+    assert seen > 2000 and (climbed if name == "ladders" else rode) > 10
 
 
 @pytest.mark.parametrize("seed", [1, 7])
@@ -194,6 +260,54 @@ def test_a_short_press_jumps_lower_and_a_spring_higher():
     assert min(m.frame(logic.RIGHT if i < 10 else 0) and m.memory[m.symbols["py"]] for i in range(60)) < 144 - 80
 
 
+def test_a_ladder_is_climbed_and_stood_on():
+    m = machine(game(level("...==H==............", *[".....H.............."] * 3, ".P...H............E.", *["#" * 20] * 2)))
+    y, mem = m.symbols, m.memory
+    while mem[y["px"]] < 42:
+        m.frame(logic.RIGHT)
+    run(m, logic.UP, 30)
+    assert mem[y["climb"]] and mem[y["py"]] < 125
+    high = mem[y["py"]]
+    run(m, 0, 20)
+    assert mem[y["py"]] == high  # holds on
+    run(m, logic.UP, 100)
+    assert (mem[y["climb"]], mem[y["ground"]], mem[y["py"]]) == (0, 1, 64)  # up is not a jump here
+    run(m, logic.DOWN, 100)
+    assert (mem[y["climb"]], mem[y["ground"]], mem[y["py"]]) == (0, 1, 144)
+    run(m, logic.UP, 20)
+    m.frame(logic.FIRE)
+    assert mem[y["jumping"]] and not mem[y["climb"]]
+
+
+def test_a_moving_platform_takes_the_player_along():
+    side = (".P................E.", "###......m......####", "###.............####")
+    m = machine(game(level(*side)))
+    y, mem = m.symbols, m.memory
+    mem[y["px"]], mem[y["py"]], mem[y["ground"]] = 76, 130, 0
+    run(m, 0, 20)
+    assert mem[y["ride"]] == 1 and mem[y["ground"]]
+    seen, apart = set(), set()
+    for _ in range(400):
+        m.frame()
+        mem[y["time"]] = 90
+        seen.add(mem[y["px"]])
+        apart.add(mem[y["px"]] - mem[y["ex"]])
+        assert mem[y["ride"]] == 1 and mem[y["py"]] == 144
+    assert max(apart) - min(apart) <= 1  # one dot of the picture at most
+    assert max(seen) - min(seen) > 60
+    m = machine(
+        game(level(*["." * 20] * 5, ".........u..........", "....................", ".P................E.", *["#" * 20] * 2))
+    )
+    y, mem = m.symbols, m.memory
+    mem[y["px"]], mem[y["py"]], mem[y["ground"]] = 76, 60, 0
+    seen = set()
+    for _ in range(600):
+        m.frame()
+        mem[y["time"]] = 90
+        seen.add(mem[y["py"]])
+    assert mem[y["ride"]] == 1 and min(seen) == 32 and max(seen) == 136
+
+
 def test_a_level_can_be_tried_alone():
     m = logic.Machine(trial(engines.load(ENGINE.example), 3), build(engines.load(ENGINE.example)).symbols)
     m.frame()
@@ -210,6 +324,31 @@ def test_levels_made_from_numbers_can_be_finished():
             assert sum(r.count("K") for room in x.rooms for r in room) >= 1
     assert make(3, 1, 3, 0.5, 100) == make.__wrapped__(3, 1, 3, 0.5, 100)
     assert make(3, 1, 3, 0.5, 100) != make(4, 1, 3, 0.5, 100)
+
+
+def test_ladders_and_moving_platforms_come_only_when_asked_for():
+    """A design from before they existed keeps its levels, whatever is changed in the search."""
+    old = [PlatformSpec(layout_seed=s, levels=6, difficulty=d) for s, d in ((1, "easy"), (9, "normal"), (77, "hard"))]
+    rooms = "".join(repr([x.rooms for x in auto_plan(spec)]) for spec in old)
+    assert hashlib.sha256(rooms.encode()).hexdigest() == "99d2d8a7b30794ab19b3f02c1aa395c9100a8ac0dfe55ed4543f33ca8441ccff"
+    spec = PlatformSpec(layout_seed=11, levels=5, ladders=True, moving_platforms=True)
+    cells = "".join("".join(r) for x in auto_plan(spec) for r in x.rooms)
+    assert all(x in cells for x in "Hmu")
+    for x in auto_plan(spec):
+        assert explore(x.rooms) == []
+
+
+def test_a_door_high_up_needs_a_ladder_or_a_lift():
+    def high(put, at):
+        rows = [list(x) for x in ["." * 20] * 2 + ["................E..."] + [".............======="] + ["." * 20] * 4]
+        rows += [list(x) for x in (".P..................", "#" * 20, "#" * 20)]
+        for row, col in at:
+            rows[row][col] = put
+        return ["".join(x) for x in rows]
+
+    assert explore([high(".", [])]) == ["screen 1: the door can't be reached"]
+    assert explore([high("H", [(y, 13) for y in range(3, 9)])]) == []
+    assert explore([high("u", [(7, 10)])]) == []
 
 
 def test_what_cant_be_reached_is_said_before_the_build():
@@ -249,6 +388,25 @@ def test_wrong_screens_are_refused(rows):
 
 
 # ------------------------------------------------------------------ words
+@pytest.mark.parametrize("row", ["m...................", "...................u", "....#m..............", "....uH.............."])
+def test_a_moving_platform_needs_room(row):
+    with pytest.raises(ValidationError, match="3 blocks wide"):
+        level(row, *FLOOR[8:])
+
+
+def test_ladders_and_moving_platforms_in_words():
+    assert not from_text("A platform game without ladders, 3 levels")[0].ladders
+    spec = PlatformSpec(levels=3, screens_per_level=2)
+    assert change(spec, "add ladders and moving platforms")[1] == ["Ladders: off to on", "Moving platforms: off to on"]
+    new, done = change(spec, "add moving platforms to level 2")
+    assert "moving platform" in done[0] and [x.rooms for x in new.plan][::2] == [x.rooms for x in auto_plan(spec)][::2]
+    mine = PlatformSpec(plan=auto_plan(spec))
+    new, done = change(mine, "add ladders")
+    assert done == ["Ladders were added"] and new.plan != mine.plan and new.ladders
+    with pytest.raises(Unsupported, match="no room"):
+        change(game(level(*["#" * 20] * 6, *FLOOR[8:])), "add ladders")
+
+
 def test_a_platform_game_from_words():
     spec, notes = from_text(
         'A platform game called "Frost Peak" with four levels of two screens on icy hills, 6 lives, ladders and a boss, hard'
@@ -256,7 +414,7 @@ def test_a_platform_game_from_words():
     assert isinstance(spec, PlatformSpec)
     assert (spec.title, spec.levels, spec.screens_per_level, spec.lives, spec.difficulty) == ("FROST PEAK", 4, 2, 6, "hard")
     assert spec.theme == "snow" and {x["theme"] for x in studio(spec).levels(spec)} == {"snow"}
-    assert any("ladders" in n and "boss" in n for n in notes)
+    assert spec.ladders and spec.moving_platforms and any("boss" in n and "ladder" not in n for n in notes)
     for text in ("a platformer for the C64", "jump and run in a cave", "Run and jump over spikes and find the keys"):
         assert from_text(text)[0].genre == "platformer"
     assert from_text("a space shooter with ten levels")[0].genre == "space-shooter"

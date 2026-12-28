@@ -27,7 +27,8 @@ something from outside). The state is the one after this phase.
 | Own logo and named power-ups in lane games | Implemented | `gamestudio/picture.py`, engine 1.1.0 |
 | Design from a long description with headings | Implemented | Lane games: title, counters, people, level names. Platform games: title and level names; the rest is listed as left out |
 | Levels of a platform game drawn block by block, and checked that they can be finished | Implemented | `PlatformEditor.tsx`, `engines/platformer/model.py` |
-| Scrolling, ladders, moving platforms and bosses in platform games | New | The screens change at the side |
+| Ladders and moving platforms in platform games | Built | Since engine 1.1.0; never tried on a real C64 |
+| Scrolling and bosses in platform games | New | The screens change at the side |
 | Puzzle, adventure, racing engines | New | One at a time |
 | Build: PRG, D64 | Implemented | Own assembler, compared with 64tass |
 | CRT, TAP, D71, D81 | New | Not offered anywhere in the app |

@@ -64,6 +64,8 @@ def draw_room(c: Cover, room: list[str], theme: str, x: int, y: int, scale: int 
                 put(THINGS[n], r, col, THING_COLORS[n])
                 if what == "E" and r:
                     put("doortop", r - 1, col, THING_COLORS[7])
+            elif what == "H":
+                put("ladder", r, col, THING_COLORS[THINGS.index("ladder")])
 
 
 def cover(spec: PlatformSpec) -> bytes:
@@ -80,6 +82,13 @@ def cover(spec: PlatformSpec) -> bytes:
                 own = paint["player" if what == "P" else who[what][:-1]]
                 x, y = col * 32 + 16 - 24 - 5, top + (r + 1) * 32 - 42
                 c.sprite(art[who[what]], x, y, 2, {"1": paint["dark"], "2": own, "3": paint["light"]})
+            elif what in "mu":  # twice as wide as the others
+                shade = {"1": paint["dark"], "2": paint["lift"], "3": paint["light"]}
+                for y, line in enumerate(art["lift"]):
+                    for x, dot in enumerate(line):
+                        if dot != ".":
+                            a, b = col * 32 - 32 + x * 8 - 5, top + r * 32 + y * 2
+                            c.box(a, b, a + 7, b + 1, shade[dot])
     c.logo(spec.title, logo)
     return c.png()
 
@@ -96,6 +105,10 @@ def manual(spec: PlatformSpec) -> str:
     foes = "\n".join(v for k, v in known.items() if k in cells)
     foes = f"\n## Who is in your way\n\n| Who | What it does | Points |\n|---|---|---|\n{foes}\n" if foes else ""
     things = "- A spring throws you up high. A heart is one more life.\n" if "S" in cells or "L" in cells else ""
+    if "H" in cells:
+        things += "- At a ladder, up and down climb. Fire jumps off it.\n"
+    if "m" in cells or "u" in cells:
+        things += "- Some platforms move and take you with them. Jump up through them from below or down onto them.\n"
     return f"""# {spec.title}
 
 {spec.tagline.capitalize().rstrip(".")}.
@@ -131,12 +144,13 @@ def listing(spec: PlatformSpec) -> dict[str, str]:
     screens = sum(len(x["rooms"]) for x in lv)
     kinds = sum(any(k in r for x in lv for room in x["rooms"] for r in room) for k in "wjfs")
     foes = f", {['', 'one kind', 'two kinds', 'three kinds', 'four kinds'][kinds]} of enemies" if kinds else ""
+    cells = "".join(r for x in lv for room in x["rooms"] for r in room)
+    more = (("S", "springs"), ("H", "ladders"), ("mu", "moving platforms"))
+    things = ["keys", "coins", *(name for letters, name in more if any(x in cells for x in letters))]
     return {
         "kind": "platform game",
         "tags": "commodore-64, platformer, retro, 8-bit, arcade, homebrew",
-        "content": f"{spec.levels} levels with {screens} screens{foes}, keys, coins and springs"
-        if any("S" in r for x in lv for room in x["rooms"] for r in room)
-        else f"{spec.levels} levels with {screens} screens{foes}, keys and coins",
+        "content": f"{spec.levels} levels with {screens} screens{foes}, {', '.join(things[:-1])} and {things[-1]}",
     }
 
 

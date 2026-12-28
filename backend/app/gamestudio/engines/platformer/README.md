@@ -1,6 +1,6 @@
 # Platformer engine for the C64
 
-Version 1.0.0, MIT license, original code and art. One player runs and jumps through levels of up to five screens, finds the keys and
+Version 1.1.0, MIT license, original code and art. One player runs and jumps through levels of up to five screens, finds the keys and
 reaches the door. The screens change at the side; nothing scrolls.
 
 ## Files
@@ -14,8 +14,8 @@ reaches the door. The screens change at the side; nothing scrolls.
 | `layout.py` | Makes levels by lot. Each screen is searched with `model.py`, without and with its enemies, before it is taken |
 | `pilot.py` | The test player: it plans with `model.py` from what it reads in the memory of the C64 |
 | `studio.py` | What the studio needs: steps for VICE, cover, manual, store text |
-| `art.txt`, `tiles.txt` | 14 sprites of 12 x 21 dots; 28 tiles of 8 x 16 dots |
-| `engine.json`, `example.json` | Facts for the Engine Registry; the example game "CAVERN KEYS", six levels |
+| `art.txt`, `tiles.txt` | 16 sprites of 12 x 21 dots; 29 tiles of 8 x 16 dots |
+| `engine.json`, `example.json` | Facts for the Engine Registry; the example game "CAVERN KEYS", seven levels |
 
 **A change to how things move in `engine.asm` has to be made in `model.py` too.** The tests compare them step by step.
 
@@ -33,14 +33,26 @@ enemies in percent, and `rooms`: 1 to 5 screens of 11 rows with 20 letters. A bl
 | `o` | coin | `f` | flyer |
 | `K` | key | `s` | spiky, can't be beaten |
 | `S` | spring | `L` | extra life |
+| `H` | ladder | `m` | platform that moves sideways |
+| | | `u` | lift: a platform that moves up and down |
 
-At most 6 enemies in a screen, 9 keys and 99 coins in a level. An empty `plan` means: levels from the numbers and `layout_seed`.
+At most 6 enemies and moving platforms together in a screen, 9 keys and 99 coins in a level. An empty `plan` means: levels from the numbers and `layout_seed`.
 `problems(spec)` in `__init__.py` tells which door, key or side can't be reached; the studio does not build such a game. It leaves
 enemies out, so a level that passes can still be unfair.
+
+`ladders` and `moving_platforms` only matter for levels made by lot. They are off in a design that does not name them, so a design from
+before version 1.1.0 keeps its levels (a test holds their checksum). A game made from a sentence has both, unless the sentence says no.
 
 ## Rules
 
 - A jump is up to 2 blocks high and 3 wide, lower when the button is let go early. A spring throws the player about 5 blocks up.
+- Ladders: up and down climb, one line in a step; the player is drawn to the middle. Up is no jump at a ladder; the button jumps off it.
+  To the side the player lets go. The upper end can be stood on. Going up in a jump the player does not catch a ladder, falling with up
+  held they do.
+- Moving platforms are 3 blocks wide (one sprite of double width), drawn from their middle, and need a free block at both sides. They can
+  be jumped through from below and take the player along. One that moves sideways turns at ground, platforms, ladders and the edge of the
+  screen. A lift turns above ground, and early enough at the top to leave room for the player. They begin at their place, to the right or
+  up, each time the screen is entered.
 - Points: coin 100, key 500, enemy jumped on 200, each second left 10, all coins of a level 5,000. An extra life every 10,000 points.
 - After losing a life the player goes on where they came into the screen, for a moment without danger. What was found stays found. When the time is over
   the level begins again.
@@ -53,4 +65,4 @@ and `weapon` is the screen.
 
 ## Known limits
 
-No ladders, moving platforms, weapons or bosses. Never tried on a real C64.
+No weapons or bosses. Never tried on a real C64.

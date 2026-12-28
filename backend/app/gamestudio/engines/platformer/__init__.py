@@ -10,7 +10,7 @@ from ... import assets, music
 from ...spec import SKILL
 from ..common import FIRST_SCORE, rows, score_file, score_id, source, split, within
 from .design import COLORS, THEMES, PlatformSpec, auto_plan, theme_of
-from .model import BOB, GRAVITY, HOP, JUMP, SPRING_UP, WALK, explore, numbers
+from .model import BOB, GRAVITY, HOP, JUMP, LIFT_X, LIFT_Y, SPRING_UP, WALK, explore, numbers
 
 HERE = Path(__file__).resolve().parent
 FRAMELINE = 251  # below the picture
@@ -24,11 +24,22 @@ PALETTES = {
 }
 FOES = ("walker", "jumper", "flyer", "spiky")
 FOE_COLORS = (8, 5, 4, 2)
+LIFT_COLOR = 15
 SKIN = 1
 PACE = (110, 0, 150, 90)  # how fast each kind moves, in 1/256 of 2 dots a step
-PICTURES = ("hero0", "hero1", "hero2", "herojump", "herodead", *(f"{k}{i}" for k in FOES for i in (0, 1)), "puff")
-THINGS = ("spikes", "coin", "key", "door", "spring", "heart", "dooropen", "doortop")  # cells 3 to 8, and two more
-THING_COLORS = (1, 7, 3, 7, 5, 2, 7, 7)
+PICTURES = (
+    "hero0",
+    "hero1",
+    "hero2",
+    "herojump",
+    "herodead",
+    *(f"{k}{i}" for k in FOES for i in (0, 1)),
+    "puff",
+    "heroclimb",
+    "lift",
+)
+THINGS = ("spikes", "coin", "key", "door", "spring", "heart", "dooropen", "doortop", "ladder")  # cells 3 to 8, and more
+THING_COLORS = (1, 7, 3, 7, 5, 2, 7, 7, 7)
 # background, two shared colors, and the own colors (0 to 7) of ground, inside, platform and what is far away
 LOOKS = {
     "woods": (0, 9, 8, (5, 5, 5, 6)),
@@ -77,16 +88,17 @@ def disk_files(spec: PlatformSpec) -> list[tuple[str, bytes]]:
 def colors(spec: PlatformSpec) -> dict[str, int]:
     """The palette by name, with the colors a person chose."""
     dark, player, _ = PALETTES[spec.palette]
-    return dict(zip(COLORS, (dark, SKIN, player, *FOE_COLORS), strict=True)) | spec.colors
+    return dict(zip(COLORS, (dark, SKIN, player, *FOE_COLORS, LIFT_COLOR), strict=True)) | spec.colors
 
 
 def drawings(spec: PlatformSpec) -> dict[str, Any]:
     """What a person can draw again: pictures as rows of dots, and the colors."""
     label = {"hero0": "You", "hero1": "You, step 1", "hero2": "You, step 2", "herojump": "You, jumping", "herodead": "You, hurt"}
-    label |= {f"{k}{i}": f"{k.capitalize()}, picture {i + 1}" for k in FOES for i in (0, 1)} | {"puff": "Cloud"}
+    label |= {f"{k}{i}": f"{k.capitalize()}, picture {i + 1}" for k in FOES for i in (0, 1)}
+    label |= {"puff": "Cloud", "heroclimb": "You, climbing", "lift": "Moving platform"}
     first, paint = assets.read_art(HERE / "art.txt", None), colors(spec)
     now = assets.with_own(HERE / "art.txt", None, spec.sprites)
-    names = ("Shared dark", "Shared light", "You", *(k.capitalize() for k in FOES))
+    names = ("Shared dark", "Shared light", "You", *(k.capitalize() for k in FOES), "Moving platform")
     return {
         "colors": [{"id": i, "label": n, "color": paint[i]} for i, n in zip(COLORS, names, strict=True)],
         "shared": ["dark", "light"],
@@ -96,7 +108,7 @@ def drawings(spec: PlatformSpec) -> dict[str, Any]:
                 "id": n,
                 "label": label[n],
                 "mirror": False,
-                "color": "light" if n == "puff" else "player" if n.startswith("hero") else n[:-1],
+                "color": "light" if n == "puff" else "player" if n.startswith("hero") else n if n == "lift" else n[:-1],
                 "below": None,
                 "rows": now[n],
                 "original": first[n],
@@ -159,13 +171,14 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
     used = [n for n in range(4) if any("wjfs"[n] in r for x in lv for room in x["rooms"] for r in room)]
     places = [40, *(40 + round((i + 1) * 100 / max(len(used), 1)) for i in range(len(used)))]  # in steps of 2 dots
     where = {-1: places[0], **dict(zip(used, places[1:], strict=True))}
+    climbs = any("H" in row for x in lv for room in x["rooms"] for row in room)
     # ---- texts: row, column (None: in the middle), color, text
     title = [
         (1, None, grey, spec.presents or " "),
         (7, None, logo[2], spec.tagline or " "),
         (9, 10, 1, "HIGH SCORE"),
         (11, None, 15, "FIND ALL KEYS, THEN REACH THE DOOR"),
-        (19, None, 11, "LEFT, RIGHT, AND FIRE OR UP TO JUMP"),
+        (19, None, 11, "FIRE JUMPS, UP AND DOWN ON LADDERS" if climbs else "LEFT, RIGHT, AND FIRE OR UP TO JUMP"),
         (24, None, grey, spec.author or " "),
     ]
     win = [2, 4, 6, 8] if len(spec.win_lines) > 3 else [3, 5, 7]
@@ -222,6 +235,11 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
         "TSAVEROW": 20,
         "SPHERO": pic["hero0"],
         "SPPUFF": pic["puff"],
+        "SPCLIMB": pic["heroclimb"],
+        "SPLIFT": pic["lift"],
+        "LIFTCOL": paint["lift"],
+        "LIFTX": LIFT_X,
+        "LIFTY": LIFT_Y,
         "SPLEFT": len(PICTURES),
         "FIRSTTHEME": FIRST_TILE + 4 * len(THINGS),
     }

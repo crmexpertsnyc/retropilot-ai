@@ -5,11 +5,14 @@ export const COLS = 20, ROWS = 11, MAX_ROOMS = 5, MAX_PLATFORM_LEVELS = 12, MAX_
 export const BLOCKS: [letter: string, label: string][] = [
   ['.', 'Nothing'], ['#', 'Ground'], ['=', 'Platform'], ['^', 'Spikes'], ['o', 'Coin'], ['K', 'Key'], ['S', 'Spring'], ['L', 'Extra life'],
   ['P', 'Start'], ['E', 'Door'], ['w', 'Walker'], ['j', 'Jumper'], ['f', 'Flyer'], ['s', 'Spiky'],
+  ['H', 'Ladder'], ['m', 'Moves sideways'], ['u', 'Lift, up and down'],
 ]
 export const LOOKS: [string, string][] = [
   ['auto', 'One that fits the name'], ['woods', 'Woods'], ['cave', 'Cave'], ['castle', 'Castle'], ['snow', 'Snow'], ['works', 'Machines'],
 ]
 export const FOE: Record<string, string> = { w: 'walker0', j: 'jumper0', f: 'flyer0', s: 'spiky0' }
+/** A moving platform is 3 blocks wide, drawn from its middle. */
+export const LIFTS = 'mu'
 const count = (rooms: string[][], letters: string) => rooms.flat().join('').split('').filter((c) => letters.includes(c)).length
 const swap = (rows: string[], from: string, to = '.') => rows.map((r) => r.replaceAll(from, to))
 const put = (rows: string[], x: number, y: number, letter: string) => rows.map((r, i) => i === y ? r.slice(0, x) + letter + r.slice(x + 1) : r)
@@ -42,8 +45,11 @@ export function withBlock(rooms: string[][], n: number, x: number, y: number, le
 }
 
 export function mistake(level: PlatformLevel): string {
-  const crowded = level.rooms.findIndex((r) => count([r], 'wjfs') > MAX_FOES)
-  if (crowded >= 0) return `Screen ${crowded + 1} has more than ${MAX_FOES} enemies.`
+  const crowded = level.rooms.findIndex((r) => count([r], 'wjfs' + LIFTS) > MAX_FOES)
+  if (crowded >= 0) return `Screen ${crowded + 1} has more than ${MAX_FOES} enemies and moving platforms.`
+  const tight = level.rooms.findIndex((r) => r.some((row) => [...row].some((c, x) => LIFTS.includes(c)
+    && (x < 1 || x > COLS - 2 || '#=H'.includes(row[x - 1]) || '#=H'.includes(row[x + 1])))))
+  if (tight >= 0) return `Screen ${tight + 1}: a moving platform is 3 blocks wide and needs a free block at both sides.`
   if (count(level.rooms, 'K') > MAX_KEYS) return `A level has at most ${MAX_KEYS} keys.`
   if (count(level.rooms, 'o') > MAX_COINS) return `A level has at most ${MAX_COINS} coins.`
   return ''
@@ -51,7 +57,8 @@ export function mistake(level: PlatformLevel): string {
 
 export function summary(level: PlatformLevel): string {
   const some = (n: number, word: string, many = `${word}s`) => `${n || 'no'} ${n === 1 ? word : many}`
-  return `${some(count(level.rooms, 'K'), 'key')}, ${some(count(level.rooms, 'o'), 'coin')}, ${some(count(level.rooms, 'wjfs'), 'enemy', 'enemies')}`
+  const lifts = count(level.rooms, LIFTS)
+  return `${some(count(level.rooms, 'K'), 'key')}, ${some(count(level.rooms, 'o'), 'coin')}, ${lifts ? `${some(lifts, 'moving platform')}, ` : ''}${some(count(level.rooms, 'wjfs'), 'enemy', 'enemies')}`
 }
 
 /** The look "auto" stands for, as theme_of in design.py finds it. */

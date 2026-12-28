@@ -106,8 +106,97 @@ def _room(r: Random, first: bool, last: bool, hard: float, foes: int, key: bool)
     return ["".join(x) for x in grid]
 
 
+def _ladder(r: Random, grid: list[list[str]]) -> bool:
+    """A ladder from the ground to a place high up, with coins, and with the key if there is one."""
+    for x in r.sample(range(3, COLS - 5), COLS - 8):
+        row = 3 + r.randrange(2)
+        foot = next((y for y in range(row, ROWS) if grid[y][x] == "#"), 0)
+        a, b = max(1, x - r.randrange(1, 3)), min(COLS - 3, x + r.randrange(1, 3))
+        if foot - row < 4 or any(grid[y][x] not in ".o=" for y in range(row, foot)):
+            continue
+        if any(grid[y][i] != "." for i in range(a, b + 1) for y in (row - 1, row)):
+            continue
+        for i in range(a, b + 1):
+            grid[row][i] = "="
+            if i != x:
+                grid[row - 1][i] = "o"
+        for y in range(row, foot):
+            grid[y][x] = "H"
+        keys = [(y, i) for y in range(ROWS) for i in range(COLS) if grid[y][i] == "K"]
+        if keys and r.random() < 0.6:
+            y, i = keys[0]
+            grid[y][i], grid[row - 1][b if b != x else a] = ".", "K"
+        return True
+    return False
+
+
+def _moving(r: Random, grid: list[list[str]]) -> bool:
+    """A wide hole with a platform that goes to and fro, or a lift to a place high up."""
+    if sum(x in "wjfsmu" for line in grid for x in line) >= 6:
+        return False
+    if r.random() < 0.6:
+        wide = 7 + r.randrange(2)
+        for c in r.sample(range(3, COLS - 3 - wide), COLS - 6 - wide):
+            part = range(c, c + wide)
+            if any(grid[y][x] not in ".#" for y in range(FLOOR, ROWS) for x in part) or any(
+                grid[y][x] in "#PESHK" for y in range(FLOOR - 3, FLOOR) for x in part
+            ):
+                continue
+            if any(grid[FLOOR][x] != "#" or grid[FLOOR - 1][x] not in ".ow" for x in (c - 1, c + wide)):
+                continue
+            for x in part:
+                for y in range(FLOOR, ROWS):
+                    grid[y][x] = "."
+                for y in range(FLOOR - 1, FLOOR - 4, -1):  # nothing that stood on the ground, nothing to jump over it with
+                    grid[y][x] = "."
+            grid[FLOOR][c + wide // 2] = "m"
+            grid[FLOOR - 2][c + wide // 2] = "o"
+            return True
+        return False
+    for c in r.sample(range(4, COLS - 7), COLS - 11):
+        row = 3
+        shaft = [(y, x) for y in range(1, FLOOR) for x in range(c - 2, c + 3)]
+        shelf = [(y, x) for y in (row - 1, row) for x in range(c + 3, min(COLS - 1, c + 6))]
+        if any(grid[y][x] in "#KPEHSL" for y, x in shaft) or any(grid[y][x] != "." for y, x in shelf):
+            continue
+        for y, x in shaft:
+            grid[y][x] = "."
+        for y, x in shelf:
+            grid[y][x] = "=" if y == row else "o"
+        grid[FLOOR - 2][c] = "u"
+        return True
+    return False
+
+
+def _fine(room: list[str], first: bool, last: bool) -> bool:
+    foes = any(x in "wjfs" for line in room for x in line)
+    return not explore([room], alone=(first, last)) and (not foes or not explore([room], (first, last), PACE))
+
+
+def adorn(rooms: list[list[str]], seed: int, ladders: bool, moving: bool) -> list[list[str]]:
+    """The same screens with ladders and moving platforms where there is room for them, and still a way through each one."""
+    out = []
+    for n, room in enumerate(rooms):
+        now, first, last = room, n == 0, n == len(rooms) - 1
+        for what, wanted in ((_ladder, ladders), (_moving, moving)):
+            r = Random(f"{seed} {n} {what.__name__}")  # noqa: S311 - a game, not a secret
+            if not wanted or len(rooms) > 1 and r.random() < 0.3:
+                continue
+            for _ in range(4):
+                grid = [list(x) for x in now]
+                if not what(r, grid):
+                    break
+                if _fine(new := ["".join(x) for x in grid], first, last):
+                    now = new
+                    break
+        out.append(now)
+    return out
+
+
 @lru_cache(maxsize=256)
-def make(seed: int, level: int, screens: int, hard: float, enemies: int) -> tuple[tuple[str, ...], ...]:
+def make(
+    seed: int, level: int, screens: int, hard: float, enemies: int, ladders: bool = False, moving: bool = False
+) -> tuple[tuple[str, ...], ...]:
     """The screens of a level. ``hard``: 0 to 1, ``enemies``: percent."""
     out: list[list[str]] = []
     for n in range(screens):
@@ -126,4 +215,6 @@ def make(seed: int, level: int, screens: int, hard: float, enemies: int) -> tupl
                 mark[c] = x
             room[FLOOR - 1] = "".join(mark)
         out.append(room)
+    if ladders or moving:
+        out = adorn(out, seed * 31 + level, ladders, moving)
     return tuple(tuple(x) for x in out)
