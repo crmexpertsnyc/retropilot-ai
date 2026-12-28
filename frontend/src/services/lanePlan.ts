@@ -3,8 +3,9 @@ export const GUESTS = ['easy', 'hurried', 'demanding', 'vip'] as const
 export type Guest = (typeof GUESTS)[number]
 export const HAZARDS = ['stop', 'slow', 'hurry', 'crowd'] as const
 export type Hazard = (typeof HAZARDS)[number]
+export const SCENES: [string, string][] = [['auto', 'One that fits the name'], ['garage', 'Garage'], ['shop', 'Shop'], ['kitchen', 'Kitchen'], ['agency', 'Office'], ['tower', 'City'], ['cloud', 'Cloud and servers'], ['factory', 'Factory'], ['brain', 'Robots and chips'], ['storm', 'Storm']]
 /** `gap` is in pictures, 50 in a second. `who` is drawn by lot: a kind that stands there twice comes twice as often. */
-export interface LaneLevel { name: string; lanes: number; speed: number; customers: number; gap: number; who: Guest[]; hazards: Hazard[]; boss: boolean }
+export interface LaneLevel { name: string; lanes: number; speed: number; customers: number; gap: number; who: Guest[]; hazards: Hazard[]; boss: boolean; scene: string; bonus: 'none' | 'catch' | 'hit'; bonus_name: string }
 
 export const MAX_LANE_LEVELS = 12
 const PLACES = 8

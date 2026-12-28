@@ -23,7 +23,7 @@ LONG = """# PROJECT: THE VERY LONG NAME OF A SHOP GAME
 ## A Corner Games Production
 ### Presented by Nobody At All
 Customers come closer in four lanes. The player can lose one life. Include power-ups, a boss called The Big Till, and
-bonus rounds.
+a two player mode.
 # 1. SCREEN
 The four counters represent:
 1. **FRUIT** — apples and more
@@ -54,6 +54,9 @@ Protects from rain.
 Temporarily disables a counter.
 ## Coach Trip — many
 Additional customers come.
+# 2d. BONUS ROUNDS
+## Coin Rain
+Collect them all.
 # 3. LEVELS
 ## Level 1: Opening Day
 Few people.
@@ -116,7 +119,7 @@ def test_a_long_description_is_read_by_its_headings():
     assert spec.guest_names == ["STROLLER", "RUNNER", "COLLECTOR", "STAR"]
     assert [x.name for x in spec.plan] == ["OPENING DAY", "HOLIDAY SALE"]
     told = " ".join(notes)
-    assert "Dreamer" in told and "yet, so they are not in the game: bonus rounds" in told and "at most 21 letters" in told
+    assert "Dreamer" in told and "yet, so they are not in the game: two players" in told and "at most 21 letters" in told
     assert spec.boss_name == "THE BIG TILL" and spec.plan[-1].boss
 
 
@@ -159,7 +162,8 @@ FULL = {
     "hazard_names": ["W" * 20] * 4, "boss_name": "W" * 18, "logo_line": "W" * 38,
     "logo": picture.convert(noise()).text(),
     "plan": [{"name": "W" * 24, "who": ["easy", "hurried", "demanding", "vip"],
-              "hazards": ["stop", "slow", "hurry", "crowd"], "boss": True}] * 12,
+              "hazards": ["stop", "slow", "hurry", "crowd"], "boss": True,
+              "bonus": "hit", "bonus_name": "W" * 24, "scene": "brain"}] * 12,
 }  # fmt: skip
 
 
@@ -541,6 +545,67 @@ def test_words_for_hazards_and_the_boss():
     assert change(spec, "rename hazard 3 to Sale Day")[0].hazard_names[2] == "SALE DAY"
     boss = change(LaneSpec(**{**EXAMPLE, "plan": EXAMPLE["plan"][:3]}), "add a boss")[0].plan
     assert [x.boss for x in boss] == [False, False, True]
+
+
+# ------------------------------------------------------------------ bonus rounds and backdrops
+@pytest.mark.parametrize("kind", ["catch", "hit"])
+def test_a_bonus_round_gives_points_and_takes_nothing(kind):
+    spec = LaneSpec(boosts=False, plan=[{"customers": 3, "bonus": kind, "bonus_name": "COIN RAIN"}, {}])
+    b = build(spec)
+    for play in (True, False):
+        m, y = machine(spec, b)
+        while (t := m.frame(studio(spec).pilot(m))).state != "bonus":
+            pass
+        before, lives, combo = t.score, t.lives, m.memory[y["combo"]]
+        row = bytes(m.memory[0x400 + 80 : 0x400 + 120])
+        while (t := m.frame(studio(spec).pilot(m) if play else 0)).state == "bonus":
+            pass
+        assert t.state == "bonus end" and m.memory[0xD01D] == 0 and bytes(m.memory[0x400 + 80 : 0x400 + 120]) != row
+        assert (t.lives, m.memory[y["combo"]], m.memory[y["lost"]]) == (lives, combo, 0)
+        got = m.memory[y["bngot"]]
+        assert t.score - before == 500 * got and (got == 20 if play else got < 12)
+        while (t := m.frame()).state != "ready":
+            pass
+        assert t.level == 2 and m.memory[y["bonus"]] == 0
+
+
+def test_run_stop_works_in_a_bonus_round():
+    spec = LaneSpec(plan=[{"customers": 3, "bonus": "hit"}, {}])
+    m, y = machine(spec, build(spec))
+    while m.frame(studio(spec).pilot(m)).state != "bonus" or m.memory[y["timer"]]:
+        pass
+    m.stop_key = True
+    assert m.frame().state == "pause"
+    m.stop_key = False
+    m.frame()
+    assert m.frame(logic.FIRE).state == "bonus"
+
+
+def test_each_level_has_its_own_backdrop():
+    spec = LaneSpec(**EXAMPLE)
+    scenes = [x["scene"] for x in service_lanes.levels(spec)]
+    assert scenes == ["garage", "shop", "agency", "tower", "cloud", "factory", "brain", "storm"]
+    assert len(set(service_lanes.scenes().values())) == 9 and all(len(x) == 128 for x in service_lanes.scenes().values())
+    m, y = machine(spec, build(spec))
+    at = y["backdrop"]
+    assert at == 0x2000 + 109 * 8 and bytes(m.memory[at : at + 128]) == service_lanes.scenes()["garage"]
+    m = logic.Machine(*assemble(service_lanes.generate(spec, first=6)))
+    m.frame()
+    m.frame(logic.FIRE)
+    m.frame()
+    assert bytes(m.memory[at : at + 128]) == service_lanes.scenes()["brain"]
+    assert service_lanes.levels(LaneSpec(plan=[{"name": "CLOUD", "scene": "kitchen"}]))[0]["scene"] == "kitchen"
+
+
+def test_words_for_bonus_rounds():
+    spec, notes = from_text(LONG)
+    assert [(x.bonus, x.bonus_name) for x in spec.plan] == [("catch", "COIN RAIN"), ("none", "")]
+    assert any("COIN RAIN (things to catch)" in n for n in notes)
+    assert not from_text(ASK + ", no bonus rounds")[0].bonus
+    off, done = change(LaneSpec(**EXAMPLE), "remove the bonus rounds")
+    assert done and all(x.bonus == "none" for x in off.plan)
+    on = change(off, "add bonus rounds")[0].plan
+    assert any(x.bonus != "none" for x in on) and on[-1].bonus == "none"
 
 
 # ------------------------------------------------------------------ the logo

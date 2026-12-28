@@ -18,8 +18,8 @@ A stage starts when a person has played the one before it and found it fun.
 | Stage | Content | State |
 |---|---|---|
 | 1 | Four lanes; New Lead, Angry and VIP; contracts, combos, lives, satisfaction; three levels; report; ranks; title screen; logo | **Built**, waits for a playtest |
-| 2 | More customers, hazards, power-ups, eight levels with their own backgrounds, extra life rules | Eight levels, the Enterprise customer (wants two things) five power-ups and four hazards are **built**; own backgrounds are planned |
-| 3 | Boss "The Broken CRM", bonus rounds, endless mode, demonstration on the title screen, instructions | The boss is **built**; the rest is planned |
+| 2 | More customers, hazards, power-ups, eight levels with their own backgrounds, extra life rules | Eight levels, the Enterprise customer (wants two things) five power-ups, four hazards and a backdrop for each level are **built** |
+| 3 | Boss "The Broken CRM", bonus rounds, endless mode, demonstration on the title screen, instructions | The boss, bonus rounds and the page with the power-ups are **built**; the rest is planned |
 | 4 | Web edition: touch, share card made on the device, installable | Planned; the C64 game already plays in the browser |
 | 5 | Online scores and challenges; store pages; marketing | Planned; needs accounts, costs and approval |
 
@@ -81,11 +81,21 @@ Planned: removing duplicate records.
 ## Levels
 
 Garage Startup 1985, Small Business 1990, Growing Agency 1995, Corporate CRM 2000, Cloud Revolution 2010, Automation Era 2020, AI Revolution 2027,
-Internet Apocalypse. Then endless play. The names and rising difficulty and hazards are built; own backgrounds are planned.
+Internet Apocalypse. Then endless play. The names and rising difficulty and hazards and backdrops (garage, shop, office, city, cloud, factory, robots, storm) are built; endless play is planned.
 
-## Bonus rounds (planned)
+## Bonus rounds (built)
 
-Duplicate Data Cleanup, Pipeline Panic (30 seconds), Invoice Collection, Server Rescue, AI Automation Challenge.
+About 25 seconds each, 20 things, 500 points for each, nothing to lose. There are two kinds of play; the five names of the plan use them.
+
+| Round | After | In the game |
+|---|---|---|
+| Duplicate Data Cleanup | Small Business 1990 | Hit 20 targets that stand there for three seconds |
+| Invoice Collection | Growing Agency 1995 | Catch 20 contracts in all four lanes |
+| Server Rescue | Cloud Revolution 2010 | Hit 20 targets |
+| Pipeline Panic | Automation Era 2020 | Catch 20 contracts |
+| AI Automation Challenge | AI Revolution 2027 | Hit 20 targets |
+
+Rules of their own for each round (finding the right duplicate, sending an agent to the right counter) are planned.
 
 ## Points
 
@@ -99,7 +109,7 @@ Duplicate Data Cleanup, Pipeline Panic (30 seconds), Invoice Collection, Server 
 | Enterprise | 1,000 | Built |
 | VIP | 2,500 | Built |
 | Perfect quarter | 5,000 | Built |
-| Bonus round | up to 10,000 | Planned |
+| Bonus round | up to 10,000 | Built |
 
 Successes in a row: 5 count double, 10 three times, 20 four times, 30 five times. Cash is counted apart from points and shown only in the report.
 

@@ -8,7 +8,7 @@ from typing import Any
 from ... import assets, music, picture
 from ...spec import SKILL
 from ..common import FIRST_SCORE, rows, score_file, score_id, source, split, within
-from .design import HAZARDS, KINDS, LaneSpec, auto_plan
+from .design import BONUSES, HAZARDS, KINDS, LaneSpec, auto_plan, scene_of
 
 HERE = Path(__file__).resolve().parent
 FRAMELINE = 59  # just above the first lane; the others follow every 40 lines
@@ -64,7 +64,7 @@ TILES = {
 def levels(spec: LaneSpec) -> list[dict[str, Any]]:
     """What each level asks of the player. Also used to describe the game in its design."""
     skill, out = SKILL[spec.difficulty], []
-    for level in spec.plan or auto_plan(spec):
+    for i, level in enumerate(spec.plan or auto_plan(spec)):
         speed = 57 * skill * spec.customer_speed / 100 * level.speed / 100
         gap = within(level.gap / skill, 12, 250)
         out.append(
@@ -77,6 +77,9 @@ def levels(spec: LaneSpec) -> list[dict[str, Any]]:
                 "back": within(200 * (0.5 + 0.5 * level.speed / 100 * skill), 130, 700),
                 "mix": [KINDS.index(level.who[n % len(level.who)]) for n in range(8)],
                 "boss": level.boss,
+                "bonus": BONUSES.index(level.bonus),
+                "bonus_name": level.bonus_name,
+                "scene": scene_of(spec, level, i),
                 "hazards": [HAZARDS.index(level.hazards[n % len(level.hazards)]) + 1 if level.hazards else 0 for n in range(4)],
                 "longest": level.customers * 600 + 2000
                 if level.boss
@@ -109,12 +112,34 @@ def pictures() -> tuple[list[bytes], dict[str, int]]:
 def room(spec: LaneSpec) -> list[int]:
     """Rows 3 to 22 of the screen: for each lane a wall with a door, the way, the counter and its front with the name."""
     out = []
-    for name in spec.lane_names:
+    for lane, name in enumerate(spec.lane_names):
         out += [99] * 5 + [100 if c % 8 == 0 else 99 for c in range(5, 36)] + [103, 107, 107, 105]
-        out += [32] * 36 + [104, 32, 32, 106]
-        out += [32] * 36 + [104, 32, 32, 108]
+        for r, side in ((0, 106), (4, 108)):  # two pictures of 4 x 2 characters, in turn
+            row = [32] * 36 + [104, 32, 32, side]
+            for i, at in enumerate((8, 17, 26)):
+                first = 109 + 8 * ((i + lane) % 2) + r
+                row[at : at + 4] = range(first, first + 4)
+            out += row
         out += [96] * 40
         out += [97, 32, *assets.codes(name), 32, *[98] * (37 - len(name))]
+    return out
+
+
+def scenes() -> dict[str, bytes]:
+    """The backdrops as characters: two pictures of 4 x 2 for each."""
+    art: dict[str, list[str]] = {}
+    for line in (HERE / "scenes.txt").read_text(encoding="utf-8").splitlines():
+        if line.startswith("="):
+            here = art.setdefault(line[1:].strip(), [])
+        elif line and not line.startswith("#"):
+            here.append(line)
+    out: dict[str, bytes] = {}
+    for name, dots in art.items():
+        if len(dots) != 16 or any(len(x) != 32 or set(x) - set(".X") for x in dots):
+            raise ValueError(f"The backdrop {name} is not 32 by 16 dots.")
+        cells = [(r, c) for r in (0, 8) for c in range(0, 32, 8)]
+        chars = bytes(sum(128 >> b for b in range(8) if dots[r + y][c + b] == "X") for r, c in cells for y in range(8))
+        out[name[:-1]] = out.get(name[:-1], b"") + chars
     return out
 
 
@@ -193,6 +218,7 @@ def generate(spec: LaneSpec, first: int = 0) -> str:
     border, dark, player, kinds, logo = PALETTES[spec.palette]
     lv = levels(spec)
     pics, number = pictures()
+    backdrops = scenes()
     gives, gets, guest, word = spec.gives, spec.gets, spec.guest, spec.level_word
     grey = 12
     win_rows = (1, 2, 4, 5) if len(spec.win_lines) > 3 else (1, 3, 5)
@@ -253,10 +279,15 @@ def generate(spec: LaneSpec, first: int = 0) -> str:
         *((f"THAZ{i or ''}", 2, None, 10, f"{n}: {d}") for i, (n, d) in enumerate(haz)),
         ("TBOSS", 2, None, 7, f"SEND {gives}S TO {spec.boss_name}"),
         ("TBOSSWIN", 2, None, 13, f"{spec.boss_name} IS BEATEN!"),
-        ("THITS", 1, 35 - max(10, len(guest)), grey, "HITS TO GO".rjust(max(10, len(guest)) + 1)[-11:]),
+        ("THITS", 1, 35 - max(10, len(guest)), grey, "HITS TO GO".rjust(11)),
+        ("TBNLEFT", 1, 35 - max(10, len(guest)), grey, "TO COME".rjust(11)),
+        ("TBNGOT", 2, 12, 13, "YOU GOT    OF 20"),
+        ("TBNALL", 2, None, 13, "ALL 20! 10000 POINTS!"),
         ("TLOGO", 22, None, 0 if image and image.ground else 1, spec.logo_line or " "),
     ]
     texts = title + [m[1:] for m in more] + [(1, 0, 15, n) for n in names]
+    todo = (" ", ": CATCH THEM ALL", ": HIT THEM ALL")
+    texts += [(2, None, 7, (x["bonus_name"] or "BONUS ROUND") + todo[x["bonus"]] if x["bonus"] else " ") for x in lv]
     throw = round(2.6 * 256 * spec.throw_speed / 100)
     const = {
         "JOYPORT": "$DC00" if spec.joystick_port == 2 else "$DC01",
@@ -335,7 +366,9 @@ def generate(spec: LaneSpec, first: int = 0) -> str:
     songs = [music.compose(spec.music_seed, spec.mood, 8), music.compose(spec.music_seed + 1, spec.mood, 8)]
     out += [
         "        * = $2000\n",
-        rows("chars", chars),
+        rows("chars", chars[: 109 * 8]),
+        rows("backdrop", chars[109 * 8 : 125 * 8]),  # written for each level
+        rows("charsrest", chars[125 * 8 :]),
         "        * = $2800\n",
         rows("pics", b"".join(pics)),
         *(["        * = $3000\n", rows("logochars", logo_chars)] if image else []),
@@ -360,8 +393,13 @@ def generate(spec: LaneSpec, first: int = 0) -> str:
         rows("lvname", [len(title) + len(more) + i for i in range(len(lv))]),
         rows("lvboss", [int(x["boss"]) for x in lv]),
         rows("lvhaz", [h for x in lv for h in x["hazards"]]),
+        rows("lvbonus", [x["bonus"] for x in lv]),
+        rows("lvbname", [len(title) + len(more) + len(lv) + i for i in range(len(lv))]),
+        "".join(f"{'lvsclo:' if not i else ''}        .byte <sc{x['scene']}\n" for i, x in enumerate(lv)),
+        "".join(f"{'lvschi:' if not i else ''}        .byte >sc{x['scene']}\n" for i, x in enumerate(lv)),
+        *(rows(f"sc{n}", backdrops[n]) for n in sorted({x["scene"] for x in lv})),
         rows("lvtheme", [32 * (i % len(THEMES)) for i in range(len(lv))]),
-        rows("tilecol", [t[TILES[c][1]] if c in TILES else 1 for t in THEMES for c in range(96, 128)]),
+        rows("tilecol", [t[TILES[c][1]] if c in TILES else t[2 if c < 117 else 1] for t in THEMES for c in range(96, 128)]),
         rows("rankat", ranks_at(spec)),
     ]
     for x, s in zip("ab", songs, strict=True):
@@ -370,6 +408,7 @@ def generate(spec: LaneSpec, first: int = 0) -> str:
         split("fpallo", "fpalhi", music.frequencies(music.PAL_HZ)),
         split("fntslo", "fntshi", music.frequencies(music.NTSC_HZ)),
     ]
+    out.append((HERE / "bonus.asm").read_text(encoding="utf-8"))
     # ---- texts can be long, so they stand at the very end
     labels = [f"tx{i}" for i in range(len(texts))]
     out += [

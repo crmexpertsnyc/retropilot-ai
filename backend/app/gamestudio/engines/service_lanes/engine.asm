@@ -115,6 +115,14 @@ isboss  = $6A           ; a level with the boss: "left" is what it can still tak
 bosslot = $6B           ; its place among the people
 bosstm  = $6C           ; until it goes to another lane
 bosshit = $6D           ; it shakes
+bonus   = $6E           ; a round between two levels: 1 catch, 2 hit
+bncnt   = $6F           ; how many are still to come
+bntm    = $70
+bngot   = $71
+bnlane  = $72
+BNCOUNT = 20
+SBONUS  = 7
+SBNOVER = 8
 BOSSX   = 138
 
 HOME    = 14            ; where the player stands
@@ -331,8 +339,8 @@ runstate:
         LDA sthi,X
         STA tptr+1
         JMP (tptr)
-stlo:   .byte <dotitle,<doready,<doplay,<doclear,<doover,<doover,<dopause
-sthi:   .byte >dotitle,>doready,>doplay,>doclear,>doover,>doover,>dopause
+stlo:   .byte <dotitle,<doready,<doplay,<doclear,<doover,<doover,<dopause,<dobonus,<dobnover
+sthi:   .byte >dotitle,>doready,>doplay,>doclear,>doover,>doover,>dopause,>dobonus,>dobnover
 
 ; include input
 
@@ -370,8 +378,10 @@ tlhigh: LSR A                   ; lines 256 and up
 tlset:  TAY
         LDA state               ; only while playing: drawing the room takes longer and does no harm
         CMP #SPLAY
+        BEQ tl1
+        CMP #SBONUS
         BNE tl2
-        CPY worst
+tl1:    CPY worst
         BCC tl2
         STY worst
 tl2:    LDA state
@@ -488,6 +498,16 @@ ro2:    LDA tilecol,Y
         INX
         CPX #32
         BNE ro2
+        LDX level               ; the backdrop of this level
+        LDA lvsclo,X
+        STA ptr
+        LDA lvschi,X
+        STA ptr+1
+        LDY #127
+ro7:    LDA (ptr),Y
+        STA backdrop,Y
+        DEY
+        BPL ro7
         LDX #0
 ro3:    LDY map,X
         TYA
@@ -1168,7 +1188,14 @@ doclear:
         BNE dc2
 dc1:    DEC timer
         BNE dc3
-dc2:    INC level
+dc2:    LDX level
+        CPX #NLEVELS-1
+        BEQ nextlevel
+        LDA lvbonus,X
+        BEQ nextlevel
+        JMP gobonus
+nextlevel:
+        INC level
         LDA level
         CMP #NLEVELS
         BEQ gowin
@@ -1278,13 +1305,19 @@ dopause:
         JSR newfire
         BNE dz1
         RTS
-dz1:    LDA #SPLAY
-        STA state
+dz1:    LDX #SPLAY
+        LDA bonus
+        BEQ dz3
+        LDX #SBONUS
+dz3:    STX state
         LDA joy                 ; this button press throws nothing
         STA joyold
         LDX #2
         JSR wipeall
-        LDX boon                ; its name was under PAUSE
+        LDA bonus               ; what was under PAUSE
+        BEQ dz4
+        JMP bnname
+dz4:    LDX boon
         BNE boname
         LDA hz
         BEQ dz9
@@ -2016,7 +2049,10 @@ mi11:   LDA #0                  ; a power-up nobody took does no harm
         JMP mi9
 
 ; ii: the package, ci: the guest who gets it
-serve:  LDX ci
+serve:  LDA bonus
+        BEQ sv00
+        JMP bnhit
+sv00:   LDX ci
         LDA cst,X
         CMP #5
         BNE sv0
@@ -2080,7 +2116,10 @@ sv5:    STA sat
         LDA tythou,X
         JMP success
 
-catch:  INC caught
+catch:  LDA bonus
+        BEQ ca1
+        JMP bncatch
+ca1:    INC caught
         LDA #5
         JSR sfx
         LDA #0

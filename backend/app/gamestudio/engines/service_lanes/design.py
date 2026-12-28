@@ -42,6 +42,9 @@ WORDS = r"\blanes?\b|\bcounters?\b|\bserv(?:e|es|ed|ing|ice)\b|\bcustomers?\b|\b
 WORDS += r"|\bbar\b|\bdiner\b|\brestaurant\b|\bbakery\b|\bpizzeria\b|\bshop\b|\bpatrons?\b"
 LANES, MIX, MAX_LEVELS = 4, 8, 12
 Hazard = Literal["stop", "slow", "hurry", "crowd"]
+Bonus = Literal["none", "catch", "hit"]
+BONUSES: tuple[Bonus, ...] = ("none", "catch", "hit")
+Scene = Literal["auto", "garage", "shop", "kitchen", "agency", "tower", "cloud", "factory", "brain", "storm"]
 HAZARDS: tuple[Hazard, ...] = ("stop", "slow", "hurry", "crowd")
 
 
@@ -66,7 +69,11 @@ class LaneLevel(BaseModel):
     )
     boss: bool = Field(False, description="a big machine that goes from lane to lane and has to be hit")
 
-    @field_validator("name")
+    scene: Scene = Field("auto", description="the backdrop; auto: one that fits the name")
+    bonus: Bonus = Field("none", description="a bonus round after this level: catch 20 things, or hit 20 targets")
+    bonus_name: str = Field("", max_length=24)
+
+    @field_validator("name", "bonus_name")
     @classmethod
     def _letters(cls, v: str) -> str:
         return " ".join(assets.clean(v).split())
@@ -135,6 +142,7 @@ class LaneSpec(BaseModel):
         ["POWER CUT", "WET FLOOR", "RUSH HOUR", "TOUR BUS"],
         "hazards: a counter stands still; what the player sends is slow; everybody hurries; two more people come",
     )
+    bonus: bool = Field(True, description="bonus rounds between levels, with nothing to lose")
     boss: bool = Field(False, description="the last level is against a big machine")
     boss_name: str = Field("THE BROKEN MACHINE", min_length=1, max_length=18)
     logo: str = Field("", max_length=picture.MOST_TEXT, description="a picture made by the studio from an image file")
@@ -182,6 +190,7 @@ class LaneSpec(BaseModel):
             self.levels = len(self.plan)
             self.hazards = any(x.hazards for x in self.plan)
             self.boss = any(x.boss for x in self.plan)
+            self.bonus = any(x.bonus != "none" for x in self.plan[:-1])
         return self
 
     def changed(self, fields: dict[str, Any]) -> LaneSpec:
@@ -201,6 +210,10 @@ class LaneSpec(BaseModel):
                 x["hazards"] = list(y.hazards) if v["hazards"] else []
             if v["hazards"] and not any(x["hazards"] for x in plan):
                 plan[-1]["hazards"] = ["slow"]
+        if v["bonus"] != self.bonus:
+            for i, x in enumerate(plan):
+                on = v["bonus"] and (i % 2 or len(plan) < 3) and i < len(plan) - 1
+                x["bonus"], x["bonus_name"] = ROUNDS[i // 2 % 2] if on else ("none", "")
         if v["boss"] != self.boss:
             for x in plan:
                 x["boss"] = False
@@ -214,6 +227,29 @@ class LaneSpec(BaseModel):
 
 
 BOSS_HITS = 16
+ROUNDS = (("catch", "QUICK HANDS"), ("hit", "BIG CLEANUP"))
+SCENE_WORDS = (
+    ("brain", r"\bAI\b|\bROBOTS?\b|\bBRAIN|\bFUTURE|\bINTELLIGEN"),
+    ("storm", r"\bSTORM|\bAPOCALYPSE|\bDISASTER|\bCRISIS|\bCHAOS"),
+    ("cloud", r"\bCLOUD|\bSERVER|\bINTERNET|\bONLINE"),
+    ("factory", r"\bFACTORY|\bAUTOMAT|\bMACHINE|\bINDUSTR"),
+    ("tower", r"\bCORPORATE|\bCITY|\bTOWER|\bDOWNTOWN|\bENTERPRISE"),
+    ("agency", r"\bAGENCY|\bOFFICE|\bSTUDIO"),
+    ("garage", r"\bGARAGE|\bWORKSHOP|\bSTARTUP"),
+    ("kitchen", r"\bKITCHEN|\bDINER|\bLUNCH|\bDINNER|\bBREAKFAST|\bRESTAURANT|\bGRILL|\bSOUP"),
+    ("shop", r"\bSHOP|\bSTORE|\bMARKET|\bSMALL BUSINESS|\bSALE"),
+)
+
+
+def scene_of(spec: LaneSpec, level: LaneLevel, i: int) -> str:
+    """The backdrop of a level: the chosen one, else one that fits its name, else another one each time."""
+    if level.scene != "auto":
+        return level.scene
+    if x := next((n for n, p in SCENE_WORDS if re.search(p, level.name)), None):
+        return x
+    food = re.search(SCENE_WORDS[7][1], " ".join(spec.lane_names))
+    turns = (("kitchen",) if food else ("shop", "agency", "garage")) + ("tower", "factory", "cloud", "brain", "storm")
+    return turns[i % len(turns)]
 
 
 def auto_plan(spec: LaneSpec) -> list[LaneLevel]:
@@ -239,6 +275,9 @@ def auto_plan(spec: LaneSpec) -> list[LaneLevel]:
                 who=mixes[ceil(t * 5)],
                 hazards=HAZARDS[: ceil(t * 4)][-3:] if spec.hazards else [],
                 boss=boss,
+                **dict(zip(("bonus", "bonus_name"), ROUNDS[i // 2 % 2], strict=True))
+                if spec.bonus and i % 2 and i < spec.levels - 1
+                else {},
             )
         )
     return out
@@ -290,7 +329,6 @@ THEMES = (
     (SHOP, r"\b(shop|store|market|shoppers?|supermarket)\b"),
 )
 NOT_YET = (
-    (r"bonus (rounds?|levels?|games?)", "bonus rounds"),
     (r"leader.?boards?", "online leaderboards"),
     (r"\bshar(e|ing|eable)\b.{0,40}\b(score|social|linkedin|facebook)|social shar", "sharing scores"),
     (
@@ -424,6 +462,21 @@ def _level_names(text: str) -> dict[int, str]:
     return {int(n): _fits(name, 24) or _fits(name, 60)[:24].rsplit(" ", 1)[0] for n, name in found if 1 <= int(n) <= MAX_LEVELS}
 
 
+def _rounds(sections: list[tuple[int, str, str]]) -> list[dict[str, str]]:
+    """Bonus rounds from a part of the text about them: a name, and which of the two kinds comes closest."""
+    at = next((i for i, s in enumerate(sections) if re.search(r"\bbonus (rounds?|games?|levels?)\b", s[1], re.I)), None)
+    out: list[dict[str, str]] = []
+    for depth, head, body in sections[at + 1 :] if at is not None else []:
+        if depth <= sections[at or 0][0]:
+            break
+        if name := _fits(re.split(r"\s+[—–-]\s+|:", head)[0], 24):
+            about = f"{head} {body}"
+            hit = re.search(r"\b(identify|duplicate|clean|remove|repair|rescue|fix|serve|shoot|hit|deploy)", about, re.I)
+            catch = re.search(r"\b(catch|collect|gather)", about, re.I)
+            out.append({"bonus": "hit" if hit and not catch else "catch", "bonus_name": name})
+    return out
+
+
 def _effects(names: list[str]) -> str:
     does = ("double points", "all slow down", "satisfaction back to 100 %", "catches what comes back", "one mistake is free")
     return "; ".join(f"{n} ({d})" for n, d in zip(names, does, strict=True))
@@ -511,11 +564,22 @@ def from_text(text: str) -> tuple[LaneSpec, list[str]]:
         v["hazards"] = False
     if not long and re.search(r"\b(no|without)( any)? power.?ups?", low):
         v["boosts"] = False
+    if not long and re.search(r"\b(no|without)( any)? bonus (rounds?|games?|levels?)\b", low):
+        v["bonus"] = False
     spec = LaneSpec(**v)
-    if names:
+    rounds = _rounds(_sections(text))
+    if names or (rounds and spec.levels > 1):
         plan = [x.model_dump() for x in auto_plan(spec)]
         for n, name in names.items():
             plan[n - 1]["name"] = name
+        if rounds:
+            for x in plan:
+                x["bonus"], x["bonus_name"] = "none", ""
+            for i, x in enumerate(rounds[: len(plan) - 1]):  # spread over the game, the last one before the last level
+                plan[round((i + 1) * (len(plan) - 1) / min(len(rounds), len(plan) - 1)) - 1] |= x
+            kinds = ("things to catch", "targets to hit")
+            told = "; ".join(f"{x['bonus_name']} ({kinds[x['bonus'] == 'hit']})" for x in rounds[: len(plan) - 1])
+            notes.append(f"There are two kinds of bonus rounds; yours became: {told}.")
         spec = spec.changed({"plan": plan})
     if not long:
         for part in _clauses(text):
@@ -563,6 +627,11 @@ def level_changes(old: LaneSpec, new: LaneSpec) -> list[str]:
         if before and x.hazards != before.hazards:
             named = [new.hazard_names[HAZARDS.index(h)].lower() for h in dict.fromkeys(x.hazards)]
             more.append(f"hazards: {', '.join(named) or 'none'}")
+        if before and (x.bonus, x.bonus_name) != (before.bonus, before.bonus_name):
+            named = f" called {x.bonus_name}" if x.bonus_name else ""
+            more.append("no bonus round" if x.bonus == "none" else f"then a bonus round{named}")
+        if before and x.scene != before.scene:
+            more.append(f"backdrop {x.scene}")
         if before and x.speed != before.speed:
             more.append(f"speed {before.speed} to {x.speed}")
         if before and x.gap != before.gap:
@@ -577,6 +646,7 @@ def short(spec: LaneSpec) -> str:
         f"{n}: {x.name or 'no name'}, lanes {x.lanes}, "
         f"speed {x.speed}, customers {x.customers}, gap {x.gap}, who {'+'.join(x.who)}, "
         f"hazards {'+'.join(x.hazards) or 'none'}{', boss' if x.boss else ''}"
+        f"{f', then bonus round {x.bonus} {x.bonus_name}' if x.bonus != 'none' else ''}"
         for n, x in enumerate(spec.plan or auto_plan(spec), 1)
     )
 
@@ -712,7 +782,11 @@ def change(spec: LaneSpec, text: str) -> tuple[LaneSpec, list[str]]:
         w.put("boosts", "Power-ups", False)
     elif re.search(r"\b(add|with|turn on|switch on|want|bring back)( the| some)? power.?ups?", low):
         w.put("boosts", "Power-ups", True)
-    for field, label, word in (("hazards", "Hazards", "hazards?"), ("boss", "Boss in the last level", "boss")):
+    for field, label, word in (
+        ("hazards", "Hazards", "hazards?"),
+        ("bonus", "Bonus rounds", "bonus (?:rounds?|games?|levels?)"),
+        ("boss", "Boss in the last level", "boss"),
+    ):
         if re.search(rf"\b(no|without|remove|delete|turn off|switch off)( the| all)? {word}\b", low):
             w.put(field, label, False)
         elif re.search(rf"\b(add|with|turn on|switch on|want|bring back)( the| some| an?)?( final)? {word}\b", low):

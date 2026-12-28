@@ -14,6 +14,7 @@ levels and ranks are called comes from the design, so the same engine makes an o
 | `studio.py` | What the studio needs: test player, steps for VICE, cover, manual, store text |
 | `pilot.py` | The test player. `emulator_run.mjs` holds the same rules for VICE |
 | `art.txt` | People from two parts, 15 rows and 6 rows of legs, looking left; and the things. `.` empty, `1` shared dark, `2` own color, `3` skin |
+| `bonus.asm`, `scenes.txt` | The bonus rounds; the backdrops |
 | `engine.json`, `example.json` | Facts for the Engine Registry; the example game "CRM: THE GAME", eight levels |
 
 ## Rules
@@ -62,6 +63,17 @@ A level with `boss` has a machine instead of an end of guests: `customers` is ho
 every lane (`cst` = 5 where it is, 4 where it is not), so sprite 7, twice as wide. It changes the lane after about 4 seconds, sooner after a hit, never
 while something flies to it. The power-up for a fresh start hits it too. When it is beaten all go home and it gives 10,000 points on top.
 
+## Bonus rounds
+
+`plan[].bonus` puts one after a level (not after the last): `catch` sends 20 things down the lanes, `hit` shows 20 targets for three seconds each. 500 points
+for each, so at most 10,000; combos do not count and nothing can be lost. The code is in `bonus.asm` and stands behind the pictures, since the room
+below `$2000` is almost used up. States 7 (round) and 8 (its result).
+
+## Backdrops
+
+`scenes.txt` has nine, each two pictures of 32 x 16 dots. The room always shows the characters 109 to 124; at the start of a level the dots of its
+backdrop are copied there. `plan[].scene` names one; `auto` takes one that fits the name of the level, else the next one.
+
 ## Pages before a game
 
 Logo (6 seconds, if there is one), title (12), power-ups (12), and again. Fire starts a game from any of them. `logo` is a text made by `../../picture.py`:
@@ -87,7 +99,7 @@ That work has to end before line 59 of the next picture, which is tighter on NTS
 | `$0340-$0357` | The game's report, see below |
 | `$0400-$07FF` | Screen and sprite pointers |
 | `$0801-$1FFF` | BASIC line `SYS 2061`, engine, tables |
-| `$2000-$27FF` | Characters: font, power-ups for their page (64 to 94), room (96 to 108), title picture (128 to 255) |
+| `$2000-$27FF` | Characters: font, power-ups for their page (64 to 94), room (96 to 108), backdrop (109 to 124), title picture (128 to 255) |
 | `$2800-$2E7F` | Sprites |
 | `$3000-$37FF` | Characters of the logo, if there is one |
 | behind them | Logo page, room, tunes, texts |

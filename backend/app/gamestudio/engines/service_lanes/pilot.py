@@ -7,8 +7,25 @@ from ...logic import DOWN, FIRE, UP, Machine
 HOME, LATE = 14, 27
 
 
+def bonus(m: Machine) -> int:
+    """A round between two levels: catch what comes, or hit what stands there."""
+    y, mem = m.symbols, m.memory
+    lane = mem[y["lane"]]
+    things = [(mem[y["ix"] + i], i // 3) for i in range(12) if mem[y["ist"] + i] == 2]
+    sent = {i // 3 for i in range(12) if mem[y["ist"] + i] == 1}
+    aims = [(mem[y["ctm"] + i], i // 4) for i in range(16) if mem[y["cst"] + i] and i // 4 not in sent]
+    if not (what := things or aims):
+        return 0
+    goal = min(what)[1]
+    if goal != lane:
+        return DOWN if (goal - lane) % 4 <= 2 else UP
+    return FIRE if aims and not things and not m.joystick & FIRE else 0
+
+
 def pilot(m: Machine) -> int:
     y, mem = m.symbols, m.memory
+    if mem[y["state"]] == 7:
+        return bonus(m)
     if mem[y["state"]] != 2 or mem[y["pdead"]]:
         return 0
     lane, lanes, level = mem[y["lane"]], mem[y["nlanes"]], mem[y["level"]]

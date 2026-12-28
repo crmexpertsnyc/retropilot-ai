@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from app.library.asm6502 import BY_CODE, SIZE
 
 UP, DOWN, LEFT, RIGHT, FIRE = 1, 2, 4, 8, 16
-STATES = ("title", "ready", "play", "clear", "over", "win", "pause")
+STATES = ("title", "ready", "play", "clear", "over", "win", "pause", "bonus", "bonus end")
 TELEMETRY = 0x0340
 _READ = {"im": 2, "zp": 3, "zx": 4, "zy": 4, "ab": 4, "ax": 4, "ay": 4, "ix": 6, "iy": 5}
 _WRITE = {**_READ, "ax": 5, "ay": 5, "iy": 6}
@@ -226,7 +226,9 @@ class Machine:
             r = -1
             if name in ("STA", "STX", "STY"):
                 mem[addr] = a if name == "STA" else x if name == "STX" else y
-                if 0x080D <= addr < self.code_end and addr != self.symbols["sfxsave"] or 0x2000 <= addr < 0x4000:
+                if 0x080D <= addr < self.code_end and addr != self.symbols["sfxsave"] or (
+                    0x2000 <= addr < 0x4000 and not 0 <= addr - self.symbols.get("backdrop", 0) < 128
+                ):
                     raise Crash(f"${pc:04X} wrote into the program itself, at ${addr:04X}.")
             elif mode == "re":
                 if {"BNE": not z, "BEQ": z, "BCC": not c, "BCS": c, "BPL": not n, "BMI": n, "BVC": not v, "BVS": v}[name]:
