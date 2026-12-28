@@ -171,6 +171,7 @@ class GameStudio:
                 "usd": round(sum(d["usd"] for d in docs), 4),
             },
             "engines": [e.info for e in ENGINES.values()],
+            "examples": [{"engine": e.id, "title": e.example["title"]} for e in ENGINES.values()],
             "platforms": [p.to_dict() for p in PLATFORMS.values()],
             "ai": {
                 "configured": about["configured"],
@@ -325,11 +326,11 @@ class GameStudio:
         d["versions"].append({"n": n, "at": _now(), "why": why[:500], "changes": changes, "by": by, "spec": spec.model_dump()})
         d["version"] = n
 
-    async def create(self, text: str, ai: bool = False) -> dict[str, Any]:
+    def _new(self, text: str) -> dict[str, Any]:
         if len(self._all()) >= MAX_PROJECTS:
             raise StorageError(f"There are already {MAX_PROJECTS} games.")
         now = _now()
-        d: dict[str, Any] = {
+        return {
             "id": secrets.token_hex(6),
             "kind": "retropilot-game",
             "schema": 1,
@@ -345,6 +346,29 @@ class GameStudio:
             "usd": 0.0,
             "nameChecked": None,
         }
+
+    async def open_example(self, engine: str) -> dict[str, Any]:
+        """The finished game of an engine as a project of its own, built and ready to play. One that is still unchanged is
+        opened again instead of making a copy. The click of a person approves this design: it came with the app."""
+        if engine not in ENGINES:
+            raise StorageError("There is no such example.")
+        async with self._locks[f"example {engine}"]:
+            spec = load(ENGINES[engine].example)
+            d = next((x for x in self._all() if x.get("example") == engine and self._spec(x) == spec), None)
+            if d is None:
+                d = self._new(f"{spec.title}, the example that comes with RetroPilot")
+                d["example"] = engine
+                self._add(d, spec, d["request"], [], "example")
+                self._store(d)
+                await self._tell("project.created", d)
+            if d["approved"] != d["version"]:
+                await self.approve_design(d["id"], d["version"])
+            if not any(b["ok"] and b["version"] == d["version"] for b in d["builds"]):
+                return await self.build(d["id"])
+            return self.get(d["id"])
+
+    async def create(self, text: str, ai: bool = False) -> dict[str, Any]:
+        d = self._new(text)
 
         async def work() -> tuple[GameSpec, list[str]]:
             spec, notes = from_text(text)  # also says early what can't be made

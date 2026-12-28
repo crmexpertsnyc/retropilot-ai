@@ -27,6 +27,7 @@ export interface StudioOverview {
   enabled: true; stages: string[]; stopped: boolean; agents: StudioAgent[]
   projects: { id: string; title: string; stage: string; version: number; updatedAt: string; usd: number }[]
   numbers: { games: number; builds: number; buildsFailed: number; emulator: number; hardware: number; playtests: number; approved: number; usd: number }
+  examples: { engine: string; title: string }[]
   engines: { id: string; name: string; version: string; license: string; summary: string; limitations: string[] }[]
   ai: { configured: boolean; local: boolean; cloudAllowed: boolean; usable: boolean; limit: number }
   emulator: { ok: boolean; why: string | null }; device: { connected: boolean; simulated: boolean }
@@ -38,6 +39,7 @@ const of = (id: string, build: string) => `${at(id)}/builds/${build}`
 export const gameStudio = {
   overview: () => get<StudioOverview | { enabled: false }>('/api/gamestudio'),
   create: (text: string, ai: boolean) => post<GameProject>('/api/gamestudio/games', { text, ai }),
+  example: (engine: string) => post<GameProject>(`/api/gamestudio/examples/${engine}`),
   control: (body: { stopped?: boolean; agent?: string; on?: boolean }) => request('PUT', '/api/gamestudio/agents', body),
   game: (id: string) => get<GameProject>(at(id)),
   change: (id: string, text: string, ai: boolean) => post<GameProject>(`${at(id)}/change`, { text, ai }),

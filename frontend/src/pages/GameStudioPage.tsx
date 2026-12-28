@@ -80,7 +80,15 @@ function Overview({ all, reload, open }: { all: StudioOverview; reload: () => Pr
         <div className="row-actions">
           <button className="btn btn-primary" disabled={!!busy || text.trim().length < 3}
             onClick={() => run('new', async () => { const g = await gameStudio.create(text, ai); await reload(); open(g.id) })}>{busy === 'new' ? 'Designing…' : 'Make a design'}</button>
-          {!text && EXAMPLES.map(([label, example]) => <button key={label} className="btn btn-ghost" onClick={() => setText(example)}>Example: {label.toLowerCase()}</button>)}
+          {!text && EXAMPLES.map(([label, example]) => <button key={label} className="btn btn-ghost" onClick={() => setText(example)}>Example text: {label.toLowerCase()}</button>)}
+        </div>
+      </Card>
+
+      <Card title="Finished examples">
+        <p className="muted small">Open one to play it, then change it as you like. What you change is your own copy.</p>
+        <div className="row-actions">
+          {[...all.examples].reverse().map((x) => <button key={x.engine} className="btn" disabled={!!busy}
+            onClick={() => run(x.engine, async () => { const g = await gameStudio.example(x.engine); await reload(); open(g.id) })}>{busy === x.engine ? 'Building…' : `Open ${x.title}`}</button>)}
         </div>
       </Card>
 

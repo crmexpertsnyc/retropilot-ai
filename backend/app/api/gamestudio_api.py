@@ -95,6 +95,11 @@ async def create(body: TextBody, s: GameStudio = Depends(person)):
     return await _run(s.create(body.text, body.ai))
 
 
+@router.post("/examples/{engine}", summary="Open the finished game that comes with an engine, built and ready to play")
+async def example(engine: str, s: GameStudio = Depends(person)):
+    return await _run(s.open_example(engine))
+
+
 @router.put("/agents", summary="Stop all agents, or switch one on or off")
 def control(body: ControlBody, s: GameStudio = Depends(person)):
     return s.agents.set_control(body.stopped, body.agent, body.on)

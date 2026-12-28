@@ -101,5 +101,5 @@ Successes in a row: 5 count double, 10 three times, 20 four times, 30 five times
 
 ## Try it
 
-Game Studio, "Example: lane game", or paste a whole description with headings. The studio takes over title, counters, customers and level
+Game Studio, "Open CRM: THE GAME": it is built at once and can be played and changed. Or paste a whole description with headings. The studio takes over title, counters, customers and level
 names, and lists what the engine can't do yet. The example file of the engine is stage 1 of this plan.
