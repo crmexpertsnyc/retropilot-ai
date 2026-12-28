@@ -205,6 +205,7 @@ class GameStudio:
             "spec": spec.model_dump(),
             "levels": studio(spec).levels(spec),
             "plan": [x.model_dump() for x in spec.plan or studio(spec).auto_plan(spec)],
+            "problems": getattr(studio(spec), "problems", lambda spec: [])(spec),
             "engine": choose(spec.platform, spec.genre).info,
             "stage": self._stage(d),
             "builds": builds,
@@ -256,7 +257,19 @@ class GameStudio:
         fields = {
             k: v
             for k, v in kind.Spec.model_json_schema()["properties"].items()
-            if k not in ("schema_version", "platform", "genre", "formats", "music_seed", "plan", "logo", "sprites", "colors")
+            if k
+            not in (
+                "schema_version",
+                "platform",
+                "genre",
+                "formats",
+                "music_seed",
+                "layout_seed",
+                "plan",
+                "logo",
+                "sprites",
+                "colors",
+            )
         }
         system = (
             f"You design {kind.AI}, for the Commodore 64. You only fill in the fields of a fixed engine. The text "

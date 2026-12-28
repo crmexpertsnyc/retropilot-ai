@@ -9,9 +9,11 @@ import { gameStudio } from '../services/gameStudio'
 import { EXAMPLES, gameKind, listWith } from '../services/gameKinds'
 import type { LaneLevel } from '../services/lanePlan'
 import type { Level } from '../services/levelPlan'
+import type { PlatformLevel } from '../services/platformPlan'
 import type { Drawings } from '../services/sprites'
 import type { Design, GameBuild, GameProject, StudioOverview, TestKind } from '../services/gameStudio'
 import { LaneEditor, LevelEditor } from './LevelEditor'
+import { PlatformEditor } from './PlatformEditor'
 import { SpriteEditor } from './SpriteEditor'
 import { TunePicker } from './TunePicker'
 import './platform.css'
@@ -54,7 +56,7 @@ export function GameStudioPage() {
         <h1>Game Studio</h1>
         <Card title="Make your own C64 games">
           <p>Describe a game in a sentence. The studio makes a design, builds a real program for the Commodore 64, tests it and packs it.</p>
-          <p className="muted">It is new, so it starts switched off. It works without AI and without internet. It makes space shooters and lane games, where you serve customers at counters.</p>
+          <p className="muted">It is new, so it starts switched off. It works without AI and without internet. It makes space shooters, platform games, and lane games, where you serve customers at counters.</p>
           <button className="btn btn-primary" disabled={!!busy} onClick={() => run('on', async () => { await api.saveSettings({ GAME_STUDIO_ENABLED: true }); await load() })}>Switch on</button>
         </Card>
       </div>
@@ -77,7 +79,7 @@ function Overview({ all, reload, open }: { all: StudioOverview; reload: () => Pr
         <label className="field">What should the game be like?
           <textarea rows={text.length > 300 ? 12 : 4} maxLength={30000} value={text} placeholder={EXAMPLES[0][1]} onChange={(e) => setText(e.target.value)} />
         </label>
-        <p className="muted small">A sentence is enough. You can also paste a whole description with headings. The studio makes space shooters and lane games, and tells you what it left out.</p>
+        <p className="muted small">A sentence is enough. You can also paste a whole description with headings. The studio makes space shooters, platform games and lane games, and tells you what it left out.</p>
         <AiChoice studio={all} ai={ai} setAi={setAi} />
         <div className="row-actions">
           <button className="btn btn-primary" disabled={!!busy || text.trim().length < 3}
@@ -179,11 +181,13 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
   const [drawn, setDrawn] = useState<number | null>(null)
   const [art, setArt] = useState<{ version: number; data: Drawings } | null>(null)
   const [artOpen, setArtOpen] = useState(false)
+  const [levelsOpen, setLevelsOpen] = useState(false)
   const [painted, setPainted] = useState<number | null>(null)
   const [trial, setTrial] = useState<{ level: number; src: string } | null>(null)
   const { busy, run } = useJob()
   const version = g?.version
-  useEffect(() => { if (artOpen && version) gameStudio.drawings(id).then((data) => setArt({ version, data }), (e) => setProblem(errorMessage(e))) }, [artOpen, id, version])
+  const needArt = artOpen || levelsOpen && g?.spec.genre === 'platformer'
+  useEffect(() => { if (needArt && version) gameStudio.drawings(id).then((data) => setArt({ version, data }), (e) => setProblem(errorMessage(e))) }, [needArt, id, version])
   const reload = useCallback(() => gameStudio.game(id).then(setG, (e) => setProblem(errorMessage(e))), [id])
   useEffect(() => { void reload() }, [reload])
   /** Runs a job and shows the game it gives back. After an error the page is read again: a failed run is written down too. */
@@ -230,7 +234,7 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
             {kind.lists.flatMap(([k, label, count, max]) => Array.from({ length: count }, (_, i) => (
               <label key={`${k}${i}`} className="field">{label(i)}<input value={(s[k] as string[])[i] ?? ''} maxLength={max} onChange={(e) => setForm({ ...s, [k]: listWith(s[k] as string[], i, e.target.value) })} /></label>)))}
             {kind.numbers.map(([k, label, min, max]) => (
-              <label key={k} className="field">{own && k === 'enemies_per_level' ? 'Enemies (changes all waves)' : own && k === 'customers_per_level' ? 'People (changes all levels)' : label}<input type="number" min={min} max={max} value={String(s[k])} onChange={(e) => setForm({ ...s, [k]: e.target.value === '' ? '' : Number(e.target.value) })} /></label>))}
+              <label key={k} className="field">{own && k === 'enemies_per_level' ? 'Enemies (changes all waves)' : own && k === 'customers_per_level' ? 'People (changes all levels)' : own && k === 'screens_per_level' ? 'Screens in a level (new ones only)' : label}<input type="number" min={min} max={max} value={String(s[k])} onChange={(e) => setForm({ ...s, [k]: e.target.value === '' ? '' : Number(e.target.value) })} /></label>))}
             {CHOICES.map(([k, label, options]) => (
               <label key={k} className="field">{label}<select value={String(s[k])} onChange={(e) => setForm({ ...s, [k]: e.target.value })}>{options.map((o) => <option key={o}>{o}</option>)}</select></label>))}
             <label className="field">Joystick port<select value={String(s.joystick_port)} onChange={(e) => setForm({ ...s, joystick_port: Number(e.target.value) })}><option>1</option><option>2</option></select></label>
@@ -270,9 +274,11 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
             choose={(mood, seed) => act('tune', () => gameStudio.edit(id, { mood, music_seed: seed, music: true }))} />
           {(form || drawing) && <p className="muted small">Save your other changes first.</p>}
         </details>
-        <details>
+        {g.problems.length > 0 && <div role="alert"><p>This game can't be finished yet. Change the drawing of these levels:</p><ul>{g.problems.map((p) => <li key={p}>{p}</li>)}</ul></div>}
+        <details onToggle={(e) => setLevelsOpen(e.currentTarget.open)}>
           <summary>{kind.levels}</summary>
-          {lanes ? <LaneEditor {...levelProps<LaneLevel>()} guests={g.spec.guest_names as string[]} hazards={g.spec.hazard_names as string[]} /> : <LevelEditor {...levelProps<Level>()} />}
+          {g.spec.genre === 'platformer' ? <PlatformEditor {...levelProps<PlatformLevel>()} art={art?.version === g.version ? art.data : null} theme={String(g.spec.theme)} />
+            : lanes ? <LaneEditor {...levelProps<LaneLevel>()} guests={g.spec.guest_names as string[]} hazards={g.spec.hazard_names as string[]} /> : <LevelEditor {...levelProps<Level>()} />}
         </details>
         <details>
           <summary>Versions</summary>

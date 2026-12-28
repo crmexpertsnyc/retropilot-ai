@@ -1,5 +1,6 @@
 import { get, post, request, send } from './api'
 import type { LaneLevel } from './lanePlan'
+import type { PlatformLevel } from './platformPlan'
 import type { Level } from './levelPlan'
 import type { Drawings } from './sprites'
 import type { Tune } from './tune'
@@ -20,7 +21,7 @@ export type TestKind = 'logic' | 'emulator-pal' | 'emulator-ntsc'
 export type Design = Record<string, string | number | boolean | string[] | Record<string, string | number>>
 export interface GameProject {
   id: string; request: string; notes: string[]; version: number; approved: number | null; stage: string; usd: number; limit: number
-  nameChecked: string | null; spec: Design; plan: Level[] | LaneLevel[]; builds: GameBuild[]; understood?: boolean; answer?: string[]
+  nameChecked: string | null; spec: Design; plan: Level[] | LaneLevel[] | PlatformLevel[]; problems: string[]; builds: GameBuild[]; understood?: boolean; answer?: string[]
   versions: { n: number; at: string; why: string; changes: string[]; by: string }[]
   runs: { agent: string; at: string; state: string; seconds: number; tries: number; why?: string }[]
 }

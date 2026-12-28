@@ -59,6 +59,19 @@ Engine `service-lanes` 1.2.0. The owner asked for all of the suggested additions
 - Checked: each effect by a test, all levels to the end by the test player, simulated slow players, VICE on PAL and NTSC (first level).
 - **Open:** a person has to play it.
 
+## Third engine (2026-12-28): platform games
+
+- `engines/platformer` 1.0.0: up to 12 levels of up to 5 screens, 5 looks, 4 kinds of enemies, keys and a door, coins, springs, spikes, a time
+  limit, high score on disk. How it works is in [its README](../../backend/app/gamestudio/engines/platformer/README.md).
+- `model.py` moves the player exactly as the program does (compared step by step in the tests). With it the studio makes levels by lot and
+  knows that each can be finished, plays them as the test player, and refuses to build a level drawn by a person that can't be finished.
+- The page has an editor where screens are drawn block by block, with mouse, finger or keyboard.
+- The example "CAVERN KEYS" has six levels drawn by hand. The test player finishes it on PAL and NTSC without losing a life. The name is
+  provisional: nobody looked for trademarks.
+- In VICE a test player now may ask Python for its way (`"pilot": "plan"` in `emulator_steps`). The example passed on PAL and NTSC, and
+  made levels in all five looks passed too.
+- Not verified: a real C64, how it sounds, and whether a person finds it fun or fair.
+
 ## Not verified
 
 - Anything on a real C64, C64 Ultimate or TeensyROM.
@@ -94,7 +107,8 @@ Engine `service-lanes` 1.2.0. The owner asked for all of the suggested additions
 5. Lane games: play "CRM: THE GAME" and decide from that what stage 2 gets first.
    Done on 2026-12-28: hazards, boss, bonus rounds and a background for each level. For all games: a picture and color editor, a
    tune picker, and a button that copies a game. The copy gets a number in its title, because a game finds its high scores by title.
-6. Then the platformer engine (see [implementation-roadmap.md](implementation-roadmap.md)).
+6. Platform games: done on 2026-12-28, see above. Next a person plays "CAVERN KEYS". What they say decides what comes first:
+   scrolling, ladders, moving platforms, or the puzzle engine (see [implementation-roadmap.md](implementation-roadmap.md)).
 
 ## How to go on
 

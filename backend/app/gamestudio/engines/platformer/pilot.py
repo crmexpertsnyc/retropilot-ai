@@ -42,11 +42,11 @@ def scene(y: dict[str, int], mem: bytes | bytearray) -> Scene:
     def one(name: str, i: int) -> int:
         return mem[y[name] + i]
 
-    foes = [
-        Foe(one("ek", i), one("ex", i) << 8 | one("exf", i), one("ey", i), one("eyb", i), one("edir", i) == 1, speeds[one("ek", i)])
-        for i in range(6)
-        if one("est", i) == 1
-    ]
+    def foe(i: int) -> Foe:
+        kind = one("ek", i)
+        return Foe(kind, one("ex", i) << 8 | one("exf", i), one("ey", i), one("eyb", i), one("edir", i) == 1, speeds[kind])
+
+    foes = [foe(i) for i in range(6) if one("est", i) == 1]
     rooms = (mem[y["rm"]] > 0, mem[y["rm"]] < mem[y["lastrm"]])
     return Scene(bytes(mem[at : at + 256]), foes, mem[y["rtime"]], mem[y["safe"]], rooms)
 

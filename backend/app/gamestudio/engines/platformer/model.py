@@ -217,8 +217,10 @@ def way(  # noqa: C901
 
     if body.ground:
         starts = [(body, 0, [], False)]
-    else:  # in the air: down first, straight or to a side
-        starts = [x for d in (0, RIGHT, LEFT) if (x := run(body, 0, [d], True))]
+    else:  # in the air: down first, straight or to a side, perhaps only for a moment, with the button still held or not
+        held = body.joy & (FIRE | UP)
+        falls = [[d | b] * n + [b] for b in ({0, held}) for d in (0, RIGHT, LEFT) for n in ((90, 8, 18) if d else (1,))]
+        starts = [x for inputs in falls if (x := run(body, 0, inputs, True))]
         if end := next((x for x in starts if x[3]), None):
             return end[2]
     count = 0
@@ -246,10 +248,8 @@ def way(  # noqa: C901
                 up = [j if i < side else j & ~d for i, j in enumerate(up)]
             acts.append((up, True))
         for inputs, jump in acts:
-            if jump:  # the button is let go when the ground is reached
-                got = _jump(scene, b, t, inputs, done, timed)
-            else:
-                got = run(b, t, inputs, False)
+            # after a jump the button is let go when the ground is reached
+            got = _jump(scene, b, t, inputs, done, timed) if jump else run(b, t, inputs, False)
             if got is None:
                 continue
             nb, nt, used, end = got
@@ -292,9 +292,7 @@ def foes_of(cells: bytes, speeds: tuple[int, ...] = (0, 0, 0, 0)) -> list[Foe]:
     return out
 
 
-def explore(
-    rooms: list[list[str]], alone: tuple[bool, bool] | None = None, speeds: tuple[int, ...] | None = None
-) -> list[str]:
+def explore(rooms: list[list[str]], alone: tuple[bool, bool] | None = None, speeds: tuple[int, ...] | None = None) -> list[str]:
     """Goes through a level: every key, then the door. What can't be reached, in words; empty: all is well.
     ``alone``: only one screen, and whether it is the first and the last of its level. ``speeds``: with its enemies, as fast as
     this; else without them."""

@@ -37,8 +37,8 @@ from .layout import make
 from .model import COLS, ROWS
 
 GENRE = "platformer"
-WORDS = r"\bplatform(?:er|ers|ing|s)?\b|\bjump(?:s|ing)?\b|\brun and jump\b|\bjump and run\b|\bjump'?n'?run\b|\bspikes?\b|\bsprings?\b"
-WORDS += r"|\bcoins?\b|\bkeys?\b|\bcaves?\b|\bcastles?\b|\bside.?view\b"
+WORDS = r"\bplatform(?:er|ers|ing|s)?\b|\bjump(?:s|ing)?\b|\brun and jump\b|\bjump and run\b|\bjump'?n'?run\b|\bspikes?\b"
+WORDS += r"|\bsprings?\b|\bcoins?\b|\bkeys?\b|\bcaves?\b|\bcastles?\b|\bside.?view\b"
 SURE = r"\bplatform(?:er|ers| games?)\b|\b(?:run and jump|jump and run|jump'?n'?run)\b"
 MAX_LEVELS, MAX_ROOMS, MAX_FOES, MAX_COINS, MAX_KEYS = 12, 5, 6, 99, 9
 TILES = ".#=^oKESLPwjfs"
@@ -192,21 +192,35 @@ class PlatformSpec(BaseModel):
         return self
 
     def changed(self, fields: dict[str, Any]) -> PlatformSpec:
-        """With other values. Levels made by hand are kept; only a new look or number of levels is worked into them."""
+        """With other values. Levels made by hand are kept: a new look, a new number of levels and fewer enemies are worked
+        into them. Screens in a level, more enemies and another layout only count for levels made after that."""
         old = self.model_dump()
         v = {**old, **fields}
         if not self.plan or v["plan"] != old["plan"]:
             return PlatformSpec(**v)
         fresh = PlatformSpec(**{**v, "plan": []})  # checks the numbers first
-        if any(v[k] != old[k] for k in ("layout_seed", "screens_per_level", "enemies")):
-            return fresh  # these are only about levels made from numbers
         plan = v["plan"]
         if v["levels"] != self.levels:
             plan = plan[: v["levels"]] + [x.model_dump() for x in auto_plan(fresh)[len(plan) :]]
         if v["theme"] != self.theme:
             for x in plan:
                 x["theme"] = v["theme"]
+        if v["enemies"] < self.enemies:
+            for x in plan:
+                x["rooms"] = _fewer(x["rooms"], v["enemies"] / self.enemies)
         return PlatformSpec(**{**v, "plan": plan})
+
+
+def _fewer(rooms: list[list[str]], part: float) -> list[list[str]]:
+    """The same screens with only this part of their enemies, evenly taken out."""
+    seen = 0
+
+    def keep(m: re.Match[str]) -> str:
+        nonlocal seen
+        seen += 1
+        return m[0] if int(seen * part) > int((seen - 1) * part) else "."
+
+    return [[re.sub("[wjfs]", keep, line) for line in room] for room in rooms]
 
 
 def theme_of(spec: PlatformSpec, level: PlatformLevel, i: int) -> str:
@@ -338,9 +352,8 @@ def _s(n: int, word: str) -> str:
 def describe(x: PlatformLevel) -> str:
     cells = "".join("".join(r) for r in x.rooms)
     foes = sum(cells.count(c) for c in "wjfs")
-    return (
-        f"{_s(len(x.rooms), 'screen')}, {_s(cells.count('K'), 'key')}, {_s(cells.count('o'), 'coin')}, "
-        + ("no enemies" if not foes else f"{foes} enemies" if foes > 1 else "1 enemy")
+    return f"{_s(len(x.rooms), 'screen')}, {_s(cells.count('K'), 'key')}, {_s(cells.count('o'), 'coin')}, " + (
+        "no enemies" if not foes else f"{foes} enemies" if foes > 1 else "1 enemy"
     )
 
 
@@ -388,7 +401,7 @@ def level_wish(spec: PlatformSpec, text: str) -> PlatformSpec | None:  # noqa: C
         if not plan:
             raise Unsupported("A game needs at least one level.")
         return spec.changed({"plan": plan})
-    name = re.search(r"\b(?:called|named|rename(?:d)?(?: it)? to|name it|call it)\s+[\"“']?([^\"”]+?)[\"”']?$", rest)
+    name = re.search(r"\b(?:called|named|rename(?:d)?(?: it)? to|name it|call(?: it)?)\s+[\"“']?([^\"”]+?)[\"”']?$", rest)
     about = rest[: name.start()] if name else rest
     lot = 1.4 if re.search(r"\b(much|a lot|way|far)\b", about) else 1.2
     for i in at:
@@ -447,11 +460,21 @@ def change(spec: PlatformSpec, text: str) -> tuple[PlatformSpec, list[str]]:
         most = {"levels": MAX_LEVELS, "lives": 9, "screens_per_level": MAX_ROOMS}[name[0]]
         w.put(*name, max(1, min(most, _number(m[1]))))
     if re.search(r"\b(new|other|different|another) (?:set of )?(layouts?|levels|maps?|screens)\b", low):
-        v["layout_seed"] = (v["layout_seed"] * 1103515245 + 12345) & 0xFFFFFFFF
+        v["layout_seed"], v["plan"] = (v["layout_seed"] * 1103515245 + 12345) & 0xFFFFFFFF, []
         w.done.append("All levels were made anew")
     named = re.search(r"\b(?:rename|call it|title|tagline|subtitle|slogan)\b", low)
     if not named and (theme := _theme(low)):
         w.put("theme", "Look of the levels", theme)
+    if (
+        spec.plan
+        and "plan" not in v
+        and (v["screens_per_level"], max(v["enemies"], spec.enemies))
+        != (
+            spec.screens_per_level,
+            spec.enemies,
+        )
+    ):
+        w.done.append("The levels you have stay as they are; this counts for new ones")
     w.basics(text)
     return (spec.changed(v) if w.done else spec), w.done
 

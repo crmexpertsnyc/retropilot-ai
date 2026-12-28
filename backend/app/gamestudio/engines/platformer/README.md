@@ -1,0 +1,56 @@
+# Platformer engine for the C64
+
+Version 1.0.0, MIT license, original code and art. One player runs and jumps through levels of up to five screens, finds the keys and
+reaches the door. The screens change at the side; nothing scrolls.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `engine.asm` | The fixed engine. `; include name` takes a part from `../common/` |
+| `__init__.py` | Turns a design into constants, tables, texts, pictures and tunes, and puts them behind the engine |
+| `design.py` | The design (`PlatformSpec`, `PlatformLevel`) and the words the studio understands |
+| `model.py` | The same movement in Python, and a search for a way through a screen |
+| `layout.py` | Makes levels by lot. Each screen is searched with `model.py`, without and with its enemies, before it is taken |
+| `pilot.py` | The test player: it plans with `model.py` from what it reads in the memory of the C64 |
+| `studio.py` | What the studio needs: steps for VICE, cover, manual, store text |
+| `art.txt`, `tiles.txt` | 14 sprites of 12 x 21 dots; 28 tiles of 8 x 16 dots |
+| `engine.json`, `example.json` | Facts for the Engine Registry; the example game "CAVERN KEYS", six levels |
+
+**A change to how things move in `engine.asm` has to be made in `model.py` too.** The tests compare them step by step.
+
+## Levels
+
+`plan` is a list of levels: `name`, `theme` (`auto`, `woods`, `cave`, `castle`, `snow`, `works`), `time` in seconds, `speed` of the
+enemies in percent, and `rooms`: 1 to 5 screens of 11 rows with 20 letters. A block is 16 x 16 dots of the screen.
+
+| Letter | Block | Letter | Block |
+|---|---|---|---|
+| `.` | nothing | `P` | the start, once, in the first screen |
+| `#` | ground | `E` | the door, once, in the last screen |
+| `=` | platform, can be jumped through from below | `w` | walker |
+| `^` | spikes | `j` | jumper |
+| `o` | coin | `f` | flyer |
+| `K` | key | `s` | spiky, can't be beaten |
+| `S` | spring | `L` | extra life |
+
+At most 6 enemies in a screen, 9 keys and 99 coins in a level. An empty `plan` means: levels from the numbers and `layout_seed`.
+`problems(spec)` in `__init__.py` tells which door, key or side can't be reached; the studio does not build such a game. It leaves
+enemies out, so a level that passes can still be unfair.
+
+## Rules
+
+- A jump is up to 2 blocks high and 3 wide, lower when the button is let go early. A spring throws the player about 5 blocks up.
+- Points: coin 100, key 500, enemy jumped on 200, each second left 10, all coins of a level 5,000. An extra life every 10,000 points.
+- After losing a life the player goes on where they came into the screen, for a moment without danger. What was found stays found. When the time is over
+  the level begins again.
+- Enemies turn at walls and edges and never leave their screen.
+
+## Report
+
+`$0340` as in the other engines. Here `kills` counts coins and keys, `bosses` beaten enemies, `x` and `boss_hp` are where the player is,
+and `weapon` is the screen.
+
+## Known limits
+
+No ladders, moving platforms, weapons or bosses. Never tried on a real C64.

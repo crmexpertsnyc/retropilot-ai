@@ -84,11 +84,13 @@ def drawings(spec: PlatformSpec) -> dict[str, Any]:
     """What a person can draw again: pictures as rows of dots, and the colors."""
     label = {"hero0": "You", "hero1": "You, step 1", "hero2": "You, step 2", "herojump": "You, jumping", "herodead": "You, hurt"}
     label |= {f"{k}{i}": f"{k.capitalize()}, picture {i + 1}" for k in FOES for i in (0, 1)} | {"puff": "Cloud"}
-    first, now, paint = (assets.read_art(HERE / "art.txt", None), assets.with_own(HERE / "art.txt", None, spec.sprites), colors(spec))
+    first, paint = assets.read_art(HERE / "art.txt", None), colors(spec)
+    now = assets.with_own(HERE / "art.txt", None, spec.sprites)
     names = ("Shared dark", "Shared light", "You", *(k.capitalize() for k in FOES))
     return {
         "colors": [{"id": i, "label": n, "color": paint[i]} for i, n in zip(COLORS, names, strict=True)],
         "shared": ["dark", "light"],
+        **tile_set(),
         "pictures": [
             {
                 "id": n,
@@ -144,7 +146,7 @@ def tile_set() -> dict[str, Any]:
     return {
         "tiles": art,
         "looks": {t: look(t) for t in THEMES},
-        "things": {n: c for n, c in zip(THINGS, THING_COLORS, strict=True)},
+        "things": dict(zip(THINGS, THING_COLORS, strict=True)),
     }
 
 
