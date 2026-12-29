@@ -29,9 +29,15 @@ A gap to jump is at most 4 blocks wide, a climb at most 3 high. Game Studio chec
 
 ## Heroes and background
 
-One to three heroes: `sprite` is `jp`, `michal` or `daria`, `weapon` is `blaster`, `boomerang` or `plane`, `special` is `slow`, `reveal`
+One to three heroes: `sprite` is `jp`, `michal` or `daria` and only tells them apart, `weapon` is `blaster`, `boomerang` or `plane`, `special` is `slow`, `reveal`
 or `agents`. `banners` are up to 20 texts of 24 letters for the signs on the houses. The `theme` of a level picks its view of the city:
 `fields` park, `dungeon` subway, `dusk` harbor, `fortress` night.
+
+`look` is the picture of a hero: `head` (10 rows) and `body` (6 rows) of 16 letters, `0` to `f` for the colors of the C64, `g` for a light
+skin, `.` for see-through. `build` is `broad` or `slim`, `tall` 0 to 4, and `sleeve`, `hand` and `trousers` are one color each. Legs and
+movements follow by themselves.
+
+`harbor` may be left out: `sign` is the name on the ferry and its hall, `lines` (up to 4 of 40 letters) are told on the trip at the start.
 
 ## Music
 

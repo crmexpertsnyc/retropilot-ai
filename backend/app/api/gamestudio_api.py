@@ -36,7 +36,7 @@ def owner(request: Request, c: Container = Depends(get_container), s: GameStudio
     if not is_admin(request.scope, c):
         raise HTTPException(
             403,
-            "Approving needs the console password: set one in Settings → Security and sign in, "
+            "Approving and publishing need the console password: set one in Settings → Security and sign in, "
             "or use this on the console's own computer.",
         )
     return s
@@ -81,6 +81,24 @@ class ReviewBody(BaseModel):
 class StepBody(ReviewBody):
     state: dict[str, Any] | None = None  # none: a new game
     move: list[str | int] | None = Field(None, max_length=3)  # verb, thing, other thing; or "say" and the answer
+
+
+class ProposalBody(BaseModel):
+    text: str = Field(min_length=3, max_length=30000)
+    kind: Literal["auto", "outline", "whole", "draft", "change", "explain"] = "auto"
+    outline: dict[str, Any] | None = None  # for "draft": the plan, perhaps changed by a person
+    after: str = Field("", max_length=8)  # the proposal whose question this answers
+
+
+class PickBody(BaseModel):
+    changes: list[int] | None = Field(None, max_length=60)  # none: all
+
+
+class PublishBody(BaseModel):
+    page: str = Field(min_length=100, max_length=3_000_000)  # the whole game, one HTML file
+    game: str = Field(pattern=r"^[a-z0-9-]{1,60}$")
+    target: str = Field(min_length=1, max_length=130)  # Vercel: name of the project. itch.io: account/game
+    agreed: bool = False  # a person read what goes where, and said yes
 
 
 class TitleBody(BaseModel):
@@ -200,6 +218,41 @@ def tried(pid: str, s: GameStudio = Depends(studio)):
     return FileResponse(s.tried(pid), media_type="application/octet-stream", headers={"Cache-Control": "private, no-cache"})
 
 
+@router.get("/games/{pid}/ai", summary="What a model suggested for this game")
+def proposals(pid: str, s: GameStudio = Depends(studio)):
+    return s.proposals.all(pid)
+
+
+@router.post("/games/{pid}/ai", status_code=202, summary="Ask a model for an outline, a story, a change or an explanation")
+async def propose(pid: str, body: ProposalBody, s: GameStudio = Depends(person)):
+    try:
+        return s.proposals.start(pid, body.text, body.kind, body.outline, body.after)
+    except AgentStopped as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@router.get("/games/{pid}/ai/{ident}", summary="One suggestion: its state, its changes and what they do")
+def proposal(pid: str, ident: str, s: GameStudio = Depends(studio)):
+    return s.proposals.one(pid, ident)
+
+
+@router.post("/games/{pid}/ai/{ident}/look", summary="What some of the changes would do. Nothing is stored")
+async def look(pid: str, ident: str, body: PickBody, s: GameStudio = Depends(person)):
+    return await s.proposals.look(pid, ident, body.changes)
+
+
+@router.post("/games/{pid}/ai/{ident}/accept", summary="Accept a suggestion, or some of its changes; adds a version")
+async def accept(pid: str, ident: str, body: PickBody, s: GameStudio = Depends(person)):
+    return await s.proposals.accept(pid, ident, body.changes)
+
+
+@router.post("/games/{pid}/ai/{ident}/{what}", summary="Stop the work, put a suggestion aside, or fit it to a newer version")
+async def decide(pid: str, ident: str, what: Literal["stop", "reject", "fit"], s: GameStudio = Depends(person)):
+    if what == "reject":
+        return s.proposals.reject(pid, ident)
+    return await (s.proposals.stop(pid, ident) if what == "stop" else s.proposals.fit(pid, ident))
+
+
 @router.post("/games/{pid}/revert", summary="Go back to an older design; adds a version")
 async def revert(pid: str, body: VersionBody, s: GameStudio = Depends(person)):
     return await s.revert(pid, body.version)
@@ -261,3 +314,18 @@ def file(pid: str, bid: str, name: str, s: GameStudio = Depends(studio)):
     return FileResponse(
         path, media_type=kind, filename=path.name, content_disposition_type="inline" if kind == "image/png" else "attachment"
     )
+
+
+# ------------------------------------------------------------------ finished browser games on the web
+@router.get("/web/places", summary="Where browser games can be published, and where they already are")
+def web_places(request: Request, _: GameStudio = Depends(studio), c: Container = Depends(get_container)):
+    return {**c.web_publish.places(), "allowed": is_admin(request.scope, c)}
+
+
+@router.post("/web/publish/{place}", summary="Publish a browser game in the owner's own account")
+async def web_publish(
+    place: Literal["itch", "vercel"], body: PublishBody, _: GameStudio = Depends(owner), c: Container = Depends(get_container)
+):
+    if not body.agreed:
+        raise HTTPException(400, "Publishing needs your yes.")
+    return await c.web_publish.publish(place, body.game, body.target, body.page)

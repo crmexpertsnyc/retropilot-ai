@@ -221,6 +221,22 @@ export function SettingsPage() {
         </div>
       </Card>
 
+      <Card title="🌐 Publish games: keys (optional)" className="anchor">
+        <div id="publish" />
+        <p className="muted small">For the buttons “Publish on Vercel” and “Publish on itch.io” in the Game Studio, under “Put it on the web”. The keys stay on
+          the computer RetroPilot runs on, and nothing is published until you confirm it there.</p>
+        <div className="form-grid">
+          {([['ITCH_API_KEY', 'itch.io API key', 'itch.io: Settings, API keys'], ['VERCEL_TOKEN', 'Vercel token', 'vercel.com: Account Settings, Tokens']] as const).map(([k, label, from]) =>
+            <label key={k} className="field"><span>{label} {s[`${k}_SET`] ? '(set)' : '(none)'}</span>
+              <input type="password" value={draft[k] ?? ''} placeholder={s[`${k}_SET`] ? '•••••• (unchanged)' : from} onChange={(e) => set(k, e.target.value.trim())} autoComplete="new-password" /></label>)}
+        </div>
+        <div className="row-actions">
+          <button className="btn btn-primary" disabled={!draft.ITCH_API_KEY && !draft.VERCEL_TOKEN} onClick={() => save()}>Save keys</button>
+          {s.ITCH_API_KEY_SET && <button className="btn btn-ghost" onClick={() => save({ CLEAR_ITCH_API_KEY: true })}>Remove the itch.io key</button>}
+          {s.VERCEL_TOKEN_SET && <button className="btn btn-ghost" onClick={() => save({ CLEAR_VERCEL_TOKEN: true })}>Remove the Vercel token</button>}
+        </div>
+      </Card>
+
       <Card title="🔄 Sources & updates" className="anchor">
         <div id="updates" />
         <p className="muted small">The console keeps news, new releases, events, magazines, hardware and firmware news up to date by itself, one source at a time.

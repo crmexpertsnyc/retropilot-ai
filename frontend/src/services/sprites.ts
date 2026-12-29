@@ -25,7 +25,7 @@ export function line(x0: number, y0: number, x1: number, y1: number): [number, n
 }
 
 /** The whole area of one color around a dot. */
-export function filled(rows: string[], x: number, y: number, dot: Dot): string[] {
+export function filled(rows: string[], x: number, y: number, dot: string): string[] {
   const from = rows[y]?.[x]
   if (from === undefined || from === dot) return rows
   const out = rows.map((r) => r.split(''))

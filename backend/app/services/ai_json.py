@@ -13,6 +13,10 @@ from .ask import AskError, brave_search
 log = logging.getLogger("c64.ai")
 
 
+class UnusableReply(AskError):
+    """The model answered, but not with a JSON object. Asking again can help; after any other error it does not."""
+
+
 async def ask_json(ask, system: str, user: str, *, search: str | None = None, count: int = 5,  # noqa: ANN001
                    max_tokens: int | None = None, timeout: float | None = None,
                    what: str = "answer") -> tuple[dict[str, Any], list[dict[str, str]]]:
@@ -31,14 +35,15 @@ async def ask_json(ask, system: str, user: str, *, search: str | None = None, co
         user += "\n\nNumbered web search results:\n" + "\n".join(
             f"[{n}] {r['title']}\n{r['description'][:300]}" for n, r in enumerate(results, 1))
     st = ask.settings
-    raw = ""
+    raw = None
     try:
         raw = await provider.complete(system, user, max_tokens=max_tokens or st.ASK_MAX_TOKENS,
                                       timeout=timeout or st.RECOMMEND_TIMEOUT)
         data = extract_json(raw)
     except (AIProviderError, ValueError) as exc:
         log.info("%s: model reply not usable (%d chars, ends %r)", what, len(raw or ""), (raw or "")[-160:])
-        raise AskError(f"The AI model could not make the {what}: {exc}") from exc
+        kind = AskError if raw is None else UnusableReply
+        raise kind(f"The AI model could not make the {what}: {exc}") from exc
     if not isinstance(data, dict):
         raise AskError(f"The AI model could not make the {what}: unexpected reply")
     return data, results

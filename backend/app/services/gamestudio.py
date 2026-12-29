@@ -21,7 +21,7 @@ from pydantic import ValidationError
 
 from app.ai import costs
 from app.gamestudio import checks, emulator, logic, music, picture, release
-from app.gamestudio.agents import Runner
+from app.gamestudio.agents import AGENTS, Runner
 from app.gamestudio.build import Build, BuildError, build, file_name, sha256, trial
 from app.gamestudio.command_center import CommandCenter, NotConnected, event
 from app.gamestudio.engines import ENGINES, STUDIOS, catalog, choose, fitting, from_text, load, studio
@@ -31,6 +31,7 @@ from app.ultimate.client import UltimateError
 from app.ultimate.streams import PALETTE
 
 from .ai_json import ask_json
+from .gamestudio_ai import Proposals
 from .storage import StorageError
 
 MAX_PROJECTS, MAX_VERSIONS, MAX_BUILDS, KEEP_RUNS = 200, 300, 100, 300
@@ -55,6 +56,7 @@ class GameStudio:
         self.agents = Runner(lambda: self.root)
         self.command_center: CommandCenter = NotConnected()
         self._locks: dict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
+        self.proposals = Proposals(self)
 
     # -------------------------------------------------------------- files
     @property
@@ -261,15 +263,40 @@ class GameStudio:
             pass
 
     # -------------------------------------------------------------- design
+    def may_ask(self, spent: float, letters: int, tokens: int) -> None:
+        """Whether one more question to the model is allowed: it is set up, may leave this computer, and stays in the limits."""
+        s, about = self.c.settings, self.c.ask.provider.describe()
+        if not about["configured"]:
+            raise StorageError("No AI model is set up. The studio's own rules work without one.")
+        if about["local"]:
+            return
+        if not s.GAME_STUDIO_CLOUD_AI:
+            raise StorageError(
+                "Your AI model is on the internet, and the Game Studio may not send text there. "
+                "Allow it in the Game Studio's settings, or go on without AI."
+            )
+        most = (
+            costs.claude_usd(about["model"], {"input_tokens": letters // 2, "output_tokens": tokens})
+            if about["provider"] == "anthropic"
+            else None
+        )
+        if most is None:
+            raise StorageError(
+                "The price of this AI model is not known here, so the spending limit can't be kept. "
+                "Use a Claude model or a model of your own, or go on without AI."
+            )
+        if most > min(s.GAME_STUDIO_USD_LIMIT - spent, AGENTS["design"].usd):
+            raise StorageError(
+                f"The spending limit is reached: one more answer can cost ${most:.3f}. "
+                "Raise the limit in the Game Studio's settings, or go on without AI."
+            )
+
     async def _ask_ai(
         self, d: dict[str, Any], text: str, before: GameSpec | None, start: GameSpec | None = None
     ) -> tuple[GameSpec, list[str]]:
-        s, about = self.c.settings, self.c.ask.provider.describe()
         base = before or start or from_text(text)[0]
         kind = studio(base)
-        if "world" in kind.Spec.model_fields:
-            raise StorageError("AI can't write adventures yet. Go on without AI, and change the rooms and the story yourself.")
-        if not about["configured"]:
+        if not self.c.ask.provider.describe()["configured"]:
             raise StorageError("No AI model is set up. The studio's own rules work without one.")
         fields = {
             k: v
@@ -303,28 +330,7 @@ class GameStudio:
             if before
             else ""
         )
-        if not about["local"]:
-            if not s.GAME_STUDIO_CLOUD_AI:
-                raise StorageError(
-                    "Your AI model is on the internet, and the Game Studio may not send text there. "
-                    "Allow it in the Game Studio's settings, or go on without AI."
-                )
-            most = (
-                costs.claude_usd(about["model"], {"input_tokens": len(system + user) // 2, "output_tokens": AI_TOKENS})
-                if about["provider"] == "anthropic"
-                else None
-            )
-            if most is None:
-                raise StorageError(
-                    "The price of this AI model is not known here, so the spending limit can't be kept. "
-                    "Use a Claude model or a model of your own, or go on without AI."
-                )
-            limit = min(s.GAME_STUDIO_USD_LIMIT - d["usd"], 0.25)
-            if most > limit:
-                raise StorageError(
-                    f"The spending limit is reached: one more design can cost ${most:.3f}. "
-                    "Raise the limit in the Game Studio's settings, or go on without AI."
-                )
+        self.may_ask(d["usd"], len(system + user), AI_TOKENS)
         with costs.meter() as m:
             try:
                 data, _ = await ask_json(self.c.ask, system, user, max_tokens=AI_TOKENS, what="game design")
@@ -419,21 +425,29 @@ class GameStudio:
 
         async def work() -> tuple[GameSpec, list[str]]:
             spec, notes = from_text(text, studio, engine, sure)  # also says early what can't be made
+            if ai and self.proposals.writer(spec):
+                self.proposals.allowed(0.0)  # before anything is stored
+                return spec, notes
             return await self._ask_ai(d, text, None, spec) if ai else (spec, notes)
 
         runs: list[dict[str, Any]] = []
         spec, d["notes"] = await self.agents.run("design", work, runs.append)
+        proposed = ai and self.proposals.writer(spec)
         d["runs"] = [{**r, "version": 1} for r in runs]
-        self._add(d, spec, text, [], "ai" if ai else "rules")
+        self._add(d, spec, text, [], "ai" if ai and not proposed else "rules")
         self._store(d)
         await self._tell("project.created", d)
-        return self.get(d["id"])
+        # a story is written in steps that a person can stop and look at; the starter can be edited meanwhile
+        started = {"proposal": self.proposals.start(d["id"], text, "outline")["id"]} if proposed else {}
+        return {**self.get(d["id"]), **started}
 
     async def change(self, pid: str, text: str, ai: bool = False) -> dict[str, Any]:
         """A wish in words. Nothing changes when it was not understood."""
         async with self._locks[pid]:
             d = self._load(pid)
             old = self._spec(d)
+            if ai and self.proposals.writer(old):
+                return {**self.get(pid), "proposal": self.proposals.start(pid, text, "change")["id"]}
 
             async def work() -> tuple[GameSpec, list[str]]:
                 if not ai:

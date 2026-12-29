@@ -68,11 +68,20 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
   "Three people still believe in",
   "recurring revenue..."
  ],
+ "harbor": {
+  "sign": "STATEN ISLAND FERRY",
+  "lines": ["STATEN ISLAND, NEW YORK", "Three friends take the ferry", "to the city with one big idea."]
+ },
  "heroes": [
   {
    "name": "JP",
    "role": "THE FOUNDER",
    "sprite": "jp",
+   "look": {
+    "head": [".....9999999....", "....999999999...", "...99999999999..", "...9999aaaaaa9..", "...99aaaaaaaa...", "...9a000aa000...", "...aa010aa010...", "...aaaaaaaaaa...", "....aaa9999a....", ".....aaaaaa....."],
+    "body": ["....666121666...", "...66661216666..", "...66661216666..", "...66661216a66..", "...aa66111666...", "....6666666....."],
+    "build": "broad", "tall": 0, "sleeve": "6", "hand": "a", "trousers": "b"
+   },
    "weapon": "blaster",
    "special": "slow",
    "speed": 2.0,
@@ -82,6 +91,11 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
    "name": "MICHAL",
    "role": "THE PIPELINE HUNTER",
    "sprite": "michal",
+   "look": {
+    "head": ["......88888.....", ".....8888888....", ".....9999999....", "...88888888888..", "....77aaaaaa....", "....77aaaaaa....", "....77a0aa0a....", "....77aaaaaa....", ".....7aa22a.....", "......aaaa......"],
+    "body": [".....d555d......", "....5d55d55.....", "....55dd555.....", "....55955a5.....", "....aa9955......", ".....55555......"],
+    "build": "slim", "tall": 4, "sleeve": "5", "hand": "a", "trousers": "9"
+   },
    "weapon": "boomerang",
    "special": "reveal",
    "speed": 2.25,
@@ -91,6 +105,11 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
    "name": "DARIA",
    "role": "THE OUTREACH ACE",
    "sprite": "daria",
+   "look": {
+    "head": [".....77777......", "....7777777.....", "...777777777....", "...777ggggg7....", "..777ggggggg....", "..777g10g10g....", "..777ggggggg....", "..777ggggggg....", "..7777g22g......", "..777.gggg......"],
+    "body": ["..77.22122......", "..7.2212212.....", "....2221122.....", "....2212g22.....", ".....gg122......", ".....22222......"],
+    "build": "slim", "tall": 1, "sleeve": "2", "hand": "g", "trousers": "6"
+   },
    "weapon": "plane",
    "special": "agents",
    "speed": 2.1,
@@ -1276,7 +1295,7 @@ function retry() {
 </script>
 <script id="show">
 /* ------------------------------------------------------------------ pictures: everything is drawn here, dot by dot, in the 16 colors of the C64 */
-const COLORS = ['#000000', '#ffffff', '#813338', '#75cec8', '#8e3c97', '#56ac4d', '#2e2c9b', '#edf171', '#8e5029', '#553800', '#c46c71', '#4a4a4a', '#7b7b7b', '#a9ff9f', '#706deb', '#b2b2b2']
+const COLORS = ['#000000', '#ffffff', '#813338', '#75cec8', '#8e3c97', '#56ac4d', '#2e2c9b', '#edf171', '#8e5029', '#553800', '#c46c71', '#4a4a4a', '#7b7b7b', '#a9ff9f', '#706deb', '#b2b2b2', '#f2cbb0']   // the last one, a light skin, is not a color of the C64
 const BLACK = 0, WHITE = 1, RED = 2, CYAN = 3, PURPLE = 4, GREEN = 5, BLUE = 6, YELLOW = 7, ORANGE = 8, BROWN = 9, PINK = 10, DARK = 11, GREY = 12, LIME = 13, SKY = 14, LIGHT = 15
 
 /** A picture in memory: a small set of drawing tools on a grid of color numbers, -1 is see-through. */
@@ -1286,7 +1305,7 @@ class Pic {
   box(x, y, w, h, c) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.dot(x + i, y + j, c); return this }
   oval(cx, cy, rx, ry, c) { for (let j = Math.floor(cy - ry); j <= cy + ry; j++) for (let i = Math.floor(cx - rx); i <= cx + rx; i++) if (((i + .5 - cx) / rx) ** 2 + ((j + .5 - cy) / ry) ** 2 <= 1) this.dot(i, j, c); return this }
   line(x, y, x2, y2, c) { const n = Math.max(Math.abs(x2 - x), Math.abs(y2 - y)) || 1; for (let i = 0; i <= n; i++) this.dot(Math.round(x + (x2 - x) * i / n), Math.round(y + (y2 - y) * i / n), c); return this }
-  rows(x, y, rows, map) { rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== '.') this.dot(x + i, y + j, map && map[ch] !== undefined ? map[ch] : parseInt(ch, 16)) })); return this }
+  rows(x, y, rows, map) { rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== '.') this.dot(x + i, y + j, map && map[ch] !== undefined ? map[ch] : parseInt(ch, 17)) })); return this }
   put(p, x, y) { for (let j = 0; j < p.h; j++) for (let i = 0; i < p.w; i++) if (p.d[j * p.w + i] >= 0) this.dot(x + i, y + j, p.d[j * p.w + i]); return this }
   text(s, x, y, c) { for (const ch of s) { const g = GLYPHS[ch]; if (g) for (let j = 0; j < 7; j++) for (let i = 0; i < 5; i++) if (g[j] >> (4 - i) & 1) this.dot(x + i, y + j, c); x += 6 } return this }
   outline(c = BLACK) { const o = this.d.slice(); for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) if (o[y * this.w + x] < 0) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const i = x + a, j = y + b; if (i >= 0 && j >= 0 && i < this.w && j < this.h && o[j * this.w + i] >= 0) { this.d[y * this.w + x] = c; break } } return this }
@@ -1305,13 +1324,10 @@ for (const g of 'Aehhvhhh Buhhuhhu Cehggghe Duhhhhhu Evgguggv Fvgguggg Gehgnhhf 
 for (const c of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') GLYPHS[c.toLowerCase()] = GLYPHS[c]
 
 /* ---------- the heroes: a head, a body and legs for each pose */
-const HEADS = {
-  jp: ['.....9999999....', '....999999999...', '...99999999999..', '...9999aaaaaa9..', '...99aaaaaaaa...', '...9a000aa000...', '...aa010aa010...', '...aaaaaaaaaa...', '....aaa9999a....', '.....aaaaaa.....'],
-  michal: ['.....888888.....', '....88888888....', '....99999999....', '.88888888888888.', '...777aaaaaa....', '...77aaaaaaa....', '...77aa0aa0a....', '...77aaaaaaa....', '....7aaa22a.....', '.....aaaaa......'],
-  daria: ['.....888888.....', '....88888888....', '...8888888888...', '...888aaaaaa8...', '..888aaaaaaaa...', '..888a10aa10a...', '..888aaaaaaaa...', '..888aaaaaaaa...', '..8888aa22a.....', '..888.aaaaa.....'],
-  princess: ['....7..7..7.....', '....7777777.....', '...eeeeeeeee....', '..eeeeeeeeeee...', '..eeaaaaaaaae...', 'ee.ea10aa10ae...', '.eeeaaaaaaaae...', '..eeeeeeeeeee...', '...eeeeeeeee....', '....2222222.....'],
+const LOOKS = {
+  jp: { head: ['.....9999999....', '....999999999...', '...99999999999..', '...9999aaaaaa9..', '...99aaaaaaaa...', '...9a000aa000...', '...aa010aa010...', '...aaaaaaaaaa...', '....aaa9999a....', '.....aaaaaa.....'], body: ['....666121666...', '...66661216666..', '...66661216666..', '...66661216a66..', '...aa66111666...', '....6666666.....'], build: 'broad', tall: 0, sleeve: '6', hand: 'a', trousers: 'b' },
+  princess: { head: ['....7..7..7.....', '....7777777.....', '...eeeeeeeee....', '..eeeeeeeeeee...', '..eeaaaaaaaae...', 'ee.ea10aa10ae...', '.eeeaaaaaaaae...', '..eeeeeeeeeee...', '...eeeeeeeee....', '....2222222.....'], body: ['.22.eeeeeee.....', '2..eeeeeeeee....', '...eeeeeeeeea...', '...a7777777.....', '....eeeeeee.....', '....eeeeeee.....'], build: 'broad', tall: 0, sleeve: 'e', hand: 'a', trousers: 'e' },
 }
-const BODIES = { jp: ['....666121666...', '...66661216666..', '...66661216666..', '...66661216a66..', '...aa66111666...', '....6666666.....'], michal: ['....dd555ddd....', '...5dd555dd55...', '...55d555dd555..', '...555955955a5..', '...aa5999955....', '....5555555.....'], daria: ['..882221222.....', '..8222211222....', '...222211222....', '...2222712a22...', '...aa2221222....', '....2222222.....'], princess: ['.22.eeeeeee.....', '2..eeeeeeeee....', '...eeeeeeeeea...', '...a7777777.....', '....eeeeeee.....', '....eeeeeee.....'] }
 const LEGS = {
   idle: ['....bbbbbbb.....', '....bbb.bbb.....', '....bbb.bbb.....', '....bbb.bbb.....', '....0000.0000...'],
   run0: ['....bbbbbbbb....', '...bbbb.bbbb....', '..bbb.....bbb...', '.000.......bbb..', '..0.......0000..'],
@@ -1321,18 +1337,28 @@ const LEGS = {
   jump: ['...bbbbbbbbb....', '..bbbb..bbbbb...', '..bb0.....bb00..', '..00.......00...', '................'],
   cheer: ['....bbbbbbb.....', '...bbb..bbb.....', '..bbb....bbb....', '..bbb....bbb....', '.0000....0000...'],
 }
-const SLEEVES = { jp: BLUE, michal: GREEN, daria: RED, princess: SKY }, TROUSERS = { jp: DARK, michal: BROWN, daria: BLUE }
-function heroPics(name, weapon, trousers) {
-  const out = {}, head = HEADS[name] || HEADS.jp, body = BODIES[name] || BODIES.jp, map = { b: trousers }
-  const make = (pose, legs, up, aim) => {
-    const p = new Pic(28, 24)
-    p.rows(6, 1 + up, head).rows(6, 11 + up, body).rows(6, 17 + up, LEGS[legs], map)
-    if (pose === 'cheer') { p.box(6, 12 + up, 3, 4, -1); p.box(4, 6 + up, 3, 7, SLEEVES[name]).box(4, 4 + up, 3, 3, PINK).box(21, 6 + up, 3, 7, SLEEVES[name]).box(21, 4 + up, 3, 3, PINK) }
-    if (aim) { p.box(17, 13 + up, 5, 3, SLEEVES[name]).box(21, 13 + up, 2, 3, PINK); if (weapon === 'blaster') p.box(21, 11 + up, 6, 3, LIGHT).box(22, 12 + up, 3, 1, CYAN).box(21, 14 + up, 2, 2, GREY) }
+const SLIM = {
+  idle: ['.....bbbbb......', '.....bb.bb......', '.....bb.bb......', '.....bb.bb......', '.....00.000.....'],
+  run0: ['.....bbbbbb.....', '....bbb.bbb.....', '...bb.....bb....', '..00.......bb...', '..0.......000...'],
+  run1: ['.....bbbbb......', '......bbbb......', '......bbb.......', '....000bb.......', '.......000......'],
+  run2: ['.....bbbbb......', '....bb..bb......', '...bb...bb......', '..00....bb......', '...0....000.....'],
+  run3: ['.....bbbbb......', '......bbbb......', '.......bbb......', '......bb.00.....', '......000.......'],
+  jump: ['....bbbbbbb.....', '...bb...bbb.....', '...b0....b00....', '...00....00.....', '................'],
+  cheer: ['.....bbbbb......', '....bb..bb......', '...bb....bb.....', '...bb....bb.....', '..000....000....'],
+}
+/** All poses of one person. Somebody tall gets one more row in the body and the others in the legs; the rules see no difference. */
+function heroPics(look, weapon) {
+  const q = { ...LOOKS.jp, ...look }, num = (c) => parseInt(c, 17), sleeve = num(q.sleeve), hand = num(q.hand), trousers = num(q.trousers), tall = q.tall, slim = q.build === 'slim', legs = slim ? SLIM : LEGS, inn = slim ? 2 : 0
+  const out = {}, H = 24 + tall, more = (rows, at, n) => [...rows.slice(0, at), ...Array(n).fill(rows[at]), ...rows.slice(at)], body = more(q.body, 2, tall ? 1 : 0), low = body.length - 6
+  const make = (pose, step, up, aim) => {
+    const p = new Pic(28, H)
+    p.rows(6, 1 + up, q.head).rows(6, 11 + up, body).rows(6, 17 + low + up, more(legs[step], 1, tall - low), { b: trousers })
+    if (pose === 'cheer') { p.box(6, 12 + up, 3 + inn - (slim ? 1 : 0), 4, -1); for (const x of [4 + inn, 21 - inn * 2]) p.box(x, 6 + up, 3, 7, sleeve).box(x, 4 + up, 3, 3, hand) }
+    if (aim) { p.box(17 - inn, 13 + up + low, 5 + inn, 3, sleeve).box(21, 13 + up + low, 2, 3, hand); if (weapon === 'blaster') p.box(21, 11 + up + low, 6, 3, LIGHT).box(22, 12 + up + low, 3, 1, CYAN).box(21, 14 + up + low, 2, 2, GREY) }
     out[pose] = p.outline().done()
   }
   make('idle', 'idle', 1); for (let i = 0; i < 4; i++) make('run' + i, 'run' + i, i & 1); make('jump', 'jump', 1); make('cheer', 'cheer', 0); make('aim', 'idle', 1, true)
-  const c = new Pic(28, 24); c.rows(6, 8, head).rows(6, 17, body.slice(0, 4)).box(9, 21, 12, 2, trousers).box(18, 21, 5, 2, 0); out.crouch = c.outline().done()
+  const c = new Pic(28, 24); c.rows(6, 8, q.head).rows(6, 17, q.body.slice(0, 4)).box(9 + inn / 2, 21, 12 - inn * 2, 2, trousers).box(18 - inn / 2, 21, 5 - inn / 2, 2, 0); out.crouch = c.outline().done()
   return out
 }
 
@@ -1341,8 +1367,9 @@ const A = {}
 function paint() {
   const pic = (name, w, h, f, edge = true) => { const p = new Pic(w, h); f(p); if (edge) p.outline(); return A[name] = p.done() }
   const eyes = (p, x, y, gap = 6, angry) => { for (const i of [0, gap]) p.box(x + i, y, 4, 4, WHITE).box(x + i + 2, y + 1, 2, 2, BLACK); if (angry) p.line(x - 1, y - 2, x + 3, y, BLACK).line(x + gap + 4, y - 2, x + gap, y, BLACK) }
-  for (const h of D.heroes) A[h.sprite] = heroPics(h.sprite, h.weapon, TROUSERS[h.sprite] ?? DARK)
-  A.princess = heroPics('princess', '', SKY)
+  for (const h of D.heroes) A[h.sprite] = heroPics(h.look, h.weapon)
+  if (D.harbor) pic('ferry', 170, 60, (p) => ferry(p, D.harbor.sign), false)
+  A.princess = heroPics(LOOKS.princess, '')
   for (const i of [0, 1]) pic('m' + i, 24, 18, (p) => {          // a slime of cells
     const s = i * 2; p.oval(12, 15 + s / 2, 10 + i, 12 - s, GREEN).box(1, 16, 22, 1, GREEN)
     for (let x = 4; x < 22; x += 5) for (let y = 4; y < 17; y++) if (p.d[y * 24 + x] === GREEN) p.dot(x, y, LIME)
@@ -1453,6 +1480,22 @@ function lady(p, x, c) {                               // the statue in the harb
   p.oval(x, 83, 4, 5, c); for (const i of [-6, -3, 0, 3, 6]) p.line(x, 80, x + i, 74, c); p.line(x + 4, 92, x + 10, 72, c).line(x + 5, 92, x + 11, 72, c).box(x + 8, 68, 5, 4, c).box(x + 9, 63, 3, 5, YELLOW).box(x - 9, 94, 5, 9, c)
 }
 const boat = (p, x, y) => p.box(x, y, 64, 9, ORANGE).box(x + 4, y + 9, 56, 3, BROWN).box(x + 7, y - 7, 50, 7, ORANGE).box(x + 16, y - 12, 30, 5, ORANGE).box(x + 28, y - 18, 6, 6, BLACK).box(x + 9, y - 5, 46, 3, BLACK).box(x + 4, y + 3, 56, 2, YELLOW)
+/** A ferry with a wheelhouse at each end, so it never has to turn. 170 dots long; people stand on its deck, 27 dots above the bottom. */
+function ferry(p, name) {
+  p.box(4, 38, 162, 14, ORANGE).box(8, 52, 154, 4, BROWN).box(14, 56, 142, 3, BLACK).box(4, 38, 162, 2, YELLOW)
+  p.box(18, 22, 134, 16, ORANGE).box(18, 21, 134, 1, YELLOW); for (let x = 23; x < 148; x += 9) p.box(x, 26, 6, 6, BLACK).box(x, 26, 6, 1, YELLOW)
+  p.box(30, 10, 110, 11, ORANGE).box(28, 9, 114, 1, YELLOW); for (let x = 36; x < 136; x += 10) p.box(x, 13, 7, 5, BLACK).box(x, 13, 7, 1, YELLOW)
+  for (const x of [32, 122]) p.box(x, 2, 16, 8, ORANGE).box(x + 2, 4, 12, 3, BLACK).box(x - 1, 1, 18, 1, YELLOW)
+  p.box(79, 0, 12, 10, BLACK).box(79, 2, 12, 2, YELLOW)
+  const s = name.slice(0, 24); p.text(s, Math.round(85 - s.length * 3), 42, WHITE)
+}
+/** The hall on the shore: a wide roof, glass and a clock. Its foot stands at y. */
+function terminal(p, x, y, name) {
+  p.box(x, y - 58, 210, 58, GREY).box(x - 5, y - 62, 220, 5, DARK).box(x, y - 57, 210, 1, LIGHT)
+  for (let i = 0; i < 12; i++) p.box(x + 6 + i * 17, y - 36, 12, 24, i % 3 ? CYAN : YELLOW).box(x + 6 + i * 17, y - 25, 12, 1, GREY)
+  p.box(x, y - 10, 210, 10, DARK).box(x + 88, y - 76, 30, 15, DARK).oval(x + 103, y - 69, 6, 6, WHITE).box(x + 103, y - 73, 1, 4, BLACK).box(x + 103, y - 69, 3, 1, BLACK)
+  const s = name.slice(0, 24), w = s.length * 6 + 9; p.box(x + 105 - w / 2, y - 53, w, 13, BLUE).text(s, Math.round(x + 110 - w / 2), y - 50, WHITE)
+}
 const taxi = (p, x) => { p.box(x, 134, 30, 6, YELLOW).box(x + 6, 128, 17, 6, YELLOW).box(x + 8, 129, 6, 4, BLUE).box(x + 16, 129, 5, 4, BLUE).box(x + 12, 125, 6, 3, WHITE).box(x + 2, 136, 26, 1, BLACK); for (const w of [x + 7, x + 23]) p.oval(w, 141, 3, 3, BLACK).box(w - 1, 140, 2, 2, LIGHT) }
 const waterTank = (p, x, y) => p.box(x, y - 14, 14, 11, BROWN).box(x + 2, y - 17, 10, 3, BROWN).box(x + 5, y - 19, 4, 2, BROWN).box(x + 1, y - 3, 1, 5, BLACK).box(x + 12, y - 3, 1, 5, BLACK).box(x, y - 11, 14, 1, ORANGE)
 const tree = (p, x, h, a, b) => p.box(x - 2, 144 - h / 2, 4, h / 2 + 4, BROWN).oval(x, 144 - h * .7, h * .36, h * .32, a).oval(x - h * .2, 144 - h * .55, h * .25, h * .2, a).oval(x + h * .2, 144 - h * .55, h * .25, h * .2, a).oval(x - 3, 144 - h * .8, h * .13, h * .1, b)
@@ -1501,12 +1544,14 @@ function cityNear(name, p, words, first) {
   }
   const dusk = name === 'dusk', wall = dusk ? BROWN : RED
   if (!dusk) { for (let x = 0; x < W; x++) { const y = 122 + Math.round(Math.sin(x * .02) * 7 + Math.sin(x * .047) * 4); p.box(x, y, 1, 176 - y, GREEN); if (x % 5 === 0) p.dot(x, y + 5 + x % 7, LIME) } }
-  for (let i = 0, x = 20; x < W - 150; i++, x += 190) {
+  const shore = dusk && D.harbor ? 610 : 0             // the harbor: the hall of the ferry and open water, then the houses
+  if (shore) { p.box(0, 116, shore, 60, BLUE); for (let i = 0; i < 80; i++) p.box(i * 53 % shore, 119 + i * 7 % 26, 8, 1, i & 1 ? PINK : SKY); p.box(0, 120, 236, 56, BROWN).box(0, 120, 236, 2, ORANGE); for (let x = 214; x < 236; x += 7) p.box(x, 108, 3, 40, BROWN); terminal(p, 14, 120, D.harbor.sign) }
+  for (let i = 0, x = 20 + shore; x < W - 150; i++, x += 190) {
     const h = [78, 92, 70, 86][i % 4]; house(p, x, 72, h, i & 1 ? wall : dusk ? DARK : ORANGE, BLACK, dusk ? YELLOW : CYAN); house(p, x + 74, 60, h - 16, dusk ? RED : BROWN, BLACK, dusk ? ORANGE : CYAN)
     waterTank(p, x + 104, 174 - h + 14); sign(x - 2, 170 - h)
     if (dusk) { p.box(x + 146, 148, 30, 1, BLACK); if (i % 3 === 0) taxi(p, x + 146) } else { tree(p, x + 158, 46 + i % 3 * 8, GREEN, LIME); if (i & 1) taxi(p, x + 30) }
   }
-  if (dusk) p.box(0, 143, W, 33, DARK).box(0, 143, W, 1, BLACK)
+  if (dusk) p.box(shore, 143, W, 33, DARK).box(0, 143, W, 1, BLACK)
 }
 
 /* ---------- the look of a level */
@@ -1559,6 +1604,7 @@ function drawLevel() {
   if (k.sky[0] !== k.sky[1]) for (let i = 0; i < 5; i++) box(0, 100 + i * 5, VIEW, 5 - i, k.sky[0])
   g.translate(0, 24 + (G.shake ? (G.shake & 2 ? 1 : -1) : 0))
   for (const [im, f] of [[k.far, .2], [k.near, .45]]) { const o = Math.round(cam * f) % im.width; g.drawImage(im, -o, 0); if (o > im.width - VIEW) g.drawImage(im, im.width - o, 0) }
+  if (L.theme === 'dusk' && D.harbor) { const x = 420 + Math.sin(t * .004) * 95 - cam * .45; if (x > -90) draw(A.ferry, x, 137 + Math.sin(t * .05)) }
   g.translate(-cam, 0)
   const a = cell(cam), b = cell(cam + VIEW - 1), seen = (x, m = 60) => x > cam - m && x < cam + VIEW + m
   for (let x = a; x <= b; x++) if (tile(x, 10) === '.' && k.sky[0] !== BLACK) { box(x * T, 152, 16, 24, DARK); box(x * T, 160, 16, 16, BLACK); for (let i = 0; i < 16; i += 4) box(x * T + i, 148, 2, 4, DARK) }   // a pit is dark
@@ -1747,7 +1793,7 @@ const release = () => { for (const k in down) down[k] = false; for (const k in f
 
 /* ------------------------------------------------------------------ the screens around the game */
 let S = { name: 'title', t: 0, at: 0 }, before = 0, choice = { hero: 0, level: 0 }, stars = []
-const go = (name, more = {}) => { S = { name, t: 0, at: 0, ...more }; Sound.play({ title: 'title', menu: 'title', scores: 'title', options: 'title', story: 'title', select: 'title', end: 'title', name: 'title', over: '' }[name] ?? Sound.wanted) }
+const go = (name, more = {}) => { S = { name, t: 0, at: 0, ...more }; Sound.play({ title: 'title', menu: 'title', scores: 'title', options: 'title', story: 'title', voyage: 'title', select: 'title', end: 'title', name: 'title', over: '' }[name] ?? Sound.wanted) }
 const YES = OK | JUMP | FIRE
 
 function startLevel(n, run) { loadLevel(run, n); look(n); go('intro'); Sound.play('') }
@@ -1759,7 +1805,7 @@ function tick() {
   const move = (n) => { const d = (hit & DOWN ? 1 : 0) - (hit & UP ? 1 : 0); if (d) { S.at = (S.at + d + n) % n; Sound.effect('menu') } }
   const yes = hit & YES, screens = {
     title() { if (S.t === 100) Sound.effect('drop'); if (yes || hit & (UP | DOWN)) { Sound.effect('choose'); if (S.t < 130) S.t = 130; else go('menu') } },
-    menu() { move(3); if (hit & BACK) go('title', { t: 130 }); if (yes) { Sound.effect('choose'); if (S.at === 0) go('story'); else go(S.at === 1 ? 'scores' : 'options') } },
+    menu() { move(3); if (hit & BACK) go('title', { t: 130 }); if (yes) { Sound.effect('choose'); if (S.at === 0) go(D.harbor ? 'voyage' : 'story'); else go(S.at === 1 ? 'scores' : 'options') } },
     scores() { if (S.t > 10 && (yes || hit & BACK)) { Sound.effect('choose'); go('menu') } },
     options() {
       move(4); const d = (hit & RIGHT ? 1 : 0) - (hit & LEFT ? 1 : 0)
@@ -1767,6 +1813,7 @@ function tick() {
       if (d || S.at === 0 && yes) { Sound.volume(); Sound.effect('card'); keep() }
       if (hit & BACK || S.at === 3 && yes) { Sound.effect('choose'); go('menu', { at: 2 }) }
     },
+    voyage() { if (hit & BACK) go('menu'); else if (S.t > 10 && yes || S.t > 760) { Sound.effect('choose'); go('story') } },
     story() { if (hit & BACK) go('menu'); if (yes) { Sound.effect('choose'); if (S.t < 150) S.t = 150; else { choice.level = kept.open; go('select', { run: null }) } } },
     select() {
       if (hit & (LEFT | RIGHT)) { const m = D.heroes.length; choice.hero = (choice.hero + (hit & RIGHT ? 1 : m - 1)) % m; Sound.effect('menu') }
@@ -1839,6 +1886,19 @@ const PICTURE = {
   menu() { skyline(S.t); logo(44); box(100, 138, 120, 42, BLACK); pick(D.menu, 142, S.at, 13); D.credits.forEach((s, i) => mid(s, 183 + i * 9, i ? CYAN : LIGHT)) },
   scores() { skyline(S.t); box(50, 40, 220, 130, BLACK); mid(D.menu[1], 50, YELLOW, 2); kept.scores.forEach(([n, s], i) => { text(i + 1 + '.', 80, 80 + i * 15, GREY); text(n, 104, 80 + i * 15, WHITE); text(String(s).padStart(7, '0'), 196, 80 + i * 15, CYAN) }) },
   options() { skyline(S.t); box(50, 40, 220, 120, BLACK); mid(D.menu[2], 50, YELLOW, 2); pick([`CRT FILTER  ${options.crt ? 'ON ' : 'OFF'}`, `MUSIC   < ${String(options.music).padStart(2)} >`, `EFFECTS < ${String(options.effects).padStart(2)} >`, 'BACK'], 84, S.at, 17) },
+  /** The way into the story: a ferry crosses the harbor, past the statue, to the towers of the city. */
+  voyage() {
+    A.harbor ??= (() => { const p = new Pic(FAR_WIDE, 176); cityFar('dusk', p); return p.one() })(); A.hall ??= (() => { const p = new Pic(240, 90); terminal(p, 6, 86, D.harbor.sign); return p.one() })()
+    const t = S.t, way = Math.max(0, t - 130), sail = way * way / (way + 90), bob = Math.round(Math.sin(t * .05)), x = Math.min(214, 190 + way * .05)
+    box(0, 0, VIEW, 112, PURPLE); box(0, 112, VIEW, 88, PINK); for (let i = 0; i < 5; i++) box(0, 100 + i * 5, VIEW, 5 - i, PURPLE)
+    g.drawImage(A.harbor, -Math.round(Math.min(FAR_WIDE - VIEW, 230 + sail * .95)), 6)
+    box(0, 158, VIEW, 42, BLUE); for (let i = 0; i < 44; i++) box(((i * 53 - sail * (1 + i % 3 * .3)) % 340 + 340) % 340 - 10, 160 + i * 7 % 38, 9, 1, i & 1 ? PINK : SKY)
+    const shore = -Math.round(sail * 1.4); if (shore > -330) { g.drawImage(A.hall, shore - 60, 76); box(shore - 60, 162, 190, 38, BROWN); box(shore - 60, 162, 190, 2, ORANGE) }
+    if (way) for (let i = 0; i < 5; i++) box(x - 96 - i * 9 - t % 9, 181 + i % 2, 6, 1, WHITE)
+    D.heroes.forEach((h, i) => { const goal = x + [-26, 14, 30][i], start = 40 + i * 14, m = Math.min(goal, start + Math.max(0, t - 20) * 1.5 - (D.heroes.length - 1 - i) * 26); if (t < 130 && m < goal) runner(h.sprite, m, m < x - 50 ? 162 : 133 + bob, t); else stand(h.sprite, goal, 133 + bob) })
+    draw(A.ferry, x, 184 + bob)
+    const n = Math.min(D.harbor.lines.length - 1, Math.floor(Math.max(0, t - 30) / 200)), s = D.harbor.lines[n]; if (s) { const w = s.length * 6 + 14; box(160 - w / 2, 12, w, 17, BLACK); mid(s, 17, n ? WHITE : YELLOW) }
+  },
   story() { box(0, 0, VIEW, 200, BLACK); box(10, 10, 300, 180, BLUE); box(14, 14, 292, 172, BLACK); D.story.forEach((s, i) => { const n = S.t * 1.2 - i * 18; if (n > 0) text(s.slice(0, Math.floor(n)), 40, 30 + i * 13, i ? WHITE : YELLOW) }); if (S.t > 150) { D.heroes.forEach((h, i) => stand(h.sprite, 296 - (D.heroes.length - 1 - i) * 32, 178)); if (S.t & 32) text('PRESS JUMP', 40, 168, CYAN) } },
   select() {
     const n = S.run ? S.level : choice.level, L = D.levels[n]; box(0, 0, VIEW, 200, BLUE); mid(D.texts.choose, 12, WHITE, 2)

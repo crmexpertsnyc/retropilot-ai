@@ -102,6 +102,20 @@ It was beaten in VICE on PAL and NTSC too. **Open:** a person has to play it. Sc
 - **Open:** a person has to play it (feel, difficulty, sound by ear), other browsers, a real phone and pad, a check of the name.
 - Templates take names, texts and logos out and keep rules, levels, pictures and music. The first maker's pictures of the heroes stay.
 
+
+### Characters, ferry and the web (2026-12-29)
+
+- The owner asked for it: Daria is blonde with light skin and slim, Michal is the tallest and slimmest, JP is unchanged. The rules are the same for
+  all three, so the levels stay fair.
+- The game begins with a trip on the Staten Island ferry (can be skipped), and the harbor level shows the hall and the moving ferry. Original drawings.
+- Looks and ferry are data now. Game Studio has a painter for heroes, a card for the ferry, and "Edit the original" next to the start without brands.
+- "Put it on the web": a zip, an embed code and steps for WordPress and other hosts. Tested up to the finished zip; not on a real website.
+- **Publish on Vercel and itch.io** (`services/web_publish.py`): the owner enters a key once, sees what goes where, and confirms each time. Needs
+  the console's own computer or the console password. A Vercel project that was not made here is never touched. itch.io's page has to be made
+  there by hand first. Tested with stand-ins for both; **no real upload was made**, and the download of itch.io's tool was never tried.
+- **Decided order:** scrolling for the C64 platform engine, then Super CRM Brothers as a C64 game that can be cloned and edited, comes before
+  phases 6 to 8 of Adventure Studio.
+
 ## Not verified
 
 - Anything on a real C64, C64 Ultimate or TeensyROM.
@@ -141,7 +155,8 @@ It was beaten in VICE on PAL and NTSC too. **Open:** a person has to play it. Sc
    scrolling, a boss, or the puzzle engine (see [implementation-roadmap.md](implementation-roadmap.md)). Ladders and moving
    platforms are built, see above.
 
-7. Adventure Studio, phases 5 to 8 (see [adventure-studio.md](adventure-studio.md)), then scrolling in platform games.
+7. Scrolling in the C64 platform engine, then Super CRM Brothers as a C64 game; after that Adventure Studio, phases 6 to 8
+   (see [adventure-studio.md](adventure-studio.md)).
 8. Asked for on 2026-12-29: more file formats, copying to the C64 Ultimate, cover art, publishing on itch.io. See "Getting a finished game
    out" in [implementation-roadmap.md](implementation-roadmap.md).
 

@@ -152,3 +152,10 @@ test('a picture from a file keeps to the colors of the C64', () => {
   assert.equal(got.dots.split('/')[0], '333322..')
   assert.deepEqual([got.colors[0], got.colors[2], got.clear], ['5', '5', true])
 })
+
+test('a suggested change takes along what it needs, and drops what needs it', () => {
+  const c = [{ n: 0, needs: [] }, { n: 1, needs: [0] }, { n: 2, needs: [1] }, { n: 3, needs: [] }]
+  assert.deepEqual(A.toggled(c, [3], 2), [0, 1, 2, 3])
+  assert.deepEqual(A.toggled(c, [0, 1, 2, 3], 0), [3])
+  assert.deepEqual(A.toggled(c, [0, 1, 2], 2), [0, 1])
+})
