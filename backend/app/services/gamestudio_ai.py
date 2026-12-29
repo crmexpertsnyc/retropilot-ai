@@ -36,7 +36,8 @@ KINDS = ("auto", "outline", "whole", "draft", "change", "explain")
 
 
 def _now() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds")
+    """Finer than a second: two proposals can begin in the same one, and the newest is shown first."""
+    return datetime.now(UTC).isoformat(timespec="microseconds")
 
 
 class Proposals:
