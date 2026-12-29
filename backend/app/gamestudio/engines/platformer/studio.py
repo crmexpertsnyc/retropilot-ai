@@ -7,8 +7,8 @@ from typing import Any
 from ... import assets
 from ...logic import LEFT, RIGHT
 from ..common.cover import Cover, about_score, start
-from . import HERE, LOOKS, PALETTES, THING_COLORS, THINGS, colors, drawings, levels, problems, tile_set, tiles
-from .design import PlatformLevel, PlatformSpec, auto_plan, change, from_text, level_changes, matches, short
+from . import HERE, LOOKS, PALETTES, THING_COLORS, THINGS, colors, drawings, levels, problems, skylines, tile_set, tiles
+from .design import PlatformLevel, PlatformSpec, auto_plan, change, from_text, level_changes, matches, short, unnamed
 from .pilot import pilot, plan
 
 Spec, Level = PlatformSpec, PlatformLevel
@@ -19,7 +19,8 @@ MOVES = (
 )
 FOLLOWS = "The player follows the joystick"
 WINS = ("Coins and keys are found and give points", "found", "enemies beaten")
-AI = "a platform game: the player runs and jumps through levels of up to five screens, finds the keys and reaches the door"
+AI = "a platform game: the player runs and jumps through levels of up to five screens (eight when they scroll), finds the "
+AI += "keys and reaches the door"
 AI_LEVELS = " In a level change only name, theme, time and speed; never send rooms: the studio draws and tests those itself."
 
 
@@ -39,8 +40,9 @@ def emulator_steps() -> list[dict[str, Any]]:
     ]
 
 
-def draw_room(c: Cover, room: list[str], theme: str, x: int, y: int, scale: int = 2, first: int = 0) -> None:
-    """A screen of a level as the game shows it, without enemies. A dot of the C64 is 2 by 1, here times ``scale``."""
+def draw_room(c: Cover, room: list[str], theme: str, x: int, y: int, scale: int = 2, first: int = 0, far: int = -1) -> None:
+    """A screen of a level as the game shows it, without enemies. A dot of the C64 is 2 by 1, here times ``scale``.
+    ``far``: which screen of a level that scrolls it is; then what stands far behind it is there too."""
     art, (ground, one, two, own) = tiles(), LOOKS[theme]
     rows = room[first:]
     c.box(x, y, x + 320 * scale - 1, y + len(rows) * 16 * scale - 1, ground)
@@ -52,6 +54,12 @@ def draw_room(c: Cover, room: list[str], theme: str, x: int, y: int, scale: int 
                     a, b = x + (col * 16 + d * 2) * scale, y + (row * 16 + r) * scale
                     c.box(a, b, a + 2 * scale - 1, b + scale - 1, {"1": one, "2": two, "3": color}[dot])
 
+    if far >= 0 and theme in skylines():
+        key, drawn = skylines()[theme]
+        for r in range(first, 11):
+            for col in range(20):
+                if room[r][col] not in "#=^oKESLH" and (tile := key.get(drawn[r][(far * 20 + col) % 32])):
+                    put(tile[0], r - first, col, tile[1])
     for r, line in enumerate(rows):
         for col, what in enumerate(line):
             if what == "#":
@@ -74,7 +82,7 @@ def cover(spec: PlatformSpec) -> bytes:
     room, theme = level["rooms"][0], level["theme"]
     c, art = Cover((10, 10, 20)), assets.with_own(HERE / "art.txt", None, spec.sprites)
     top = 500 - 11 * 32
-    draw_room(c, [x.replace("P", ".") for x in room], theme, -5, top)
+    draw_room(c, [x.replace("P", ".") for x in room], theme, -5, top, far=0 if spec.scroll else -1)
     who = {"w": "walker0", "j": "jumper1", "f": "flyer0", "s": "spiky0", "P": "hero1"}
     for r, line in enumerate(room):
         for col, what in enumerate(line):
@@ -127,6 +135,14 @@ then leaps: run away or under it. Jump on it from above {times.replace("1 times"
 a moment, and then it is faster. The hearts at the top show how many hits it still takes. Each hit gives 500 points, the last
 one 2,000 more. Hits count even when you lose a life.
 """
+    way = "- Walk out at the side to reach the next screen of the level. You can go back too."
+    if spec.scroll:
+        way = "- The picture goes with you through the level. You can go back too."
+    if len(spec.heroes) > 1:
+        names = [x.capitalize() if len(x) > 2 else x for x in spec.heroes]
+        who = f"{', '.join(names[:-1])} or {names[-1]}"
+        way = f"- Choose who plays on the title, with left and right: {who}. All can do the same.\n{way}"
+    back = "first stood in the screen of the level you had reached" if spec.scroll else "came into the screen"
     return f"""# {spec.title}
 
 {spec.tagline.capitalize().rstrip(".")}.
@@ -137,13 +153,13 @@ one 2,000 more. Hits count even when you lose a life.
 
 - Left and right walk. Fire or up jumps; hold it longer to jump higher.
 - Find all keys of a level, then stand in front of the door. The number of keys still missing is at the top.
-- Walk out at the side to reach the next screen of the level. You can go back too.
+{way}
 - Thin platforms can be jumped through from below.
 {things}- RUN/STOP stops the game. Fire or RUN/STOP goes on.
 - There are {spec.levels} levels. You have {spec.lives} {"life" if spec.lives == 1 else "lives"}.{extra}
 
-You lose a life when you touch spikes or an enemy, when you fall into a hole, and when the time is over. You go on where you came
-into the screen; what you found stays found. When the time is over you begin the level at its start, with the full time.
+You lose a life when you touch spikes or an enemy, when you fall into a hole, and when the time is over. You go on where
+you {back}; what you found stays found. When the time is over you begin the level at its start, with the full time.
 
 | What | Points |
 |---|---|
@@ -187,4 +203,5 @@ __all__ = [
     "problems",
     "short",
     "tile_set",
+    "unnamed",
 ]

@@ -554,7 +554,8 @@ def test_the_package_tells_what_is_in_the_game():
 
 def test_the_page_gets_what_it_needs_to_draw_levels():
     got = platformer.drawings(PlatformSpec(colors={"player": 3}))
-    assert set(got["looks"]) == {"woods", "cave", "castle", "snow", "works"}
+    assert set(got["looks"]) == {"woods", "cave", "castle", "snow", "works", "city", "harbor"}
+    assert set(got["skylines"]) == {"city", "harbor"}
     assert all(len(t) == 16 and all(len(r) == 8 for r in t) for t in got["tiles"].values())
     assert {"walker0", "hero0"} <= {p["id"] for p in got["pictures"]} and set(got["things"]) <= set(got["tiles"])
     json.dumps(got)
@@ -737,3 +738,115 @@ def test_scrolling_in_words():
     drawn = PlatformSpec(plan=[wide_level(*WALK)])
     new, done = change(drawn, "make it scroll")
     assert new.scroll and new.plan[0].rooms == drawn.plan[0].rooms and any("Scrolling" in x for x in done)
+
+
+# ------------------------------------------------------------------ skylines, signs and heroes
+def crm():
+    return PlatformSpec(**ENGINE.examples["super-crm-brothers"])
+
+
+def test_every_finished_game_that_comes_along_can_be_won_as_it_is():
+    assert list(ENGINE.examples) == ["c64-platformer", "super-crm-brothers"]
+    spec = crm()
+    assert platformer.problems(spec) == [] and spec.heroes == ["JP", "MICHAL", "DARIA"]
+    assert build(spec).prg == build(spec).prg
+
+
+@pytest.mark.parametrize(("pal", "who"), [(True, 1), (False, 2)])
+def test_super_crm_brothers_is_played_to_its_end(pal, who):
+    spec = crm()
+    made = build(spec)
+    m = logic.Machine(made.prg, made.symbols, pal=pal)
+    y, mem = m.symbols, m.memory
+    m.frame()
+    for _ in range(who):
+        run(m, logic.RIGHT, 3)
+        run(m, 0, 3)
+    assert mem[y["hero"]] == who
+    run(m, logic.FIRE, 2)
+    for _ in range(9000):
+        t = m.frame(ENGINE.studio.pilot(m))
+        assert t.lives >= spec.lives
+        if t.state == "win":
+            break
+    assert t.state == "win" and t.bosses == 1 and m.way.missed == 0
+    assert t.worst_lines < m.lines - 5
+
+
+def test_the_chosen_hero_has_their_own_pictures_and_color():
+    spec = crm()
+    made = build(spec)
+    m = logic.Machine(made.prg, made.symbols)
+    y, mem = m.symbols, m.memory
+    m.frame()
+    art = platformer.assets.with_own(platformer.HERE / "art.txt", None, spec.sprites, platformer.COPIES)
+    for n in (0, 1, 2, 0):
+        assert mem[y["hero"]] == n and mem[y["hcol"]] == platformer.colors(spec)[platformer.HERO_COLORS[n]]
+        for name, own in zip(platformer.HERO_PICTURES, platformer.hero_pictures(n), strict=True):
+            for left in (0, 1):
+                at = 0x2800 + 64 * (platformer.PICTURES.index(name) + left * len(platformer.PICTURES))
+                want = platformer.assets.sprite([x[::-1] if left else x for x in art[own]])
+                assert bytes(mem[at : at + 63]) == want[:63]
+        run(m, logic.RIGHT, 2)
+        run(m, 0, 2)
+    run(m, logic.LEFT, 2)  # it is the second now, and to the left comes the first
+    assert mem[y["hero"]] == 0
+
+
+def letters(m):
+    y, mem = m.symbols, m.memory
+    base = 0x3400 if mem[y["bufsel"]] else 0x400
+    return ["".join(chr(c + 64) if 1 <= c <= 26 else chr(c) if 32 <= c < 64 else "." for c in mem[at : at + 40])
+            for at in range(base + 80, base + 1000, 40)]
+
+
+def test_signs_stand_behind_the_level_and_scroll_with_it():
+    screens = [list(x) for x in wide_level(*WALK).rooms]
+    signs = [
+        {"screen": 1, "row": 3, "col": 4, "text": "NEW YORK|CITY", "color": 7},
+        {"screen": 1, "row": 8, "col": 7, "text": "ABCD"},
+    ]
+    level = PlatformLevel(rooms=screens, theme="city", signs=signs)
+    m = machine(PlatformSpec(plan=[level], scroll=True))
+    y, mem = m.symbols, m.memory
+    seen = letters(m)
+    assert seen[6][8:16] == "NEW YORK" and seen[7][10:14] == "CITY"
+    assert mem[0xD850 + 40 * 6 + 8] & 15 == 7
+    assert seen[16][14:18] == "AB.."  # a coin stands in front of the other two letters
+    for _ in range(200):
+        mem[y["safe"]] = 9
+        m.frame(logic.RIGHT)
+        if mem[y["cam"]] == 2 and mem[y["camf"]] < 4 and not mem[y["commit"]]:
+            break
+    assert letters(m)[6][4:12] == "NEW YORK"
+
+
+def test_what_signs_heroes_and_looks_may_be():
+    room = [list(x) for x in wide_level(*WALK).rooms]
+    with pytest.raises(ValidationError, match="over the edge"):
+        PlatformLevel(rooms=room, signs=[{"col": 18, "text": "TOO LONG"}])
+    with pytest.raises(ValidationError, match="one or two lines"):
+        PlatformLevel(rooms=room, signs=[{"text": "A|B|C"}])
+    with pytest.raises(ValidationError, match="1 to 12"):
+        PlatformSpec(heroes=["A NAME THAT IS TOO LONG"])
+    looks = ("city", "woods", "cave", "castle", "snow")
+    with pytest.raises(ValidationError, match="different looks"):
+        PlatformSpec(plan=[PlatformLevel(rooms=room, theme=t) for t in looks], scroll=True)
+    looks = ("city", "harbor", "cave", "castle")
+    assert build(PlatformSpec(plan=[PlatformLevel(rooms=room, theme=t) for t in looks], scroll=True))
+    assert build(PlatformSpec(plan=[wide_level(*WALK, theme="harbor")]))  # the look alone does not need scrolling
+
+
+def test_the_city_in_words_and_a_copy_without_names():
+    assert from_text("A side-scrolling platform game in New York")[0].theme == "city"
+    assert from_text("A platform game about a ferry")[0].theme == "harbor"
+    assert {x.theme for x in auto_plan(PlatformSpec(levels=12))} == {"woods", "cave", "castle", "snow", "works"}
+    fresh = crm().changed(ENGINE.studio.unnamed(crm()))
+    assert fresh.heroes == ["HERO 1", "HERO 2", "HERO 3"] and fresh.plan[0].name == "LEVEL 1"
+    assert not any(x.signs for x in fresh.plan)
+    assert fresh.sprites and build(fresh)
+    text = ENGINE.studio.manual(crm())
+    assert "Jp" not in text and "JP, Michal or Daria" in text and "goes with you" in text
+    names, alone = ({p["id"] for p in ENGINE.studio.drawings(x)["pictures"]} for x in (crm(), PlatformSpec()))
+    assert {"hero0", "hero0_2", "heroclimb_3"} <= names and "hero0_2" not in alone
+    assert ENGINE.studio.cover(crm())[:4] == b"\x89PNG"

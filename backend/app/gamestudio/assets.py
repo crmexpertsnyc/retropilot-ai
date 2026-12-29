@@ -186,14 +186,24 @@ def read_art(path: Path, size: tuple[int, int] | None = (6, 21)) -> dict[str, li
     return art
 
 
-def with_own(path: Path, size: tuple[int, int] | None, own: dict[str, str]) -> dict[str, list[str]]:
-    """The drawings of an engine, with those that a person drew again. Each of these is one text, rows parted by "/"."""
-    return read_art(path, size) | {name: text.split("/") for name, text in own.items()}
-
-
-def check_own(path: Path, size: tuple[int, int] | None, own: dict[str, str]) -> dict[str, str]:
-    """Drawings from a person: the engine's names and sizes, and only dots that exist. Those like the engine's are left out."""
+def _with_copies(path: Path, size: tuple[int, int] | None, copies: dict[str, str]) -> dict[str, list[str]]:
     art = read_art(path, size)
+    return art | {name: art[first] for name, first in copies.items()}
+
+
+def with_own(
+    path: Path, size: tuple[int, int] | None, own: dict[str, str], copies: dict[str, str] | None = None
+) -> dict[str, list[str]]:
+    """The drawings of an engine, with those that a person drew again. Each of these is one text, rows parted by "/".
+    ``copies``: more names, for pictures that begin as another one."""
+    return _with_copies(path, size, copies or {}) | {name: text.split("/") for name, text in own.items()}
+
+
+def check_own(
+    path: Path, size: tuple[int, int] | None, own: dict[str, str], copies: dict[str, str] | None = None
+) -> dict[str, str]:
+    """Drawings from a person: the engine's names and sizes, and only dots that exist. Those like the engine's are left out."""
+    art = _with_copies(path, size, copies or {})
     for name, text in own.items():
         if name not in art:
             raise ValueError("this engine has no picture of that name")

@@ -123,8 +123,8 @@ function Overview({ all, reload, open }: { all: StudioOverview; reload: () => Pr
       <Card title="Finished examples">
         <p className="muted small">Open one to play it, then change it as you like. What you change is your own copy.</p>
         <div className="row-actions">
-          {examples.map((x) => <button key={x.engine} className="btn" disabled={!!busy}
-            onClick={() => run(x.engine, async () => { const g = await gameStudio.example(x.engine); await reload(); open(g.id) })}>{busy === x.engine ? 'Building…' : `Open ${x.title}`}</button>)}
+          {examples.map((x) => <button key={x.id} className="btn" disabled={!!busy}
+            onClick={() => run(x.id, async () => { const g = await gameStudio.example(x.id); await reload(); open(g.id) })}>{busy === x.id ? 'Building…' : `Open ${x.title}`}</button>)}
         </div>
       </Card>
 
@@ -292,7 +292,7 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
               <label key={k} className="field">{label}<select value={String(s[k])} onChange={(e) => setForm({ ...s, [k]: e.target.value })}>{options.map((o) => <option key={o}>{o}</option>)}</select></label>))}
             <label className="field">Joystick port<select value={String(s.joystick_port)} onChange={(e) => setForm({ ...s, joystick_port: Number(e.target.value) })}><option>1</option><option>2</option></select></label>
           </div>
-          {([['music', 'Music'], ['sound_effects', 'Sound effects'], ['extra_life', kind.extraLife], ...(lanes ? [['boosts', 'Power-ups to catch'], ['hazards', 'Things that go wrong'], ['bonus', 'Bonus rounds between levels'], ['boss', 'A boss in the last level']] as const : [])] as const).filter(([k]) => k in s).map(([k, label]) => (
+          {([['music', 'Music'], ['sound_effects', 'Sound effects'], ['extra_life', kind.extraLife], ['scroll', 'Levels scroll with the player'], ...(lanes ? [['boosts', 'Power-ups to catch'], ['hazards', 'Things that go wrong'], ['bonus', 'Bonus rounds between levels'], ['boss', 'A boss in the last level']] as const : [])] as const).filter(([k]) => k in s).map(([k, label]) => (
             <label key={k} className="gs-check"><input type="checkbox" checked={!!s[k]} onChange={(e) => setForm({ ...s, [k]: e.target.checked })} />{label}</label>))}
           <div className="row-actions">
             <button className="btn" disabled={!!busy || !form} onClick={() => act('edit', async () => { const r = await gameStudio.edit(id, Object.fromEntries(Object.entries(form!).filter(([k, v]) => v !== g.spec[k]))); setForm(null); return r })}>Save fields</button>
@@ -336,7 +336,7 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
         <details onToggle={(e) => setLevelsOpen(e.currentTarget.open)}>
           <summary>{kind.levels}</summary>
           {editor === 'world' ? art?.data.kit ? <AdventureEditor id={id} world={g.spec.world as World} version={g.version} art={art.data} busy={!!busy || !!form} onDirty={setDrawn} play={BROWSER_PLAY ? playWorld : undefined}
-            save={(world, base) => new Promise<number>((done, failed) => { void act('levels', async () => { try { const r = await gameStudio.saveWorld(id, world, base); done(r.version); return r } catch (e) { failed(e); throw e } }) })} /> : <p className="muted">Loading…</p> : editor === 'blocks' ? <PlatformEditor {...levelProps<PlatformLevel>()} art={art?.version === g.version ? art.data : null} theme={String(g.spec.theme)} />
+            save={(world, base) => new Promise<number>((done, failed) => { void act('levels', async () => { try { const r = await gameStudio.saveWorld(id, world, base); done(r.version); return r } catch (e) { failed(e); throw e } }) })} /> : <p className="muted">Loading…</p> : editor === 'blocks' ? <PlatformEditor {...levelProps<PlatformLevel>()} art={art?.version === g.version ? art.data : null} theme={String(g.spec.theme)} scroll={!!g.spec.scroll} />
             : lanes ? <LaneEditor {...levelProps<LaneLevel>()} guests={g.spec.guest_names as string[]} hazards={g.spec.hazard_names as string[]} /> : <LevelEditor {...levelProps<Level>()} />}
         </details>
         <details>

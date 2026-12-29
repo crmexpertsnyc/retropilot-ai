@@ -1,6 +1,6 @@
 # Platformer engine for the C64
 
-Version 1.3.0, MIT license, original code and art. One player runs and jumps through levels of up to five screens, finds the keys and
+Version 1.4.0, MIT license, original code and art. One player runs and jumps through levels of up to five screens, finds the keys and
 reaches the door. The screens change at the side, or the picture follows the player (`scroll`).
 
 ## Files
@@ -9,6 +9,8 @@ reaches the door. The screens change at the side, or the picture follows the pla
 |---|---|
 | `engine.asm` | The fixed engine. `; include name` takes a part from `../common/` |
 | `scroll.asm`, `scroll.py` | What only a game that scrolls gets: the camera, two pictures, the copying loops |
+| `heroes.asm`, `skylines.txt` | Choosing who plays, and what stands far behind a level |
+| `example-super-crm-brothers.json` | A second finished game: Super CRM Brothers |
 | `__init__.py` | Turns a design into constants, tables, texts, pictures and tunes, and puts them behind the engine |
 | `design.py` | The design (`PlatformSpec`, `PlatformLevel`) and the words the studio understands |
 | `model.py` | The same movement in Python, and a search for a way through a screen |
@@ -48,6 +50,15 @@ before version 1.1.0 keeps its levels (a test holds their checksum). A game made
 
 `"scroll": true` in a design joins the screens of a level, up to 8 of them. Lines between `; if scroll`, `; else` and `; endif` in the
 source are for one of the two kinds; a game without scrolling is the same, byte for byte, as with version 1.2.0.
+
+Behind a level that scrolls, the looks `city` and `harbor` have a skyline (`skylines.txt`, 32 blocks that repeat), and each level can
+have `signs`: one or two lines of letters, two letters to a block. Both are only pictures; nothing bumps into them. There are 256
+characters, so a game with a skyline has at most 4 looks.
+
+## Heroes
+
+`heroes` holds up to three names. With two or more the player chooses on the title with left and right (`heroes.asm`). They differ in name,
+pictures (`hero0_2` is `hero0` of the second one) and color (`player_2`), not in what they can do.
 
 - The picture moves in steps of 2 dots. The next one is made ahead in a second place ($3400), the colors move ahead of the beam, and an
   interrupt at line 66 keeps the numbers at the top still.

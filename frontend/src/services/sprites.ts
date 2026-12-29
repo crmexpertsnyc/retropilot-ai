@@ -6,6 +6,8 @@ export interface Drawings {
   palette: string[]; shared: [string, string]; colors: PaintColor[]; pictures: Picture[]
   /** Only platform games: the blocks of a level, 8 by 16 dots, and their colors. */
   tiles?: Record<string, string[]>; looks?: Record<string, { ground: number; one: number; two: number; own: number[] }>; things?: Record<string, number>
+  /** What stands far behind some looks when a level scrolls: letters with tile and color, and 11 rows of 32 letters. */
+  skylines?: Record<string, { tiles: Record<string, [string, number]>; rows: string[] }>
   /** Only adventures: what the room editor draws with. */
   kit?: Kit
 }

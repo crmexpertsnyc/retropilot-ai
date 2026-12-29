@@ -2,7 +2,7 @@
 
 import os
 
-VERSION = "0.17.1"
+VERSION = "0.18.0"
 
 # Set by the Windows installer edition (packaging/windows/launcher.py); a normal install leaves both unset.
 APP_NAME = os.environ.get("C64_APP_NAME") or "RetroPilot AI"

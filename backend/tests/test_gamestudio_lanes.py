@@ -715,16 +715,16 @@ def test_a_logo_goes_through_the_studio(web):
 
 def test_the_finished_examples_open_ready_to_play(web):
     said = web.get("/api/gamestudio").json()["examples"]
-    assert {"engine": "c64-service-lanes", "studio": "arcade", "title": "CRM: THE GAME"} in said
-    assert len(said) == len(engines.ENGINES)
+    assert {"id": "c64-service-lanes", "engine": "c64-service-lanes", "studio": "arcade", "title": "CRM: THE GAME"} in said
+    assert len(said) == len(engines.ENGINES) + 1  # the platform engine has two
     for x in said:
-        r = web.post(f"/api/gamestudio/examples/{x['engine']}")
+        r = web.post(f"/api/gamestudio/examples/{x['id']}")
         assert r.status_code == 200, r.text
         g = r.json()
         assert g["spec"]["title"] == x["title"] and g["builds"][0]["ok"] and g["approved"] == 1 and not g["builds"][0]["approved"]
-    assert g["id"] == web.post(f"/api/gamestudio/examples/{x['engine']}").json()["id"]  # no second copy
+    assert g["id"] == web.post(f"/api/gamestudio/examples/{x['id']}").json()["id"]  # no second copy
     web.put(f"/api/gamestudio/games/{g['id']}/design", json={"lives": 7})
-    assert g["id"] != web.post(f"/api/gamestudio/examples/{x['engine']}").json()["id"]  # but never over a person's changes
+    assert g["id"] != web.post(f"/api/gamestudio/examples/{x['id']}").json()["id"]  # but never over a person's changes
     assert web.post("/api/gamestudio/examples/nothing").status_code >= 400
 
 

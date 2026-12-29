@@ -187,7 +187,11 @@ class GameStudio:
             },
             "studios": catalog(),
             "engines": [e.info for e in ENGINES.values()],
-            "examples": [{"engine": e.id, "studio": e.info["studio"], "title": e.example["title"]} for e in ENGINES.values()],
+            "examples": [
+                {"id": n, "engine": e.id, "studio": e.info["studio"], "title": x["title"]}
+                for e in ENGINES.values()
+                for n, x in e.examples.items()
+            ],
             "platforms": [p.to_dict() for p in PLATFORMS.values()],
             "ai": {
                 "configured": about["configured"],
@@ -384,17 +388,18 @@ class GameStudio:
             "nameChecked": None,
         }
 
-    async def open_example(self, engine: str) -> dict[str, Any]:
-        """The finished game of an engine as a project of its own, built and ready to play. One that is still unchanged is
-        opened again instead of making a copy. The click of a person approves this design: it came with the app."""
-        if engine not in ENGINES:
+    async def open_example(self, ident: str) -> dict[str, Any]:
+        """A finished game that comes with the app, as a project of its own, built and ready to play. One that is still
+        unchanged is opened again instead of making a copy. The click of a person approves this design: it came with the app."""
+        found = next((e.examples[ident] for e in ENGINES.values() if ident in e.examples), None)
+        if found is None:
             raise StorageError("There is no such example.")
-        async with self._locks[f"example {engine}"]:
-            spec = load(ENGINES[engine].example)
-            d = next((x for x in self._all() if x.get("example") == engine and self._spec(x) == spec), None)
+        async with self._locks[f"example {ident}"]:
+            spec = load(found)
+            d = next((x for x in self._all() if x.get("example") == ident and self._spec(x) == spec), None)
             if d is None:
                 d = self._new(f"{spec.title}, the example that comes with RetroPilot")
-                d["example"] = engine
+                d["example"] = ident
                 self._add(d, spec, d["request"], [], "example")
                 self._store(d)
                 await self._tell("project.created", d)
