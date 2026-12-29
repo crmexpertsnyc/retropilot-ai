@@ -103,7 +103,7 @@ function Still({ game }: { game: Game }) {
   useEffect(() => {
     let n = 7
     const w = game.make(() => { n = (n * 16807) % 2147483647; return n / 2147483647 })
-    for (let i = 0; i < 260 && !w.over; i++) w.step({ ...NO_PAD, hit: i === 0 || i === 61, fire: ['comets', 'skyline'].includes(game.id) && i % 40 < 20 })
+    for (let i = 0; i < 260 && !w.over; i++) w.step({ ...NO_PAD, hit: i === 0 || i === 61, fire: ['comets', 'skyline', 'landing'].includes(game.id) && i % 40 < 20 })
     const g = canvas.current?.getContext('2d')
     if (g) void document.fonts.load('8px unscii8').finally(() => w.draw(g))
   }, [game])

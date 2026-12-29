@@ -5,6 +5,8 @@ import { VaultSettings } from '../components/VaultSettings'
 import { BackupsCard } from '../components/BackupsCard'
 import { UpdatesPanel } from '../components/UpdatesPanel'
 import { FirmwareNotice } from '../components/FirmwareNotice'
+import { InstallCard } from '../components/InstallCard'
+import { MemoryCard } from '../components/MemoryCard'
 import { LookSettings } from '../components/LookSettings'
 import { SECTIONS, sectionOf } from '../services/settingsSections'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -178,6 +180,7 @@ export function SettingsPage() {
         <div id="access" />
         <ShareAccessPanel />
       </Card>
+      <InstallCard />
       <div id="password"><PasswordCard /></div>
       </>}
       {section === 'library' && <>
@@ -332,6 +335,7 @@ export function SettingsPage() {
         </div>
       </Card>
       </>}
+      {section === 'memory' && <MemoryCard />}
       {section === 'advanced' && <>
       <Card title="Logs and servers">
         <div className="row-actions">

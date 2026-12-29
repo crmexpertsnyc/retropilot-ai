@@ -95,6 +95,8 @@ export interface FoundUltimate {
   host: string; product: string; hostname: string; firmwareVersion: string; passwordRequired: boolean; confirmed: boolean
 }
 
+export interface MemoryUse { known: boolean; now: number | null; peak: number | null; aiTools: boolean; last: { at: number; by: string; freed: number | null } | null }
+
 export const api = {
   health: () => get<{ ok: boolean; version: string; connected: boolean; simulated: boolean; setupComplete: boolean; frontendBuild: string | null }>('/api/health'),
   device: () => get<DeviceStatus>('/api/device'),
@@ -270,6 +272,8 @@ screenshot: (title?: string, game_id?: number) => post<Screenshot>('/api/screens
   refreshCovers: (force = false) => post<CoverState>('/api/library/covers', { force }),
   coverState: () => get<CoverState>('/api/library/covers'),
   findCover: (id: number) => post<{ source: string | null; coverUrl: string | null }>('/api/games/' + id + '/cover/find'),
+  memory: () => get<MemoryUse>('/api/memory'),
+  freeMemory: () => post<MemoryUse>('/api/memory/free'),
   mcpInfo: () => get<any>('/api/mcp/info'),
   access: () => get<AccessInfo>('/api/access'),
   live: () => get<LiveStatus>('/api/live'),

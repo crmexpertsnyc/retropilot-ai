@@ -102,3 +102,49 @@ test('Comet Watch: a shot comet scores and landed comets cost lives', () => {
   for (let i = 0; i < 5000 && !w.over; i++) w.step(NO_PAD)
   assert.ok(w.over)
 })
+test('Soft Landing: falling without the engine is a crash, a slow touch on the pad scores', () => {
+  const w = make('landing')
+  for (let i = 0; i < 600 && w.lives === 3; i++) w.step(NO_PAD)
+  assert.equal(w.lives, 2)
+  while (w.wait) w.step(NO_PAD)
+  w.x = (w.pad.from + w.pad.to) * 4; w.vx = 0
+  for (let i = 0; i < 3000 && w.level === 1 && w.lives === 2; i++) w.step(pad({ fire: w.vy > 0.5 }))
+  assert.equal(w.level, 2)
+  assert.ok(w.score >= 50)
+})
+test('Rally: whoever follows the ball keeps it, and the computer can be beaten', () => {
+  const w = make('rally')
+  for (let i = 0; i < 60000 && w.won < 2 && !w.over; i++) { const aim = w.ball.y - 14 + ((i >> 8) % 2 ? 11 : -11); w.step(pad({ up: w.me > aim + 2, down: w.me < aim - 2 })) }
+  assert.ok(w.won >= 2)
+  const idle = make('rally')
+  idle.me = 14
+  for (let i = 0; i < 20000 && !idle.over; i++) idle.step(NO_PAD)
+  assert.ok(idle.over)
+})
+test('Power Grid: pressing the same switches again lights everything; time runs out', () => {
+  const w = make('grid')
+  assert.ok(!w.lit.every(Boolean))
+  let found = false
+  for (let a = 0; a < 25 && !found; a++) for (let b = a + 1; b < 25 && !found; b++) {
+    const before = [...w.lit]
+    w.turn(a % 5, Math.floor(a / 5)); w.turn(b % 5, Math.floor(b / 5))
+    if (w.lit.every(Boolean)) { found = true; w.turn(b % 5, Math.floor(b / 5)); w.at.x = b % 5; w.at.y = Math.floor(b / 5) } else w.lit = before
+  }
+  assert.ok(found, 'two presses solve the first level')
+  assert.equal(w.step(pad({ hit: true })), 'good')
+  for (let i = 0; i < 60; i++) w.step(NO_PAD)
+  assert.equal(w.level, 2)
+  for (let i = 0; i < 9000 && !w.over; i++) w.step(NO_PAD)
+  assert.ok(w.over)
+})
+test('Pairs: a match stays open, a miss costs a try, all pairs start a new round', () => {
+  const w = make('pairs')
+  const turn = (i: number) => { while (w.shut) w.step(NO_PAD); w.at.x = i % 6; w.at.y = Math.floor(i / 6); return w.step(pad({ hit: true })) }
+  const other = w.cards.findIndex((c: any) => c.sign !== w.cards[0].sign), tries = w.lives
+  turn(0); assert.equal(turn(other), 'low')
+  assert.equal(w.lives, tries - 1)
+  for (let s = 0; s < 9; s++) { const [a, b] = w.cards.map((c: any, i: number) => (c.sign === s ? i : -1)).filter((i: number) => i >= 0); turn(a); assert.equal(turn(b), 'good') }
+  assert.ok(w.score >= 90)
+  while (w.shut) w.step(NO_PAD)
+  assert.equal(w.level, 2)
+})

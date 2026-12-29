@@ -6,6 +6,7 @@ OpenAPI docs: /docs (Swagger UI), /redoc, /openapi.json
 
 from __future__ import annotations
 
+import importlib.util
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -54,26 +55,26 @@ def create_app(config: ConfigStore | None = None, start_device: bool = True) -> 
     config = config or ConfigStore()
     setup_logging(config.settings.LOG_LEVEL)
 
-    mcp_route, mcp_sessions = _build_mcp(config)
+    mcp_route, mcp_server = _build_mcp(config)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        from contextlib import AsyncExitStack
         container = Container(config)
         app.state.container = container
-        async with AsyncExitStack() as stack:
-            if mcp_sessions is not None:
-                await stack.enter_async_context(mcp_sessions.run())
-            if start_device:
-                await container.start()
-            log.info(APP_NAME + " ready (device=%s, simulate=%s, ai=%s, mcp=%s)",
-                     config.settings.C64_ULTIMATE_HOST or "-", config.settings.SIMULATE_C64,
-                     config.settings.AI_PROVIDER, "/mcp" if mcp_route is not None else "off")
+        if start_device:
+            await container.start()
+        log.info(APP_NAME + " ready (device=%s, simulate=%s, ai=%s, mcp=%s)",
+                 config.settings.C64_ULTIMATE_HOST or "-", config.settings.SIMULATE_C64,
+                 config.settings.AI_PROVIDER, "/mcp" if mcp_route is not None else "off")
+        try:
+            yield
+        finally:
+            # Safety: release injected inputs (release_all) and stop streams on shutdown.
             try:
-                yield
-            finally:
-                # Safety: release injected inputs (release_all) and stop streams on shutdown.
                 await container.stop()
+            finally:
+                if mcp_server is not None:
+                    await mcp_server.stop()
 
     app = FastAPI(
         title=f"{APP_NAME} API",
@@ -160,11 +161,10 @@ def _build_mcp(config: ConfigStore):  # noqa: ANN202
     """MCP endpoint at /mcp, if the optional `mcp` package is installed and MCP_ENABLED is on."""
     if not config.settings.MCP_ENABLED:
         return None, None
-    try:
-        from app.mcp.mount import build_mcp_route
-    except ImportError:
+    if importlib.util.find_spec("mcp") is None:
         log.info("MCP package not installed; /mcp endpoint disabled (pip install '.[mcp]')")
         return None, None
+    from app.mcp.mount import build_mcp_route
     return build_mcp_route(config)
 
 

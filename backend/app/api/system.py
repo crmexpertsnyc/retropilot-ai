@@ -135,12 +135,8 @@ async def mcp_info(request: Request, c: Container = Depends(get_container)):
     port = request.url.port or s.WEB_PORT
     others = [u["url"] for u in await access_urls(port, s.C64_ULTIMATE_HOST, s.PUBLIC_URL) if u["kind"] != "other"]
     backend = Path(__file__).resolve().parents[2]
-    tools: list[str] = []
-    try:
-        from app.mcp.server import mcp
-        tools = sorted(t.name for t in await mcp.list_tools())
-    except ImportError:
-        pass
+    from app.mcp.mount import tool_names
+    tools = tool_names()
     return {
         "enabled": s.MCP_ENABLED and bool(tools),
         "localUrl": f"http://localhost:{port}/mcp",

@@ -1,5 +1,5 @@
 import { APP_NAME } from '../edition'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../services/api'
 import { useGamepad } from '../hooks/useGamepad'
@@ -11,9 +11,11 @@ import { Dot } from './common'
 import { ShareButton } from './ShareAccess'
 import { PickupPanel } from './Pickup'
 import { ProfileSwitcher } from './ProfileSwitcher'
-import { newsSeenAt } from '../pages/NewsPage'
+import { newsSeenAt } from '../services/newsSeen'
 import { CommandPalette } from './CommandPalette'
-import { SideNav } from './SideNav'
+import { QuickLook } from './QuickLook'
+import { PAGES, SideNav } from './SideNav'
+import { remember } from '../services/recent'
 import { Scenery } from '../scene/Scenery'
 import { areaOf, greetingAt, roomy } from '../scene/scene'
 import { WaitingNotice } from './WaitingNotice'
@@ -41,6 +43,7 @@ export function Layout() {
   const location = useLocation()
   const stale = useRef(false)
   const area = areaOf(location.pathname)
+  useEffect(() => { if (PAGES.some((p) => p.to === location.pathname)) remember(location.pathname) }, [location.pathname])
 
   // 🆕 badge: news, new releases and videos found since you last opened What's new
   const [fresh, setFresh] = useState(0)
@@ -127,6 +130,7 @@ export function Layout() {
           <WaitingNotice />
           <button className="btn btn-ghost btn-sm" onClick={() => window.dispatchEvent(new Event('open-palette'))} title="Go to a page, find a game or do something (Ctrl+K)">
             Search<kbd className="hide-sm">Ctrl K</kbd></button>
+          <QuickLook />
           <a className="btn btn-ghost btn-sm hide-sm" href="/tv" title="TV / couch mode: full screen, gamepad or remote">TV</a>
           <ProfileSwitcher />
           <ShareButton />
@@ -143,7 +147,7 @@ export function Layout() {
           <PasswordNudge />
           <SettingsBanner />
           <PickupPanel />
-          <Outlet />
+          <Suspense fallback={<p className="muted page-wait" role="status">Loading…</p>}><Outlet /></Suspense>
         </main>
         <Tour />
         <CommandPalette canInput={canInput} />
