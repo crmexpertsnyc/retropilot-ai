@@ -1,3 +1,4 @@
+import { PixelIcon } from './PixelIcon'
 import { useEffect, useState } from 'react'
 import '../pages/events.css'
 import { useLive } from '../hooks/useLive'
@@ -18,7 +19,7 @@ export function FirmwareNotice({ className = '' }: { className?: string }) {
   if (!fw?.newer || !fw.latest) return null
   return (
     <div className={`firmware-notice ${className}`} role="status">
-      <span className="fw-icon" aria-hidden>🧩</span>
+      <span className="fw-icon" aria-hidden><PixelIcon name="parts" size={24} /></span>
       <span>
         <strong>{fw.product} firmware {fw.latest} is available</strong>
         {fw.installed && <> — you have {fw.installed}.</>}{' '}

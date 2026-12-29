@@ -49,7 +49,7 @@ function PlaylistList() {
     setBusy(true)
     try {
       const p = await api.makePlaylist(text.trim())
-      toast(`🎉 ${p.name} — ${p.count} games`, 'ok')
+      toast(`${p.name} — ${p.count} games`, 'ok')
       navigate(`/playlists/${p.id}`)
     } catch (e) {
       toast(errorMessage(e), 'error')
@@ -60,12 +60,12 @@ function PlaylistList() {
 
   return (
     <div className="page">
-      <div className="page-head"><h1>🎉 Game nights &amp; playlists</h1></div>
+      <div className="page-head"><h1>Game nights &amp; playlists</h1></div>
       <Card>
         <form className="commandbar-form" onSubmit={(e) => { e.preventDefault(); make(prompt) }}>
           <input value={prompt} onChange={(e) => setPrompt(e.target.value)} maxLength={300} disabled={busy}
             placeholder="e.g. “4-player party pack for Friday”, “30-minute lunch break”, “best C64 soundtracks”" />
-          <button className="btn btn-primary" disabled={busy || prompt.trim().length < 3}>{busy ? '✨ Planning…' : '✨ Make it'}</button>
+          <button className="btn btn-primary" disabled={busy || prompt.trim().length < 3}>{busy ? 'Planning…' : 'Make it'}</button>
         </form>
         <div className="chips">
           {data?.suggestions.map((sg) => <button key={sg} className="chip" disabled={busy} onClick={() => { setPrompt(sg); make(sg) }}>{sg}</button>)}
@@ -121,7 +121,7 @@ function PlaylistView({ id }: { id: number }) {
   return (
     <div className="page">
       <div className="page-head">
-        <h1>🎉 {p.name}</h1>
+        <h1>{p.name}</h1>
         <button className="btn btn-ghost" onClick={() => navigate('/playlists')}>← All playlists</button>
         <button className="btn btn-ghost" onClick={remove}>Delete</button>
       </div>
@@ -134,13 +134,13 @@ function PlaylistView({ id }: { id: number }) {
               coverUrl: it.coverUrl ?? titleArt(it.matchedTitle ?? it.title, it.catalog) } as unknown as Game} />
             <div className="playlist-body">
               <strong>{it.title}</strong>{(it.year ?? it.catalog?.year) ? <span className="muted"> {it.year ?? it.catalog?.year}</span> : null}
-              <span className="muted small">{[it.players && `👥 ${it.players}`, it.minutes && `⏱ ${it.minutes} min`].filter(Boolean).join(' · ')}</span>
+              <span className="muted small">{[it.players && `${it.players} players`, it.minutes && `${it.minutes} min`].filter(Boolean).join(' · ')}</span>
               {it.note && <span className="small">{it.note}</span>}
               <div className="foryou-actions">
                 {(it.gameId || it.catalog)
                   ? <PlayChoice onC64={() => onC64(it)} onBrowser={() => inBrowser(it)} browserOk={it.browserOk} />
                   : it.elsewhere?.length ? <ElsewhereLinks title={it.title} results={it.elsewhere} />
-                    : <button className="btn btn-sm" onClick={() => navigate(`/catalog?q=${encodeURIComponent(it.title)}&kind=games`)}>🔎 Find it</button>}
+                    : <button className="btn btn-sm" onClick={() => navigate(`/catalog?q=${encodeURIComponent(it.title)}&kind=games`)}>Find it</button>}
                 <button className={`btn btn-sm ${it.done ? 'btn-primary' : 'btn-ghost'}`} onClick={() => item(i, { done: !it.done })}>{it.done ? '✓ Played' : 'Mark played'}</button>
                 <button className="btn btn-ghost btn-sm" onClick={() => item(i, { remove: true })} title="Remove from the playlist">✕</button>
               </div>

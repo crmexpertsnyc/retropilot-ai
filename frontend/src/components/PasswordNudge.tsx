@@ -58,7 +58,7 @@ export function PasswordNudge() {
   return (
     <>
       <div className="pw-banner" role="status">
-        <span>🔓 {st.local
+        <span>{st.local
           ? <>{st.remoteDevices} other device{st.remoteDevices === 1 ? '' : 's'} used this console in the last week without a password.</>
           : <>Anyone on your network can control this C64 — the console has no password.</>}</span>
         {st.local
@@ -66,7 +66,7 @@ export function PasswordNudge() {
           : <button className="btn btn-sm btn-primary" onClick={() => setOpen(true)}>Set a password</button>}
         <button className="btn btn-ghost btn-sm" onClick={() => setHidden(true)} aria-label="Hide for now">✕</button>
       </div>
-      <Modal open={open} title="🔐 Protect your console" onClose={later}>
+      <Modal open={open} title="Protect your console" onClose={later}>
         <form className="pw-form" onSubmit={save}>
           <p>This console has no password, so <b>anyone who can reach it</b> — on your Wi-Fi, or through your remote access — can
             control your C64, change settings and see your library.</p>

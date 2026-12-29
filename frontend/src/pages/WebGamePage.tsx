@@ -165,7 +165,7 @@ export function WebGamePage() {
         <button className="btn btn-sm" disabled={game.heroes.length >= HEROES} onClick={() => put({ heroes: moreHeroes(game) })}>Add a hero</button>
       </Card>
       <Card title="Levels">
-        <div className="gs-tabs" role="group" aria-label="Level">{game.levels.map((l, i) => <button key={i} className={`btn btn-sm ${i === at ? 'btn-primary' : ''}`} aria-pressed={i === at} onClick={() => { setN(i); setScreen(0) }}>{l.id}{checks[i]?.problems.length ? ' ⚠' : ''}</button>)}</div>
+        <div className="gs-tabs" role="group" aria-label="Level">{game.levels.map((l, i) => <button key={i} className={`btn btn-sm ${i === at ? 'btn-primary' : ''}`} aria-pressed={i === at} onClick={() => { setN(i); setScreen(0) }}>{l.id}{checks[i]?.problems.length ? ' !' : ''}</button>)}</div>
         <div className="gs-form"><Text label="Name" value={level.name} max={40} set={(name) => setLevel({ ...level, name })} />
           <label className="field">Look<select value={level.theme} onChange={(e) => setLevel({ ...level, theme: e.target.value })}>{THEMES.map(([v, s]) => <option key={v} value={v}>{s}</option>)}</select></label>
           <label className="field">Music<select value={level.music} onChange={(e) => setLevel({ ...level, music: e.target.value })}>{Object.keys(game.music).map((m) => <option key={m}>{m}</option>)}</select></label></div>

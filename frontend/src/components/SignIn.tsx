@@ -80,7 +80,7 @@ export function PasswordCard() {
       await api.setPassword(current, value)
       setCurrent(''); setNext(''); setConfirm('')
       await load()
-      toast(value ? '🔐 Password set — other devices must sign in' : 'Password removed — no sign-in needed', 'ok')
+      toast(value ? 'Password set — other devices must sign in' : 'Password removed — no sign-in needed', 'ok')
     } catch (e) {
       toast(errorMessage(e), 'error')
     }
@@ -89,7 +89,7 @@ export function PasswordCard() {
   if (!status) return null
   const needCurrent = status.enabled && !status.local
   return (
-    <Card title="🔐 Password">
+    <Card title="Password">
       <div id="password" />
       <p className="muted small">
         {status.enabled

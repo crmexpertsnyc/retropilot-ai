@@ -219,9 +219,9 @@ def build(container) -> Scheduler:  # noqa: ANN001, C901
                 note="The feeds of the directory's sites: blogs, publishers, Amiga, firmware, emulators, channels"))
     sites = getattr(c, "directory", None)
     if sites is not None:
-        sch.add(Job("directory", "🧭 Web directory", "news", 7 * DAY, sites.refresh,
+        sch.add(Job("directory", "Web directory", "news", 7 * DAY, sites.refresh,
                     note="Opens every site once: still there? any news feed? Also looks for new sites"))
-        sch.add(Job("shelves", "🕹 Popular titles to load", "releases", DAY, sites.refresh_shelves,
+        sch.add(Job("shelves", "Popular titles to load", "releases", DAY, sites.refresh_shelves,
                     note="The most downloaded C64 titles on the Internet Archive"))
     sch.add(Job("release-stats", "Popularity of new releases", "releases", 6 * HOUR, c.news.update_stats,
                 note="CSDb downloads, comments, votes and ratings; itch.io ratings"))
@@ -235,7 +235,7 @@ def build(container) -> Scheduler:  # noqa: ANN001, C901
         if hasattr(events, "check_sites"):
             sch.add(Job("events-sites", "Official sites of recurring events", "events", 7 * DAY, events.check_sites,
                         note="VCF, retro gaming expos, pinball shows, Commodore shows… their next dates"))
-        sch.add(Job("events-research", "🤖 Web research for retro events", "events", 7 * DAY, events.research,
+        sch.add(Job("events-research", "Web research for retro events", "events", 7 * DAY, events.research,
                     available=ai_web, note="Retro expos, fairs and meetups in the US and worldwide, plus Commodore shows abroad"))
     fw = getattr(c, "firmware", None)
     if fw is not None:
@@ -247,7 +247,7 @@ def build(container) -> Scheduler:  # noqa: ANN001, C901
                     note="New scans on the Internet Archive; magazines you made searchable get their new issues indexed"))
     store = getattr(c, "game_store", None)
     if store is not None:
-        sch.add(Job("game-store", "🛍 Games on sale worldwide", "releases", DAY, store.refresh,
+        sch.add(Job("game-store", "Games on sale worldwide", "releases", DAY, store.refresh,
                     note="Prices, covers and stock from C64 publishers' own shops and itch.io"))
     shop = getattr(c, "shop", None)
     if shop is not None:
@@ -259,7 +259,7 @@ def build(container) -> Scheduler:  # noqa: ANN001, C901
         if hasattr(shop, "crawl_products"):
             sch.add(Job("hardware-new", "New hardware from the makers", "hardware", DAY, shop.crawl_products,
                         note="New products in the C64 makers' shops"))
-        sch.add(Job("price-watches", "💰 eBay price watches", "hardware", 6 * HOUR, shop.check_watches,
+        sch.add(Job("price-watches", "eBay price watches", "hardware", 6 * HOUR, shop.check_watches,
                     available=lambda: None if shop.ebay.configured else "needs eBay keys (Settings → Hardware shop & eBay)"))
     collect = getattr(c, "collect", None)
     if collect is not None:

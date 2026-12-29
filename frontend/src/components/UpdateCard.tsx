@@ -29,23 +29,23 @@ export function UpdateCard() {
   })
   if (!st) return null
   if (st.packaged) return (
-    <Card title="⬆ About & updates" className="update-card">
+    <Card title="About & updates" className="update-card">
       <p>{APP_NAME} <b>{st.version}</b></p>
       <p className="muted small">To update, run the newer installer. It replaces this version and keeps your settings, library and saves.</p>
     </Card>
   )
   return (
-    <Card title="⬆ About & updates" className="update-card">
+    <Card title="About & updates" className="update-card">
       <p>Version <b>{st.version}</b>
         {st.checkedAt && <span className="muted small"> · checked {new Date(st.checkedAt).toLocaleString()}</span>}</p>
       {st.newer && (
-        <p className="update-new">🎉 <b>A newer version is available{st.latest ? `: ${st.latest}` : ''}.</b>
+        <p className="update-new"><b>A newer version is available{st.latest ? `: ${st.latest}` : ''}.</b>
           {st.url && <> <a href={st.url} target="_blank" rel="noopener noreferrer">What's new ↗</a></>}</p>
       )}
       {st.newer && st.canApply && <p><UpdateButton /></p>}
-      {st.error && <p className="muted small">⚠ {st.error}</p>}
+      {st.error && <p className="muted small">{st.error}</p>}
       <div className="row-actions">
-        <button className="btn btn-sm" onClick={check} disabled={!!busy}>{busy === 'check' ? <Spinner /> : '🔍'} Check now</button>
+        <button className="btn btn-sm" onClick={check} disabled={!!busy}>{busy === 'check' ? <Spinner /> : null} Check now</button>
       </div>
       {st.newer && !st.canApply && <p className="small">To update, run on the console's computer: <code>{st.command}</code></p>}
       <p className="muted small">Checked daily (Settings → Sources & updates). Nothing is installed without you pressing Update now.

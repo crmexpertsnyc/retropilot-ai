@@ -9,26 +9,26 @@ import { useNavigate } from 'react-router-dom'
 export const TOUR_EVENT = 'c64-tour-start'
 const DONE_KEY = 'c64.tour.done'
 
-const ALL_STEPS: { to: string; icon: string; title: string; text: string }[] = [
-  { to: '/', icon: '◉', title: 'Welcome to your C64 console',
+const ALL_STEPS: { to: string; title: string; text: string }[] = [
+  { to: '/', title: 'Welcome to your C64 console',
     text: 'This is Home: what\'s new in the C64 world, games to continue, events near you, and a new C64 moment every day. The tour takes about a minute.' },
-  { to: '/library', icon: '📚', title: 'Your library',
+  { to: '/library', title: 'Your library',
     text: 'All your games in one place, with box art and details. Pick one and press Play — it starts on your real C64 Ultimate.' },
-  { to: '/stream', icon: '📺', title: 'The C64 screen',
+  { to: '/stream', title: 'The C64 screen',
     text: 'Watch and hear your real C64 here, from any device. Reset, power and the Ultimate menu are on this page too.' },
-  { to: '/emulate', icon: '🕹', title: 'Browser Play',
+  { to: '/emulate', title: 'Browser Play',
     text: 'Away from the C64? Play the same games in the browser — your progress is saved so you can continue later.' },
-  { to: '/controller', icon: '✥', title: 'Controller',
+  { to: '/controller', title: 'Controller',
     text: 'Use your phone, keyboard or a gamepad as the joystick and keyboard for the real C64.' },
-  { to: '/news', icon: '🆕', title: "What's new",
+  { to: '/news', title: "What's new",
     text: 'New games and demos, news, videos and new hardware — checked automatically all day.' },
-  { to: '/store', icon: '🛍', title: 'Game Store',
+  { to: '/store', title: 'Game Store',
     text: 'New C64 games on sale from publishers around the world. You pay on their own site.' },
-  { to: '/bbs', icon: '📟', title: 'Call a BBS',
+  { to: '/bbs', title: 'Call a BBS',
     text: 'Bulletin boards are still alive! Open one in the browser, or let the console dial it on your real C64.' },
-  { to: '/jukebox', icon: '🎵', title: 'Jukebox',
+  { to: '/jukebox', title: 'Jukebox',
     text: 'Play SID music on the real SID chip — search any tune or composer, or ask for a themed station.' },
-  { to: '/settings', icon: '⚙', title: 'Settings',
+  { to: '/settings', title: 'Settings',
     text: 'Connection, AI assistant, remote access and a password for your console live here. Have fun — and you can take this tour again from Home anytime.' },
 ]
 const STEPS = ALL_STEPS.filter((s) => BROWSER_PLAY || s.to !== '/emulate')
@@ -78,7 +78,6 @@ export function Tour() {
   return (
     <div className="tour-card" role="dialog" aria-label="Tour" aria-live="polite">
       <div className="tour-top">
-        <span className="tour-icon" aria-hidden>{s.icon}</span>
         <strong>{s.title}</strong>
         <button className="btn btn-ghost btn-sm" onClick={finish} aria-label="Close the tour">✕</button>
       </div>

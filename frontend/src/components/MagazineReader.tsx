@@ -11,7 +11,7 @@ export function MagazineReader({ target, onClose }: { target: ReaderTarget | nul
     <div className="mag-reader-backdrop" onClick={onClose}>
       <div ref={box} className="mag-reader" role="dialog" aria-modal aria-label={target.title} onClick={(e) => e.stopPropagation()}>
         <header className="mag-reader-head">
-          <strong className="mag-reader-title">📖 {target.title}</strong>
+          <strong className="mag-reader-title">{target.title}</strong>
           <a className="btn btn-ghost btn-sm" href={target.link} target="_blank" rel="noopener noreferrer">open on archive.org ↗</a>
           <button className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close">✕</button>
         </header>

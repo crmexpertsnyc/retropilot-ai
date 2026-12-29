@@ -1,3 +1,4 @@
+import { PixelIcon } from '../components/PixelIcon'
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ArchivePlay, ArchiveSearch } from '../components/ArchiveSearch'
@@ -12,7 +13,7 @@ import './hobby.css'
 interface Listing { entries: Site[]; checkedAt: string | null; checking: boolean }
 interface Shelves { shelves: { key: string; label: string; items: ArchiveResult[] }[]; updatedAt: string | null }
 
-const USES: [SiteUse | '', string][] = [['', 'All'], ['loads', '🕹 Loads on the C64'], ['news', "📰 In What's new"], ['store', '🛍 Game shops']]
+const USES: [SiteUse | '', string][] = [['', 'All'], ['loads', 'Loads on the C64'], ['news', "In What's new"], ['store', 'Game shops']]
 const STATE: Record<string, string> = {
   down: "Didn't answer at the last check",
   taken: 'This address now shows something else (often a gambling site), so it is not linked',
@@ -20,7 +21,7 @@ const STATE: Record<string, string> = {
 
 function Cover({ src }: { src?: string }) {
   const [broken, setBroken] = useState(false)
-  return src && !broken ? <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} /> : <span className="no-art">🕹</span>
+  return src && !broken ? <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} /> : <span className="no-art"><PixelIcon name="joystick" size={36} /></span>
 }
 
 /** 🧭 C64 and Amiga sites, communities and archives — and titles from the archives to load with one click. */
@@ -56,14 +57,14 @@ export function DirectoryPage() {
     <div className="page">
       <header className="page-head">
         <div>
-          <h1>🧭 Web Directory</h1>
+          <h1>Web Directory</h1>
           <p className="muted">Commodore 64 and Amiga sites, communities and archives. Titles are updated daily and the sites checked weekly.
             {data?.checkedAt ? ` Last checked ${new Date(data.checkedAt).toLocaleDateString()}.` : ''}</p>
         </div>
         <button className="btn" onClick={refresh}>↻ Check now</button>
       </header>
 
-      <Card title="🕹 Find a title and load it">
+      <Card title="Find a title and load it">
         <form className="row-actions" onSubmit={(e) => { e.preventDefault(); setAsked(title.trim()) }}>
           <input type="search" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Game or demo name…" aria-label="Game or demo name" />
           <button className="btn btn-primary" disabled={!title.trim()}>Search the archives</button>
@@ -107,10 +108,10 @@ export function DirectoryPage() {
                 {s.state === 'taken' ? <span className="muted">{s.name}</span>
                   : <a href={s.url} target="_blank" rel="noopener noreferrer">{s.name} ↗</a>}
                 <span className="muted small">
-                  {s.loads && <span title="Titles from this site load with one click"> 🕹</span>}
-                  {s.news && <span title="Read by What's new"> 📰</span>}
-                  {s.store && <span title="Its games are in the Game Store"> 🛍</span>}
-                  {s.state && STATE[s.state] && ` ⚠ ${STATE[s.state]}`}
+                  {s.loads && <span title="Titles from this site load with one click"> · one click</span>}
+                  {s.news && <span title="Read by What's new"> · news</span>}
+                  {s.store && <span title="Its games are in the Game Store"> · store</span>}
+                  {s.state && STATE[s.state] && ` ${STATE[s.state]}`}
                   {s.note && ` ${s.note}`}
                 </span>
               </li>

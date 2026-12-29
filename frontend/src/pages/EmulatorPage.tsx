@@ -235,7 +235,7 @@ export function EmulatorPage() {
     try {
       await player()?.save('manual')
       setSave(await api.saveInfo(Number(id)))
-      toast('💾 Saved — continue on any device with ⟲ Resume', 'ok')
+      toast('Saved — continue on any device with ⟲ Resume', 'ok')
     } catch (e) {
       toast(errorMessage(e), 'error')
     } finally {
@@ -524,7 +524,7 @@ export function EmulatorPage() {
         if (seq !== savedLearned.current) {
           savedLearned.current = seq
           api.learnInputProfile(info.id, { sha256: info.inputProfile.sha256, startupSequence: learner.current.steps })
-            .then((p) => { setInfo((i) => (i ? { ...i, inputProfile: p } : i)); toast(`📝 Remembered how to start ${info.title}: ${learner.current.steps.map((st) => keyLabel(st.key)).join(' → ')}`, 'ok') })
+            .then((p) => { setInfo((i) => (i ? { ...i, inputProfile: p } : i)); toast(`Remembered how to start ${info.title}: ${learner.current.steps.map((st) => keyLabel(st.key)).join(' → ')}`, 'ok') })
             .catch(() => {})
         }
       }
@@ -556,8 +556,8 @@ export function EmulatorPage() {
         const next = pref === 'auto' && (a.state === 'basic' || (a.prompt && a.action?.source === 'screen' && a.action.auto) || a.state === 'trainer') ? 'type'
           : decideMode(effPref, padConnected || !!sig.lastJoyKeyAt, conf.likely, lostPad ? 'type' : current)
         if (current === 'type' && next === 'play' && pref === 'auto') {
-          toast(padConnected ? '🎮 Game started — your controller is in charge (Play mode)'
-            : '🕹 Game started — arrows = joystick, Space = fire (Ctrl+Alt+G to type)', 'ok')
+          toast(padConnected ? 'Game started — your controller is in charge (Play mode)'
+            : 'Game started — arrows = joystick, Space = fire (Ctrl+Alt+G to type)', 'ok')
           if (info && sig.startedAt && !profile?.gameplayAfter) {
             setProfile(saveProfile(info.id, { gameplayAfter: Math.round((Date.now() - sig.startedAt) / 1000) }))
           }
@@ -575,7 +575,7 @@ export function EmulatorPage() {
       if (e.data?.type === 'c64-toggle-mode') choose(mode === 'play' ? 'type' : 'play')
       if (e.data?.type === 'c64-port-toggle') {
         choosePort(port === 1 ? '2' : '1')
-        toast(`🕹 Joystick now in port ${port === 1 ? 2 : 1}`, 'ok')
+        toast(`Joystick now in port ${port === 1 ? 2 : 1}`, 'ok')
       }
       if (e.data?.type === 'c64-load-error') autoReport('wont_load', { loadError: String(e.data.text || '') })
       if (e.data?.type === 'c64-esc' && !escHinted.current) {
@@ -599,7 +599,7 @@ export function EmulatorPage() {
     api.saveInfo(Number(id)).then(setSave).catch(() => setSave({ exists: false }))
     // Switching to 💻 In browser: stop whatever the real C64 is playing, so both don't run at once.
     api.handoffToBrowser()
-      .then((r) => { if (r.reset) toast(`📺 Your C64 was reset (stopped ${r.title}) — now playing 💻 in the browser`, 'ok') })
+      .then((r) => { if (r.reset) toast(`Your C64 was reset (stopped ${r.title}) — now playing in the browser`, 'ok') })
       .catch(() => {}) // C64 offline or unreachable: nothing to stop
     setResumeAsked(false)
     sentPlay.current = false
@@ -689,7 +689,7 @@ export function EmulatorPage() {
     if (st === 'loading') return `${title}Loading… · Shift+Esc = leave`
     if (st === 'basic') return `${title}BASIC: type normally · Enter = RETURN · Ctrl+R = RUN/STOP · Shift+Esc = leave`
     if (st === 'gameplay' || pref === 'play') {
-      return `${title}${ctlText ? ctlText + ' · ' : ''}Arrows = move · Space = fire${pads.length ? ` · 🎮 ${pads.length > 1 ? `${pads.length} controllers` : 'controller'}` : ''} · Joystick port ${port}`
+      return `${title}${ctlText ? ctlText + ' · ' : ''}Arrows = move · Space = fire${pads.length ? ` · ${pads.length > 1 ? `${pads.length} controllers` : 'controller'}` : ''} · Joystick port ${port}`
         + ` · other keys type · Ctrl+Alt+G = keyboard mode · Shift+Esc = leave`
     }
     const parts: string[] = []
@@ -706,14 +706,14 @@ export function EmulatorPage() {
     <div className={`emu-page ${tvMode ? 'emu-tv' : ''}`}>
       <header className="emu-bar">
         <button className="btn btn-ghost btn-sm" onClick={leave} title="Leave the game (Shift+Esc)">← Back</button>
-        <span className="mode-pill mode-browser" title="This game runs in an emulator on this device. Your C64 Ultimate is not used.">💻 In browser</span>
+        <span className="mode-pill mode-browser" title="This game runs in an emulator on this device. Your C64 Ultimate is not used.">In browser</span>
         <strong className="emu-title">{info?.title ?? 'Loading…'}</strong>
         {info && <Thumbs title={info.title} gameId={info.id} compact />}
         {info && <button className="btn btn-ghost btn-sm" onClick={() => setReporting(true)}
-          title="⚑ Report a problem with this game (saved with diagnostics in the compatibility log)">⚑ Report</button>}
+          title="Report a problem with this game (saved with diagnostics in the compatibility log)">Report</button>}
         {status?.connected && info && (
           <button className="btn btn-ghost btn-sm hide-sm" title="Load this game on your real Commodore 64 Ultimate instead"
-            onClick={() => api.play(info.id).then(() => navigate('/stream')).catch((e) => setError(errorMessage(e)))}>📺 Play on my C64 instead</button>
+            onClick={() => api.play(info.id).then(() => navigate('/stream')).catch((e) => setError(errorMessage(e)))}>Play on my C64 instead</button>
         )}
         {info && info.files.length > 1 && (
           <select value={file} onChange={(e) => pick(Number(e.target.value))} aria-label="Disk or file"
@@ -724,11 +724,11 @@ export function EmulatorPage() {
         <div className="seg" role="group" aria-label="Input mode">
           <button className={`seg-btn ${pref === 'auto' ? 'on' : ''}`} onClick={() => choose('auto')}
             title="Starts in Type for intros and menus; switches to Play by itself once a controller is connected and the game has started">
-            Auto{pref === 'auto' ? (typing ? ' · ⌨' : ' · 🎮') : ''}</button>
+            Auto{pref === 'auto' ? (typing ? ' · typing' : ' · playing') : ''}</button>
           <button className={`seg-btn ${pref === 'type' ? 'on' : ''}`} onClick={() => choose('type')}
             title="The whole keyboard is the C64 keyboard — arrows are the cursor keys, Space is the space bar (Ctrl+Alt+G switches)">⌨ Type</button>
           <button className={`seg-btn ${pref === 'play' ? 'on' : ''}`} onClick={() => choose('play')}
-            title="Arrows = joystick, Space = fire; every other key still types on the C64 (Y/N, Enter, F-keys). Ctrl+Alt+G switches">🎮 Play</button>
+            title="Arrows = joystick, Space = fire; every other key still types on the C64 (Y/N, Enter, F-keys). Ctrl+Alt+G switches">Play</button>
         </div>
         {recording ? (
           <button className="btn btn-sm emu-rec" onClick={stopRecording}
@@ -746,12 +746,12 @@ export function EmulatorPage() {
             title={`From the game's guide: ${info?.guide?.start.join(' → ')}`}>⏭ Next: {guideKeys[guideStepIx]} ({guideStepIx + 1}/{guideKeys.length})</button>
         )}
         <button className={`btn btn-sm ${panel === 'netplay' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setPanel(panel === 'netplay' ? null : 'netplay')}
-          title="👥 Play together: a friend joins from their own device as player 2 (they see and hear this game)">👥 Invite</button>
+          title="Play together: a friend joins from their own device as player 2 (they see and hear this game)">Invite</button>
         <button className={`btn btn-sm ${panel === 'hint' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setPanel(panel === 'hint' ? null : 'hint')}
-          title="💡 Stuck? Spoiler-free help for what's on screen — a nudge first, the solution only if you ask">💡 Stuck?</button>
+          title="Stuck? Spoiler-free help for what's on screen — a nudge first, the solution only if you ask">Stuck?</button>
         {looksAdventure && (
           <button className={`btn btn-sm ${panel === 'copilot' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setPanel(panel === 'copilot' ? null : 'copilot')}
-            title="🧭 Text adventure co-pilot: tracks room, exits and inventory and suggests commands to type">🧭 Co-pilot</button>
+            title="Text adventure co-pilot: tracks room, exits and inventory and suggests commands to type">Co-pilot</button>
         )}
         {keyBtn('runstop', 'RUN/STOP', 'C64 RUN/STOP key (keyboard: Ctrl+R). Hold it and tap RESTORE to stop most programs.')}
         {keyBtn('commodore', 'C=', 'Commodore key (keyboard: Ctrl). In typing mode, C= + SHIFT switches upper/lower case.')}
@@ -773,7 +773,7 @@ export function EmulatorPage() {
           title="Which PC key is which C64 key">⌨ Keys</button>
         <button className="btn btn-ghost btn-sm" onClick={saveNow} disabled={saving}
           title="Save your progress on the console — resume later on this or any other device (leaving the game also saves)">
-          {saving ? '💾 Saving…' : '💾 Save'}</button>
+          {saving ? 'Saving…' : 'Save'}</button>
         {save?.exists && resumeAsked && (
           <button className="btn btn-ghost btn-sm" onClick={resume} title="Go back to your last save">⟲ Resume</button>
         )}
@@ -785,7 +785,7 @@ export function EmulatorPage() {
         )}
         {fps > 0 && fps < 48 && !fast && (
           <button className="btn btn-sm" onClick={() => { try { player()?.allowUnload() } catch { /* gone */ } setFast(true); setMode('type'); tracker.current.reset(); setNonce(Date.now()) }}
-            title="Restart with lighter sound emulation (FastSID) so slower devices keep up">⚡ Fast mode</button>
+            title="Restart with lighter sound emulation (FastSID) so slower devices keep up">Fast mode</button>
         )}
       </header>
       <DiskQuestion seen={diskAsk} auto={autoDisks} setAuto={setAutoDisks} canAuto={diskTested}
@@ -794,7 +794,7 @@ export function EmulatorPage() {
       {showKeys && (
         <div className="emu-keys" role="dialog" aria-label="Keyboard guide">
           <table>
-            <thead><tr><th>C64</th><th className={!typing ? 'on' : ''}>🕹 Play</th><th className={typing ? 'on' : ''}>⌨ Type</th></tr></thead>
+            <thead><tr><th>C64</th><th className={!typing ? 'on' : ''}>Play</th><th className={typing ? 'on' : ''}>⌨ Type</th></tr></thead>
             <tbody>
               {KEYS.map(([c64, joy, type]) => (
                 <tr key={c64}><td>{c64}</td><td className={!typing ? 'on' : ''}>{joy}</td><td className={typing ? 'on' : ''}>{type}</td></tr>
@@ -849,7 +849,7 @@ export function EmulatorPage() {
       )}
       {reporting && info && <ReportProblem gameId={info.id} title={info.title} collect={() => collectDiagnostics(true)} onClose={() => { setReporting(false); focusGame() }} />}
       {!rescue && info?.issues && info.issues.length > 0 && (
-        <div className="emu-issue-note small">🐞 Reported before in the browser: {info.issues.map((i) => `${i.category}${i.occurrences > 1 ? ` (${i.occurrences}×)` : ''}`).join(', ')}
+        <div className="emu-issue-note small">Reported before in the browser: {info.issues.map((i) => `${i.category}${i.occurrences > 1 ? ` (${i.occurrences}×)` : ''}`).join(', ')}
           {' · '}<button className="linklike" onClick={() => navigate(`/compatibility?game=${info.id}`)}>see the log</button></div>
       )}
       {rescue && info && (
@@ -871,7 +871,7 @@ export function EmulatorPage() {
       <div className="emu-help muted small">
         {helpLine}
         {(score.metrics.score !== undefined || score.metrics.level !== undefined) && (
-          <span className="score-chip" title="Read from the game's own screen — counts for achievements and high scores">🏆 {score.metrics.score !== undefined ? score.metrics.score.toLocaleString() : ''}{score.metrics.level !== undefined ? ` · round ${score.metrics.level}` : ''}{score.metrics.lives !== undefined ? ` · ${score.metrics.lives} lives` : ''}{score.best ? ` · new best ${score.best.toLocaleString()}` : ''}</span>
+          <span className="score-chip" title="Read from the game's own screen — counts for achievements and high scores">{score.metrics.score !== undefined ? score.metrics.score.toLocaleString() : ''}{score.metrics.level !== undefined ? ` · round ${score.metrics.level}` : ''}{score.metrics.lives !== undefined ? ` · ${score.metrics.lives} lives` : ''}{score.best ? ` · new best ${score.best.toLocaleString()}` : ''}</span>
         )}
         {nextStep && (
           <button className="btn btn-sm emu-next emu-start" onClick={() => { player()?.playStep(guideStep(nextStep.key)); stepsDone.current += 1; focusGame() }}
@@ -879,10 +879,10 @@ export function EmulatorPage() {
         )}
         {portHint && (
           <button className="btn btn-sm emu-next" onClick={() => choosePort(String(portHint.port))} title={portHint.reason}>
-            🕹 Joystick port {portHint.port} appears to be needed — switch (Ctrl+Alt+P)</button>
+            Joystick port {portHint.port} appears to be needed — switch (Ctrl+Alt+P)</button>
         )}
         {pref === 'auto' && typing && !signals?.pads.some((p) => p.player) && confidence?.likely && (
-          <span className="emu-hint"> · 🎮 Game running? Press <b>Play</b> (Ctrl+Alt+G): arrows + Space become the joystick</span>
+          <span className="emu-hint"> · Game running? Press <b>Play</b> (Ctrl+Alt+G): arrows + Space become the joystick</span>
         )}
       </div>
       {debug && (

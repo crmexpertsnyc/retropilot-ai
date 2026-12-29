@@ -124,11 +124,11 @@ export function McpConnect() {
             <dt>This PC</dt><dd className="mono">{info.localUrl}</dd>
             <dt>Other devices</dt><dd className="mono">{info.lanUrls.join('  ·  ')}</dd>
             <dt>Security</dt>
-            <dd>{info.tokenSet ? '🔒 Token required' : '🏠 This PC only (no token)'}{info.allowedHosts ? ` · also allowed: ${info.allowedHosts}` : ''}</dd>
+            <dd>{info.tokenSet ? 'Token required' : 'This PC only (no token)'}{info.allowedHosts ? ` · also allowed: ${info.allowedHosts}` : ''}</dd>
           </dl>
 
           <div className="row-actions">
-            <button className="btn" onClick={() => saveToken(newToken())}>{info.tokenSet ? '↻ New token' : '🔒 Create token'}</button>
+            <button className="btn" onClick={() => saveToken(newToken())}>{info.tokenSet ? '↻ New token' : 'Create token'}</button>
             {info.tokenSet && <button className="btn btn-ghost" onClick={() => saveToken(null)}>Remove token</button>}
             <label className="field mcp-hosts"><span>Allowed hosts without token</span>
               <input value={hosts} onChange={(e) => setHosts(e.target.value)} placeholder="e.g. spark-2d40" /></label>

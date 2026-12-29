@@ -32,7 +32,7 @@ export function PadTester({ port, canPlay }: { port: number; canPlay: boolean })
     return () => cancelAnimationFrame(raf)
   }, [])
   return (
-    <Card title="🎮 PC joystick test">
+    <Card title="PC joystick test">
       {pads.length === 0 ? <p className="muted">Plug in a joystick or gamepad and press one of its buttons.</p> : (
         <ul className="pad-list">
           {pads.map((p) => (

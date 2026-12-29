@@ -67,7 +67,7 @@ export function GameDetail() {
     try {
       const r = await api.fillDetails(game.id)
       setGame(await api.game(game.id))
-      toast(r.filled.length || r.tags.length ? `✨ Filled in ${[...r.filled.map((f) => f.replace('_', ' ')), r.tags.length ? 'style tags' : ''].filter(Boolean).join(', ')}` : '✨ Nothing new found', 'ok')
+      toast(r.filled.length || r.tags.length ? `Filled in ${[...r.filled.map((f) => f.replace('_', ' ')), r.tags.length ? 'style tags' : ''].filter(Boolean).join(', ')}` : 'Nothing new found', 'ok')
     } catch (e) {
       toast(errorMessage(e), 'error')
     } finally {
@@ -114,7 +114,7 @@ export function GameDetail() {
           <Places places={game.places} />
           {game.details?.description && <p className="game-desc">{game.details.description}</p>}
           {BROWSER_PLAY && problems.length > 0 && (
-            <div className="emu-issue-note small">🐞 Problems in the browser: {problems.map((p) => `${p.categoryLabel}${p.occurrences > 1 ? ` (${p.occurrences}×)` : ''}`).join(', ')}
+            <div className="emu-issue-note small">Problems in the browser: {problems.map((p) => `${p.categoryLabel}${p.occurrences > 1 ? ` (${p.occurrences}×)` : ''}`).join(', ')}
               {' · '}<button className="linklike" onClick={() => navigate(`/compatibility?game=${game.id}`)}>see the log</button></div>
           )}
           <div className="tags">
@@ -125,7 +125,7 @@ export function GameDetail() {
             ))}
             <button className="btn btn-ghost btn-sm" disabled={filling} onClick={fillDetails}
               title="Look up genre, players, year, publisher, a description and style tags (web + AI). Only empty fields are filled.">
-              {filling ? '✨ Looking it up…' : game.details ? '✨ ↻' : '✨ Fill in details'}</button>
+              {filling ? 'Looking it up…' : game.details ? '↻' : 'Fill in details'}</button>
           </div>
 
           {disks.length > 1 && (
@@ -140,7 +140,7 @@ export function GameDetail() {
 
           <div className="row-actions big">
             <PlayChoice size="lg"
-              onC64={() => run(`📺 Loading ${game.title} on your C64`, async () => { await api.play(game.id, disk); navigate('/stream') })}
+              onC64={() => run(`Loading ${game.title} on your C64`, async () => { await api.play(game.id, disk); navigate('/stream') })}
               onBrowser={() => navigate(`/emulate/${game.id}`)} format={game.format} noFile={!!game.places && !game.places.some((p) => p.place === 'app')} browserOk={canPlayInBrowser(game.format, game.category)} />
             <button className="btn btn-lg" onClick={() => navigate(`/troubleshooting?game=${game.id}`)}>Fix</button>
             <button className="btn btn-lg" title="Ask about this game: controls, saving, what to do"
@@ -160,7 +160,7 @@ export function GameDetail() {
               const r = await api.findCover(game.id)
               if (!r.coverUrl) throw new Error('No box art found for this title — play it and a screenshot will be used')
               setGame({ ...game, coverUrl: r.coverUrl })
-            })}>🖼 Find box art</button>
+            })}>Find box art</button>
             <button className="btn btn-lg btn-ghost" onClick={() => { setEditing(!editing); setDraft({}) }}>✎ Edit</button>
           </div>
           <LaunchProgress job={myJob} />
@@ -228,7 +228,7 @@ export function GameDetail() {
         <ReviewsCard game={game} />
       </div>
       <MagazineReviewsCard gameId={game.id} title={game.title} />
-      <GearSuggestions context="game" gameId={game.id} title="🛒 Hardware for this game" />
+      <GearSuggestions context="game" gameId={game.id} title="Hardware for this game" />
 
       <div className="grid-2">
         <Card title="Launch settings">

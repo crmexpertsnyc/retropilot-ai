@@ -10,9 +10,9 @@ export function UpdateButton({ small = false }: { small?: boolean }) {
   const { st, phase } = useAppUpdate()
   if (!st?.newer || st.packaged) return null
   const size = small ? 'btn-sm' : 'btn-update'
-  if (!st.canApply) return <Link className={`btn btn-primary ${size}`} to="/settings#updates-app">⬆ How to update</Link>
+  if (!st.canApply) return <Link className={`btn btn-primary ${size}`} to="/settings#updates-app">How to update</Link>
   return <button className={`btn btn-primary ${size}`} disabled={phase === 'installing'} onClick={() => installUpdate().catch((e) => toast(errorMessage(e), 'error'))}>
-    {phase === 'installing' ? <><Spinner /> Updating…</> : '⬆ Update now'}</button>
+    {phase === 'installing' ? <><Spinner /> Updating…</> : 'Update now'}</button>
 }
 
 /** On top of every page while a newer version is out. "Later" leaves a small button in the top bar until the browser is closed. */

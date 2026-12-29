@@ -33,7 +33,7 @@ export function Layout() {
   const canInput = status?.inputMode === 'rest' || canJoystick
 
   const navigate = useNavigate()
-  const onPad = useCallback((name: string) => toast('🎮 ' + name + ' connected — D-pad to move, A to select, B back, Start = Display', 'ok'), [toast])
+  const onPad = useCallback((name: string) => toast(name + ' connected — D-pad to move, A to select, B back, Start = Display', 'ok'), [toast])
   useGamepad({ joystickMode: canJoystick, joystickPort: status?.input?.joystickPort ?? 2,
     singleFire: status?.input?.joystickVia === 'bridge', onConnect: onPad })
   const location = useLocation()
@@ -47,7 +47,7 @@ export function Layout() {
     api.newsCount(newsSeenAt()).then((r) => setFresh(r.total)).catch(() => {})
   }, [onNews, news?.at])
   useEffect(() => {
-    if (news?.added && !onNews) toast(`🆕 ${news.added} new in the C64 world: ${news.titles.slice(0, 2).join(' · ')}`, 'ok')
+    if (news?.added && !onNews) toast(`${news.added} new in the C64 world: ${news.titles.slice(0, 2).join(' · ')}`, 'ok')
   }, [news?.at]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // After the app is rebuilt, a tab that is already open keeps running the old code. Detect a
@@ -104,21 +104,17 @@ export function Layout() {
         <header className="topbar">
           <div className="conn">
             <Dot tone={tone} />
-            <span className="conn-host">{label}</span>
-            {status?.simulated && <span className="badge badge-unverified">SIMULATED · {status.simulatorProfile}</span>}
-            {status?.connected && status.info?.firmwareVersion && (
-              <span className="muted hide-sm">fw {status.info.firmwareVersion}</span>
-            )}
-            {status?.connected && (
-              <span className={`badge ${status.inputMode === 'rest' ? 'badge-supported' : status.inputMode === 'legacy' ? 'badge-unverified' : 'badge-unsupported'}`}
-                title="Keyboard/joystick input method">
+            <span className="conn-host" title={status?.info?.firmwareVersion ? `Firmware ${status.info.firmwareVersion}` : undefined}>{label}</span>
+            {status?.simulated && <span className="muted">simulated, {status.simulatorProfile}</span>}
+            {status?.connected && status.inputMode !== 'rest' && (
+              <span className={`badge ${status.inputMode === 'legacy' ? 'badge-unverified' : 'badge-unsupported'}`} title="Keyboard/joystick input method">
                 input: {status.inputMode}
               </span>
             )}
             {status?.input?.bridge?.configured && (
               <span className={`badge ${status.input.bridge.online ? 'badge-supported' : 'badge-unsupported'}`}
                 title={status.input.bridge.online ? `Joystick bridge ${status.input.bridge.name ?? ''} (${status.input.bridge.rttMs ?? '?'} ms)` : 'Joystick bridge is not responding'}>
-                🕹 {status.input.bridge.online ? 'joystick bridge' : 'bridge offline'}
+                {status.input.bridge.online ? 'joystick bridge' : 'bridge offline'}
               </span>
             )}
             {socket !== 'open' && <span className="badge badge-unknown" title="Live updates">live: {socket}</span>}
@@ -127,12 +123,12 @@ export function Layout() {
           <UpdateBanner place="topbar" />
           <WaitingNotice />
           <button className="btn btn-ghost btn-sm" onClick={() => window.dispatchEvent(new Event('open-palette'))} title="Go to a page, find a game or do something (Ctrl+K)">
-            Go to<kbd className="hide-sm">Ctrl K</kbd></button>
-          <a className="btn btn-ghost btn-sm hide-sm" href="/tv" title="📺 TV / couch mode: full screen, gamepad or remote">📺 TV</a>
+            Search<kbd className="hide-sm">Ctrl K</kbd></button>
+          <a className="btn btn-ghost btn-sm hide-sm" href="/tv" title="TV / couch mode: full screen, gamepad or remote">TV</a>
           <ProfileSwitcher />
           <ShareButton />
           {canInput && <button className="btn btn-emergency" onClick={releaseAll} title="Release every held key and joystick input">
-            RELEASE ALL
+            Release all
           </button>}
           </div>
         </header>

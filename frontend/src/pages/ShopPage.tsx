@@ -1,3 +1,5 @@
+import { plain } from '../services/plain'
+import { PixelIcon } from '../components/PixelIcon'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Card, Empty, Spinner } from '../components/common'
@@ -11,14 +13,9 @@ import './hobby.css'
 
 type Tab = 'new' | 'arrivals' | 'used' | 'kit' | 'setup'
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'new', label: '🧰 Catalog' }, { id: 'arrivals', label: '🆕 New arrivals' }, { id: 'used', label: '🔁 Used & rare' }, { id: 'kit', label: '🤖 Starter kit' }, { id: 'setup', label: '🧭 For my setup' },
+  { id: 'new', label: 'Catalog' }, { id: 'arrivals', label: 'New arrivals' }, { id: 'used', label: 'Used & rare' }, { id: 'kit', label: 'Starter kit' }, { id: 'setup', label: 'For my setup' },
 ]
 const USED_CHIPS = ['Commodore 64 breadbin', 'Commodore 64C', 'Commodore 1541 disk drive', 'Commodore 1702 monitor', 'C64 boxed game', 'C64 cartridge', 'Commodore 128', 'SX-64']
-
-const CATEGORY_ICON: Record<string, string> = {
-  power: '⚡', storage: '💾', 'cartridges-memory': '🧩', video: '📺', input: '🕹', sound: '🎵', 'repair-parts': '🔧',
-  diagnostics: '🩺', accessories: '🎒', kits: '📦',
-}
 
 /** One catalog item with its photo and seller links (🔗 = affiliate link). */
 export function ShopItemCard({ item, compact = false }: { item: ShopItem; compact?: boolean }) {
@@ -28,7 +25,7 @@ export function ShopItemCard({ item, compact = false }: { item: ShopItem; compac
       <a className="shop-photo" href={item.links[0]?.url} target="_blank" rel="noopener noreferrer sponsored" tabIndex={-1} aria-hidden>
         {item.imageUrl && !broken
           ? <img src={item.imageUrl} alt="" loading="lazy" onError={() => setBroken(true)} />
-          : <span>{CATEGORY_ICON[item.category] ?? '🖥'}</span>}
+          : <PixelIcon name="parts" size={36} />}
       </a>
       <strong>{item.name}</strong>
       {!compact && <span className="muted small">{item.description}</span>}
@@ -36,7 +33,7 @@ export function ShopItemCard({ item, compact = false }: { item: ShopItem; compac
         {item.links.map((ln) => (
           <a key={ln.url} className="btn btn-sm" href={ln.url} target="_blank" rel="noopener noreferrer sponsored"
             title={`${ln.sellerName}${ln.affiliate ? ' — affiliate link' : ''} (opens their shop)`}>
-            {ln.price ? `${money(ln.price, ln.currency)} · ` : ''}{ln.sellerName} {ln.affiliate ? '🔗' : ''}↗</a>
+            {ln.price ? `${money(ln.price, ln.currency)} · ` : ''}{ln.sellerName} {ln.affiliate ? '(affiliate) ' : ''}↗</a>
         ))}
       </div>
     </div>
@@ -72,7 +69,7 @@ export function ShopPage() {
     <div className="page shop-page">
       <header className="page-head">
         <div>
-          <h1>🛒 Hardware</h1>
+          <h1>Hardware</h1>
           <p className="muted">Gear for your Commodore from the makers who build it — you buy on their sites.</p>
         </div>
       </header>
@@ -89,7 +86,7 @@ export function ShopPage() {
             <div className="chips">
               <button className={`chip ${!category ? 'on' : ''}`} onClick={() => setCategory('')}>All</button>
               {Object.entries(cat.categories).filter(([id]) => cat.items.some((i) => i.category === id)).map(([id, label]) => (
-                <button key={id} className={`chip ${category === id ? 'on' : ''}`} onClick={() => setCategory(id)}>{label}</button>
+                <button key={id} className={`chip ${category === id ? 'on' : ''}`} onClick={() => setCategory(id)}>{plain(label)}</button>
               ))}
             </div>
             <input type="search" className="news-search" placeholder="Search gear…" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -113,7 +110,7 @@ function NewArrivals() {
   if (!items) return <Spinner />
   return (
     <>
-      <p className="muted small">New products spotted in the makers' shops — checked daily. <a href="/settings#updates">🔄 Sources & updates</a></p>
+      <p className="muted small">New products spotted in the makers' shops — checked daily. <a href="/settings#updates">Sources & updates</a></p>
       {items.length ? <ProductGrid items={items} /> : <Empty>Nothing new yet — the shops are checked daily (the first look only notes what they already sell).</Empty>}
     </>
   )
@@ -135,16 +132,16 @@ function UsedGear() {
     try { setRes(await hobbyApi.ebay(query.trim(), max ? Number(max) : undefined)) } catch (e) { toast(errorMessage(e), 'error') } finally { setBusy(false) }
   }
   const watch = async () => {
-    try { await hobbyApi.addWatch(q.trim(), max ? Number(max) : null); toast('💰 Watching — deals show up in What\'s new', 'ok'); loadW() } catch (e) { toast(errorMessage(e), 'error') }
+    try { await hobbyApi.addWatch(q.trim(), max ? Number(max) : null); toast('Watching — deals show up in What\'s new', 'ok'); loadW() } catch (e) { toast(errorMessage(e), 'error') }
   }
   return (
     <>
-      <Card title="🔁 Used & rare on eBay">
+      <Card title="Used & rare on eBay">
         <form className="row-form" onSubmit={(e) => { e.preventDefault(); search() }}>
           <input type="search" placeholder="e.g. Commodore 1541 disk drive" value={q} onChange={(e) => setQ(e.target.value)} />
           <input type="number" min="1" placeholder="Max price" value={max} onChange={(e) => setMax(e.target.value)} className="price-input" />
           <button className="btn btn-primary" disabled={busy}>{busy ? <Spinner /> : 'Search'}</button>
-          <button type="button" className="btn btn-ghost" disabled={q.trim().length < 2} onClick={watch} title="Get a 💰 alert when a listing at or under your price appears">💰 Watch</button>
+          <button type="button" className="btn btn-ghost" disabled={q.trim().length < 2} onClick={watch} title="Get a alert when a listing at or under your price appears">Watch</button>
         </form>
         <div className="chips">{USED_CHIPS.map((c) => <button key={c} className="chip" onClick={() => search(c)}>{c}</button>)}</div>
         {res && (
@@ -157,7 +154,7 @@ function UsedGear() {
                     {l.image && <img src={l.image} alt="" loading="lazy" referrerPolicy="no-referrer" />}
                     <span className="small">{l.title}</span>
                     <strong>{money(l.price, l.currency)}</strong>
-                    <span className="muted small">{[l.condition, l.location].filter(Boolean).join(' · ')}{l.affiliate ? ' · 🔗' : ''}</span>
+                    <span className="muted small">{[l.condition, l.location].filter(Boolean).join(' · ')}{l.affiliate ? ' · affiliate' : ''}</span>
                   </a>
                 ))}
               </div>
@@ -167,7 +164,7 @@ function UsedGear() {
         )}
       </Card>
       {w && (w.watches.length > 0 || w.deals.length > 0) && (
-        <Card title="💰 Price watches">
+        <Card title="Price watches">
           {w.watches.map((x) => (
             <div key={x.id} className="watch-row">
               <span>{x.query}{x.maxPrice ? ` ≤ ${money(x.maxPrice, x.currency)}` : ''}</span>
@@ -193,11 +190,11 @@ function StarterKit() {
     try { setKit(await hobbyApi.advisor(prompt, budget ? Number(budget) : undefined)) } catch (e) { toast(errorMessage(e), 'error') } finally { setBusy(false) }
   }
   return (
-    <Card title="🤖 Starter-kit advisor">
+    <Card title="Starter-kit advisor">
       <form className="row-form" onSubmit={(e) => { e.preventDefault(); go() }}>
         <input value={prompt} onChange={(e) => setPrompt(e.target.value)} maxLength={400} />
         <input type="number" min="1" placeholder="Budget" value={budget} onChange={(e) => setBudget(e.target.value)} className="price-input" />
-        <button className="btn btn-primary" disabled={busy}>{busy ? '🤖 Thinking…' : 'Build my kit'}</button>
+        <button className="btn btn-primary" disabled={busy}>{busy ? 'Thinking…' : 'Build my kit'}</button>
       </form>
       <div className="chips">
         {['I just got a C64 Ultimate — what else do I need?', 'I found my old breadbin C64 in the attic', 'Best way to play my old floppy disks', 'Gift ideas for a C64 fan'].map((p) => (

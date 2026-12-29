@@ -72,15 +72,15 @@ export function ElsewhereLinks({ title, results }: { title: string; results: Els
             title={archive.title ?? archive.label}>{archive.label} ↗</a>
         </>
       )}
-      {itch && <GetOnItch title={title} url={itch.url} label={itch.playable ? '▶ Play or get it on itch.io ↗' : '⬇ Get it on itch.io ↗'} />}
+      {itch && <GetOnItch title={title} url={itch.url} label={itch.playable ? '▶ Play or get it on itch.io ↗' : 'Get it on itch.io ↗'} />}
       {csdb && !csdb.catalog && (
         <button className="btn btn-sm" disabled={busy} onClick={() => fromCsdb(csdb)} title="Download this release from CSDb into your library">
-          ⬇ Add from CSDb</button>
+          Add from CSDb</button>
       )}
       {csdb && <a className="btn btn-ghost btn-sm" href={csdb.url} target="_blank" rel="noopener noreferrer">CSDb ↗</a>}
       {lemon && <a className="btn btn-ghost btn-sm" href={lemon.url} target="_blank" rel="noopener noreferrer">Lemon64 ↗</a>}
       <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => picker.current?.click()}
-        title="Downloaded the game (e.g. from itch.io)? Add the .prg / .d64 / .crt / .zip file to your library">⬆ Add downloaded file</button>
+        title="Downloaded the game (e.g. from itch.io)? Add the .prg / .d64 / .crt / .zip file to your library">Add downloaded file</button>
       <input ref={picker} type="file" hidden accept=".prg,.d64,.d71,.d81,.g64,.t64,.tap,.crt,.p00,.x64,.sid,.zip"
         onChange={(e) => onFile(e.target.files?.[0])} />
     </div>

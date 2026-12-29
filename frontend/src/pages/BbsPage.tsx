@@ -74,7 +74,7 @@ function BoardCard({ b, onOpen, onFav, onConnect, onApprove }: { b: Bbs; onOpen:
       {b.description && <p className="bbs-desc small">{b.description}</p>}
       <div className="bbs-meta small">
         <code>{b.host}:{b.port}</code>
-        {b.location && <span>📍 {b.location}</span>}
+        {b.location && <span>{b.location}</span>}
       </div>
       <div className="bbs-badges">
         <CompatBadge kind="PETSCII" value={b.petscii} />
@@ -86,7 +86,7 @@ function BoardCard({ b, onOpen, onFav, onConnect, onApprove }: { b: Bbs; onOpen:
         {b.approved || !onApprove
           ? <button className="btn btn-primary btn-sm" onClick={onConnect} disabled={!b.approved}
               title={b.approved ? 'Open it in the browser terminal' : 'An admin has to approve this board first'}>▶ Connect in browser</button>
-          : <button className="btn btn-sm" onClick={onApprove} title="Allow this board to be opened in the browser terminal">✅ Approve</button>}
+          : <button className="btn btn-sm" onClick={onApprove} title="Allow this board to be opened in the browser terminal">Approve</button>}
         <button className="btn btn-sm" onClick={onOpen}>Details</button>
         {b.website && <a className="btn btn-ghost btn-sm" href={b.website} target="_blank" rel="noopener noreferrer nofollow">Website ↗</a>}
       </div>
@@ -111,7 +111,7 @@ function Details({ b, admin, dialOnC64, onClose, onChanged }: { b: Bbs; admin: b
   }
   const dial = async () => {
     setBusy('dial')
-    toast('☎ Starting CCGMS on your C64 and dialing — about 20 seconds…', 'info')
+    toast('Starting CCGMS on your C64 and dialing — about 20 seconds…', 'info')
     try {
       const r = await bbsApi.dialC64(b.id)
       if (r.ok) { toast(`Connected to ${b.name} on your C64 — watch it on the C64 Screen page`, 'ok'); navigate('/stream') }
@@ -123,9 +123,9 @@ function Details({ b, admin, dialOnC64, onClose, onChanged }: { b: Bbs; admin: b
   return (
     <Modal open title={b.name} onClose={onClose} footer={
       <>
-        <button className="btn" onClick={copy}>📋 Copy connection details</button>
+        <button className="btn" onClick={copy}>Copy connection details</button>
         {dialOnC64 && <button className="btn" disabled={!b.approved || !!busy} onClick={dial}
-          title="Starts CCGMS on your real C64 and dials this board through the C64 Ultimate's modem">{busy === 'dial' ? <Spinner /> : '☎'} Dial on my C64</button>}
+          title="Starts CCGMS on your real C64 and dials this board through the C64 Ultimate's modem">{busy === 'dial' ? <Spinner /> : null} Dial on my C64</button>}
         <button className="btn btn-primary" disabled={!b.approved} onClick={() => navigate(`/bbs/${b.id}/terminal`)}>▶ Connect in browser</button>
       </>
     }>
@@ -161,12 +161,12 @@ function Details({ b, admin, dialOnC64, onClose, onChanged }: { b: Bbs; admin: b
           <li><b>From a computer:</b> any telnet client, e.g. <code>telnet {b.host} {b.port}</code> (SyncTERM is a good one).</li>
           <li><b>From your real C64:</b> in CCGMS or StrikeTerm, type <code>ATDT {b.host}:{b.port}</code> — see the <i>On your C64</i> tab.</li>
         </ul>
-        <p className="muted small">🔓 Telnet isn't encrypted: don't reuse a password you use anywhere else. The console doesn't save BBS passwords.</p>
+        <p className="muted small">Telnet isn't encrypted: don't reuse a password you use anywhere else. The console doesn't save BBS passwords.</p>
 
         <div className="bbs-mine">
           <button className={`btn btn-sm ${b.favorite ? 'btn-primary' : ''}`} disabled={busy === 'fav'}
             onClick={() => run('fav', () => bbsApi.setMine(b.id, { favorite: !b.favorite }))}>{b.favorite ? '★ Favorite' : '☆ Add to favorites'}</button>
-          <label className="bbs-notes">📝 Your notes <span className="muted small">(only on this console — no passwords, please)</span>
+          <label className="bbs-notes">Your notes <span className="muted small">(only on this console — no passwords, please)</span>
             <textarea rows={3} maxLength={4000} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Handle, favorite doors, best time to call…" />
           </label>
           <button className="btn btn-sm" disabled={busy === 'notes' || notes === b.notes}
@@ -175,12 +175,12 @@ function Details({ b, admin, dialOnC64, onClose, onChanged }: { b: Bbs; admin: b
 
         {admin && (
           <div className="bbs-admin-box">
-            <h3>🛡 Admin</h3>
+            <h3>Admin</h3>
             <div className="bbs-row">
               <span>Review: <b>{b.review}</b></span>
               {b.review !== 'approved' && <button className="btn btn-sm btn-primary" disabled={!!busy} onClick={() => run('rv', () => bbsApi.review(b.id, 'approve'), 'Approved')}>Approve</button>}
               {b.review !== 'rejected' && <button className="btn btn-sm" disabled={!!busy} onClick={() => run('rv', () => bbsApi.review(b.id, 'reject'), 'Rejected')}>Reject</button>}
-              <button className="btn btn-sm" disabled={!!busy} onClick={() => run('chk', () => bbsApi.check(b.id))}>{busy === 'chk' ? <Spinner /> : '🔌'} Check now</button>
+              <button className="btn btn-sm" disabled={!!busy} onClick={() => run('chk', () => bbsApi.check(b.id))}>{busy === 'chk' ? <Spinner /> : null} Check now</button>
             </div>
             <div className="bbs-row">
               <label>Protocol <select value={b.protocol} onChange={(e) => run('ed', () => bbsApi.edit(b.id, { protocol: e.target.value as 'telnet' | 'raw' }))}>
@@ -257,7 +257,7 @@ function Calls() {
   }
   return (
     <details className="card bbs-intro">
-      <summary><b>🕘 Your last calls</b> <span className="muted small">— only the board, the time and how it ended</span></summary>
+      <summary><b>Your last calls</b> <span className="muted small">— only the board, the time and how it ended</span></summary>
       <ul className="small bbs-calls">
         {calls.slice(0, 20).map((c) => (
           <li key={c.id}><Link to={`/bbs/${c.boardId}/terminal`}>{c.name}</Link> · {new Date(c.at).toLocaleString()} · {c.way === 'c64' ? 'from the C64' : 'in the browser'}
@@ -284,7 +284,7 @@ function HardwareTab() {
   const m = hw?.modem ?? {}
   return (
     <div className="bbs-hw">
-      <Card title="☎ Call a BBS from your real C64">
+      <Card title="Call a BBS from your real C64">
         <p>The C64 Ultimate has a built-in modem emulation: your C64 terminal program "dials" a BBS by its internet address. Nothing
           here changes your C64 Ultimate's settings — set them yourself in its menu (F2 → Modem Settings) if needed.</p>
         <h3>Your C64 Ultimate's modem settings <span className="muted small">(read only)</span></h3>
@@ -293,7 +293,7 @@ function HardwareTab() {
         )}
         <ModemHelp />
       </Card>
-      <Card title="☎ Dial on my C64">
+      <Card title="Dial on my C64">
         <p className="small">Let the console do the steps above for you: it starts CCGMS on the real C64, picks SwiftLink inside CCGMS,
           checks the modem with AT, and dials the board. It never changes your C64 Ultimate's own settings. Then use the C64's
           keyboard (or the app's Controller → keyboard) to log in.</p>
@@ -301,16 +301,16 @@ function HardwareTab() {
           {hw?.terminalGameId
             ? <span className="small">✓ CCGMS is in your library</span>
             : <button className="btn btn-sm" disabled={!!busy} onClick={() => act('install', bbsApi.installTerminal, 'CCGMS added to your library')}>
-                {busy === 'install' ? <Spinner /> : '⬇'} Add CCGMS to my library</button>}
+                {busy === 'install' ? <Spinner /> : null} Add CCGMS to my library</button>}
           <label className="bbs-toggle"><input type="checkbox" checked={!!hw?.dialOnC64}
             onChange={(e) => act('toggle', () => api.saveSettings({ BBS_DIAL_ON_C64: e.target.checked } as never), e.target.checked ? 'Dial on my C64 is on' : 'Dial on my C64 is off')} />
-            <b>Show "☎ Dial on my C64" on boards</b></label>
-          <button className="btn btn-sm" disabled={!!busy} onClick={() => act('hang', bbsApi.hangUp, 'Hung up')}>📴 Hang up</button>
+            <b>Show "Dial on my C64" on boards</b></label>
+          <button className="btn btn-sm" disabled={!!busy} onClick={() => act('hang', bbsApi.hangUp, 'Hung up')}>Hang up</button>
         </div>
         <p className="muted small">CCGMS Future v0.2 comes from its GitHub release (github.com/mist64/ccgmsterm); the download is checked
           against a fixed checksum. Tested on a C64 Ultimate with firmware 1.1.0s2 on 4 October 2026.</p>
       </Card>
-      <Card title="✅ Hardware checklist (passed on 2026-10-04)">
+      <Card title="Hardware checklist (passed on 2026-10-04)">
         <p className="small">All four were confirmed on a real C64 Ultimate before "Dial on my C64" was switched on. If yours behaves
           differently, run through them by hand.</p>
         <ol className="small">
@@ -367,7 +367,7 @@ function ManageTab({ data, reload }: { data: BbsList; reload: () => void }) {
   }
   return (
     <div className="bbs-manage">
-      <Card title="🔄 Directory sources" actions={<button className="btn btn-primary btn-sm" onClick={refresh} disabled={!!busy}>{busy === 'refresh' ? <Spinner /> : '🔄'} Refresh now</button>}>
+      <Card title="Directory sources" actions={<button className="btn btn-primary btn-sm" onClick={refresh} disabled={!!busy}>{busy === 'refresh' ? <Spinner /> : null} Refresh now</button>}>
         <p className="muted small">Refreshed monthly by itself (Settings → Sources & updates). {data.lastImport ? `Last refresh ${ago(data.lastImport.at)}.` : 'Never refreshed yet.'}</p>
         <ul className="bbs-sources">
           {data.sources.map((s) => {
@@ -377,13 +377,13 @@ function ManageTab({ data, reload }: { data: BbsList; reload: () => void }) {
                 <label className="bbs-toggle"><input type="checkbox" checked={s.enabled} onChange={(e) => toggle(s.setting, e.target.checked)} />
                   <b>{s.label}</b></label> <a className="small" href={s.url} target="_blank" rel="noopener noreferrer">{s.url} ↗</a>
                 <div className="muted small">{s.terms}</div>
-                {res && <div className="small">{res.error ? `⚠ ${res.error}` : `${res.records} boards listed · ${res.added} new${res.skipped ? ` · ${res.skipped} entries left out (no usable address or port)` : ''}`}</div>}
+                {res && <div className="small">{res.error ? `${res.error}` : `${res.records} boards listed · ${res.added} new${res.skipped ? ` · ${res.skipped} entries left out (no usable address or port)` : ''}`}</div>}
               </li>
             )
           })}
         </ul>
       </Card>
-      <Card title="✅ Approvals">
+      <Card title="Approvals">
         <label className="bbs-toggle"><input type="checkbox" checked={data.checks} onChange={(e) => toggle('BBS_CHECKS', e.target.checked)} />
           <b>Let the console contact boards by itself</b></label>
         <p className="muted small">Off: no board is contacted until someone connects or presses “Check now”. On: once a day it looks whether up
@@ -396,15 +396,15 @@ function ManageTab({ data, reload }: { data: BbsList; reload: () => void }) {
         <p className="small">{data.counts.pending} pending · {data.counts.approved} approved · {data.counts.rejected} rejected.
           Approve boards one by one in their details (Directory → filter "Pending only"), or all at once:</p>
         <button className="btn btn-sm" disabled={!!busy || !data.counts.pending} onClick={approveReachable}>
-          {busy === 'approve' ? <Spinner /> : '✅'} Approve all pending boards that answered their last check</button>
+          {busy === 'approve' ? <Spinner /> : null} Approve all pending boards that answered their last check</button>
         <p className="muted small">Boards that didn't answer, or haven't been checked yet, stay pending.</p>
       </Card>
-      <Card title="🖼 Thumbnails" actions={<button className="btn btn-sm" onClick={findArt} disabled={!!busy}>{busy === 'art' ? <Spinner /> : '🔍'} Look now</button>}>
+      <Card title="Thumbnails" actions={<button className="btn btn-sm" onClick={findArt} disabled={!!busy}>{busy === 'art' ? <Spinner /> : null} Look now</button>}>
         <p className="muted small">Logos and screen shots come from each approved board's own web page (its listed website, or a web page
           on the same host that names the board) — never from the BBS itself. Checked daily for new boards if you allow it above; a wrong picture can be
           removed in the board's details.</p>
       </Card>
-      <Card title="➕ Add a board by hand">
+      <Card title="Add a board by hand">
         <div className="bbs-form">
           <label>Name<input value={form.name} maxLength={120} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
           <label>Host<input value={form.host} maxLength={255} placeholder="bbs.example.com" onChange={(e) => setForm({ ...form, host: e.target.value })} /></label>
@@ -446,12 +446,12 @@ export function BbsPage() {
   return (
     <div className="page bbs-page">
       <header className="page-head">
-        <h1>📟 BBS</h1>
+        <h1>BBS</h1>
         <div className="chips bbs-tabs">
           <button className={`chip ${tab === 'directory' ? 'on' : ''}`} onClick={() => setTab('directory')}>Directory</button>
-          <button className={`chip ${tab === 'c64' ? 'on' : ''}`} onClick={() => setTab('c64')}>☎ On your C64</button>
+          <button className={`chip ${tab === 'c64' ? 'on' : ''}`} onClick={() => setTab('c64')}>On your C64</button>
           {data?.admin && <button className={`chip ${tab === 'manage' ? 'on' : ''}`} onClick={() => setTab('manage')}>
-            🛡 Manage{data.counts.pending ? ` (${data.counts.pending} pending)` : ''}</button>}
+            Manage{data.counts.pending ? ` (${data.counts.pending} pending)` : ''}</button>}
         </div>
       </header>
 
@@ -465,17 +465,17 @@ export function BbsPage() {
             <input type="search" placeholder="Search name, description or location…" value={q} maxLength={80} onChange={(e) => setQ(e.target.value)} aria-label="Search boards" />
             <div className="chips">
               <button className={`chip ${terminal === '' ? 'on' : ''}`} onClick={() => setTerminal('')}>All</button>
-              <button className={`chip ${terminal === 'petscii' ? 'on' : ''}`} onClick={() => setTerminal('petscii')} title="Confirmed or listed as PETSCII">🟦 PETSCII</button>
-              <button className={`chip ${terminal === 'ansi' ? 'on' : ''}`} onClick={() => setTerminal('ansi')} title="Confirmed or listed as ANSI/ASCII">⬛ ANSI / ASCII</button>
+              <button className={`chip ${terminal === 'petscii' ? 'on' : ''}`} onClick={() => setTerminal('petscii')} title="Confirmed or listed as PETSCII">PETSCII</button>
+              <button className={`chip ${terminal === 'ansi' ? 'on' : ''}`} onClick={() => setTerminal('ansi')} title="Confirmed or listed as ANSI/ASCII">ANSI / ASCII</button>
               <button className={`chip ${favorites ? 'on' : ''}`} onClick={() => setFavorites(!favorites)}>★ Favorites</button>
-              <button className={`chip ${reachable ? 'on' : ''}`} onClick={() => setReachable(!reachable)} title="Answered a connection check in the last 30 days">🔌 Recently reachable</button>
+              <button className={`chip ${reachable ? 'on' : ''}`} onClick={() => setReachable(!reachable)} title="Answered a connection check in the last 30 days">Recently reachable</button>
             </div>
             {data?.admin && (
               <div className="chips bbs-review-chips" role="group" aria-label="Approval">
                 <button className={`chip ${review === 'approved' ? 'on' : ''}`} onClick={() => setReview('approved')}
                   title="Approved boards — these open in the browser terminal">▶ Ready to connect ({data.counts.approved})</button>
                 <button className={`chip ${review === 'pending' ? 'on' : ''}`} onClick={() => setReview('pending')}
-                  title="Imported but not approved yet — approve them to connect">⏳ Pending approval ({data.counts.pending})</button>
+                  title="Imported but not approved yet — approve them to connect">Pending approval ({data.counts.pending})</button>
                 <button className={`chip ${review === '' ? 'on' : ''}`} onClick={() => setReview('')}>Both</button>
                 {data.counts.rejected > 0 && <button className={`chip ${review === 'rejected' ? 'on' : ''}`} onClick={() => setReview('rejected')}>Rejected ({data.counts.rejected})</button>}
               </div>
@@ -487,7 +487,7 @@ export function BbsPage() {
           {!data ? <Spinner /> : data.setupPending ? (
             <Empty>
               <b>Directory setup pending.</b> No board list has been imported yet{data.lastImport ? ' — the last attempt couldn\'t reach its source' : ''}.
-              {data.admin ? <> Open <button className="link" onClick={() => setTab('manage')}>🛡 Manage</button> and press Refresh now.</> : ' An admin needs to refresh it on the console.'}
+              {data.admin ? <> Open <button className="link" onClick={() => setTab('manage')}>Manage</button> and press Refresh now.</> : ' An admin needs to refresh it on the console.'}
             </Empty>
           ) : data.boards.length === 0 ? (
             <Empty>{data.counts.approved === 0 && !data.admin

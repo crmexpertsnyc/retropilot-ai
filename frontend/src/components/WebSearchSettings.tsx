@@ -13,8 +13,8 @@ export function AiSpending({ costs }: { costs: AiCosts }) {
       <div className="ai-spend-total"><span className="muted small">AI spending this month (estimate)</span>
         <strong>{money(m.usd)}</strong><span className="muted small">{money(m.todayUsd)} today</span></div>
       <div className="small">
-        <div>🤖 Claude: {money(m.claudeUsd)} · {m.claudeCalls} request{m.claudeCalls === 1 ? '' : 's'}{m.claudeSearches ? `, ${m.claudeSearches} web searches` : ''}</div>
-        <div>🔎 Brave: {money(m.braveUsd)} · {m.braveSearches} search{m.braveSearches === 1 ? '' : 'es'} (Brave gives ${costs.braveFreeUsd} of free credit a month)</div>
+        <div>Claude: {money(m.claudeUsd)} · {m.claudeCalls} request{m.claudeCalls === 1 ? '' : 's'}{m.claudeSearches ? `, ${m.claudeSearches} web searches` : ''}</div>
+        <div>Brave: {money(m.braveUsd)} · {m.braveSearches} search{m.braveSearches === 1 ? '' : 'es'} (Brave gives ${costs.braveFreeUsd} of free credit a month)</div>
         <div className="muted">Counts every AI feature{m.since ? ` since ${m.since}` : ''}. Your bill:{' '}
           <a href="https://platform.claude.com/cost" target="_blank" rel="noopener noreferrer">Claude ↗</a>{' · '}
           <a href="https://api-dashboard.search.brave.com" target="_blank" rel="noopener noreferrer">Brave ↗</a>
@@ -48,7 +48,7 @@ export function WebSearchSettings({ s, draft, set, mainModel, costs }: {
   ]
   return (
     <fieldset className="websearch">
-      <legend>🔎 Web search for your questions</legend>
+      <legend>Web search for your questions</legend>
       <div className="websearch-choices">
         {choices.map((c) => (
           <label key={c.id} className={`websearch-choice ${engine === c.id ? 'on' : ''}`}>
@@ -86,7 +86,7 @@ export function WebSearchSettings({ s, draft, set, mainModel, costs }: {
         <button type="button" className="btn btn-sm" title="Runs one Brave search with the typed key, or the saved one" onClick={async () => {
           try {
             const r = await api.testSearch(draft.BRAVE_API_KEY || undefined)
-            toast(r.ok ? `🔎 Brave Search works (${r.results} results, e.g. “${r.sample}”)` : `Brave Search: ${r.error}`, r.ok ? 'ok' : 'error')
+            toast(r.ok ? `Brave Search works (${r.results} results, e.g. “${r.sample}”)` : `Brave Search: ${r.error}`, r.ok ? 'ok' : 'error')
           } catch (e) { toast(errorMessage(e), 'error') }
         }}>Test Brave{costs ? ` (${money(costs.searchUsd.brave)})` : ''}</button>
       )}

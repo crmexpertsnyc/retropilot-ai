@@ -107,7 +107,7 @@ export function SettingsPage() {
         <button className="btn btn-primary" disabled={!dirty || saving} onClick={() => save()}>{saving ? 'Saving…' : 'Save changes'}</button>
       </div>
 
-      <Card title="📱 Open on your phone, tablet or another computer">
+      <Card title="Open on your phone, tablet or another computer">
         <div id="access" />
         <ShareAccessPanel />
       </Card>
@@ -198,9 +198,9 @@ export function SettingsPage() {
         </Card>
       </div>
 
-      <Card title="🛒 Hardware shop & eBay (optional)">
+      <Card title="Hardware shop & eBay (optional)">
         <p className="muted small">The Hardware page uses a built-in catalog that links to the sellers. To publish your own catalog (with your affiliate
-          links) from your website, enter its https address. eBay keys turn on live used-gear listings and 💰 price alerts; an eBay Partner Network
+          links) from your website, enter its https address. eBay keys turn on live used-gear listings and price alerts; an eBay Partner Network
           campaign id tags eBay links as affiliate links.</p>
         <div className="form-grid">
           <label className="field field-wide"><span>Catalog URL (JSON from your website)</span>
@@ -221,7 +221,7 @@ export function SettingsPage() {
         </div>
       </Card>
 
-      <Card title="🌐 Publish games: keys (optional)" className="anchor">
+      <Card title="Publish games: keys (optional)" className="anchor">
         <div id="publish" />
         <p className="muted small">For the buttons “Publish on Vercel” and “Publish on itch.io” in the Game Studio, under “Put it on the web”. The keys stay on
           the computer RetroPilot runs on, and nothing is published until you confirm it there.</p>
@@ -237,11 +237,11 @@ export function SettingsPage() {
         </div>
       </Card>
 
-      <Card title="🔄 Sources & updates" className="anchor">
+      <Card title="Sources & updates" className="anchor">
         <div id="updates" />
         <p className="muted small">The console keeps news, new releases, events, magazines, hardware and firmware news up to date by itself, one source at a time.
           Change how often each is checked, switch any off, or check one now.</p>
-        <label className="field"><span>⭐ Events: highlight and list first</span>
+        <label className="field"><span>Events: highlight and list first</span>
           <input value={v('EVENTS_HOME_COUNTRY') ?? 'United States'} onChange={(e) => set('EVENTS_HOME_COUNTRY', e.target.value)} placeholder="United States" /></label>
         <UpdatesPanel />
       </Card>
@@ -282,7 +282,7 @@ export function SettingsPage() {
 
       <div id="updates-app"><UpdateCard /></div>
 
-      <Card title="🧭 Tour">
+      <Card title="Tour">
         <p className="small">A one-minute walk through the main places of the console.</p>
         <button className="btn btn-sm" onClick={startTour}>Take the tour</button>
       </Card>

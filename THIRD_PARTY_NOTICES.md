@@ -12,7 +12,8 @@ the following, each under its own license.
 | [Open ROMs](https://github.com/MEGA65/open-roms) for the C64 (BASIC, KERNAL, characters) | `frontend/vendor/open-roms`, copied to `emulator/data/roms` | LGPL-3.0-or-later; version and source in its `README.md` |
 | EmulatorJS's archive extractors (incl. unRAR) | same | see their files in the EmulatorJS package (unRAR has its own license that forbids recreating the RAR compressor) |
 | [xterm.js](https://xtermjs.org/) (`@xterm/xterm`) | BBS ANSI terminal | MIT |
-| [Unscii](http://viznut.fi/unscii/) 8×8 font (`frontend/public/fonts/unscii-8.woff`) | BBS PETSCII terminal | Public domain (viznut) |
+| [IBM Plex Sans](https://github.com/IBM/plex) font (`frontend/public/fonts/ibm-plex-sans-*.woff2`, from `@fontsource-variable/ibm-plex-sans` 6.0.1) | text of the web UI | OFL-1.1, see `ibm-plex-sans-LICENSE.txt` beside it |
+| [Unscii](http://viznut.fi/unscii/) 8×8 font (`frontend/public/fonts/unscii-8.woff`) | titles, the command screen, BBS PETSCII terminal | Public domain (viznut) |
 | React, React Router, Vite and other npm packages | web UI | see `frontend/package.json` (MIT and similar) |
 | FastAPI, SQLAlchemy, httpx, Pillow and other Python packages | backend | see `backend/pyproject.toml` (MIT, BSD, Apache-2.0, HPND) |
 

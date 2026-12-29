@@ -11,7 +11,6 @@ interface UpdateJob {
 }
 interface Updates { jobs: UpdateJob[]; choices: Record<string, number>; enabled: boolean; running: string | null }
 
-const AREA: Record<string, string> = { news: '📰', releases: '🆕', events: '📅', magazines: '📚', hardware: '🛒', firmware: '🧩', system: '💾', bbs: '📟' }
 const EVERY_LABEL: Record<string, string> = { '15m': 'every 15 min', '30m': 'every 30 min', '1h': 'hourly', '6h': 'every 6 hours',
   '12h': 'twice a day', '1d': 'daily', '7d': 'weekly', '30d': 'monthly' }
 
@@ -46,7 +45,7 @@ export function UpdatesPanel() {
     try { await request('PATCH', `/api/updates/${key}`, body); load() } catch (e) { toast(errorMessage(e), 'error') }
   }
   const run = async (j: UpdateJob) => {
-    try { await post(`/api/updates/${j.key}/run`); toast(`🔄 Checking ${j.label}…`, 'ok'); load() } catch (e) { toast(errorMessage(e), 'error') }
+    try { await post(`/api/updates/${j.key}/run`); toast(`Checking ${j.label}…`, 'ok'); load() } catch (e) { toast(errorMessage(e), 'error') }
   }
   if (!u) return <Spinner />
   return (
@@ -56,10 +55,10 @@ export function UpdatesPanel() {
         {u.jobs.map((j) => (
           <li key={j.key} className={`${j.enabled ? '' : 'off'} ${j.lastOk === false ? 'failed' : ''}`}>
             <div className="updates-main">
-              <strong>{AREA[j.area] ?? '🔄'} {j.label}</strong>
+              <strong>{j.label}</strong>
               <span className="muted small">{j.note}</span>
               <span className="small">
-                {j.running ? <><Spinner /> checking now…</> : j.queued ? '⏳ queued' : <>Last checked {ago(j.lastAt)}
+                {j.running ? <><Spinner /> checking now…</> : j.queued ? 'queued' : <>Last checked {ago(j.lastAt)}
                   {j.lastOk === false ? <span className="error-text"> — failed: {j.lastError}</span> : j.lastSummary ? ` — ${j.lastSummary}` : ''}
                   {j.blocked ? <span className="muted"> · {j.blocked}</span> : j.enabled && j.nextAt ? <span className="muted"> · next {until(j.nextAt)}</span> : ''}</>}
               </span>

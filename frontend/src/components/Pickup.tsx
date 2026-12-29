@@ -16,7 +16,7 @@ const CHANGED = 'pickup-changed'
 const PICKED_UP = 'pickup-added'
 
 /** Opens the game's page on itch.io. On the app's own PC it also waits for the download, and adds it by itself. */
-export function GetOnItch({ title, url, newsId, label = '⬇ Get it on itch.io ↗', className = 'btn btn-sm' }: {
+export function GetOnItch({ title, url, newsId, label = 'Get it on itch.io ↗', className = 'btn btn-sm' }: {
   title: string; url: string; newsId?: number; label?: string; className?: string
 }) {
   const toast = useToast()
@@ -27,7 +27,7 @@ export function GetOnItch({ title, url, newsId, label = '⬇ Get it on itch.io �
   }
   return (
     <a className={className} href={url} target="_blank" rel="noopener noreferrer" onClick={start}
-      title={here ? 'Opens the page on itch.io. Download the game there, and it is added to your library by itself.' : 'Opens the page on itch.io (new tab). Then add the downloaded file with ⬆ Add game file.'}>{label}</a>
+      title={here ? 'Opens the page on itch.io. Download the game there, and it is added to your library by itself.' : 'Opens the page on itch.io (new tab). Then add the downloaded file with Add game file.'}>{label}</a>
   )
 }
 
@@ -76,7 +76,7 @@ export function PickupPanel() {
       {st.waits.map((w) => (
         <div key={w.id} className={`pickup-row pickup-${w.state}`} role="status">
           <div>
-            <strong>{w.state === 'added' ? '✓ ' : w.state === 'waiting' ? '⏳ ' : ''}{w.title}</strong>
+            <strong>{w.state === 'added' ? '✓ ' : ''}{w.title}</strong>
             {w.state === 'waiting' && <span> Click <b>Download</b> on the itch.io page. The game is added here when it arrives. There is no need to open the file.</span>}
             {w.state === 'added' && <span> is in your library. {w.c64 && (C64[w.c64.state] ?? w.c64.note)}{w.c64?.state === 'waiting' && st.c64Why && ` Waiting: ${st.c64Why}.`}</span>}
             {w.note && <div className="muted small">{w.note}</div>}

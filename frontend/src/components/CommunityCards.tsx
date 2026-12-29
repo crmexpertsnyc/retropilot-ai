@@ -56,7 +56,7 @@ export function ChallengesCard({ game }: { game?: Game }) {
           <div className="job-head"><strong style={{ flex: 1 }}>{ch.gameId && !game ? <Link to={`/games/${ch.gameId}`}>{ch.title}</Link> : ch.title}</strong>
             <span className="muted small">{ch.over ? 'Ended' : 'Until'} {new Date(ch.endsAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span>
             {ch.mine && <button className="btn btn-sm btn-ghost" onClick={() => act(() => communityApi.endChallenge(ch.id, ch.over))}>{ch.over ? 'Remove' : 'End now'}</button>}</div>
-          {ch.winner && <p>🏆 {ch.winner} won.</p>}
+          {ch.winner && <p>{ch.winner} won.</p>}
           {ch.board.length ? <ol>{ch.board.map((b) => <li key={b.name} className={b.me ? 'me' : ''}>{b.emoji} {b.name}: {b.value.toLocaleString()} <span className="muted small">{b.source === 'c64' ? 'on the C64' : 'in the browser'}</span></li>)}</ol>
             : <p className="muted small">{ch.over ? 'Nobody set a score.' : 'No score yet. Play the game; the score is read from its screen.'}</p>}
         </div>))}

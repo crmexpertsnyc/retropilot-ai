@@ -51,7 +51,7 @@ function AskBox({ open, canAsk }: { open: (t: ReaderTarget) => void; canAsk: boo
     if (c) open({ title: `${c.seriesName} · ${c.issueTitle}`, readerUrl: c.readerUrl, link: c.link })
   }
   return (
-    <Card title="🤖 Ask the magazines">
+    <Card title="Ask the magazines">
       <form className="mag-row" onSubmit={(e: FormEvent) => { e.preventDefault(); ask(question) }}>
         <input className="mag-input" type="search" value={question} maxLength={500}
           placeholder="e.g. What did Zzap give Paradroid?" onChange={(e) => setQuestion(e.target.value)} />
@@ -71,14 +71,14 @@ function AskBox({ open, canAsk }: { open: (t: ReaderTarget) => void; canAsk: boo
                   <div><strong>{c.seriesName}</strong> · {c.issueTitle}{c.date ? ` · ${issueDate(c.date)}` : ''}</div>
                   <div className="muted small mag-snippet">{c.snippet}</div>
                   <div className="mag-links">
-                    <button className="btn btn-ghost btn-sm" onClick={() => onCite(c.n)}>📖 Read</button>
+                    <button className="btn btn-ghost btn-sm" onClick={() => onCite(c.n)}>Read</button>
                     <a className="btn btn-ghost btn-sm" href={c.link} target="_blank" rel="noopener noreferrer">open on archive.org ↗</a>
                   </div>
                 </li>
               ))}
             </ol>
           )}
-          <p className="muted small">🤖 Answered only from the excerpts above (OCR text of the scans — check the page).</p>
+          <p className="muted small">Answered only from the excerpts above (OCR text of the scans — check the page).</p>
         </div>
       )}
     </Card>
@@ -105,7 +105,7 @@ function SearchBox({ series, open }: { series: MagazineSeries[]; open: (t: Reade
   }
   const searchable = series.filter((s) => s.indexed > 0)
   return (
-    <Card title="🔎 Search the pages">
+    <Card title="Search the pages">
       <form className="mag-row" onSubmit={run}>
         <input className="mag-input" type="search" value={q} maxLength={200} placeholder="A game, a programmer, a company…"
           onChange={(e) => setQ(e.target.value)} />
@@ -127,7 +127,7 @@ function SearchBox({ series, open }: { series: MagazineSeries[]; open: (t: Reade
                     {h.date && <span className="muted"> · {issueDate(h.date)}</span>}</div>
                   <div className="mag-snippet small"><Highlight parts={h.parts} /></div>
                   <div className="mag-links">
-                    <button className="btn btn-ghost btn-sm" onClick={() => open({ title: `${h.seriesName} · ${h.issueTitle}`, readerUrl: h.readerUrl, link: h.link })}>📖 Read</button>
+                    <button className="btn btn-ghost btn-sm" onClick={() => open({ title: `${h.seriesName} · ${h.issueTitle}`, readerUrl: h.readerUrl, link: h.link })}>Read</button>
                     <a className="btn btn-ghost btn-sm" href={h.link} target="_blank" rel="noopener noreferrer">find “{result.q}” on archive.org ↗</a>
                   </div>
                 </li>
@@ -159,7 +159,7 @@ function SeriesCard({ s, onBrowse, onChanged, browsing }: {
   const start = async () => {
     try {
       await magazinesApi.startIndex(s.id)
-      toast(`📚 Making ${s.name} searchable — one issue at a time`, 'info')
+      toast(`Making ${s.name} searchable — one issue at a time`, 'info')
     } catch (e) {
       toast(errorMessage(e), 'error')
     }
@@ -223,7 +223,7 @@ function IssueGrid({ series, open, refreshKey }: { series: string; open: (t: Rea
   if (error) return <Card><Empty>{error}</Empty></Card>
   if (!list || list.series.id !== series) return <Card><Empty><Spinner /></Empty></Card>
   return (
-    <Card title={`📚 ${list.series.name} · ${list.issues.length} issues`}>
+    <Card title={`${list.series.name} · ${list.issues.length} issues`}>
       {list.issues.length === 0 ? <Empty>No issues found{list.error ? ` (${list.error})` : ''}.</Empty> : (
         <div className="mag-issues">
           {list.issues.map((i) => (
@@ -234,7 +234,7 @@ function IssueGrid({ series, open, refreshKey }: { series: string; open: (t: Rea
                 <span className="mag-issue-num">{i.number ?? '·'}</span>
                 <span className="mag-issue-date small">{issueDate(i.date) || '—'}</span>
               </span>
-              {i.indexed && <span className="mag-issue-ok small" title="Searchable">🔎</span>}
+              {i.indexed && <span className="mag-issue-ok small" title="Searchable">✓</span>}
             </button>
           ))}
         </div>
@@ -265,7 +265,7 @@ export function MagazinesPage() {
     <div className="page mag-page">
       <header className="page-head">
         <div>
-          <h1>📚 Magazine archive</h1>
+          <h1>Magazine archive</h1>
           <p className="muted">Zzap!64, Compute!'s Gazette, Commodore Format and more — read the scans, search every page, ask what the reviewers said.</p>
         </div>
       </header>

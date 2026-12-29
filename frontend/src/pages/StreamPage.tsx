@@ -132,13 +132,13 @@ export function StreamPage() {
   return (
     <div className="page">
       <div className="page-head">
-        <span className="mode-pill mode-c64" title="This is your real Commodore 64 Ultimate, live">📺 On my C64</span>
+        <span className="mode-pill mode-c64" title="This is your real Commodore 64 Ultimate, live">On my C64</span>
         <h1>{session?.title || 'C64 Screen'}</h1>
         {session?.title && session.diskCount > 1 && <span className="muted">disk {session.currentDisk} of {session.diskCount}</span>}
         <div className="row-actions">
           {BROWSER_PLAY && session?.gameId && (
             <button className="btn btn-ghost" onClick={() => navigate(`/emulate/${session.gameId}`)}
-              title="Play this game in an emulator on this device instead (works away from home)">💻 Play in browser instead</button>
+              title="Play this game in an emulator on this device instead (works away from home)">Play in browser instead</button>
           )}
           {session?.gameId && <button className="btn" onClick={() => navigate(`/troubleshooting?game=${session.gameId}`)}>Fix</button>}
           <button className="btn" onClick={() => window.dispatchEvent(new Event('open-palette'))} title="Ask or say what to do (Ctrl+K)">Ask</button>
@@ -152,24 +152,24 @@ export function StreamPage() {
             <button className={`btn ${soundBlocked ? 'btn-primary' : audioOn ? '' : 'btn-ghost'}`} onClick={toggleSound}
               aria-pressed={audioOn && !soundBlocked}
               title={audioOn ? 'Mute this page (the C64 keeps playing on your TV)' : 'Unmute: hear the C64 here too — muted by default, since your TV usually plays it already'}>
-              {soundBlocked ? '🔈 Click to enable sound' : audioOn ? '🔊 Mute' : '🔇 Muted — unmute'}
+              {soundBlocked ? 'Click to enable sound' : audioOn ? 'Mute' : 'Muted — unmute'}
             </button>
           )}
           {videoOn && !mjpegFallback && (
             <button className={`btn ${showLatency ? 'btn-primary' : ''}`} onClick={toggleLatency} title="Show measured display delay">
-              ⏱ Latency
+              Latency
             </button>
           )}
           {canVideo && canKeyboard && (
             <button className="btn" onClick={() => navigate('/desktop')}
               title="Fill the screen with your C64 and use this computer's mouse and keyboard on it (GEOS, C64 OS, paint programs)">
-              🖥 Desktop
+              Desktop
             </button>
           )}
           {canMouse && (
             <button className={`btn ${showPad ? 'btn-primary' : ''}`} onClick={() => setShowPad((v) => !v)} aria-pressed={showPad}
               title="Trackpad for the C64's mouse, under the picture (GEOS, C64 OS, mouse games)">
-              🖱 Trackpad
+              Trackpad
             </button>
           )}
           {canTelnet && (
@@ -181,7 +181,7 @@ export function StreamPage() {
           {status?.connected && (
             <button className={`btn ${showPatch ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setShowPatch((v) => !v)} aria-pressed={showPatch}
               title="Try the unofficial Spiffy-style firmware from memory (switching the C64 off and on removes it)">
-              🧩 Spiffy
+              Spiffy
             </button>
           )}
           <button className="btn btn-ghost" disabled={!canVideo}
@@ -224,7 +224,7 @@ export function StreamPage() {
       {canControl ? (
         <div className={canKeyboard ? 'play-controls' : ''}>
           {canJoystick && (
-            <Card title={viaBridge ? '🕹 Joystick (via joystick bridge)' : 'Joystick'}>
+            <Card title={viaBridge ? 'Joystick (via joystick bridge)' : 'Joystick'}>
               <Joystick port={port} enabled onPortChange={(p) => { api.joystickPort(p).catch((e) => toast(errorMessage(e), 'error')) }} singleFire={viaBridge}
                 ports={viaBridge ? status?.input?.bridge?.ports ?? [2] : [1, 2]} />
               <p className="muted small">Tick "Arrow keys + Space" to play with your PC keyboard, or plug in a gamepad.</p>

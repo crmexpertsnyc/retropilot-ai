@@ -148,7 +148,7 @@ function SettingsTab() {
     <Card title="Settings on the C64">
       <p className="muted small">For reading. To change one, use the C64's own menu. Passwords, addresses and other private values are never shown or saved.</p>
       {!groups.length && <Empty>The C64 gave no settings.</Empty>}
-      <div className="chips">{groups.map((g) => <button key={g.name} className={`chip ${open === g.name ? 'on' : ''}`} onClick={() => pick(g.name)}>{g.private ? '🔒 ' : ''}{g.name}</button>)}</div>
+      <div className="chips">{groups.map((g) => <button key={g.name} className={`chip ${open === g.name ? 'on' : ''}`} onClick={() => pick(g.name)}>{g.name}{g.private ? ' (private)' : ''}</button>)}</div>
       {open && <>
         <div className="pane-top" style={{ marginTop: '.75rem' }}><input type="search" placeholder={`Search in ${open}`} aria-label="Search settings" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         {!shown ? <Spinner /> : <div className="table-wrap"><table className="table"><thead><tr><th>Setting</th><th>Now</th><th>Standard</th><th>Choices</th></tr></thead>

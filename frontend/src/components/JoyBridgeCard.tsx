@@ -56,7 +56,7 @@ export function JoyBridgeCard() {
 
   const online = !!bridge?.online
   return (
-    <Card title="🕹 Joystick bridge (ESP32)">
+    <Card title="Joystick bridge (ESP32)">
       <div id="joybridge" />
       <p className="muted small">
         Your firmware can't take joystick input over the network, so a small ESP32 board wired into the C64's joystick
@@ -78,7 +78,7 @@ export function JoyBridgeCard() {
         <label className="field"><span>Bridge address</span>
           <input value={host} onChange={(e) => setHost(e.target.value)} placeholder="e.g. 192.168.1.50 or c64-joybridge.local" /></label>
         <button className="btn btn-primary" disabled={busy !== '' || host.trim() === (bridge?.host ?? '')} onClick={() => save(host)}>Save</button>
-        <button className="btn" disabled={busy !== ''} onClick={find}>{busy === 'find' ? 'Searching…' : '🔍 Find on network'}</button>
+        <button className="btn" disabled={busy !== ''} onClick={find}>{busy === 'find' ? 'Searching…' : 'Find on network'}</button>
         {bridge?.configured && <button className="btn btn-ghost" disabled={busy !== ''} onClick={() => save('')}>Remove</button>}
       </div>
       {found && found.length > 0 && (
@@ -86,7 +86,7 @@ export function JoyBridgeCard() {
           {found.map((f) => (
             <li key={f.host}>
               <button className="share-pick" onClick={() => save(f.host)}>
-                <span aria-hidden>🕹</span><span className="mono">{f.host}</span>
+                <span className="mono">{f.host}</span>
                 <span className="muted small">{f.name} · ports {(f.ports ?? []).join(', ') || 'none'} — click to use</span>
               </button>
             </li>

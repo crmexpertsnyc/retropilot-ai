@@ -1,3 +1,4 @@
+import { PixelIcon } from '../components/PixelIcon'
 import { GetOnItch } from '../components/Pickup'
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -11,7 +12,6 @@ import './hobby.css'
 import { useDialog } from '../hooks/useDialog'
 
 const FORMATS = ['Digital', 'Cartridge', 'Disk', 'Tape', 'USB']
-const FORMAT_ICON: Record<string, string> = { Digital: '⬇', Cartridge: '🧩', Disk: '💾', Tape: '📼', USB: '🔌' }
 const SORTS: [StoreSort, string][] = [
   ['featured', 'Best sellers first'], ['newest', 'Newest first'], ['low', 'Price: low to high'], ['high', 'Price: high to low'], ['title', 'Title A–Z'],
 ]
@@ -32,7 +32,7 @@ function Cover({ src, big = false }: { src: string | null; big?: boolean }) {
   const [broken, setBroken] = useState(false)
   return src && !broken
     ? <img src={src} alt="" loading={big ? 'eager' : 'lazy'} referrerPolicy="no-referrer" onError={() => setBroken(true)} />
-    : <span className="no-art">🕹</span>
+    : <span className="no-art"><PixelIcon name="joystick" size={36} /></span>
 }
 
 /** 🛍 Commodore 64 games for sale from publishers and developers worldwide. Paying happens on the publisher's own site. */
@@ -61,7 +61,7 @@ export function StorePage() {
     try {
       const r = await post<{ items: number; new: number }>('/api/store/refresh')
       setData(await get<StoreData>('/api/store'))
-      toast(`🛍 ${r.items} games on sale`, 'ok')
+      toast(`${r.items} games on sale`, 'ok')
     } catch (e) { toast(errorMessage(e), 'error') } finally { setBusy(false) }
   }
 
@@ -77,7 +77,7 @@ export function StorePage() {
     <div className="page store-page">
       <header className="page-head">
         <div>
-          <h1>🛍 Game Store</h1>
+          <h1>Game Store</h1>
           <p className="muted">New Commodore 64 games from publishers and developers around the world. “Buy” opens the seller's own site, where you pay them directly.
             {checked ? ` Prices checked ${new Date(checked).toLocaleDateString()}.` : ''}</p>
         </div>
@@ -101,8 +101,8 @@ export function StorePage() {
       </div>
       <div className="chips">
         <button className={`chip ${!format ? 'on' : ''}`} onClick={() => set('format', '')}>All formats</button>
-        {FORMATS.map((f) => <button key={f} className={`chip ${format === f ? 'on' : ''}`} onClick={() => set('format', format === f ? '' : f)}>{FORMAT_ICON[f]} {f}</button>)}
-        <button className={`chip ${sale ? 'on' : ''}`} aria-pressed={sale} onClick={() => set('sale', sale ? '' : '1')}>🏷 On sale</button>
+        {FORMATS.map((f) => <button key={f} className={`chip ${format === f ? 'on' : ''}`} onClick={() => set('format', format === f ? '' : f)}>{f}</button>)}
+        <button className={`chip ${sale ? 'on' : ''}`} aria-pressed={sale} onClick={() => set('sale', sale ? '' : '1')}>On sale</button>
         <button className={`chip ${soldOut ? 'on' : ''}`} aria-pressed={soldOut} onClick={() => set('soldout', soldOut ? '' : '1')}>Show sold out</button>
       </div>
       {failed.length > 0 && <p className="muted small">Couldn't reach {failed.map((s) => s.name).join(', ')} this time, so those prices may be older.</p>}
@@ -122,7 +122,7 @@ export function StorePage() {
                 </button>
                 <strong title={i.title}>{i.title}</strong>
                 <span className="muted small">{i.maker}{shops[i.shop] && shops[i.shop].country !== 'Worldwide' ? ` · ${shops[i.shop].country}` : ''}</span>
-                {i.formats.length > 0 && <span className="muted small">{i.formats.map((f) => `${FORMAT_ICON[f] ?? ''} ${f}`).join(' · ')}</span>}
+                {i.formats.length > 0 && <span className="muted small">{i.formats.join(' · ')}</span>}
                 <Price item={i} />
                 {i.shop === 'itch' ? <GetOnItch title={i.title} url={i.url} label="Buy ↗" className="btn btn-sm btn-primary" /> : <a className={`btn btn-sm ${i.stock === 'out' ? 'btn-ghost' : 'btn-primary'}`} href={i.url} target="_blank" rel="noopener noreferrer"
                   title={`Opens ${new URL(i.url).hostname}`}>{i.stock === 'out' ? 'View ↗' : i.stock === 'preorder' ? 'Pre-order ↗' : 'Buy ↗'}</a>}
@@ -159,7 +159,7 @@ function Details({ item, all, shops, onClose, onPick }: {
     try {
       await hobbyApi.addItem({ kind: 'game', title: item.title, wishlist: true, target_price: item.price, currency: item.currency ?? 'USD', notes: item.url })
       setWished(true)
-      toast('⭐ On your wishlist (Collection)', 'ok')
+      toast('On your wishlist (Collection)', 'ok')
     } catch (e) { toast(errorMessage(e), 'error') }
   }
   return (
@@ -182,7 +182,7 @@ function Details({ item, all, shops, onClose, onPick }: {
         )}
         <div className="modal-foot">
           <button className="btn btn-ghost" onClick={onClose}>Close</button>
-          <button className="btn" onClick={wish} disabled={wished}>{wished ? '⭐ On your wishlist' : '☆ Wishlist'}</button>
+          <button className="btn" onClick={wish} disabled={wished}>{wished ? 'On your wishlist' : '☆ Wishlist'}</button>
           {item.shop === 'itch' ? <GetOnItch title={item.title} url={item.url} label="Buy at itch.io ↗" className="btn btn-primary" /> : <a className="btn btn-primary" href={item.url} target="_blank" rel="noopener noreferrer">{item.stock === 'out' ? 'View' : item.stock === 'preorder' ? 'Pre-order' : 'Buy'} at {new URL(item.url).hostname.replace(/^www\./, '')} ↗</a>}
         </div>
       </div>

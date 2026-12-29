@@ -107,7 +107,7 @@ export function NetplayGuest() {
   if (!joined) {
     return (
       <div className="np np-join">
-        <h1>👥 Play together</h1>
+        <h1>Play together</h1>
         {info ? <p>Join <b>{info.title}</b> as player 2{info.hostOnline ? '' : ' (the host is not connected right now)'}.</p> : <p className="muted">{status || 'Looking up the room…'}</p>}
         {info?.full && <p className="error-text">The room is full.</p>}
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" maxLength={24} />
@@ -119,9 +119,9 @@ export function NetplayGuest() {
   return (
     <div className="np">
       <header className="np-head">
-        <strong>👥 {info?.title}</strong>
+        <strong>{info?.title}</strong>
         <span className="muted small">player 2{rtt !== null ? ` · ${rtt} ms` : ''}</span>
-        <button className="btn btn-sm" onClick={() => { setMuted(!muted); if (video.current) { video.current.muted = !muted; video.current.play().catch(() => {}) } }}>{muted ? '🔊 Tap for sound' : '🔇 Mute'}</button>
+        <button className="btn btn-sm" onClick={() => { setMuted(!muted); if (video.current) { video.current.muted = !muted; video.current.play().catch(() => {}) } }}>{muted ? 'Tap for sound' : 'Mute'}</button>
       </header>
       <video ref={video} className="np-video" autoPlay playsInline muted={muted} />
       {status && <p className="np-status">{status}</p>}

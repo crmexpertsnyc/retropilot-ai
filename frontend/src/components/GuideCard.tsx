@@ -42,13 +42,13 @@ export function GuideCard({ gameId, initial, onGuide }: { gameId: number; initia
   }
 
   return (
-    <Card title="📖 How to play" actions={guide && (
+    <Card title="How to play" actions={guide && (
       <button className="btn btn-ghost btn-sm" disabled={busy} onClick={research} title="Research the guide again">↻</button>
     )}>
       {guide === undefined ? <Spinner /> : !guide ? (
         <div>
           <p className="muted small">How to start it, the controls, the joystick port and tips — researched on the web and summarised by your AI.</p>
-          <button className="btn btn-primary" disabled={busy} onClick={research}>{busy ? '🔎 Researching…' : '📖 Find how to play'}</button>
+          <button className="btn btn-primary" disabled={busy} onClick={research}>{busy ? 'Researching…' : 'Find how to play'}</button>
         </div>
       ) : (
         <div className="guide">
@@ -68,8 +68,8 @@ export function GuideCard({ gameId, initial, onGuide }: { gameId: number; initia
             </>
           )}
           <p className="small">
-            {guide.joystickPort ? <>🕹 Joystick <strong>port {guide.joystickPort}</strong> · </> : null}
-            {guide.players ? <>👥 {guide.players} players</> : null}
+            {guide.joystickPort ? <>Joystick <strong>port {guide.joystickPort}</strong> · </> : null}
+            {guide.players ? <>{guide.players} players</> : null}
           </p>
           {guide.tips.length > 0 && <ul className="small">{guide.tips.map((t, i) => <li key={i}>{t}</li>)}</ul>}
           {guide.sources.length > 0 && (
@@ -77,7 +77,7 @@ export function GuideCard({ gameId, initial, onGuide }: { gameId: number; initia
               <a key={s.n} href={s.url} target="_blank" rel="noreferrer">{s.title}</a>
             ))}</div>
           )}
-          <p className="muted small">{guide.webSearch ? '🔎 Web + ' : ''}🤖 {guide.model || 'AI'} · {new Date(guide.generatedAt * 1000).toLocaleDateString()} · may contain mistakes</p>
+          <p className="muted small">{guide.webSearch ? 'Web + ' : ''}{guide.model || 'AI'} · {new Date(guide.generatedAt * 1000).toLocaleDateString()} · may contain mistakes</p>
         </div>
       )}
     </Card>

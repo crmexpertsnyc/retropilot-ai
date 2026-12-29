@@ -11,19 +11,19 @@ import './events.css'
 
 const TYPES: { id: string; label: string }[] = [
   { id: '', label: 'All' },
-  { id: 'party', label: '🎉 Parties' },
-  { id: 'meeting', label: '🤝 Meetings' },
-  { id: 'compo', label: '🏆 Compos' },
-  { id: 'expo', label: '🕹 Retro gaming expos' },
-  { id: 'festival', label: '🖥 Vintage computer festivals' },
-  { id: 'conference', label: '🎤 Conferences' },
-  { id: 'convention', label: '🎪 Conventions' },
-  { id: 'pinball', label: '🎰 Arcade & pinball' },
-  { id: 'fair', label: '🏛 Fairs & swap meets' },
+  { id: 'party', label: 'Parties' },
+  { id: 'meeting', label: 'Meetings' },
+  { id: 'compo', label: 'Compos' },
+  { id: 'expo', label: 'Retro gaming expos' },
+  { id: 'festival', label: 'Vintage computer festivals' },
+  { id: 'conference', label: 'Conferences' },
+  { id: 'convention', label: 'Conventions' },
+  { id: 'pinball', label: 'Arcade & pinball' },
+  { id: 'fair', label: 'Fairs & swap meets' },
 ]
 const SOURCE_HINT: Record<string, string> = {
   csdb: 'From the CSDb (C64 Scene Database) events calendar',
-  web: 'Found by 🤖 web research — check the website before you travel',
+  web: 'Found by web research — check the website before you travel',
   user: 'You added this one',
 }
 
@@ -121,7 +121,7 @@ export function EventsPage() {
     try {
       const r = await eventsApi.refresh()
       if (Object.keys(r.errors).length) toast(`Couldn't reach ${Object.keys(r.errors).join(', ')} — try again later`, 'error')
-      else toast(r.added ? `📅 ${r.added} new event${r.added === 1 ? '' : 's'} from CSDb` : 'Up to date — no new CSDb events', 'ok')
+      else toast(r.added ? `${r.added} new event${r.added === 1 ? '' : 's'} from CSDb` : 'Up to date — no new CSDb events', 'ok')
       load()
     } catch (e) { toast(errorMessage(e), 'error') } finally { setBusy(null) }
   }
@@ -129,7 +129,7 @@ export function EventsPage() {
     setBusy('research')
     try {
       const r = await eventsApi.research()
-      toast(r.added ? `🤖 Found ${r.added} new event${r.added === 1 ? '' : 's'}` : '🤖 Nothing new found this time', 'ok')
+      toast(r.added ? `Found ${r.added} new event${r.added === 1 ? '' : 's'}` : 'Nothing new found this time', 'ok')
       load()
     } catch (e) { toast(errorMessage(e), 'error') } finally { setBusy(null) }
   }
@@ -137,7 +137,7 @@ export function EventsPage() {
     const url = eventsApi.calendarUrl()
     try {
       await navigator.clipboard.writeText(url)
-      toast('📋 Calendar link copied — add it as a subscription in your calendar app', 'ok')
+      toast('Calendar link copied — add it as a subscription in your calendar app', 'ok')
     } catch {
       window.prompt('Copy this calendar link:', url)
     }
@@ -165,7 +165,7 @@ export function EventsPage() {
     try {
       if (form.id) await eventsApi.edit(form.id, body)
       else await eventsApi.add(body)
-      toast(form.id ? 'Event saved' : `📅 Added ${body.name}`, 'ok')
+      toast(form.id ? 'Event saved' : `Added ${body.name}`, 'ok')
       setForm(null)
       load()
     } catch (e) { toast(errorMessage(e), 'error') } finally { setBusy(null) }
@@ -177,15 +177,15 @@ export function EventsPage() {
     <div className="page events-page">
       <header className="page-head">
         <div>
-          <h1>📅 Retro events</h1>
-          <p className="muted">Retro gaming expos, vintage computer festivals, conferences, demoparties and Commodore meetups from around the world, by date. ⭐ marks {data?.homeCountry ?? 'your country'}.
-            {' '}<Link to="/settings#updates">🔄 Updated automatically</Link>.
+          <h1>Retro events</h1>
+          <p className="muted">Retro gaming expos, vintage computer festivals, conferences, demoparties and Commodore meetups from around the world, by date. Events in {data?.homeCountry ?? 'your country'} are highlighted.
+            {' '}<Link to="/settings#updates">Updated automatically</Link>.
             {st?.csdbAt ? ` CSDb checked ${new Date(st.csdbAt).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}.` : ''}</p>
         </div>
         <div className="row-actions">
           <button className="btn btn-ghost" onClick={research} disabled={busy !== null}
             title={st && !st.aiConfigured ? 'Needs an AI model (Settings → AI assistant)' : st && !st.webSearch ? 'Needs web search (a Brave Search key)' : 'The AI searches the web for fairs, expos and meetups — only events with a real source link are kept'}>
-            {busy === 'research' ? <><Spinner /> Searching…</> : '🤖 Find more events'}</button>
+            {busy === 'research' ? <><Spinner /> Searching…</> : 'Find more events'}</button>
           <button className="btn" onClick={refresh} disabled={busy !== null} title="Check CSDb's events calendar now">
             {busy === 'refresh' ? <Spinner /> : '↻'} CSDb</button>
           <button className="btn btn-primary" onClick={() => setForm({ ...EMPTY_FORM })} disabled={form !== null}>+ Add event</button>
@@ -193,7 +193,7 @@ export function EventsPage() {
       </header>
 
       {form && (
-        <Card title={form.id ? '✏️ Edit your event' : '+ Add an event'} className="ev-form-card"
+        <Card title={form.id ? 'Edit your event' : '+ Add an event'} className="ev-form-card"
           actions={<button className="btn btn-ghost btn-sm" onClick={() => setForm(null)} aria-label="Close">✕</button>}>
           <form className="ev-form" onSubmit={save}>
             <label className="wide">Name<input required maxLength={200} value={form.name} onChange={set('name')} placeholder="C64 club night" /></label>
@@ -214,7 +214,7 @@ export function EventsPage() {
       )}
 
       {data && data.live.length > 0 && (
-        <Card title="🔴 Live now" className="ev-live">
+        <Card title="Live now" className="ev-live">
           <ul className="ev-live-list">
             {data.live.map((e) => (
               <li key={e.id}>
@@ -224,7 +224,7 @@ export function EventsPage() {
                   <span className="muted small">{[dateRange(e), e.city, e.country].filter(Boolean).join(' · ')}</span>
                 </div>
                 <div className="ev-actions">
-                  {e.streamUrl && <a className="btn btn-primary btn-sm" href={e.streamUrl} target="_blank" rel="noopener noreferrer">📺 Watch the stream ↗</a>}
+                  {e.streamUrl && <a className="btn btn-primary btn-sm" href={e.streamUrl} target="_blank" rel="noopener noreferrer">Watch the stream ↗</a>}
                   {e.url && <a className="btn btn-sm" href={e.url} target="_blank" rel="noopener noreferrer">Website ↗</a>}
                   {e.pageUrl && e.source === 'csdb' && <a className="btn btn-ghost btn-sm" href={e.pageUrl} target="_blank" rel="noopener noreferrer">CSDb ↗</a>}
                 </div>
@@ -233,7 +233,7 @@ export function EventsPage() {
           </ul>
           {data.liveVideos.length > 0 && (
             <>
-              <p className="muted small ev-videos-head">🎬 Recent party videos (Transmission64) · <Link to="/news?tab=video">more in 🎬 Watch</Link></p>
+              <p className="muted small ev-videos-head">Recent party videos (Transmission64) · <Link to="/news?tab=video">more in Watch</Link></p>
               <div className="ev-videos">
                 {data.liveVideos.map((v) => (
                   <a key={v.id} className="ev-video" href={v.url} target="_blank" rel="noopener noreferrer" title={v.title}>
@@ -250,7 +250,7 @@ export function EventsPage() {
       <div className="ev-filters">
         <div className="ev-filter-row">
           <div className="seg" role="group" aria-label="Where">
-            {([['', '🌍 Worldwide'], ['abroad', `✈ Outside the ${data?.homeCountry ?? 'home country'}`], ['home', `⭐ ${data?.homeCountry ?? 'Home'}`]] as const).map(([id, label]) => (
+            {([['', 'Worldwide'], ['abroad', `Outside the ${data?.homeCountry ?? 'home country'}`], ['home', `★ ${data?.homeCountry ?? 'Home'}`]] as const).map(([id, label]) => (
               <button key={id} className={`seg-btn ${country === id ? 'on' : ''}`} onClick={() => { setCountry(id); setRegion('') }}>{label}</button>
             ))}
           </div>
@@ -260,7 +260,7 @@ export function EventsPage() {
             <button className={`seg-btn ${scope === 'retro' ? 'on' : ''}`} onClick={() => setScope('retro')}>Other retro</button>
           </div>
           <select value={whenId} onChange={(e) => setWhenId(e.target.value)} aria-label="When">
-            {WHEN.map((w) => <option key={w.id} value={w.id}>📆 {w.label}</option>)}
+            {WHEN.map((w) => <option key={w.id} value={w.id}>{w.label}</option>)}
           </select>
           {whenId === 'custom' && (
             <>
@@ -277,9 +277,9 @@ export function EventsPage() {
         </div>
         <div className="ev-filter-row">
           <select value={country} onChange={(e) => { setCountry(e.target.value); setRegion('') }} aria-label="Country">
-            <option value="">🌍 All countries</option>
-            {data && <option value="abroad">✈ Outside the {data.homeCountry}</option>}
-            {data && <option value="home">⭐ {data.homeCountry} ({data.homeCount})</option>}
+            <option value="">All countries</option>
+            {data && <option value="abroad">Outside the {data.homeCountry}</option>}
+            {data && <option value="home">★ {data.homeCountry} ({data.homeCount})</option>}
             {data?.countries.filter((c) => c !== data.homeCountry).map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
           {(data?.regions.length ?? 0) > 0 && (country === 'home' || (country && country === data?.regionCountry)) && (
@@ -289,7 +289,7 @@ export function EventsPage() {
             </select>
           )}
           <input type="search" placeholder="Search events, cities…" value={q} onChange={(e) => setQ(e.target.value)} />
-          {!country && <label className="ev-toggle small"><input type="checkbox" checked={homeFirst} onChange={(e) => setHomeFirst(e.target.checked)} /> ⭐ List {data?.homeCountry ?? 'home'} first</label>}
+          {!country && <label className="ev-toggle small"><input type="checkbox" checked={homeFirst} onChange={(e) => setHomeFirst(e.target.checked)} /> List {data?.homeCountry ?? 'home'} first</label>}
           <label className="ev-toggle small"><input type="checkbox" checked={past} onChange={(e) => setPast(e.target.checked)} /> Past events</label>
           {(data?.hiddenCount ?? 0) > 0 && (
             <label className="ev-toggle small"><input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} /> Hidden ({data?.hiddenCount})</label>
@@ -302,13 +302,13 @@ export function EventsPage() {
 
       {homeEvents.length > 0 && (
         <section className="ev-home">
-          <h2 className="ev-month-head">⭐ In the {data?.homeCountry} <span className="muted small">({homeEvents.length})</span></h2>
+          <h2 className="ev-month-head">In the {data?.homeCountry} <span className="muted small">({homeEvents.length})</span></h2>
           <ul className="ev-list">{homeEvents.map((e) => <EventRow key={e.id} e={e} busy={busy} onEdit={edit} onRemove={remove} onHide={hide} />)}</ul>
-          <h2 className="ev-month-head ev-world-head">🌍 Around the world</h2>
+          <h2 className="ev-month-head ev-world-head">Around the world</h2>
         </section>
       )}
       {!data ? <Spinner /> : data.items.length === 0 ? (
-        <Empty>{type || country || q || whenId || scope ? 'No events match — try another filter.' : 'No events yet — press ↻ CSDb, 🤖 Find more events, or add your own.'}</Empty>
+        <Empty>{type || country || q || whenId || scope ? 'No events match — try another filter.' : 'No events yet — press ↻ CSDb, Find more events, or add your own.'}</Empty>
       ) : (
         <div className="ev-months">
           {months.map((m) => (
@@ -322,13 +322,13 @@ export function EventsPage() {
         </div>
       )}
 
-      <Card title="📆 Subscribe" className="ev-subscribe">
+      <Card title="Subscribe" className="ev-subscribe">
         <p className="muted small">Add every upcoming event to your calendar app as a subscription — it stays up to date by itself.
           The link works on this network (and wherever you can reach the console).</p>
         <div className="ev-sub-row">
           <code className="ev-sub-url">{eventsApi.calendarUrl()}</code>
-          <button className="btn btn-sm" onClick={copySubscribe}>📋 Copy link</button>
-          <a className="btn btn-ghost btn-sm" href="/api/events/calendar.ics" download>⬇ .ics</a>
+          <button className="btn btn-sm" onClick={copySubscribe}>Copy link</button>
+          <a className="btn btn-ghost btn-sm" href="/api/events/calendar.ics" download>Calendar file (.ics)</a>
         </div>
       </Card>
     </div>
@@ -354,10 +354,10 @@ function EventRow({ e, busy, onEdit, onRemove, onHide }: {
       <div className="ev-body">
         <div className="ev-title">
           <strong>{e.name}</strong>
-          {e.home && <span className="ev-home-badge" title="In your home country">{e.flag || '⭐'} {e.region || e.country}</span>}
+          {e.home && <span className="ev-home-badge" title="In your home country">{e.region || e.country}</span>}
           {e.scope === 'commodore' && <span className="ev-scope" title="Commodore / demoscene">C=</span>}
           <span className={`ev-src ev-src-${e.source}`} title={SOURCE_HINT[e.source]}>{e.sourceLabel}</span>
-          {e.live && <span className="ev-live-badge">🔴 LIVE</span>}
+          {e.live && <span className="ev-live-badge">LIVE</span>}
           {e.hidden && <span className="muted small">(hidden)</span>}
         </div>
         {e.tagline && <div className="ev-tagline">{e.tagline}</div>}
@@ -366,16 +366,16 @@ function EventRow({ e, busy, onEdit, onRemove, onHide }: {
         </div>
         {e.notes && <div className="small ev-notes">{e.notes}</div>}
         <div className="ev-actions">
-          <a className="btn btn-sm" href={e.ics} download title="Download an .ics file for your calendar">📅 Add to calendar</a>
+          <a className="btn btn-sm" href={e.ics} download title="Download an .ics file for your calendar">Add to calendar</a>
           {e.url && <a className="btn btn-ghost btn-sm" href={e.url} target="_blank" rel="noopener noreferrer">Website ↗</a>}
-          {e.streamUrl && <a className="btn btn-ghost btn-sm" href={e.streamUrl} target="_blank" rel="noopener noreferrer">📺 Stream ↗</a>}
+          {e.streamUrl && <a className="btn btn-ghost btn-sm" href={e.streamUrl} target="_blank" rel="noopener noreferrer">Stream ↗</a>}
           {e.pageUrl && e.pageUrl !== e.url && (
             <a className="btn btn-ghost btn-sm" href={e.pageUrl} target="_blank" rel="noopener noreferrer">{e.source === 'csdb' ? 'CSDb ↗' : 'Source ↗'}</a>
           )}
-          {e.editable && <button className="btn btn-ghost btn-sm" onClick={() => onEdit(e)}>✏️ Edit</button>}
-          {e.editable && <button className="btn btn-ghost btn-sm" onClick={() => onRemove(e)} disabled={busy === e.id}>🗑 Delete</button>}
+          {e.editable && <button className="btn btn-ghost btn-sm" onClick={() => onEdit(e)}>Edit</button>}
+          {e.editable && <button className="btn btn-ghost btn-sm" onClick={() => onRemove(e)} disabled={busy === e.id}>Delete</button>}
           <button className="btn btn-ghost btn-sm" onClick={() => onHide(e, !e.hidden)} disabled={busy === e.id}
-            title={e.hidden ? 'Show this event again' : 'Not interested — hide it'}>{e.hidden ? '👁 Show' : '🙈 Hide'}</button>
+            title={e.hidden ? 'Show this event again' : 'Not interested — hide it'}>{e.hidden ? 'Show' : 'Hide'}</button>
         </div>
       </div>
     </li>

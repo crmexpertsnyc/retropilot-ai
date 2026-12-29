@@ -78,7 +78,7 @@ export function WhoIsPlaying({ data, onClose, onChanged, big = false, afterPick,
             <button className={`who-card ${(focusId !== undefined ? focusId === p.id : String(p.id) === currentProfile()) ? 'on' : ''}`} onClick={() => pick(p)}>
               <span className="who-avatar" style={{ background: p.color }}>{p.emoji}</span>
               <span>{p.name}</span>
-              {p.kids && <span className="muted small">👶 kids</span>}
+              {p.kids && <span className="muted small">kids</span>}
             </button>
             {!big && <button className="btn btn-ghost btn-sm" onClick={() => setEditing(p)} aria-label={`Edit ${p.name}`}>✎</button>}
           </div>

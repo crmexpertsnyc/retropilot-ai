@@ -9,7 +9,6 @@ import type { NewsItem } from './NewsPage'
 import { ShopItemCard } from './ShopPage'
 import './hobby.css'
 
-const ICON: Record<string, string> = { breadbin: '🍞', c64c: '⌨', sx64: '🧳', 'c64-ultimate': '✨', '1541': '💾' }
 const LIKELY: Record<string, string> = { high: 'Most likely', medium: 'Possible', low: 'Less likely' }
 
 /** 🔧 Repair assistant: describe the symptom → known causes, checks, safe parts, manuals and videos. */
@@ -33,7 +32,7 @@ export function RepairPage() {
     <div className="page repair-page">
       <header className="page-head">
         <div>
-          <h1>🔧 Repair assistant</h1>
+          <h1>Repair assistant</h1>
           <p className="muted">Describe what your machine does — get the usual causes, what to check, parts, manuals and videos.</p>
         </div>
       </header>
@@ -42,7 +41,7 @@ export function RepairPage() {
           <div className="seg machine-seg" role="radiogroup">
             {kb.machines.map((x) => (
               <button key={x.id} role="radio" aria-checked={machine === x.id} className={`seg-btn ${machine === x.id ? 'on' : ''}`}
-                onClick={() => { setMachine(x.id); setD(null) }}>{ICON[x.id] ?? '🖥'} {x.name}</button>
+                onClick={() => { setMachine(x.id); setD(null) }}>{x.name}</button>
             ))}
           </div>
           {m && <p className="muted small">{m.note}</p>}
@@ -62,8 +61,8 @@ export function RepairPage() {
 
       {d && (
         <>
-          {d.safety.map((s) => <div key={s.id} className="safety-box">⚠ {s.text}</div>)}
-          <Card title={d.symptoms.length ? `🩺 ${d.symptoms.join(' · ')}` : '🩺 Diagnosis'}>
+          {d.safety.map((s) => <div key={s.id} className="safety-box">{s.text}</div>)}
+          <Card title={d.symptoms.length ? `${d.symptoms.join(' · ')}` : 'Diagnosis'}>
             {d.summary && <p>{d.summary}</p>}
             {!d.ai && <p className="muted small">{d.aiError ? `AI not available (${d.aiError}) — ` : ''}Matched from the repair knowledge base{d.aiError ? '' : '; set up an AI model for answers tailored to your description'}.</p>}
             <ol className="causes">
@@ -79,7 +78,7 @@ export function RepairPage() {
             {d.extraChecks.length > 0 && <><h4>Quick checks</h4><ul className="small">{d.extraChecks.map((q) => <li key={q}>☐ {q}</li>)}</ul></>}
           </Card>
           {d.parts.length > 0 && (
-            <Card title="🛒 Parts & tools">
+            <Card title="Parts & tools">
               <div className="shop-grid">{d.parts.map((p) => <ShopItemCard key={p.id} item={p} compact />)}</div>
               <p className="muted small">Links go to the sellers' shops.{' '}
                 <a href={`https://www.google.com/search?q=${encodeURIComponent('Commodore 64 repair service near me')}`} target="_blank" rel="noopener noreferrer">Rather have it repaired? Find a technician ↗</a>
@@ -87,10 +86,10 @@ export function RepairPage() {
             </Card>
           )}
           <div className="grid-2">
-            <Card title="📘 Manuals & guides">
+            <Card title="Manuals & guides">
               <ul className="ref-list">{d.references.map((r) => <li key={r.url}><a href={r.url} target="_blank" rel="noopener noreferrer">{r.title} ↗</a></li>)}</ul>
             </Card>
-            <Card title="🎬 Repair videos">
+            <Card title="Repair videos">
               {d.videos.items.length > 0 ? (
                 <div className="mini-videos">
                   {d.videos.items.map((v) => (

@@ -122,7 +122,7 @@ export function NetplayHost({ gameId, port, player, onClose }: {
 
   return (
     <div className="emu-panel" role="dialog" aria-label="Play together">
-      <header><strong>👥 Play together</strong><button className="btn btn-ghost btn-sm" onClick={onClose} title="End the co-op session">End</button></header>
+      <header><strong>Play together</strong><button className="btn btn-ghost btn-sm" onClick={onClose} title="End the co-op session">End</button></header>
       {error && <p className="error-text small">{error}</p>}
       {!room && !error && <p className="muted small">Opening a room…</p>}
       {room && (
