@@ -1149,3 +1149,14 @@ a:focus-visible, summary:focus-visible, button:focus-visible, [role="button"]:fo
 .home-save .thumb, .home-release .thumb, .news-grid .thumb { color: #b5aa9a; }
 .fire-main, .key-fn, .key-mod, .key { color: #f3e9d9; }
 .commandbar:not(.commandbar-compact) .btn-primary { background: var(--screen-ink); border-color: var(--screen-ink); color: var(--screen); }
+
+/* the opening film */
+.opening { position: fixed; inset: 0; z-index: 1000; background: #000; cursor: pointer; transition: opacity .2s; }
+.opening-out { opacity: 0; pointer-events: none; }
+.opening canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+.opening-skip { position: absolute; right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); padding: .5rem .9rem; border: 1px solid #898989; border-radius: 4px; background: #000; color: #fff; font: inherit; cursor: pointer; }
+.look-films { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 1rem; margin-bottom: .9rem; }
+.look-film { display: grid; gap: .25rem; align-content: start; cursor: pointer; }
+.look-film canvas { width: 100%; border-radius: 4px; image-rendering: pixelated; border: 2px solid var(--line); }
+.look-film.on canvas { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.look-film:focus-within { outline: 2px solid var(--accent); outline-offset: 4px; }

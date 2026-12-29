@@ -3,6 +3,7 @@ import { BROWSER_PLAY } from '../edition'
 import { useEffect, useState } from 'react'
 import { GettingStarted } from '../components/GettingStarted'
 import { useLook } from '../services/look'
+import { SomethingToDo } from '../handbook/Quiz'
 import { HomeHub } from '../components/HomeHub'
 import { FirmwareNotice } from '../components/FirmwareNotice'
 import { useNavigate } from 'react-router-dom'
@@ -120,6 +121,7 @@ export function Dashboard() {
             ))}
           </div>
       </Card>}
+      {!hide.includes('fun') && <SomethingToDo />}
       <HomeHub />
       {!hide.includes('foryou') && <ForYou />}
       {!hide.includes('yourweek') && <YourWeek />}

@@ -30,3 +30,14 @@
   .intro-screen { border-width: 16px; }
   .intro-flip img { order: 0; }
 }
+.intro-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem 2.5rem; margin-top: 1.25rem; }
+.intro-three p { font-size: 1rem; }
+.intro-films { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); margin-top: 1.25rem; }
+.intro-films button { display: grid; gap: .4rem; padding: 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.intro-films canvas { width: 100%; image-rendering: pixelated; border: 2px solid var(--line); border-radius: 4px; }
+.intro-films button:hover canvas, .intro-films .on canvas { border-color: var(--accent); }
+.intro-films button.on strong::after { content: ' ✓'; color: var(--accent); }
+.intro-ask details { border-top: 1px solid var(--line); padding: .8rem 0; }
+.intro-ask summary { cursor: pointer; font-weight: 600; }
+.intro-ask .row-actions { margin-top: 1.5rem; }
+@media (max-width: 800px) { .intro-three { grid-template-columns: minmax(0, 1fr); } .intro-films { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

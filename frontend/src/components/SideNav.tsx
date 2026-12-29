@@ -14,6 +14,7 @@ const SETTINGS: Item = { to: '/settings', label: 'Settings' }
 const GROUPS: Group[] = [
   { id: 'play', label: 'More games', items: [
     { to: '/library', label: 'Library', hint: 'Your games', also: ['/games'] },
+    { to: '/arcade', label: 'Arcade', hint: 'Small games to play right here' },
     { to: '/on-this-pc', label: 'Games on this PC', hint: 'Find folders with C64 games and add the ones you want' },
     { to: '/tidy', label: 'Tidy my games', hint: 'See what is in your folders: copies, versions, gaps' },
     { to: '/catalog', label: 'Find games', hint: 'The online catalog', also: ['/assembly64'] },
@@ -36,6 +37,7 @@ const GROUPS: Group[] = [
   ] },
   { id: 'discover', label: 'Discover', items: [
     { to: '/news', label: "What's new", hint: 'News, releases, videos, new hardware' },
+    { to: '/handbook', label: 'C64 handbook', hint: 'BASIC commands, keys, colours, history, quiz' },
     { to: '/store', label: 'Game Store', hint: 'Buy new C64 games from publishers worldwide' },
     { to: '/directory', label: 'Web directory', hint: 'Sites, communities and archives; load popular titles' },
     { to: '/events', label: 'Events' },
@@ -45,6 +47,7 @@ const GROUPS: Group[] = [
   { id: 'hobby', label: 'Workshop', items: [
     { to: '/studio', label: 'AI Studio', hint: 'Write BASIC, try it, load it on the C64' },
     { to: '/game-studio', label: 'Game Studio', hint: 'Describe a C64 game, build it, test it, pack it' },
+    { to: '/toys', label: 'Toy box', hint: 'Tune maker, PETSCII drawing, titles, maze' },
     { to: '/collection', label: 'Collection' },
     { to: '/shop', label: 'Hardware' },
     { to: '/repair', label: 'Repair' },

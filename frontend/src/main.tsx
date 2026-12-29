@@ -2,6 +2,7 @@ import { StrictMode, Suspense, lazy, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import './styles.css'
+import { Opening } from './opening/Opening'
 import { Layout } from './components/Layout'
 import { ToastProvider, useToast } from './components/Toasts'
 import { setInputErrorHandler } from './controllers/inputQueue'
@@ -19,6 +20,9 @@ import { JukeboxPage } from './pages/JukeboxPage'
 import { MagazinesPage } from './pages/MagazinesPage'
 import { EventsPage } from './pages/EventsPage'
 import { BbsPage } from './pages/BbsPage'
+const ArcadePage = lazy(() => import('./arcade/ArcadePage').then((m) => ({ default: m.ArcadePage })))
+const ToysPage = lazy(() => import('./toys/ToysPage').then((m) => ({ default: m.ToysPage })))
+const HandbookPage = lazy(() => import('./handbook/HandbookPage').then((m) => ({ default: m.HandbookPage })))
 const BbsTerminal = lazy(() => import('./pages/BbsTerminal').then((m) => ({ default: m.BbsTerminal })))
 import { TvMode } from './pages/TvMode'
 import { NetplayGuest } from './pages/NetplayGuest'
@@ -90,6 +94,7 @@ function InputErrors() {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
+    <Opening />
     <ToastProvider>
       <AuthGate>
       <LiveProvider>
@@ -106,6 +111,9 @@ createRoot(document.getElementById('root')!).render(
               <Route element={<Layout />}>
                 <Route index element={<Front />} />
                 <Route path="library" element={<Library />} />
+                <Route path="arcade" element={<Suspense fallback={null}><ArcadePage /></Suspense>} />
+                <Route path="toys" element={<Suspense fallback={null}><ToysPage /></Suspense>} />
+                <Route path="handbook" element={<Suspense fallback={null}><HandbookPage /></Suspense>} />
                 <Route path="catalog" element={<CatalogPage />} />
                 <Route path="emulate" element={BROWSER_PLAY ? <EmulatorPicker /> : <Navigate to="/library" replace />} />
                 <Route path="emulate/:id" element={BROWSER_PLAY ? <EmulatorPage /> : <Navigate to="/library" replace />} />

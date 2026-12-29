@@ -5,9 +5,19 @@ import { startTour, tourDone } from '../components/Tour'
 import { api } from '../services/api'
 import { introSeen } from '../services/intro'
 import { setLook, useLook } from '../services/look'
+import { OPENINGS } from '../opening/draw'
+import { OpeningStill, playOpening } from '../opening/Opening'
 import './welcome.css'
 
 const LINES = ['PLAY LAST FERRY AT MIDNIGHT', 'PUT DISK 2 IN', 'WHAT ARE THE CONTROLS?', 'GAMES FOR TWO FROM 1986']
+
+const QUESTIONS = [
+  ['Do I need a Commodore 64?', 'Not to begin. The arcade, the toy box, the handbook and Game Studio work without one. To play your games on real hardware you need a C64 Ultimate on your home network.'],
+  ['Where are my games kept?', 'On your own computer. Nothing is uploaded unless you publish something yourself.'],
+  ['Do I need AI?', 'No. Playing, the library and the level editors work without it. AI helps with questions and code, and needs your own key.'],
+  ['Can I use it on my phone?', 'Yes. Open the home address of this computer in the phone’s browser, on the same Wi-Fi. Settings, Access shows it.'],
+  ['Does it come with commercial games?', 'No. It comes with games made for it, and it plays the ones you own or that are free to download.'],
+]
 
 /** Types the example lines one after another, like someone at the C64. Still when movement is off. */
 function Typing() {
@@ -26,7 +36,7 @@ function Typing() {
 /** The introduction: what RetroPilot does and where to begin. First visit, and from Home and Settings after that. */
 export function WelcomePage() {
   const navigate = useNavigate()
-  useLook() // the button's word follows the page
+  const { opening, greeting } = useLook()
   const [ready, setReady] = useState<boolean | null>(null)
   useEffect(() => {
     api.health().then((h) => setReady(!!(h.setupComplete || (h.simulated && h.connected)))).catch(() => setReady(true))
@@ -77,6 +87,26 @@ export function WelcomePage() {
           </div>
         </section>
 
+        <section>
+          <h2>Pass the time</h2>
+          <div className="intro-three">
+            <div><h3>Arcade</h3><p>Eight small games that run right here, on a computer or a phone. No C64 needed.</p>{go('/arcade', 'Play something')}</div>
+            <div><h3>Toy box</h3><p>Make a tune, draw with PETSCII, or write a title in C64 letters. Save what you make.</p>{go('/toys', 'Open the toy box')}</div>
+            <div><h3>C64 handbook</h3><p>Commands, keys, colours, file types and history, with a quiz at the end.</p>{go('/handbook', 'Look something up')}</div>
+          </div>
+        </section>
+
+        <section>
+          <h2>Pick your opening</h2>
+          <p>A short film plays while the site loads. Click one to see it. Settings, Look has the rest: how often, how long, and your own line in it.</p>
+          <div className="look-films intro-films">{OPENINGS.map((o) => (
+            <button key={o.id} className={opening === o.id ? 'on' : ''} aria-pressed={opening === o.id} onClick={() => { setLook({ opening: o.id }); playOpening(o.id) }}>
+              <OpeningStill id={o.id} live={false} greeting={greeting} /><strong>{o.name}</strong></button>))}
+          </div>
+          <div className="look-choices">{([['random', 'A different one each time'], ['off', 'No opening']] as const).map(([value, label]) => (
+            <button key={value} className={`chip ${opening === value ? 'on' : ''}`} aria-pressed={opening === value} onClick={() => setLook({ opening: value })}>{label}</button>))}</div>
+        </section>
+
         <section className="intro-more">
           <h2>And the rest</h2>
           <dl>
@@ -85,7 +115,11 @@ export function WelcomePage() {
             <div><dt>{go('/news', "What's new") || "What's new"}</dt><dd>New games, events, magazines and hardware.</dd></div>
             <div><dt>{go('/files', 'Files') || 'Files'}</dt><dd>Copy games to the C64 and back, and make blank disks.</dd></div>
           </dl>
-          <p className="muted">Your games and settings stay on your computer. AI is optional: it needs your own key, and playing works without it.</p>
+        </section>
+
+        <section className="intro-ask">
+          <h2>Good to know</h2>
+          {QUESTIONS.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}
           <div className="row-actions">{start}</div>
         </section>
       </main>
