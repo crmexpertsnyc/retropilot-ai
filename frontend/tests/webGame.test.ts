@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import vm from 'node:vm'
-import { checkLevel, damage, neutral, paint, readGame, writeGame, type WebLevel } from '../src/services/webGame.ts'
+import { checkLevel, damage, dressed, embedCode, neutral, paint, readGame, webPackage, writeGame, type WebLevel } from '../src/services/webGame.ts'
+import { zip } from '../src/services/zip.ts'
 
 const page = readFileSync(new URL('../public/games/super-crm-brothers/index.html', import.meta.url), 'utf8')
 const game = readGame(page)
@@ -30,7 +31,7 @@ test('an own game keeps the levels and loses the names and brands of the first o
   const mine = neutral(game, 'x1'); assert.deepEqual(mine.heroes.map((h) => h.name), ['ALEX', 'BO', 'CLEO']); assert.equal(damage({ ...mine, heroes: mine.heroes.slice(0, 2), banners: undefined }), '')
   const text = JSON.stringify(mine)
   assert.equal(damage(mine), ''); assert.deepEqual(mine.levels[2].parts, game.levels[2].parts)
-  assert.equal(/crm|elevait|retropilot\.ai|excelius|spreadsheet|"JP"|michal"?,|daria"?,|copilot|outreach|revenue|founder|princess|hubspot/i.test(text.replace(/"sprite":"\w+"/g, '')), false, text.match(/.{20}(crm|elevait|excelius|spreadsheet|founder|princess).{20}/i)?.[0])
+  assert.equal(/crm|elevait|retropilot\.ai|staten|excelius|spreadsheet|"JP"|michal"?,|daria"?,|copilot|outreach|revenue|founder|princess|hubspot/i.test(text.replace(/"sprite":"\w+"/g, '')), false, text.match(/.{20}(crm|elevait|excelius|spreadsheet|founder|princess).{20}/i)?.[0])
 })
 
 test('texts can never become a program', () => {
@@ -88,4 +89,24 @@ test('the rules: never more than eight things move, and a new life begins on fir
       if (g.over && g.overT > 60) { R.retry(); for (let k = 0; k < 20; k++) R.step(0); assert.ok(g.p.ground); if (!g.boss) { for (let k = 0; k < 12; k++) R.step(2); assert.ok(g.p.vx > 1.5 || g.p.hurt) } }
     }
   }
+})
+
+test('heroes have looks of their own: who is tallest, who is slim, and an older game gets them too', () => {
+  const [jp, michal, daria] = game.heroes.map((h) => h.look!)
+  assert.ok(michal.tall > daria.tall && daria.tall >= jp.tall); assert.deepEqual([jp.build, michal.build, daria.build], ['broad', 'slim', 'slim'])
+  assert.match(daria.head.join(''), /7+g+/)
+  const old = neutral(game, 'x3'); for (const h of old.heroes) delete h.look
+  assert.equal(damage(old), ''); assert.deepEqual(dressed(old, game).heroes.map((h) => h.look), game.heroes.map((h) => h.look))
+  const bad = neutral(game, 'x4'); bad.heroes[0].look!.head[0] = '<script>........'
+  assert.match(damage(bad), /picture of a hero/)
+  const noFerry = neutral(game, 'x5'); delete noFerry.harbor; assert.equal(damage(noFerry), '')
+})
+
+test('the package for the web is a real zip with the game in it, and the embed code can not break out', async () => {
+  const { mkdtempSync, writeFileSync } = await import('node:fs'), { execFileSync } = await import('node:child_process'), { tmpdir } = await import('node:os')
+  const file = `${mkdtempSync(`${tmpdir()}/rp`)}/a.zip`
+  writeFileSync(file, Buffer.from(await zip(webPackage(page, game.title)).arrayBuffer()))
+  const out = execFileSync('python3', ['-c', "import sys,zipfile;z=zipfile.ZipFile(sys.argv[1]);assert z.testzip() is None;print(z.namelist());sys.stdout.write(z.read('index.html').decode())", file], { maxBuffer: 1e7 }).toString()
+  assert.ok(out.startsWith("['index.html', 'HOW TO PUT IT ON THE WEB.txt']\n")); assert.equal(out.slice(out.indexOf('\n') + 1), page)
+  const code = embedCode('https://a.b/"><script>', '"><script>'); assert.equal(code.includes('<script'), false); assert.match(code, /^<iframe [^<]*><\/iframe>$/)
 })

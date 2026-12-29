@@ -5,8 +5,10 @@ import { Card, Empty } from '../components/common'
 import { useToast } from '../components/Toasts'
 import { errorMessage } from '../services/api'
 import { line } from '../services/sprites'
-import { BANNERS, BANNER_WIDE, GAMES, HIGH, TEXTS, THEMES, TOOLS, WIDE, checkLevel, damage, neutral, pageOf, paint, readGame, writeGame } from '../services/webGame'
+import { BANNERS, BANNER_WIDE, GAMES, HIGH, TEXTS, THEMES, TOOLS, WIDE, checkLevel, damage, dressed, neutral, pageOf, paint, readGame, writeGame } from '../services/webGame'
 import type { WebGame, WebLevel } from '../services/webGame'
+import { HeroPainter } from './HeroPainter'
+import { ShareWebGame } from './ShareWebGame'
 import './platform.css'
 import './gameStudio.css'
 
@@ -59,7 +61,7 @@ const Lines = ({ label, value, many, max, set }: { label: string; value: string[
 export function WebGamePage() {
   const { id = '' } = useParams(), toast = useToast(), known = GAMES.find((g) => g.id === id), shelf = `retropilot.webgame.${id}`
   const [page, setPage] = useState(''), [game, setGame] = useState<WebGame | null>(null), [problem, setProblem] = useState('')
-  const [past, setPast] = useState<WebGame[]>([]), [n, setN] = useState(0), [screen, setScreen] = useState(0), [letter, setLetter] = useState('#'), [trial, setTrial] = useState(''), [sure, setSure] = useState(false)
+  const [past, setPast] = useState<WebGame[]>([]), [n, setN] = useState(0), [screen, setScreen] = useState(0), [letter, setLetter] = useState('#'), [trial, setTrial] = useState(''), [sure, setSure] = useState<'' | 'fresh' | 'original'>('')
   const fresh = (p: string) => neutral(readGame(p), Math.random().toString(36).slice(2, 8))
   useEffect(() => {
     if (!known) return
@@ -68,7 +70,7 @@ export function WebGamePage() {
       if (!here) return
       let kept: WebGame | null = null
       try { const s = localStorage.getItem(shelf); if (s) kept = readGame(s) } catch { /* a damaged draft: begin again */ }
-      setPage(p); setGame(kept ?? fresh(p))
+      setPage(p); setGame(kept ? dressed(kept, readGame(p)) : fresh(p))
     }).catch((e: unknown) => { if (here) setProblem(errorMessage(e)) })
     return () => { here = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -83,7 +85,7 @@ export function WebGamePage() {
   const setLevel = (l: WebLevel) => put({ levels: game.levels.map((x, i) => i === at ? l : x) })
   const wrong = damage(game), broken = game.levels.filter((_, i) => checks[i]?.problems.length).map((l) => l.id)
   const file = game.title.split(':')[0].toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'my-game'
-  const open = async (f: File | undefined) => { if (!f) return; try { if (f.size > 3e6) throw new Error('This file is too large.'); const g = readGame(await f.text()); put({ ...g, try: undefined }); setN(0); setScreen(0); toast(`${g.title} is open`) } catch (e) { toast(errorMessage(e), 'error') } }
+  const open = async (f: File | undefined) => { if (!f) return; try { if (f.size > 3e6) throw new Error('This file is too large.'); const g = readGame(await f.text()); put({ ...dressed(g, readGame(page)), try: undefined }); setN(0); setScreen(0); toast(`${g.title} is open`) } catch (e) { toast(errorMessage(e), 'error') } }
   const empty = () => Array.from({ length: HIGH }, (_, y) => (y < 9 ? '.' : '#').repeat(WIDE))
   return (
     <div className="page">
@@ -99,11 +101,13 @@ export function WebGamePage() {
           <button className="btn btn-ghost" disabled={!!wrong} onClick={() => save(`${file}.json`, JSON.stringify(game, null, 1), 'application/json')}>Download only the data</button>
           <label className="btn btn-ghost gs-file">Open a file<input type="file" accept=".html,.json" onChange={(e) => { void open(e.target.files?.[0]); e.target.value = '' }} /></label>
           <button className="btn btn-ghost" disabled={!past.length} onClick={() => { setGame(past[past.length - 1]); setPast(past.slice(0, -1)) }}>Undo</button>
-          {sure ? <><button className="btn btn-danger" onClick={() => { put(fresh(page)); setSure(false); setN(0); setScreen(0) }}>Yes, start over</button><button className="btn btn-ghost" onClick={() => setSure(false)}>No</button></> : <button className="btn btn-ghost" onClick={() => setSure(true)}>Start over</button>}
+          {sure ? <><button className="btn btn-danger" onClick={() => { put(sure === 'fresh' ? fresh(page) : { harbor: undefined, ...readGame(page) }); setSure(''); setN(0); setScreen(0) }}>{sure === 'fresh' ? 'Yes, start over' : 'Yes, open the original'}</button><button className="btn btn-ghost" onClick={() => setSure('')}>No</button><span className="muted small">This replaces what you have here. Undo brings it back.</span></>
+            : <><button className="btn btn-ghost" onClick={() => setSure('fresh')}>Start over</button><button className="btn btn-ghost" onClick={() => setSure('original')}>Edit the original</button></>}
         </div>
+        <ShareWebGame title={game.title} file={file} off={!!wrong || broken.length > 0} page={() => writeGame(page, { ...game, try: undefined })} />
         <details><summary>What you may do with it, and how to take it further</summary>
           <p>The download is one HTML file. It opens with a double click, and you can put it on any web page or game shop that takes HTML games. Nothing in it calls home.</p>
-          <p>Engine, levels, pictures and music are under the MIT license: change, publish and sell your version, and leave the license notice at the top of the file in place. Names, story and brands of {known.title} belong to their owners and are not part of that, which is why they were taken out here.</p>
+          <p>Engine, levels, pictures and music are under the MIT license: change, publish and sell your version, and leave the license notice at the top of the file in place. Names, story and brands of {known.title} belong to their owners and are not part of that, which is why they were taken out here. “Edit the original” brings them back, for the people they belong to.</p>
           <p>To move it to another machine, start from the same file: the rules are plain JavaScript without a library, apart from the pictures and the sound, and the levels are data. <a href="/games/FORMAT.md" target="_blank" rel="noreferrer">How the data is built</a></p>
         </details>
       </Card>
@@ -119,6 +123,11 @@ export function WebGamePage() {
         </div>
         <Lines label="Story" value={game.story} many={10} max={44} set={(story) => put({ story })} />
       </Card>
+      <Card title="The ferry">
+        <label className="gs-check"><input type="checkbox" checked={!!game.harbor} onChange={(e) => put({ harbor: e.target.checked ? readGame(page).harbor && neutral(readGame(page), 'x').harbor : undefined })} />The game begins with a ferry trip, and levels with the harbor look show the ferry and its hall</label>
+        {game.harbor && <><Text label="Name on the ferry and the hall" value={game.harbor.sign} max={24} set={(sign) => put({ harbor: { ...game.harbor!, sign } })} />
+          <Lines label="What is told on the way" value={game.harbor.lines} many={4} max={40} set={(l) => put({ harbor: { ...game.harbor!, lines: l } })} /></>}
+      </Card>
       <Card title="Banners in the background">
         <Lines label="One banner in each line; they repeat through the levels" value={game.banners ?? []} many={BANNERS} max={BANNER_WIDE} set={(banners) => put({ banners })} />
       </Card>
@@ -127,7 +136,8 @@ export function WebGamePage() {
           <div className="gs-form"><Text label={`Hero ${i + 1}`} value={h.name} max={7} set={(name) => set({ name })} /><Text label="Role" value={h.role} max={24} set={(role) => set({ role })} />
             <label className="field">Weapon<select value={h.weapon} onChange={(e) => set({ weapon: e.target.value })}><option value="blaster">Blaster: straight and far</option><option value="boomerang">Boomerang: comes back with items</option><option value="plane">Paper planes: steer toward the target</option></select></label>
             <label className="field">Special<select value={h.special} onChange={(e) => set({ special: e.target.value })}><option value="slow">Slows everything down</option><option value="reveal">Shows hidden things</option><option value="agents">Helpers bring items</option></select></label></div>
-          <Lines label="On the card" value={h.lines} many={4} max={23} set={(lines) => set({ lines })} /></div> })}
+          <Lines label="On the card" value={h.lines} many={4} max={23} set={(lines) => set({ lines })} />
+          {h.look && <HeroPainter name={h.name} look={h.look} set={(look) => set({ look })} />}</div> })}
       </Card>
       <Card title="Levels">
         <div className="gs-tabs" role="group" aria-label="Level">{game.levels.map((l, i) => <button key={i} className={`btn btn-sm ${i === at ? 'btn-primary' : ''}`} aria-pressed={i === at} onClick={() => { setN(i); setScreen(0) }}>{l.id}{checks[i]?.problems.length ? ' ⚠' : ''}</button>)}</div>

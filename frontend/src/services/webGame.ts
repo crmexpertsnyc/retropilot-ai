@@ -1,9 +1,11 @@
 /** Browser games: one web page that holds the engine and, apart from it, the data of one game. Here that data is read, checked and
  * put back, so that somebody can make a game of their own from a finished one. The engine is never touched. */
-export interface WebHero { name: string; role: string; sprite: string; weapon: string; special: string; speed: number; lines: string[] }
+/** How a hero looks: head and body as rows of 16 letters (a color each, a dot is see-through), and the rest of the figure. */
+export interface WebLook { head: string[]; body: string[]; build: 'broad' | 'slim'; tall: number; sleeve: string; hand: string; trousers: string }
+export interface WebHero { look?: WebLook; name: string; role: string; sprite: string; weapon: string; special: string; speed: number; lines: string[] }
 export interface WebLevel { id: string; name: string; theme: string; music: string; signs: string[]; parts: string[][]; rooms: string[][] }
 export interface WebGame {
-  format: string; title: string; save: string; banners?: string[]; credits: string[]; menu: string[]; story: string[]; heroes: WebHero[]
+  format: string; title: string; save: string; harbor?: { sign: string; lines: string[] }; banners?: string[]; credits: string[]; menu: string[]; story: string[]; heroes: WebHero[]
   items: Record<string, { name: string }>; enemies: Record<string, { name: string; w: number; h: number; speed: number; points: number }>
   texts: Record<string, string | string[]>; levels: WebLevel[]; music: Record<string, { bpm: number; lead: string; [k: string]: unknown }>; try?: number
 }
@@ -21,6 +23,18 @@ export const TOOLS: [letter: string, label: string][] = [
 const LETTERS = new Set(TOOLS.map(([l]) => l)), ONE = new Set('PE1234AK')
 export const THEMES: [string, string][] = [['fields', 'Park and brick houses'], ['dungeon', 'Subway'], ['dusk', 'Harbor and bridge at dusk'], ['fortress', 'City at night']]
 const TUNES = ['title', 'overworld', 'dungeon', 'boss']
+
+export const PAINT: [letter: string, name: string, color: string][] = [
+  ['0', 'Black', '#000000'], ['1', 'White', '#ffffff'], ['2', 'Red', '#813338'], ['3', 'Cyan', '#75cec8'], ['4', 'Purple', '#8e3c97'], ['5', 'Green', '#56ac4d'], ['6', 'Blue', '#2e2c9b'], ['7', 'Yellow', '#edf171'], ['8', 'Orange', '#8e5029'], ['9', 'Brown', '#553800'],
+  ['a', 'Light red', '#c46c71'], ['b', 'Dark grey', '#4a4a4a'], ['c', 'Grey', '#7b7b7b'], ['d', 'Light green', '#a9ff9f'], ['e', 'Light blue', '#706deb'], ['f', 'Light grey', '#b2b2b2'], ['g', 'Light skin', '#f2cbb0'],
+]
+export const TALLEST = 4
+const drawn = (v: unknown, n: number) => Array.isArray(v) && v.length === n && v.every((r) => typeof r === 'string' && /^[0-9a-g.]{16}$/.test(r))
+const looksRight = (l: WebLook) => l && drawn(l.head, 10) && drawn(l.body, 6) && ['broad', 'slim'].includes(l.build) && Number.isInteger(l.tall) && l.tall >= 0 && l.tall <= TALLEST && [l.sleeve, l.hand, l.trousers].every((c) => typeof c === 'string' && /^[0-9a-g]$/.test(c))
+/** A game made before heroes had looks of their own gets those of the shipped game. */
+export function dressed(g: WebGame, shipped: WebGame): WebGame {
+  return g.heroes.every((h) => h.look) ? g : { ...g, heroes: g.heroes.map((h) => ({ ...h, look: h.look ?? structuredClone(shipped.heroes.find((x) => x.sprite === h.sprite)?.look) })) }
+}
 
 const DATA = /(<script id="game" type="application\/json">)([\s\S]*?)(<\/script>)/
 /** The data of a game from its page, or from a file with the data alone. Only data is taken from a file, never a program. */
@@ -53,6 +67,8 @@ export function damage(g: WebGame): string {
   if (!lines(g.story, 10, 44)) return 'The story has at most 10 lines of 44 letters.'
   if (!Array.isArray(g.heroes) || g.heroes.length < 1 || g.heroes.length > 3 || !g.heroes.every((h) => h && typeof h.name === 'string' && h.name.length > 0 && h.name.length <= 7 && typeof h.role === 'string' && h.role.length <= 24
     && ['jp', 'michal', 'daria'].includes(h.sprite) && ['blaster', 'boomerang', 'plane'].includes(h.weapon) && ['slow', 'reveal', 'agents'].includes(h.special) && h.speed >= 1.5 && h.speed <= 2.5 && lines(h.lines, 4, 23))) return 'A hero needs a name of 1 to 7 letters, a role of at most 24, and at most 4 lines of 23 letters.'
+  if (g.heroes.some((h) => h.look !== undefined && !looksRight(h.look))) return 'The picture of a hero is damaged.'
+  if (g.harbor !== undefined && !(g.harbor && typeof g.harbor.sign === 'string' && g.harbor.sign.length <= 24 && lines(g.harbor.lines, 4, 40))) return 'The ferry has a name of at most 24 letters and at most 4 lines of 40 letters.'
   if (g.banners !== undefined && !lines(g.banners, BANNERS, BANNER_WIDE)) return `There are at most ${BANNERS} banners of ${BANNER_WIDE} letters.`
   if (!g.items || !['f', 'x', 'r', 'c'].every((k) => typeof g.items[k]?.name === 'string' && g.items[k].name.length <= 48)) return 'A thing has a name of at most 48 letters.'
   if (!g.enemies || !['m', 't', 'p', 'g', 'z', 'Z'].every((k) => { const e = g.enemies[k]; return e && [e.w, e.h, e.speed, e.points].every(Number.isFinite) && e.w >= 8 && e.w <= 24 && e.h >= 8 && e.h <= 24 && e.speed >= 0 && e.speed <= 2 })) return 'The enemies are damaged.'
@@ -75,9 +91,9 @@ const SPECIAL: Record<string, string[]> = { slow: ['SPECIAL: SLOW TIME', 'Enemie
 /** A start for somebody's own game: the levels, rules, pictures and music stay, names and brands of the first maker go. */
 export function neutral(g: WebGame, id: string): WebGame {
   return {
-    ...structuredClone(g), title: 'My Platform Game', save: `my-game-${id}`, credits: ['Made by me', 'Made with RetroPilot'], banners: ['YOUR BANNER HERE'],
+    ...structuredClone(g), title: 'My Platform Game', save: `my-game-${id}`, credits: ['Made by me', 'Made with RetroPilot'], banners: ['YOUR BANNER HERE'], ...(g.harbor && { harbor: { sign: 'HARBOR FERRY', lines: ['ONE EVENING IN THE HARBOR', 'Friends take the ferry', 'to the big city.'] } }),
     story: ['OUR TOWN IS IN TROUBLE!', '', 'A giant has taken our friend', 'and the bright crystals.', '', 'Brave heroes set out', 'to bring them back...'],
-    heroes: g.heroes.map((h, i) => ({ ...h, name: ['ALEX', 'BO', 'CLEO'][i], role: ROLES[h.sprite] ?? '', lines: [...WEAPON[h.weapon], ...SPECIAL[h.special]] })),
+    heroes: structuredClone(g.heroes).map((h, i) => ({ ...h, name: ['ALEX', 'BO', 'CLEO'][i], role: ROLES[h.sprite] ?? '', lines: [...WEAPON[h.weapon], ...SPECIAL[h.special]] })),
     items: { f: { name: 'FASTER!' }, x: { name: 'SHIELD!' }, r: { name: 'A HELPER IS WITH YOU!' }, c: { name: 'EXTRA LIFE!' } },
     texts: { ...g.texts, sat: 'HEALTH', checkpoint: 'CHECKPOINT!', creeper: ['I am still', 'growing.'], churn: 'OH NO!', pit: 'WATCH YOUR STEP', over: ['GAME OVER', '', 'Do you want to', 'try again?'], boss: ['You will never', 'get past me!'], bossname: 'THE GIANT', freed: ['Thank you!', 'I knew you would come.'], crystal: ['You won the first', 'BRIGHT CRYSTAL!'], end: ['WORLD 1 IS DONE', 'WELL PLAYED'], soon: 'THANKS FOR PLAYING', choose: 'WHO GOES FIRST?', cards: 'CARDS', leads: 'FINDS', clear: 'LEVEL DONE!' },
     enemies: Object.fromEntries(Object.entries(g.enemies).map(([k, e]) => [k, { ...e, name: TOOLS.find(([l]) => l === k)?.[1] ?? k }])),
@@ -157,4 +173,20 @@ export function checkLevel(level: WebLevel): LevelCheck {
   const lost = [...'oqs$fxrch'].flatMap(all).filter(([x, y]) => !spots.some(([a, b]) => Math.abs(a - x) <= 3 && b - y >= -1 && b - y <= 4 && region(a) === region(x))).filter(([x]) => !boss || region(x) !== region(all('A')[0][0]))
   if (lost.length) warnings.push(`${lost.length} thing${lost.length > 1 ? 's' : ''} can't be reached, the first at column ${lost[0][0] + 1}.`)
   return { problems, warnings, steps: seen.get(goal)!, crowd }
+}
+
+/** The files for a web server: the page as index.html, and how to put it there. */
+export function webPackage(page: string, title: string): Record<string, string> {
+  return { 'index.html': page, 'HOW TO PUT IT ON THE WEB.txt': `${title}\n\nThe game is the one file index.html. It needs no database and no other files.\n\n${WAYS.map(([name, steps]) => `${name.toUpperCase()}\n${steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}`).join('\n\n')}\n` }
+}
+export const WAYS: [name: string, steps: string[]][] = [
+  ['WordPress on your own hosting', ['Open the file manager of your web host (or SFTP) and go to the folder of your site, often public_html.', 'Make a folder there, for example games/my-game, and upload index.html into it.', 'Open yoursite.com/games/my-game/ to see that it runs.', 'On a WordPress page add a block “Custom HTML” and paste the embed code, with the address of your game in it.', 'Don’t use the media library: WordPress refuses HTML files there.']],
+  ['WordPress.com, or no access to files', ['Put the game on one of the free hosts below.', 'Link to it with a button. The embed code works too if your plan allows iframes in “Custom HTML”.']],
+  ['itch.io', ['Create a new project and choose “HTML” as its kind.', 'Upload the zip and tick “This file will be played in the browser”.', 'Set the size to 960 by 600 and allow the full screen button.']],
+  ['Netlify, Cloudflare Pages or Vercel', ['Unpack the zip.', 'Netlify and Cloudflare Pages: drag the folder into “Deploy manually” or “Upload assets”. Vercel: run “vercel” in the folder.', 'You get an address to share, and can connect your own domain.']],
+  ['GitHub Pages', ['Put index.html into a repository.', 'Settings, Pages: publish from the main branch.']],
+]
+export function embedCode(address: string, title: string): string {
+  const safe = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
+  return `<iframe src="${safe(address.trim() || 'https://YOUR-SITE.com/games/my-game/')}" title="${safe(title)}" style="width:100%;max-width:960px;aspect-ratio:8/5;min-height:480px;border:0;display:block;margin:0 auto" allow="autoplay; fullscreen; gamepad" allowfullscreen loading="lazy"></iframe>`
 }
