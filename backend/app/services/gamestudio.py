@@ -20,7 +20,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from app.ai import costs
-from app.gamestudio import checks, emulator, logic, music, picture, release
+from app.gamestudio import checks, emulator, formats, logic, music, picture, release
 from app.gamestudio.agents import AGENTS, Runner
 from app.gamestudio.build import Build, BuildError, build, file_name, sha256, trial
 from app.gamestudio.command_center import CommandCenter, NotConnected, event
@@ -232,6 +232,38 @@ class GameStudio:
             "runs": d["runs"][::-1],
             "limit": self.c.settings.GAME_STUDIO_USD_LIMIT,
         }
+
+    def formats(self, pid: str, bid: str) -> list[dict[str, Any]]:
+        """All kinds of files this build can be had as, the two that were tested first."""
+        d = self._load(pid)
+        b = self._build(d, bid)
+        files, spec = self._files(d, b), self._spec(d, b["version"])
+        extra = choose(spec.platform, spec.genre).disk_files(spec)
+        first = [{"id": "prg", "name": "PRG", "what": "program", "note": "", "why": None, "saves": False}]
+        if files.d64:
+            first.append(
+                {"id": "d64", "name": "D64", "what": "disk for a 1541", "note": "", "why": None, "saves": bool(extra)}
+            )
+        return first + formats.about(spec.title, files.prg, extra)
+
+    def made(self, pid: str, bid: str, kind: str) -> tuple[str, bytes]:
+        """(file name, bytes) of a build as this kind of file."""
+        if not self.enabled:
+            raise StorageError("The Game Studio is switched off.")
+        d = self._load(pid)
+        b = self._build(d, bid)
+        files, spec = self._files(d, b), self._spec(d, b["version"])
+        name = f"{file_name(spec.title)}.{kind}"
+        if kind == "prg":
+            return name, files.prg
+        if kind == "d64" and files.d64:
+            return name, files.d64
+        if kind not in formats.FORMATS:
+            raise StorageError("There is no such format.")
+        try:
+            return name, formats.FORMATS[kind].make(spec.title, files.prg, choose(spec.platform, spec.genre).disk_files(spec))
+        except ValueError as exc:
+            raise StorageError(str(exc)) from None
 
     def file(self, pid: str, bid: str, name: str) -> tuple[Path, str]:
         d = self._load(pid)

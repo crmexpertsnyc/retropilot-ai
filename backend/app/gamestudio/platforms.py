@@ -9,6 +9,8 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from typing import Any
 
+from .formats import FORMATS
+
 STATES = ("not tested", "emulator validated", "hardware validated", "human playtested", "failed", "unsupported")
 
 
@@ -20,7 +22,7 @@ class Platform:
     memory: str
     toolchain: str
     formats: tuple[str, ...]  # built and tested
-    formats_later: tuple[str, ...]  # asked for, not built: never offered
+    formats_after: tuple[str, ...]  # made from a finished build when asked (formats.py)
     colors: str
     sprites: str
     sound: str
@@ -41,7 +43,7 @@ PLATFORMS = {
         memory="64 KB; one file from $0801",
         toolchain="RetroPilot's own 6502 assembler (runs inside the app; no other program is started)",
         formats=("prg", "d64"),
-        formats_later=("crt", "tap", "d71", "d81"),
+        formats_after=tuple(FORMATS),
         colors="16 fixed colors; 3 for each multicolor sprite, 2 of them shared",
         sprites="8 of 24 x 21 dots",
         sound="SID: 3 voices",

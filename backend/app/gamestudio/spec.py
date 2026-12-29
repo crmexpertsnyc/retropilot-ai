@@ -504,7 +504,7 @@ def from_text(text: str) -> tuple[GameSpec, list[str]]:
     if re.search(r"horizontal|side.?scroll", low):
         notes.append("The engine scrolls from top to bottom. Sideways is not possible yet.")
     if re.search(r"\b(crt|cartridge|tap|tape|d71|d81)\b", low):
-        notes.append("Games are made as PRG and D64. Other formats are not built yet.")
+        notes.append("The build is a PRG and a D64. D71, D81, T64, TAP and CRT are under More formats beside the build.")
     if (m := re.search(_NUM + r"[ -]+(?:\w+ )?(?:levels?|stages?)\b", low)) and _number(m[1]) > 20:
         notes.append("A game has at most 20 levels.")
     spec = GameSpec(**v)

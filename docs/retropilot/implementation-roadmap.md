@@ -15,7 +15,8 @@ Order matters more than dates. A phase starts when the one before it meets its e
 
 ## Getting a finished game out (asked for by the owner on 2026-12-29)
 
-None of the new parts is built yet. They follow the Adventure Studio, in this order, because the later ones use the earlier ones.
+State: A is built and was started in VICE. B is built and tried on the simulator only; its goal needs a real C64 Ultimate. C is open. D is
+built, without a real upload so far.
 
 | # | Goal | There already | To build | Done when |
 |---|---|---|---|---|
