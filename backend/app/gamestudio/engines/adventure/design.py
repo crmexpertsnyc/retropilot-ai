@@ -44,7 +44,6 @@ NOT_YET = (
     (r"\bspeech\b|\bvoices?\b|\bvoice.?acting\b", "spoken words"),
     (r"\bfight\w*|\bcombat\b|\bshoot\w*", "fights"),
     (r"two.?player|2.?player|co-?op\b|multiplayer", "two players"),
-    (r"\bsave(?:s|d)? games?\b|\bsaving\b", "saving a game in progress"),
     (r"\breal.?time\b|\bcountdown\b|\btime limit\b", "a clock that runs while you play"),
 )
 COLORS = ("dark", "skin")
@@ -57,7 +56,7 @@ class AdventureSpec(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     schema_version: Literal[1] = 1
-    title: str = Field("NIGHT AT THE ARCHIVE", min_length=1, max_length=21)
+    title: str = Field("NIGHT AT THE ARCHIVE", min_length=1, max_length=22)
     tagline: str = Field("A SMALL ADVENTURE", max_length=32)
     presents: str = Field("", max_length=38, description="a line above the title")
     author: str = Field("RETROPILOT STUDIOS", max_length=28)

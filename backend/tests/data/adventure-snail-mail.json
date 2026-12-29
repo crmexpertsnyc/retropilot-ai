@@ -1,0 +1,280 @@
+{
+ "schema_version": 1,
+ "platform": "c64",
+ "genre": "point-and-click-adventure",
+ "title": "SNAIL MAIL",
+ "tagline": "A GARDEN STORY",
+ "palette": "toxic",
+ "mood": "heroic",
+ "music_seed": 7,
+ "world": {
+  "hero": {"hair": "long", "body": "trousers", "top": 2, "bottom": 4},
+  "room": "garden",
+  "place": {"at": [10, 9], "face": "front"},
+  "intro": "Your letter must reach the moon by Tuesday. The post is slow here.",
+  "rooms": [
+   {
+    "id": "garden",
+    "name": "The garden",
+    "colors": [5, 13],
+    "blocks": [
+     "....5...............",
+     "..............5.....",
+     "....................",
+     "....................",
+     "GHGHGHGHGHGHGHGHGHGH",
+     "22222222222222222222",
+     "22222222222222222222",
+     "22222222222222222222"
+    ],
+    "floor": [
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "####################",
+     "####################",
+     "####################",
+     "####################",
+     "####################",
+     "####################"
+    ],
+    "decor": [{"art": "tree", "at": [0, 2]}, {"art": "moon", "at": [14, 0]}, {"art": "tree", "at": [17, 2]}],
+    "objects": [
+     {
+      "id": "hatch",
+      "name": "Cellar hatch",
+      "at": [4, 3],
+      "size": [2, 2],
+      "look": "Two rusty wings in the grass.",
+      "states": {"shut": "crate", "wide": "crate"},
+      "stand": {"at": [4, 7], "face": "front"},
+      "state": "shut",
+      "to": "cellar",
+      "arrive": {"at": [9, 8], "face": "front"},
+      "when": [{"test": "state", "what": "hatch", "value": "wide"}],
+      "blocked": "Shut. It never opened for a push."
+     },
+     {
+      "id": "snail",
+      "name": "Snail",
+      "at": [8, 4],
+      "size": [2, 1],
+      "look": "A snail with a stamp on its shell. It looks thirsty.",
+      "states": {"asleep": "own_snail"},
+      "stand": {"at": [8, 7], "face": "front"},
+      "state": "asleep",
+      "replies": {"push": "It is faster than you, morally."}
+     },
+     {
+      "id": "post",
+      "name": "Letter box",
+      "at": [12, 3],
+      "size": [1, 2],
+      "look": "SNAIL MAIL. Collection: when it gets here.",
+      "states": {"empty": "barrel"},
+      "stand": {"at": [12, 6], "face": "front"},
+      "state": "empty"
+     }
+    ]
+   },
+   {
+    "id": "cellar",
+    "name": "The cellar",
+    "colors": [11, 12],
+    "blocks": [
+     "((((((((((((((((((((",
+     "$$$$$$$$$$$$$$$$$$$$",
+     "$$$$$$$$$$$$$$$$$$$$",
+     "$$$$$$$$$$$$$$$$$$$$",
+     "))))))))))))))))))))",
+     ",,,,,,,,,,,,,,,,,,,,",
+     ",,,,,,,,,,,,,,,,,,,,",
+     ",,,,,,,,,,,,,,,,,,,,"
+    ],
+    "floor": [
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "####################",
+     "####################",
+     "####################",
+     "####################",
+     "####################",
+     "####################"
+    ],
+    "objects": [
+     {
+      "id": "steps",
+      "name": "Steps",
+      "at": [1, 2],
+      "size": [2, 3],
+      "look": "Up, where the air is.",
+      "states": {"normal": "gate open"},
+      "stand": {"at": [1, 6], "face": "front"},
+      "to": "garden",
+      "arrive": {"at": [5, 8], "face": "front"}
+     },
+     {
+      "id": "tap",
+      "name": "Tap",
+      "at": [8, 3],
+      "size": [1, 1],
+      "look": "It drips a waltz.",
+      "states": {"shut": "pipes"},
+      "stand": {"at": [8, 6], "face": "front"},
+      "state": "shut"
+     },
+     {
+      "id": "crate",
+      "name": "Old crate",
+      "at": [14, 3],
+      "size": [2, 2],
+      "look": "ODILE, PRIVATE. Loose at one side.",
+      "states": {"there": "crate"},
+      "stand": {"at": [13, 6], "face": "front"},
+      "state": "there"
+     }
+    ]
+   }
+  ],
+  "items": [
+   {"id": "letter", "name": "Letter", "art": "paper", "carried": true, "look": "To: The Moon. From: You."},
+   {
+    "id": "can",
+    "name": "Can",
+    "room": "cellar",
+    "at": [11, 4],
+    "art": "bottle",
+    "stand": {"at": [11, 7], "face": "front"},
+    "look": "A watering can the size of a thimble."
+   },
+   {"id": "stamp", "name": "Stamp", "art": "coin", "look": "One gold stamp, gummed."},
+   {"id": "mailed", "name": "Moon mail", "art": "paper", "look": "Stamped. It hums."}
+  ],
+  "actors": [
+   {
+    "id": "odile",
+    "name": "Odile",
+    "room": "garden",
+    "place": {"at": [14, 8], "face": "left"},
+    "hair": "long",
+    "top": 7,
+    "bottom": 8,
+    "talk": "chat",
+    "look": "Odile has been weeding since spring. Which spring, she does not say."
+   }
+  ],
+  "flags": ["full"],
+  "counters": ["sips"],
+  "talks": [
+   {
+    "id": "chat",
+    "nodes": [
+     {
+      "id": "a",
+      "who": "odile",
+      "say": "Mind the snail. He is staff.",
+      "choices": [{"say": "Where are stamps?", "to": "b"}, {"say": "And the hatch?", "to": "c"}, {"say": "Carry on."}]
+     },
+     {"id": "b", "who": "odile", "say": "Behind my crate. Pull, don't push."},
+     {"id": "c", "who": "odile", "say": "It opens if you pull it. Everything here does."}
+    ]
+   }
+  ],
+  "rules": [
+   {
+    "verb": "pull",
+    "what": "hatch",
+    "when": [{"test": "state", "what": "hatch", "value": "shut"}],
+    "then": [
+     {"do": "sound", "value": "door"},
+     {"do": "state", "what": "hatch", "value": "wide"},
+     {"do": "say", "text": "Both wings fall open."}
+    ]
+   },
+   {
+    "verb": "close",
+    "what": "hatch",
+    "when": [{"test": "state", "what": "hatch", "value": "wide"}],
+    "then": [{"do": "state", "what": "hatch", "value": "shut"}, {"do": "say", "text": "Shut. You can pull it open again."}]
+   },
+   {
+    "verb": "pull",
+    "what": "crate",
+    "then": [
+     {"do": "state", "what": "crate", "value": "gone"},
+     {"do": "take", "what": "stamp"},
+     {"do": "say", "text": "The crate slides away. Behind it sticks a gold stamp."}
+    ]
+   },
+   {
+    "verb": "use",
+    "what": "stamp",
+    "other": "letter",
+    "then": [
+     {"do": "lose", "what": "stamp"},
+     {"do": "lose", "what": "letter"},
+     {"do": "take", "what": "mailed"},
+     {"do": "say", "text": "Licked and stuck."}
+    ]
+   },
+   {
+    "verb": "use",
+    "what": "can",
+    "other": "tap",
+    "when": [{"test": "not_flag", "what": "full"}],
+    "then": [{"do": "flag", "what": "full"}, {"do": "say", "text": "Six drops. Full."}]
+   },
+   {
+    "verb": "use",
+    "what": "can",
+    "other": "snail",
+    "when": [{"test": "flag", "what": "full"}, {"test": "below", "what": "sips", "value": 2}],
+    "then": [
+     {"do": "clear", "what": "full"},
+     {"do": "add", "what": "sips", "value": 1},
+     {"do": "say", "text": "The snail drinks, and blinks."}
+    ]
+   },
+   {
+    "verb": "use",
+    "what": "can",
+    "other": "snail",
+    "when": [{"test": "not_flag", "what": "full"}],
+    "then": [{"do": "say", "text": "Empty. The snail sighs."}]
+   },
+   {
+    "verb": "use",
+    "what": "mailed",
+    "other": "snail",
+    "when": [{"test": "least", "what": "sips", "value": 2}],
+    "then": [{"do": "end", "what": "moon"}]
+   },
+   {"verb": "use", "what": "mailed", "other": "snail", "then": [{"do": "say", "text": "Too dry to travel."}]},
+   {"verb": "use", "what": "mailed", "other": "post", "then": [{"do": "end", "what": "lost"}]}
+  ],
+  "endings": [
+   {"id": "moon", "title": "By snail", "text": "On Tuesday the moon writes back."},
+   {"id": "lost", "title": "Return to sender", "text": "The box has no bottom. Your letter is compost now.", "good": false}
+  ],
+  "hints": [{"lines": ["Pull things."]}],
+  "lines": {"push": "Nothing here likes to be pushed."},
+  "own": [
+   {
+    "id": "own_snail",
+    "name": "Snail",
+    "letter": "",
+    "size": [2, 1],
+    "clear": true,
+    "colors": "77777777",
+    "dots": "................/................/................/................/................/......333......./.....33133....../....3113133..3.3/...33133313..3.3/...31333113..333/...31311313.2333/...33133133.2332/.2.2233333322222/.222222222222222/..2222222222222./................"
+   }
+  ]
+ }
+}

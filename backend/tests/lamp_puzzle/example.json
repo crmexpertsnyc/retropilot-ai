@@ -1,0 +1,5 @@
+{
+  "title": "LAMPS OUT",
+  "genre": "lamp-puzzle",
+  "plan": [{"name": "THE FIRST ONE", "presses": [12]}, {"name": "CORNERS", "presses": [0, 4, 20, 24]}]
+}

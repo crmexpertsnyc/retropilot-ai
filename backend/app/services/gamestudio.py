@@ -886,8 +886,9 @@ def _differences(old: GameSpec, new: GameSpec) -> list[str]:
     if a.get("logo") != b.get("logo"):
         out.append("A new logo" if b.get("logo") else "The logo was taken out")
     for k, what in (("sprites", "Pictures"), ("colors", "Colors")):
-        if a[k] != b[k]:
-            names = sorted(n for n in a[k].keys() | b[k].keys() if a[k].get(n) != b[k].get(n))
+        was, now = a.get(k) or {}, b.get(k) or {}  # a kind of game without pictures of its own has neither
+        if was != now:
+            names = sorted(n for n in was.keys() | now.keys() if was.get(n) != now.get(n))
             out.append(f"{what} changed: {', '.join(names)}")
     if a.get("plan") != b.get("plan") or a.get("world") != b.get("world"):
         if "plan" in b and not new.plan:

@@ -22,7 +22,8 @@ def gates(spec: GameSpec, build: dict[str, Any], project: dict[str, Any]) -> lis
     logic, pal, ntsc = tests.get("logic") or {}, tests.get("emulator-pal") or {}, tests.get("emulator-ntsc") or {}
     plays = build.get("playtests", [])
     good = [p for p in plays if p["verdict"] == "good"]
-    moves = [m[0] for m in choose(spec.platform, spec.genre).studio.MOVES]
+    own = choose(spec.platform, spec.genre).studio
+    moves = [m[0] for m in own.MOVES]
     sure = {c["id"]: c["ok"] for t in (pal, ntsc) for c in t.get("checks", [])}
 
     def g(ident: str, label: str, ok: bool, by: str, seen: str = "") -> dict[str, Any]:
@@ -30,7 +31,7 @@ def gates(spec: GameSpec, build: dict[str, Any], project: dict[str, Any]) -> lis
 
     return [
         g("build", "Built twice with the same bytes", bool(build.get("ok")), "machine", build.get("sha256", "")[:16]),
-        g("logic", "The rules work and every level is finite", logic.get("ok"), "machine"),
+        g("logic", getattr(own, "WORKS", "The rules work and every level is finite"), logic.get("ok"), "machine"),
         g("emulator", "Starts in VICE on PAL and NTSC", pal.get("ok") and ntsc.get("ok"), "machine"),
         g(
             "controls",

@@ -27,7 +27,7 @@ export interface World {
 export interface Fault { where: string; message: string; fix: string }
 export interface Review {
   faults: Fault[]; blocks: { id: string; blocks: number; most: number }[] | null
-  sizes: { bytes: number; most_bytes: number; variables: number; most_variables: number; parts: Record<string, number> } | null
+  sizes: { bytes: number; most_bytes: number; variables: number; most_variables: number; code: number; parts: Record<string, number> } | null
   story: {
     verdict: 'solvable' | 'broken' | 'inconclusive'; states: number; dead: number; dead_way: string[]; never: string[]; findings: Fault[]
     endings: { id: string; title: string; good: boolean; way: string[] }[]

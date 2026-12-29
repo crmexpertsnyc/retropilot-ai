@@ -9,7 +9,7 @@ from typing import Any
 
 from ... import assets, music
 from ..common import rows, source, split
-from . import art
+from . import art, codes
 from .design import AdventureSpec
 from .model import Entry, Game, Rulebook
 from .world import CARRIED, PLACED, SOUNDS, STEPS, VERB_NAMES, VERBS, Place, fault
@@ -32,6 +32,12 @@ DARK, SKIN = 9, 10
 FACES = {"right": 0, "left": 1, "front": 2}
 OPS = {n: i for i, n in enumerate(("end", "set", "add", "say", "talk", "go", "fin", "sound", "wait", "walk", "hint"))}
 WORDS = [*VERB_NAMES, "HINT", "MENU", "WITH", "TO", "MORE", "FIRE...", "GO ON", "GIVE ME A HINT", "BEGIN AGAIN"]
+WORDS += ["SHOW A CODE FOR LATER", "GO ON WITH A CODE"]
+WORDS += ["YOUR CODE. WRITE IT DOWN", "ENTER YOUR CODE", "THIS CODE DOES NOT FIT", "BACK              DELETE"]
+# keys of the C64 for the letters of a code, and DEL: line and bit
+KEYBOARD = (("DEL",), "3WA4ZSE ", "5RD6CFTX", "7YG8BHUV", "9IJ0MKON", "+PL-.:@,")
+KEYS = {k: (r, b) for r, line in enumerate(KEYBOARD) for b, k in enumerate(line)}
+KEYS |= {"2": (7, 3), "Q": (7, 6)}
 
 
 def pages(text: str) -> list[list[str]]:
@@ -201,6 +207,7 @@ def sizes(spec: AdventureSpec) -> dict[str, Any]:
         "most_variables": MOST_VARS,
         "things": len(book.things),
         "most_things": 128,
+        "code": codes.letters(book),
         "bytes": sum(parts.values()),
         "most_bytes": DATA_TO - DATA_FROM,
         "parts": parts,
@@ -224,7 +231,15 @@ def generate(spec: AdventureSpec, first: int = 0, given: dict[str, int] | None =
     pics, tops, bottoms = art.sprites(w, spec.sprites)
     pic = 160
     cast = [w.hero, *w.actors[:2]]
+    saved, long = codes.fields(book), codes.letters(book)
+    trial = bool(first or given is not None)
     const = {
+        "NSAVE": len(saved) + 1,
+        "NCODE": long or 1,
+        "CODESEED": codes.seed(book, spec.title) ^ trial,  # what was set for a test never becomes a code of the game
+        "MENUN": 5 if long else 3,
+        "MENUGAP": int(not long),
+        "VCODE": 21,
         "JOYPORT": "$DC00" if spec.joystick_port == 2 else "$DC01",
         "FRAMELINE": FRAMELINE,
         "MCOL1": spec.colors.get("dark", DARK),
@@ -327,9 +342,7 @@ def generate(spec: AdventureSpec, first: int = 0, given: dict[str, int] | None =
     start = (*((("say", "", w.intro),) if w.intro else ()), ("go", w.room, w.place.at, w.place.face))
     if first or given is not None:  # to try a room: in it at once, where one usually comes in
         there = w.rooms[first]
-        ways = [o.arrive for r in w.rooms for o in r.objects if o.to == there.id]
-        free = next((x, y) for y, line in enumerate(there.floor) for x, c in enumerate(line) if c != ".")
-        place = ways[0] if ways else Place(at=free)
+        place = codes.entrance(w, there)
         start = (("go", there.id, place.at, place.face),)
     t.row("startscr", t.script(start))
     hints = []
@@ -364,6 +377,17 @@ def generate(spec: AdventureSpec, first: int = 0, given: dict[str, int] | None =
         raise ValueError(f"The rooms use {len(every)} different blocks, at most 255 fit.")
     t.row("rmc1", [r["room"].colors[0] for r in rooms])
     t.row("rmc2", [r["room"].colors[1] for r in rooms])
+    come = [codes.entrance(w, r["room"]) for r in rooms]
+    t.row("rmcome", [step(p) for p in come])
+    t.row("rmface", [FACES[p.face] for p in come])
+    most = [len(rooms) - 1, *(m for _, m in saved)]
+    t.row("savvar", [0, *(n for n, _ in saved)])
+    t.row("savbits", [m.bit_length() for m in most])
+    t.row("savmost", most)
+    keys = [KEYS[c] for c in (*codes.ALPHABET, "DEL")]
+    t.row("alpha", assets.codes(codes.ALPHABET))
+    t.row("alrow", [255 - (1 << r) for r, _ in keys])
+    t.row("albit", [1 << b for _, b in keys])
     t.row("rmseen", [book.var(r["room"].id) for r in rooms])
     for name in ("til", "wk", "map", "ov", "hit", "act", "ent"):
         t.pointers(f"rm{name}", [f"r{i}{name}" for i in range(len(rooms))])

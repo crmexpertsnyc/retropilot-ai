@@ -252,11 +252,10 @@ class Game:
         if far and verb != "look":
             self.said.append(("", "I can't reach that."))
             return False
-        if verb == "give" and other in self.book.actors or verb == "use" or not other:
-            for e in self.book.chains[what]:
-                if e.verb == verb and e.other == other and holds(e.when, self.vars):
-                    self._run(e.then)
-                    return True
+        for e in self.book.chains[what]:
+            if e.verb == verb and e.other == other and holds(e.when, self.vars):
+                self._run(e.then)
+                return True
         self.said.append(("", self.book.lines[verb]))
         return False
 

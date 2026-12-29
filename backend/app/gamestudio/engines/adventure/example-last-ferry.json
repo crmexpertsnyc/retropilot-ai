@@ -1,0 +1,773 @@
+{
+ "schema_version": 1,
+ "platform": "c64",
+ "genre": "point-and-click-adventure",
+ "title": "LAST FERRY AT MIDNIGHT",
+ "tagline": "NEW YORK HARBOR, 1986",
+ "presents": "A RETROPILOT ADVENTURE",
+ "palette": "ice",
+ "mood": "calm",
+ "music_seed": 1986,
+ "world": {
+  "hero": {"hair": "short", "body": "coat", "top": 7, "bottom": 11},
+  "room": "hall",
+  "place": {"at": [4, 9], "face": "right"},
+  "intro": "New York Harbor, 1986. You are the night dispatcher.\n\nThe Harbor Light should sail at midnight, but the record of its departure is lost. Without one, its crew has to stay.",
+  "rooms": [
+   {
+    "id": "hall",
+    "name": "The waiting hall",
+    "colors": [6, 14],
+    "blocks": [
+     "((((((((((((((((((((",
+     "%%%%%%%%%%%%%%%%%%%%",
+     "%%%%%%%%%%%%%%%%%%%%",
+     "%%%%%%%%%%%%%%%%%%%%",
+     "))))))))))))))))))))",
+     "--------------------",
+     "--------------------",
+     "--------------------"
+    ],
+    "floor": [
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "############...#####",
+     "############...#####",
+     "####################",
+     "####################",
+     "####################",
+     "####################"
+    ],
+    "decor": [
+     {"art": "lamp", "at": [6, 0]},
+     {"art": "lamp", "at": [13, 0]},
+     {"art": "clock", "at": [10, 1]},
+     {"art": "poster", "at": [15, 2]}
+    ],
+    "objects": [
+     {
+      "id": "to_booth",
+      "name": "Ticket booth",
+      "at": [1, 2],
+      "size": [2, 3],
+      "look": "TICKETS AND PAPERS. The second word is underlined twice.",
+      "states": {"normal": "door"},
+      "stand": {"at": [1, 6], "face": "front"},
+      "to": "booth",
+      "arrive": {"at": [16, 8], "face": "left"}
+     },
+     {
+      "id": "board",
+      "name": "Departure board",
+      "at": [5, 2],
+      "size": [4, 2],
+      "look": "11:15  GULL STAR     GS-2  SAILED\n11:40  MARY KEANE    MK-4  LAID UP\n12:00  HARBOR LIGHT  HL-7  NO RECORD",
+      "states": {"normal": "board"},
+      "stand": {"at": [6, 6], "face": "front"}
+     },
+     {
+      "id": "bench",
+      "name": "Bench",
+      "at": [12, 4],
+      "size": [3, 1],
+      "look": "Forty years of waiting have polished it.",
+      "states": {"normal": "bench"},
+      "stand": {"at": [11, 8], "face": "right"},
+      "replies": {"push": "It is screwed down. Somebody must have tried before you."}
+     },
+     {
+      "id": "shop_door",
+      "name": "Workshop door",
+      "at": [17, 2],
+      "size": [2, 3],
+      "look": "MAINTENANCE. A slot beside the handle wants a punched pass.",
+      "states": {"locked": "door", "open": "door open"},
+      "stand": {"at": [17, 6], "face": "front"},
+      "state": "locked",
+      "to": "workshop",
+      "arrive": {"at": [3, 8], "face": "right"},
+      "when": [{"test": "state", "what": "shop_door", "value": "open"}],
+      "blocked": "Locked. The slot beside the handle wants a pass with holes in the right places."
+     },
+     {
+      "id": "to_pier",
+      "name": "Pier",
+      "at": [10, 2],
+      "size": [2, 3],
+      "look": "Through the glass: water, fog, and one ship with its lights off.",
+      "states": {"normal": "glass door"},
+      "stand": {"at": [10, 6], "face": "front"},
+      "to": "pier",
+      "arrive": {"at": [3, 8], "face": "right"}
+     }
+    ]
+   },
+   {
+    "id": "booth",
+    "name": "The ticket booth",
+    "colors": [9, 8],
+    "blocks": [
+     "((((((((((((((((((((",
+     "$$$$$$$$$$$$$$$$$$$$",
+     "$$$$$$$$$$$$$$$$$$$$",
+     "$$$$$$$$$$$$$$$$$$$$",
+     "))))))))))))))))))))",
+     "--------------------",
+     "--------------------",
+     "--------------------"
+    ],
+    "floor": [
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "########......######",
+     "########......######",
+     "####################",
+     "####################",
+     "####################",
+     "####################"
+    ],
+    "decor": [
+     {"art": "counter", "at": [8, 4]},
+     {"art": "counter", "at": [11, 4]},
+     {"art": "lamp", "at": [10, 0]},
+     {"art": "cabinet", "at": [2, 3]},
+     {"art": "shelf", "at": [4, 2]},
+     {"art": "notice", "at": [13, 2]}
+    ],
+    "objects": [
+     {
+      "id": "booth_exit",
+      "name": "Waiting hall",
+      "at": [17, 2],
+      "size": [2, 3],
+      "look": "Back to the benches.",
+      "states": {"normal": "door open"},
+      "stand": {"at": [17, 6], "face": "front"},
+      "to": "hall",
+      "arrive": {"at": [2, 7], "face": "right"}
+     },
+     {
+      "id": "counter",
+      "name": "Counter",
+      "at": [8, 4],
+      "size": [6, 2],
+      "look": "Every pencil lies at a right angle. You feel crooked.",
+      "stand": {"at": [9, 8], "face": "front"}
+     },
+     {
+      "id": "files",
+      "name": "Files",
+      "at": [2, 2],
+      "size": [4, 3],
+      "look": "Permits, copies of permits, and permits to copy permits.",
+      "stand": {"at": [3, 6], "face": "front"}
+     },
+     {
+      "id": "notice",
+      "name": "Notice",
+      "at": [13, 2],
+      "size": [1, 1],
+      "look": "WAYS TO CLEAR A SHIP\n1. A printed manifest, handed to the ship.\n2. A signed log, taken to the backup switch.",
+      "stand": {"at": [14, 6], "face": "front"}
+     }
+    ]
+   },
+   {
+    "id": "workshop",
+    "name": "The workshop",
+    "colors": [11, 12],
+    "blocks": [
+     "((((((((((((((((((((",
+     "++++++++++++++++++++",
+     "++++++++++++++++++++",
+     "++++++++++++++++++++",
+     "))))))))))))))))))))",
+     "11111111111111111111",
+     "11111111111111111111",
+     "11111111111111111111"
+    ],
+    "floor": [
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "###########....#####",
+     "###########....#####",
+     "####################",
+     "####################",
+     "####################",
+     "####################"
+    ],
+    "decor": [
+     {"art": "lamp", "at": [4, 0]},
+     {"art": "lamp", "at": [12, 0]},
+     {"art": "pipes", "at": [6, 1]},
+     {"art": "pipes", "at": [6, 2]},
+     {"art": "pipes", "at": [6, 3]},
+     {"art": "gears", "at": [13, 1]},
+     {"art": "barrel", "at": [19, 3]}
+    ],
+    "objects": [
+     {
+      "id": "shop_exit",
+      "name": "Waiting hall",
+      "at": [1, 2],
+      "size": [2, 3],
+      "look": "The hall is quieter. It smells less of oil, too.",
+      "states": {"normal": "door open"},
+      "stand": {"at": [2, 6], "face": "front"},
+      "to": "hall",
+      "arrive": {"at": [17, 7], "face": "left"}
+     },
+     {
+      "id": "terminal",
+      "name": "Terminal",
+      "at": [16, 3],
+      "size": [2, 2],
+      "look": "The harbor's own copy of every departure is in there. The screen is dark, and the fuse holder below it is empty.",
+      "states": {"dark": "terminal dark", "on": "terminal"},
+      "stand": {"at": [16, 6], "face": "front"},
+      "state": "dark",
+      "replies": {"push": "A machine this heavy ignores you with dignity."}
+     },
+     {
+      "id": "bench2",
+      "name": "Workbench",
+      "at": [11, 4],
+      "size": [4, 2],
+      "look": "Everything on it is in pieces, but the pieces are happy.",
+      "states": {"normal": "workbench"},
+      "stand": {"at": [10, 8], "face": "right"}
+     },
+     {
+      "id": "gears",
+      "name": "Gears",
+      "at": [13, 1],
+      "size": [2, 2],
+      "look": "They turn nothing. The mechanic likes the sound.",
+      "stand": {"at": [15, 8], "face": "left"}
+     }
+    ]
+   },
+   {
+    "id": "pier",
+    "name": "The pier",
+    "colors": [6, 14],
+    "blocks": [
+     "....5...............",
+     "..............5.....",
+     "....................",
+     "77777777777777777777",
+     "88888888888888888888",
+     "////////////////////",
+     "////////////////////",
+     "////////////////////"
+    ],
+    "floor": [
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "####################",
+     "####################",
+     "####################",
+     "####################",
+     "####################",
+     "####################"
+    ],
+    "decor": [
+     {"art": "moon", "at": [16, 0]},
+     {"art": "lamp post", "at": [6, 2]},
+     {"art": "bollard", "at": [8, 4]},
+     {"art": "bollard", "at": [17, 4]}
+    ],
+    "objects": [
+     {
+      "id": "pier_exit",
+      "name": "Waiting hall",
+      "at": [0, 2],
+      "size": [2, 3],
+      "look": "Warm light and cold coffee.",
+      "states": {"normal": "glass door"},
+      "stand": {"at": [1, 6], "face": "front"},
+      "to": "hall",
+      "arrive": {"at": [10, 7], "face": "front"}
+     },
+     {
+      "id": "ferry",
+      "name": "Harbor Light",
+      "at": [10, 3],
+      "size": [6, 2],
+      "look": "The crew stands at the rail. “We can't sail without a record,” somebody calls. “Bring us anything printed!”",
+      "states": {"normal": "ferry"},
+      "stand": {"at": [12, 6], "face": "front"}
+     },
+     {
+      "id": "switch",
+      "name": "Backup switch",
+      "at": [4, 4],
+      "size": [1, 1],
+      "look": "The label says: FOR USE WITHOUT A PRINTED MANIFEST. ONLY WITH A LOG SIGNED BY AN ENGINEER.",
+      "states": {"off": "switch off", "on": "switch on"},
+      "stand": {"at": [4, 6], "face": "front"},
+      "state": "off"
+     },
+     {"id": "water", "name": "Water", "at": [10, 2], "size": [4, 1], "look": "Black, calm, and in no hurry."}
+    ]
+   }
+  ],
+  "items": [
+   {
+    "id": "slip",
+    "name": "Blank slip",
+    "room": "hall",
+    "at": [13, 4],
+    "art": "paper",
+    "stand": {"at": [11, 8], "face": "right"},
+    "look": "A dispatch slip, still blank. Holes in it would make it official."
+   },
+   {"id": "punch", "name": "Punch", "art": "tool", "look": "A hole punch, borrowed. The clerk counted the holes in it."},
+   {
+    "id": "pass",
+    "name": "Pass",
+    "art": "card",
+    "look": "MAINTENANCE, in holes. You made it yourself, and it looks better than the real ones."
+   },
+   {"id": "fuse", "name": "Fuse", "art": "small box", "look": "A spare fuse, wrapped in a very old crossword."},
+   {
+    "id": "manifest",
+    "name": "Manifest",
+    "art": "paper",
+    "look": "HARBOR LIGHT, HL-7, CLEARED 23:58. Duplicate. The ink is still wet."
+   },
+   {
+    "id": "log",
+    "name": "Log book",
+    "room": "workshop",
+    "at": [12, 4],
+    "art": "book",
+    "stand": {"at": [10, 8], "face": "right"},
+    "look": "The manual log. The last line waits for a signature."
+   },
+   {
+    "id": "signed",
+    "name": "Signed log",
+    "art": "book",
+    "look": "Signed by an engineer. Beside the name is a drawing of a fish."
+   }
+  ],
+  "actors": [
+   {
+    "id": "clerk",
+    "name": "Clerk",
+    "room": "booth",
+    "place": {"at": [6, 7], "face": "right"},
+    "hair": "hat",
+    "body": "coat",
+    "top": 5,
+    "bottom": 11,
+    "talk": "clerk_talk",
+    "look": "The clerk is stamping a form about stamps."
+   },
+   {
+    "id": "mechanic",
+    "name": "Mechanic",
+    "room": "workshop",
+    "place": {"at": [8, 8], "face": "front"},
+    "hair": "cap",
+    "body": "trousers",
+    "top": 6,
+    "bottom": 6,
+    "talk": "mechanic_talk",
+    "look": "The mechanic has oil on both hands and does not mind."
+   }
+  ],
+  "flags": ["knows_ways", "read_label", "knows_switch"],
+  "counters": [],
+  "talks": [
+   {
+    "id": "clerk_talk",
+    "nodes": [
+     {
+      "id": "hello",
+      "who": "clerk",
+      "say": "Good evening. Do you have an appointment, or a form about not having one?",
+      "choices": [
+       {"say": "How do I clear a ship?", "then": [{"do": "flag", "what": "knows_ways"}], "to": "ways"},
+       {
+        "say": "May I borrow a punch?",
+        "when": [{"test": "lacks", "what": "punch"}, {"test": "lacks", "what": "pass"}],
+        "to": "code"
+       },
+       {"say": "How many forms are there?", "to": "forms"},
+       {"say": "Good night."}
+      ]
+     },
+     {
+      "id": "ways",
+      "who": "clerk",
+      "say": "Two roads lead out of a harbor. A manifest, printed, handed to the ship. Or a log, signed by an engineer, taken to the backup switch on the pier. I have forms for both.",
+      "choices": [{"say": "Another question.", "to": "hello"}, {"say": "Good night."}]
+     },
+     {
+      "id": "forms",
+      "who": "clerk",
+      "say": "There is a form with the number. It is out of date by one form.",
+      "choices": [{"say": "Of course it is.", "to": "hello"}]
+     },
+     {
+      "id": "code",
+      "who": "clerk",
+      "say": "A punch is lent for one vessel only. Which code has the ship you want to clear?",
+      "choices": [{"say": "GS-2", "to": "no"}, {"say": "MK-4", "to": "no"}, {"say": "HL-7", "to": "yes"}, {"say": "I have to look it up."}]
+     },
+     {
+      "id": "no",
+      "who": "clerk",
+      "say": "That ship needs nothing from you tonight. The board in the hall knows which one does.",
+      "choices": [{"say": "Let me try again.", "to": "code"}, {"say": "I will look at the board."}]
+     },
+     {
+      "id": "yes",
+      "who": "clerk",
+      "say": "HL-7. Correct, and in the correct tone. One punch. Bring it back, or bring me form 88.",
+      "choices": [{"say": "Thank you.", "then": [{"do": "sound", "value": "pick up"}, {"do": "take", "what": "punch"}]}]
+     }
+    ]
+   },
+   {
+    "id": "mechanic_talk",
+    "nodes": [
+     {
+      "id": "hello",
+      "who": "mechanic",
+      "say": "If it is broken, it was like that. If it works, that was me.",
+      "choices": [
+       {
+        "say": "Here is my pass.",
+        "when": [{"test": "has", "what": "pass"}, {"test": "not_flag", "what": "knows_switch"}],
+        "to": "pass"
+       },
+       {"say": "Where is the backup switch?", "when": [{"test": "flag", "what": "knows_switch"}], "to": "switch"},
+       {
+        "say": "The switch wants your signature.",
+        "when": [{"test": "flag", "what": "read_label"}, {"test": "has", "what": "log"}],
+        "to": "sign"
+       },
+       {
+        "say": "The switch wants a signed log.",
+        "when": [{"test": "flag", "what": "read_label"}, {"test": "placed", "what": "log"}],
+        "to": "fetch"
+       },
+       {
+        "say": "What is wrong with the terminal?",
+        "when": [{"test": "state", "what": "terminal", "value": "dark"}],
+        "to": "terminal"
+       },
+       {"say": "Good night."}
+      ]
+     },
+     {
+      "id": "pass",
+      "who": "mechanic",
+      "say": "Nice holes. Take my spare fuse, I was only going to lose it. And if you don't trust computers, there is a backup switch on the pier. Read its label first.",
+      "choices": [
+       {
+        "say": "Thank you.",
+        "then": [{"do": "flag", "what": "knows_switch"}, {"do": "sound", "value": "pick up"}, {"do": "take", "what": "fuse"}]
+       }
+      ]
+     },
+     {
+      "id": "switch",
+      "who": "mechanic",
+      "say": "On the pier, beside the lamp. It has a label. I wrote it, so it is short.",
+      "choices": [{"say": "Another question.", "to": "hello"}, {"say": "Good night."}]
+     },
+     {
+      "id": "terminal",
+      "who": "mechanic",
+      "say": "It has no fuse. Neither have I, that is why we get along.",
+      "choices": [{"say": "Another question.", "to": "hello"}, {"say": "Good night."}]
+     },
+     {
+      "id": "fetch",
+      "who": "mechanic",
+      "say": "Then bring me the log. It is on my bench, under nothing, for once.",
+      "choices": [{"say": "Good night."}]
+     },
+     {
+      "id": "sign",
+      "who": "mechanic",
+      "say": "You read the label. You are the first. Give me the book. There, signed. The fish is so they know it is me.",
+      "choices": [{"say": "Thank you.", "then": [{"do": "lose", "what": "log"}, {"do": "take", "what": "signed"}]}]
+     }
+    ]
+   }
+  ],
+  "rules": [
+   {
+    "verb": "use",
+    "what": "punch",
+    "other": "slip",
+    "then": [
+     {"do": "sound", "value": "machine"},
+     {"do": "lose", "what": "slip"},
+     {"do": "take", "what": "pass"},
+     {"do": "say", "text": "Seven holes, and the blank slip is a maintenance pass."}
+    ]
+   },
+   {"verb": "use", "what": "punch", "then": [{"do": "say", "text": "The clerk would see it. The clerk sees every hole."}]},
+   {
+    "verb": "give",
+    "what": "punch",
+    "other": "clerk",
+    "then": [{"do": "say", "what": "clerk", "text": "Keep it for the night. I have written down the hour."}]
+   },
+   {
+    "verb": "use",
+    "what": "pass",
+    "other": "shop_door",
+    "when": [{"test": "state", "what": "shop_door", "value": "open"}],
+    "then": [{"do": "say", "text": "It is open already."}]
+   },
+   {
+    "verb": "use",
+    "what": "pass",
+    "other": "shop_door",
+    "then": [
+     {"do": "sound", "value": "door"},
+     {"do": "state", "what": "shop_door", "value": "open"},
+     {"do": "say", "text": "The lock counts the holes, thinks about it, and opens. You keep the pass."}
+    ]
+   },
+   {"verb": "use", "what": "slip", "other": "shop_door", "then": [{"do": "say", "text": "No holes, no entry."}]},
+   {
+    "verb": "open",
+    "what": "shop_door",
+    "when": [{"test": "state", "what": "shop_door", "value": "locked"}],
+    "then": [{"do": "sound", "value": "bad"}, {"do": "say", "text": "Locked. It wants a punched pass."}]
+   },
+   {
+    "verb": "give",
+    "what": "slip",
+    "other": "clerk",
+    "then": [{"do": "say", "what": "clerk", "text": "Blank? You can't hand in a blank one. I would have to file it under nothing."}]
+   },
+   {
+    "verb": "give",
+    "what": "pass",
+    "other": "clerk",
+    "then": [{"do": "say", "what": "clerk", "text": "I did not see that. There is a form for what I did not see."}]
+   },
+   {
+    "verb": "give",
+    "what": "pass",
+    "other": "mechanic",
+    "when": [{"test": "flag", "what": "knows_switch"}],
+    "then": [{"do": "say", "what": "mechanic", "text": "You showed me already. The holes have not changed."}]
+   },
+   {
+    "verb": "give",
+    "what": "pass",
+    "other": "mechanic",
+    "then": [
+     {
+      "do": "say",
+      "what": "mechanic",
+      "text": "Nice holes. Take my spare fuse. And there is a backup switch on the pier. Read its label first."
+     },
+     {"do": "flag", "what": "knows_switch"},
+     {"do": "sound", "value": "pick up"},
+     {"do": "take", "what": "fuse"}
+    ]
+   },
+   {
+    "verb": "use",
+    "what": "fuse",
+    "other": "terminal",
+    "then": [
+     {"do": "lose", "what": "fuse"},
+     {"do": "state", "what": "terminal", "value": "on"},
+     {"do": "sound", "value": "machine"},
+     {"do": "wait", "value": 8},
+     {"do": "take", "what": "manifest"},
+     {"do": "sound", "value": "good"},
+     {"do": "say", "text": "The screen wakes up, remembers everything, and prints a duplicate manifest for HL-7. You take it."}
+    ]
+   },
+   {
+    "verb": "use",
+    "what": "terminal",
+    "when": [{"test": "state", "what": "terminal", "value": "dark"}],
+    "then": [{"do": "say", "text": "The screen stays dark. The fuse holder is empty."}]
+   },
+   {
+    "verb": "use",
+    "what": "terminal",
+    "then": [{"do": "say", "text": "It has printed what you need. Better not ask it for more."}]
+   },
+   {
+    "verb": "give",
+    "what": "log",
+    "other": "mechanic",
+    "when": [{"test": "flag", "what": "read_label"}],
+    "then": [
+     {"do": "say", "what": "mechanic", "text": "There, signed. The fish is so they know it is me."},
+     {"do": "lose", "what": "log"},
+     {"do": "take", "what": "signed"}
+    ]
+   },
+   {
+    "verb": "give",
+    "what": "log",
+    "other": "mechanic",
+    "then": [{"do": "say", "what": "mechanic", "text": "Sign it for what? Read the label on the switch first. Then ask me again."}]
+   },
+   {
+    "verb": "look",
+    "what": "switch",
+    "then": [
+     {"do": "flag", "what": "read_label"},
+     {"do": "say", "text": "The label says: FOR USE WITHOUT A PRINTED MANIFEST. ONLY WITH A LOG SIGNED BY AN ENGINEER."}
+    ]
+   },
+   {
+    "verb": "use",
+    "what": "signed",
+    "other": "switch",
+    "then": [
+     {"do": "state", "what": "switch", "value": "on"},
+     {"do": "sound", "value": "machine"},
+     {"do": "wait", "value": 10},
+     {"do": "end", "what": "by_hand"}
+    ]
+   },
+   {
+    "verb": "use",
+    "what": "log",
+    "other": "switch",
+    "then": [
+     {"do": "sound", "value": "bad"},
+     {"do": "say", "text": "The last line is empty. The switch does not move for an empty line."}
+    ]
+   },
+   {
+    "verb": "use",
+    "what": "manifest",
+    "other": "switch",
+    "then": [{"do": "say", "text": "The label says: WITHOUT a printed manifest. This one belongs to the ship."}]
+   },
+   {
+    "verb": "use",
+    "what": "switch",
+    "then": [
+     {"do": "sound", "value": "bad"},
+     {"do": "flag", "what": "read_label"},
+     {"do": "say", "text": "It is blocked. The label says: ONLY WITH A LOG SIGNED BY AN ENGINEER."}
+    ]
+   },
+   {
+    "verb": "push",
+    "what": "switch",
+    "then": [{"do": "sound", "value": "bad"}, {"do": "say", "text": "It is blocked until the log is in its holder."}]
+   },
+   {
+    "verb": "give",
+    "what": "manifest",
+    "other": "ferry",
+    "then": [{"do": "sound", "value": "good"}, {"do": "end", "what": "printed"}]
+   },
+   {
+    "verb": "use",
+    "what": "manifest",
+    "other": "ferry",
+    "then": [{"do": "sound", "value": "good"}, {"do": "end", "what": "printed"}]
+   },
+   {
+    "verb": "give",
+    "what": "signed",
+    "other": "ferry",
+    "then": [{"do": "say", "text": "Somebody calls down: “A log is for the switch! We need it printed!”"}]
+   },
+   {
+    "verb": "give",
+    "what": "log",
+    "other": "ferry",
+    "then": [{"do": "say", "text": "Somebody calls down: “That one is not even signed!”"}]
+   },
+   {
+    "verb": "talk",
+    "what": "ferry",
+    "then": [{"do": "say", "text": "“Any record?” somebody calls. “Printed is best. Or get the signal lights on from that switch!”"}]
+   }
+  ],
+  "endings": [
+   {
+    "id": "printed",
+    "title": "For the record",
+    "text": "The purser holds the paper to the lamp and nods.\n\nAt midnight the Harbor Light sails. In the booth, a clerk files the copy of a copy, and is happy."
+   },
+   {
+    "id": "by_hand",
+    "title": "By hand",
+    "text": "The switch falls, and lamp by lamp the channel lights up.\n\nThe Harbor Light sounds its horn twice: once for you, and once for the fish."
+   }
+  ],
+  "hints": [
+   {
+    "when": [{"test": "has", "what": "manifest"}],
+    "lines": ["Paper like this belongs to a ship.", "The crew waits at the pier.", "Give the manifest to the Harbor Light."]
+   },
+   {
+    "when": [{"test": "has", "what": "signed"}],
+    "lines": ["A signed log opens the second road.", "The backup switch is on the pier.", "Use the signed log with the backup switch."]
+   },
+   {
+    "when": [{"test": "has", "what": "fuse"}],
+    "lines": ["Something in the workshop is dark.", "The terminal's fuse holder is empty.", "Use the fuse with the terminal."]
+   },
+   {
+    "when": [{"test": "state", "what": "shop_door", "value": "open"}],
+    "lines": ["Somebody in the workshop would like to see your pass.", "Show the pass to the mechanic."]
+   },
+   {
+    "when": [{"test": "has", "what": "pass"}],
+    "lines": ["One door in the hall has a slot for a pass.", "Use the pass with the workshop door."]
+   },
+   {
+    "when": [{"test": "has", "what": "punch"}],
+    "lines": [
+     "A punch makes holes. What needs some?",
+     "A blank slip lies on the bench in the hall.",
+     "Use the punch with the blank slip."
+    ]
+   },
+   {
+    "lines": [
+     "The clerk lends things to people who know their ships.",
+     "The board in the hall shows which ship has no record.",
+     "Ask the clerk for the punch and say HL-7."
+    ]
+   }
+  ],
+  "lines": {
+   "open": "It stays shut. It is after hours.",
+   "take": "That belongs to the harbor.",
+   "use": "The harbor has no form for that.",
+   "give": "Nobody here wants that."
+  }
+ }
+}
