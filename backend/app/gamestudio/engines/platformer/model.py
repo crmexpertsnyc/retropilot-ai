@@ -40,8 +40,34 @@ def numbers(room: list[str]) -> bytes:
     return bytes(out)
 
 
+class Wide(bytes):
+    """The cells of a level that scrolls: all its screens side by side, row after row."""
+
+    cols = COLS
+
+
+def wide(rooms: list[list[str]]) -> Wide:
+    parts = [numbers(x) for x in rooms]
+    out = Wide(b"".join(p[r * COLS : r * COLS + COLS] for r in range(ROWS) for p in parts))
+    out.cols = COLS * len(rooms)
+    return out
+
+
+def without(cells: bytes, cell: int) -> bytes:
+    out = type(cells)(cells[:cell] + b"\0" + cells[cell + 1 :])
+    if isinstance(out, Wide):
+        out.cols = cells.cols  # type: ignore[attr-defined]
+    return out
+
+
+def width(cells: bytes) -> int:
+    return cells.cols if type(cells) is Wide else COLS
+
+
 def at(cells: bytes, x: int, y: int) -> int:
     row = (y & 255) >> 4
+    if type(cells) is Wide:
+        return cells[row * cells.cols + (x >> 3)] if row < ROWS else 0
     return cells[(row * COLS if row < ROWS else 220) + (x >> 3)]
 
 
@@ -155,7 +181,7 @@ def step(  # noqa: C901 - as the engine does it
         climb, ground = False, True
     if joy & RIGHT:
         n = x + WALK
-        if n >> 8 >= 158:
+        if n >> 8 >= width(cells) * 8 - 2:
             if rooms[1]:
                 return Step(Body(3 << 8, y, v, ground, jumping, joy), out=1)
         elif not beside(cells, (n >> 8) + 2, y >> 8):
@@ -203,7 +229,7 @@ def step(  # noqa: C901 - as the engine does it
     if on := next((i for i in lifts if ride and i.place + 1 == ride), None):
         if on.kind == LIFTS:
             n = x + (-LIFT_X if on.left else LIFT_X)
-            if 3 <= n >> 8 < 158 and not beside(cells, (n >> 8) + (-3 if on.left else 2), y >> 8):
+            if 3 <= n >> 8 < width(cells) * 8 - 2 and not beside(cells, (n >> 8) + (-3 if on.left else 2), y >> 8):
                 x = n
         elif on.after != on.y:
             if head(cells, px, on.after - 18):
@@ -221,7 +247,7 @@ def _touch(cells: bytes, b: Body, dead: bool) -> Step:
         line = (y >> 8) - dy
         if not 0 <= line < HEIGHT:
             continue
-        cell = (line >> 4) * COLS + (px + dx >> 3)
+        cell = (line >> 4) * width(cells) + (px + dx >> 3)
         what = cells[cell]
         if what in (COIN, KEY, HEART) or what == DOOR and b.ground:
             touched.append(cell)
@@ -245,17 +271,18 @@ def move_foe(cells: bytes, f: Foe, rtime: int) -> None:
             f.left = not f.left
         return
     before = f.x >> 8
+    edge = before - before % WIDTH  # nobody leaves their screen, also when the level scrolls
     f.x += -f.speed if f.left else f.speed
     now = f.x >> 8
     if f.kind == LIFTS:
         ahead = now - 13 if f.left else now + 12
-        if now != before and (not 0 <= ahead < WIDTH or solid(cells, ahead, f.y)):
+        if now != before and (not 0 <= ahead - edge < WIDTH or solid(cells, ahead, f.y)):
             f.left = not f.left
         return
     if now != before:
         ahead = now - 5 if f.left else now + 4
         if (
-            not 0 <= ahead < WIDTH
+            not 0 <= ahead - edge < WIDTH
             or at(cells, ahead, f.base - 1) == WALL
             or f.kind != 2
             and at(cells, ahead, f.base) not in (WALL, THIN, LADDER)
@@ -277,11 +304,12 @@ class Boss:
 
     def walk(self, cells: bytes) -> None:
         before = self.x >> 8
+        edge = before - before % WIDTH
         self.x += -self.speed if self.left else self.speed
         now = self.x >> 8
         ahead = now - 13 if self.left else now + 12
         if now != before and (
-            not 0 <= ahead < WIDTH
+            not 0 <= ahead - edge < WIDTH
             or WALL in (at(cells, ahead, self.base - 1), at(cells, ahead, self.base - 17))
             or not solid(cells, ahead, self.base)
         ):
@@ -384,16 +412,17 @@ def way(  # noqa: C901
     scene: Scene, body: Body, goal: set[int] | int, most: int = 6000, late: int = 1500, land: bool = False, rough: int = 3
 ) -> list[int] | None:
     """The joystick for each step up to ``goal``: one of these cells, 1 and -1 for out at the right and the left,
-    or ``BOSS``.
+    ``BOSS``, or a larger number: to stand that far to the right, in a level that scrolls.
     ``land``: what is reached in the air only counts if there is a way down from there.
     ``rough``: how alike two places of a moving platform are, for screens without enemies."""
     timed, enemies = scene.timed, any(f.kind < LIFTS for f in scene.foes) or scene.boss is not None
-    xs = [(c % COLS) * 8 + 4 for c in goal] if isinstance(goal, set) else [WIDTH if goal > 0 else 0]
+    cols = width(scene.cells)
+    xs = [(c % cols) * 8 + 4 for c in goal] if isinstance(goal, set) else [goal if goal > BOSS else WIDTH if goal > 0 else 0]
     if goal == BOSS and scene.boss:
         xs = [scene.boss.x >> 8]
     # ladders and lifts can mean a long way up. Without them the search stays as it was, and so do the levels made with it
     tall = isinstance(goal, set) and (LADDER in scene.cells or any(f.kind >= LIFTS for f in scene.foes))
-    spots = [((c % COLS) * 8 + 4, c // COLS * 16 + 16) for c in goal] if tall else []
+    spots = [((c % cols) * 8 + 4, c // cols * 16 + 16) for c in goal] if tall else []
 
     def far(b: Body) -> float:
         if tall:
@@ -403,6 +432,8 @@ def way(  # noqa: C901
     def done(s: Step, t: int) -> bool:
         if goal == BOSS:
             return not s.dead and meets_boss(s.body, scene.boss_at(t)) == "hit"
+        if isinstance(goal, int) and goal > BOSS:
+            return s.body.ground and not s.dead and s.body.x >> 8 >= goal
         return bool(goal.intersection(s.touched)) if isinstance(goal, set) else s.out == goal
 
     def safe(b: Body, t: int) -> bool:
@@ -514,6 +545,15 @@ def _jump(scene: Scene, b: Body, t: int, inputs: list[int], done, safe, timed: b
 
 def foes_of(cells: bytes, speeds: tuple[int, ...] = (0, 0, 0, 0)) -> list[Foe]:
     """The enemies of a screen at the moment when the player comes in."""
+    if type(cells) is Wide:
+        out = []
+        for n in range(cells.cols // COLS):
+            room = b"".join(cells[r * cells.cols + n * COLS :][:COLS] for r in range(ROWS))
+            for f in foes_of(room, speeds):
+                f.place, f.x = len(out), f.x + (n * WIDTH << 8)
+                f.left = f.kind < LIFTS and f.place % 2 == 1
+                out.append(f)
+        return out
     out: list[Foe] = []
     for i, what in enumerate(cells[:220]):
         if what >= FOES and len(out) < 6:
@@ -582,6 +622,68 @@ def explore(rooms: list[list[str]], alone: tuple[bool, bool] | None = None, spee
         if n + 1 < len(rooms):
             body = arrive(numbers(rooms[n + 1]), there)
     return out
+
+
+def explore_wide(rooms: list[list[str]], speeds: tuple[int, ...] | None = None) -> list[str]:
+    """As ``explore``, for a level that scrolls: screen by screen, but a key may also need a way through the next one."""
+    cells: bytes = wide(rooms)
+    cols, last = width(cells), len(rooms) - 1
+    start = cells_of(rooms, "P")
+    body = Body((start % cols * 8 + 4) << 8, (start // cols * 16 + 16) << 8)
+    foes = [f for f in foes_of(cells, speeds or (0, 0, 0, 0)) if speeds or f.kind >= LIFTS]
+    now = 0
+
+    def near(x: int) -> list[Foe]:
+        """Only those that can matter on the way: the search has to tell their places apart."""
+        return [f for f in foes if abs((f.x >> 8) - x) < 2 * WIDTH]
+
+    def go(goal: set[int] | int, boss: Boss | None = None) -> bool:
+        nonlocal body, now
+        scene = Scene(cells, near(body.x >> 8), now, rooms=(False, False), boss=boss)
+        found = None
+        if scene.foes and all(f.kind >= LIFTS for f in scene.foes) and not boss:
+            found = way(scene, body, goal, 16000, 4000, rough=4) or way(scene, body, goal, 16000, 4000)
+        else:
+            found = way(scene, body, goal, 9000)
+        if found is None or boss:
+            return found is not None
+        for t, j in enumerate(found):
+            body = scene.step(body, j, t).body
+        for _ in found:
+            now += 1
+            for f in foes:
+                move_foe(cells, f, now)
+        return True
+
+    left = [i for i in range(cols * ROWS) if cells[i] == KEY]
+    for n in range(last + 1):
+        here = [i for i in left if i % cols // COLS <= n]
+        while here:
+            x = body.x >> 8
+            got = next((i for i in sorted(here, key=lambda i: abs(i % cols * 8 + 4 - x)) if go({i})), None)
+            if got is None:
+                break
+            cells = without(cells, got)
+            here.remove(got)
+            left.remove(got)
+        if n < last and not go((n + 1) * WIDTH + 12):
+            return [f"screen {n + 1}: there is no way on to the right"]
+    if left:
+        return [f"screen {left[0] % cols // COLS + 1}: a key can't be reached"]
+    out = []
+    if boss := boss_of(rooms[-1]):
+        boss.x += last * WIDTH << 8
+        if not go(BOSS, boss):
+            out.append(f"screen {last + 1}: nobody can jump on the boss")
+    if not go({i for i in range(cols * ROWS) if cells[i] == DOOR}):
+        out.append(f"screen {last + 1}: the door can't be reached")
+    return out
+
+
+def cells_of(rooms: list[list[str]], letter: str) -> int:
+    """Where the first of these letters is, counted as in ``wide``."""
+    cols = COLS * len(rooms)
+    return next(r * cols + n * COLS + q[r].index(letter) for r in range(ROWS) for n, q in enumerate(rooms) if letter in q[r])
 
 
 def arrive(cells: bytes, b: Body) -> Body:

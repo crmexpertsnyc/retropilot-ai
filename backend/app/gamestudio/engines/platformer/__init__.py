@@ -9,8 +9,25 @@ from typing import Any
 from ... import assets, music
 from ...spec import SKILL
 from ..common import FIRST_SCORE, rows, score_file, score_id, source, split, within
-from .design import COLORS, THEMES, PlatformSpec, auto_plan, theme_of
-from .model import BOB, GRAVITY, HOP, JUMP, LEAP, LIFT_X, LIFT_Y, SPRING_UP, WALK, boss_of, explore, numbers
+from .design import COLORS, MAX_FOES, THEMES, PlatformSpec, auto_plan, theme_of
+from .model import (
+    BOB,
+    COLS,
+    GRAVITY,
+    HOP,
+    JUMP,
+    LEAP,
+    LIFT_X,
+    LIFT_Y,
+    ROWS,
+    SPRING_UP,
+    WALK,
+    boss_of,
+    explore,
+    explore_wide,
+    numbers,
+)
+from .scroll import code as scroll_code
 
 HERE = Path(__file__).resolve().parent
 FRAMELINE = 251  # below the picture
@@ -77,14 +94,16 @@ def levels(spec: PlatformSpec) -> list[dict[str, Any]]:
 
 
 @lru_cache(maxsize=64)
-def _checked(level: tuple[tuple[str, ...], ...]) -> tuple[str, ...]:
-    return tuple(explore([list(x) for x in level]))
+def _checked(level: tuple[tuple[str, ...], ...], scroll: bool) -> tuple[str, ...]:
+    return tuple((explore_wide if scroll else explore)([list(x) for x in level]))
 
 
 def problems(spec: PlatformSpec) -> list[str]:
     """Levels drawn by a person that can't be finished. Those made from numbers were tried when they were made."""
     return [
-        f"Level {n}, {what}" for n, level in enumerate(spec.plan, 1) for what in _checked(tuple(tuple(x) for x in level.rooms))
+        f"Level {n}, {what}"
+        for n, level in enumerate(spec.plan, 1)
+        for what in _checked(tuple(tuple(x) for x in level.rooms), spec.scroll)
     ]
 
 
@@ -174,6 +193,7 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
     """The whole source. ``first``: the level a game begins with, only for trying it."""
     logo, paint = PALETTES[spec.palette][2], colors(spec)
     lv = levels(spec)
+    kind = "scroll" if spec.scroll else "rooms"
     grey = 12
     pic = {n: 160 + i for i, n in enumerate(PICTURES)}
     used = [n for n in range(4) if any("wjfs"[n] in r for x in lv for room in x["rooms"] for r in room)]
@@ -224,6 +244,9 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
         "NLIVES": spec.lives,
         "NLEVELS": spec.levels,
         "FIRSTLEVEL": first,
+        "NFOE": max([MAX_FOES, *(sum(c in "wjfsmu" for room in x["rooms"] for r in room for c in r) for x in lv)])
+        if spec.scroll
+        else MAX_FOES,
         "WALKLO": WALK,
         "GRAV": GRAVITY,
         "JUMPHI": jump >> 8,
@@ -254,11 +277,13 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
         "SPLEFT": len(PICTURES),
         "FIRSTTHEME": FIRST_TILE + 4 * len(THINGS),
     }
+    if spec.scroll:
+        const |= {"backdrop": "$3400", "backdropsize": 1024}  # the second picture, which the game draws itself
     const |= {m[0]: len(title) + i for i, m in enumerate(more)}
     middle = [where.get(i, 0) for i in range(-1, 4)]
     left = [x * 2 + 12 for x in middle]
     out = [
-        source(HERE / "engine.asm"),
+        source(HERE / "engine.asm", kind),
         f"; {spec.title}: made from its design, see design.json\n",
         "".join(f"{k:<9} = {v}\n" for k, v in const.items()),
         rows("foepic", [pic[f"{k}0"] for k in FOES]),
@@ -336,9 +361,13 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
         "".join(f"{'lvdathi:' if not i else ''}        .byte >ld{i}\n" for i in range(len(lv))),
     ]
     bosses = any(x["boss"] for x in lv)
-    out.append(source(HERE / "boss.asm") if bosses else "addboss:\nmoveboss:\nmeetboss:\nbosspic:\n        RTS\n")
+    out.append(source(HERE / "boss.asm", kind) if bosses else "addboss:\nmoveboss:\nmeetboss:\nbosspic:\nlocboss:\n        RTS\n")
+    if spec.scroll:
+        out += [source(HERE / "scroll.asm"), scroll_code()]
     for i, x in enumerate(lv):
         cells = [c for room in x["rooms"] for c in numbers(room)[:220]]
+        if spec.scroll:  # column by column
+            cells = [cells[n + r * COLS + c] for n in range(0, len(cells), 220) for c in range(COLS) for r in range(ROWS)]
         out.append(rows(f"ld{i}", [a << 4 | b for a, b in zip(cells[::2], cells[1::2], strict=True)]))
     labels = [f"tx{i}" for i in range(len(texts))]
     out += [

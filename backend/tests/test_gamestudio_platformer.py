@@ -579,3 +579,161 @@ def test_the_studio_says_when_a_level_cant_be_finished(web):
     web.post(f"{at}/approve-design", json={"version": 2})
     b = web.post(f"{at}/builds").json()["builds"][0]
     assert not b["ok"] and b["problems"][0]["message"] == f"{told[0]}."
+
+
+# ------------------------------------------------------------------ levels that scroll
+def wide_level(*screens, **more):
+    return PlatformLevel(rooms=[["." * 20] * (11 - len(x)) + list(x) for x in screens], **more)
+
+
+WALK = (
+    (".P......o...........", "#" * 20, "#" * 20),
+    ("......w.........m...", "##############......", "##############......"),
+    ("...o......f......E..", "#" * 20, "#" * 20),
+)
+
+
+@pytest.mark.parametrize("pal", [True, False])
+def test_a_game_that_scrolls_is_played_to_its_end(pal):
+    spec = PlatformSpec(levels=2, screens_per_level=4, layout_seed=3, scroll=True, ladders=True, moving_platforms=True)
+    made = build(spec)
+    m = logic.Machine(made.prg, made.symbols, pal=pal)
+    m.frame()
+    m.frame(logic.FIRE)
+    y, mem, most = m.symbols, m.memory, 0
+    for _ in range(6000):
+        t = m.frame(ENGINE.studio.pilot(m))
+        assert t.lives >= spec.lives
+        if t.state == "play" and 0 < mem[y["cam"]] < mem[y["camax"]]:
+            at = mem[y["px"]] - mem[y["camf"]]
+            assert 40 < at < 120  # the picture keeps up with the player
+        most = max(most, mem[y["cam"]])
+        if t.state == "win":
+            break
+    assert t.state == "win" and most == 61
+    assert m.way.steps > 1500 and m.way.missed == 0
+    assert t.worst_lines < m.lines
+
+
+def picture(m):
+    """The 23 rows the player sees below the numbers, and what they have to be."""
+    y, mem = m.symbols, m.memory
+    base = 0x3400 if mem[y["bufsel"]] else 0x400
+    return bytes(mem[base + 80 : base + 1000]), bytes(mem[0xD850:0xDBE8])
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_the_picture_that_scrolls_is_the_one_drawn_at_once(seed):
+    """To and fro with coins in between: then the same place is drawn again, and nothing may be different."""
+    r = random.Random(seed)
+    m = machine(PlatformSpec(plan=[wide_level(*WALK)], scroll=True))
+    y, mem = m.symbols, m.memory
+    checked = 0
+    for _ in range(40):
+        stick = r.choice([logic.LEFT, logic.RIGHT, logic.RIGHT, logic.RIGHT, 0])
+        for _ in range(r.randrange(5, 70)):
+            mem[y["safe"]], mem[y["time"]] = 9, 90
+            m.frame(stick | (logic.FIRE if mem[y["px"]] and r.random() < 0.3 else 0))
+        if mem[y["pdead"]] or mem[y["state"]] != 2 or mem[y["commit"]]:
+            continue
+        chars, colors = picture(m)
+        cam, half = mem[y["cam"]], mem[y["camf"]] >> 2
+        first, tiles = y["rooms"], {}
+        for n in range(40):  # every place shows a part of its cell: the same cell and side always look alike
+            cell = cam + (n + half >> 1)
+            for row in range(11):
+                what = mem[first + cell * 11 + row]
+                got = [(chars[(2 * row + d) * 40 + n], colors[(2 * row + d) * 40 + n] & 15) for d in (0, 1)]
+                if what == 1 and row == 9:
+                    assert tiles.setdefault((n + half) & 1, got) == got and got[0][0] >= 96
+                elif what in (4, 6):
+                    lead = mem[y["tileat"] + what]
+                    assert [c for c, _ in got] == [lead + ((n + half) & 1) + d for d in (0, 2)]
+                elif what == 0 and row > 8:
+                    assert all(c == 32 or c >= 96 for c, _ in got)
+        checked += 1
+    assert checked > 10
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_the_model_moves_as_the_program_does_when_it_scrolls(seed):
+    r = random.Random(seed)
+    m = machine(PlatformSpec(plan=[wide_level(*WALK)], scroll=True))
+    y, mem = m.symbols, m.memory
+    seen = far = 0
+    for _ in range(80):
+        stick = r.choice([0, logic.LEFT, logic.RIGHT, logic.RIGHT, logic.RIGHT])
+        for _ in range(r.randrange(3, 40)):
+            here, there = body(y, mem), scene(y, mem)
+            now = stick | (logic.FIRE if here.jumping or (here.ground and not here.joy & logic.FIRE and r.random() < 0.1) else 0)
+            if mem[y["pdead"]] or mem[y["state"]] != 2:
+                m.frame()
+                continue
+            mem[y["safe"]], mem[y["time"]], mem[y["lives"]] = 5, 90, 5
+            beaten = mem[y["beaten"]]
+            did = there.step(here, now)
+            m.frame(now)
+            if mem[y["pdead"]] or mem[y["state"]] != 2 or mem[y["beaten"]] != beaten:
+                continue  # jumping on an enemy is not in the model
+            assert body(y, mem) == did.body
+            where = [[(f.x, f.y, f.base, f.left) for f in fs] for fs in (scene(y, mem).foes, there._now)]
+            assert where[0] == where[1]
+            seen, far = seen + 1, max(far, here.x >> 8)
+    assert seen > 1000 and far > 200
+
+
+HOLE = ("....................", "####...#############", "####...#############")
+
+
+def test_after_a_fall_the_player_goes_on_in_the_screen_they_had_reached():
+    m = machine(PlatformSpec(plan=[wide_level(WALK[0], HOLE, WALK[2])], scroll=True))
+    y, mem = m.symbols, m.memory
+    for _ in range(400):
+        mem[y["safe"]] = 0
+        t = m.frame(logic.RIGHT)
+        if t.lives < 4:
+            break
+    assert t.lives == 3
+    run(m, 0, 90)
+    assert m.report().state == "play" and mem[y["rm"]] == 1 and 160 <= body(y, mem).x >> 8 < 175
+
+
+def test_a_boss_waits_at_the_end_of_a_level_that_scrolls():
+    arena = ("....................",) * 5 + ("............B.....E.", "#" * 20, "#" * 20)
+    spec = PlatformSpec(plan=[wide_level(WALK[0], arena, boss_hits=2)], scroll=True)
+    assert platformer.problems(spec) == []
+    m = machine(spec)
+    beaten = False
+    for _ in range(5000):
+        t = m.frame(ENGINE.studio.pilot(m))
+        beaten = beaten or t.bosses == 1
+        if t.state in ("win", "over"):
+            break
+    assert t.state == "win" and beaten
+
+
+def test_what_a_level_that_scrolls_may_have():
+    walkers = ("....w..w..w..w......", "#" * 20, "#" * 20)
+    start, end = (".P..................", "#" * 20, "#" * 20), ("..w.w.w..........E..", "#" * 20, "#" * 20)
+    PlatformSpec(plan=[wide_level(start, walkers, start_free(end))], scroll=True)
+    with pytest.raises(ValidationError, match="neighboring"):
+        PlatformSpec(plan=[wide_level(start, walkers, end)], scroll=True)
+    long = [start, *[tuple(x.replace("P", ".") for x in start)] * 6, start_free(end)]
+    assert platformer.problems(PlatformSpec(plan=[wide_level(*long)], scroll=True)) == []
+    with pytest.raises(ValidationError, match="only a game that scrolls"):
+        PlatformSpec(plan=[wide_level(*long)])
+    gap = ("....................", "###..............###", "###..............###")
+    assert "no way on" in platformer.problems(PlatformSpec(plan=[wide_level(start, gap, start_free(end))], scroll=True))[0]
+
+
+def start_free(rows):
+    return tuple(x.replace("w", ".") for x in rows)
+
+
+def test_scrolling_in_words():
+    spec, notes = from_text("A side-scrolling platform game in a castle with 2 levels")
+    assert spec.scroll and not any("scroll" in n for n in notes)
+    assert not from_text("A platform game without scrolling")[0].scroll and not from_text("A platform game")[0].scroll
+    drawn = PlatformSpec(plan=[wide_level(*WALK)])
+    new, done = change(drawn, "make it scroll")
+    assert new.scroll and new.plan[0].rooms == drawn.plan[0].rooms and any("Scrolling" in x for x in done)

@@ -19,6 +19,10 @@ addboss:
 moveboss:
         LDA bon
         BEQ mb9
+; if scroll
+        LDY lastrm
+        JSR roomptr
+; endif
         LDA bstun
         BEQ mb1
         DEC bstun
@@ -75,7 +79,7 @@ bw1:    LDA bxf
 bw2:    STA probe
         LDY byb                 ; ground in its way, at the feet or at the head?
         DEY
-        JSR cell
+        JSR fcell
         CMP #WALL
         BEQ bwturn
         LDA byb
@@ -83,12 +87,12 @@ bw2:    STA probe
         SBC #17
         TAY
         LDA probe
-        JSR cell
+        JSR fcell
         CMP #WALL
         BEQ bwturn
         LDY byb
         LDA probe
-        JSR cell
+        JSR fcell
         BEQ bwturn
         CMP #THIN+1
         BCC mb9b
@@ -104,9 +108,13 @@ meetboss:
         BEQ mb9b
         LDA bstun
         BNE mb9b
+; if scroll
+        LDA bvis
+        BEQ mb9b
+; endif
         LDA px
         SEC
-        SBC bx
+        SBC blx
         BCS bm1
         EOR #$FF
         ADC #1
@@ -162,10 +170,19 @@ bmhurt: JMP oops
 
 bosspic:
         LDA bon
+; if scroll
+        AND bvis
+; endif
         STA shon+7
         BEQ sb9
         LDX #7
-        LDA bx
+        LDA bvx
+; if scroll
+        SEC
+        SBC #6
+        LDY bxf
+        JSR sprx
+; else
         LDY bxf
         JSR sprx
         LDA shx+7
@@ -174,6 +191,7 @@ bosspic:
         STA shx+7
         BCS sb1
         DEC shhi+7
+; endif
 sb1:    LDA by
         CLC
         ADC #24
@@ -210,3 +228,29 @@ sb4:    LDA rtime
         LDY #7
 sb5:    STY shc+7
 sb9:    RTS
+; if scroll
+
+; where the boss is for the player and in the picture. As "locate" for the others
+locboss:
+        LDA #0
+        STA bvis
+        LDA bon
+        BEQ lb9
+        LDY lastrm
+        LDA bx
+        JSR local
+        BCC lb9
+        STA blx
+        CLC
+        ADC #16
+        SEC
+        SBC camf
+        BCC lb9
+        CMP #181
+        BCS lb9
+        STA bvx
+        CMP #6
+        BCC lb9
+        INC bvis
+lb9:    RTS
+; endif

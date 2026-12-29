@@ -6,7 +6,7 @@ from __future__ import annotations
 from functools import lru_cache
 from random import Random
 
-from .model import COLS, ROWS, explore
+from .model import COLS, ROWS, explore, explore_wide
 
 FLOOR = 9  # the row where the ground begins at both sides of every screen
 PACE = (110, 0, 150, 90)  # how fast the enemies are for a test
@@ -250,3 +250,31 @@ def make(
     if ladders or moving:
         out = adorn(out, seed * 31 + level, ladders, moving)
     return tuple(tuple(x) for x in out)
+
+
+def spread(rooms: list[list[str]]) -> list[list[str]]:
+    """The same with at most six enemies and moving platforms in two screens side by side, as a level that scrolls needs it."""
+    rooms = [list(x) for x in rooms]
+    for a, b in zip(rooms, rooms[1:], strict=False):
+        while sum(x in "wjfsmu" for x in "".join(a + b)) > 6:
+            letters = "wjfs" if any(x in "wjfs" for x in "".join(a + b)) else "mu"
+            room = b if any(x in letters for x in "".join(b)) else a
+            r = next(r for r, line in enumerate(room) if any(x in letters for x in line))
+            c = next(c for c, x in enumerate(room[r]) if x in letters)
+            room[r] = room[r][:c] + "." + room[r][c + 1 :]
+    return rooms
+
+
+@lru_cache(maxsize=256)
+def make_wide(  # noqa: PLR0913
+    seed: int, level: int, screens: int, hard: float, enemies: int, ladders: bool = False, moving: bool = False
+) -> tuple[tuple[str, ...], ...]:
+    """The same for a level that scrolls: not too many enemies side by side, and a way through all of it."""
+    for turn in range(6):
+        rooms = [list(x) for x in make(seed + turn * 7919, level, screens, hard, enemies, ladders, moving)]
+        rooms = spread(rooms)
+        if not explore_wide(rooms):
+            break
+    else:
+        rooms = [list(x) for x in make(seed, level, screens, 0.0, 0)]
+    return tuple(tuple(x) for x in rooms)

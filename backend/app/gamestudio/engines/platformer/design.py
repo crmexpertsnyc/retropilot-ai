@@ -33,7 +33,7 @@ from ...spec import (
     _which,
 )
 from ..common.words import fits, level_names, plain, sections_of, title_of
-from .layout import adorn, make, with_boss
+from .layout import adorn, make, make_wide, spread, with_boss
 from .model import COLS, ROWS
 
 GENRE = "platformer"
@@ -41,6 +41,7 @@ WORDS = r"\bplatform(?:er|ers|ing|s)?\b|\bjump(?:s|ing)?\b|\brun and jump\b|\bju
 WORDS += r"|\bsprings?\b|\bcoins?\b|\bkeys?\b|\bcaves?\b|\bcastles?\b|\bside.?view\b|\bladders?\b"
 SURE = r"\bplatform(?:er|ers| games?)\b|\b(?:run and jump|jump and run|jump'?n'?run)\b"
 MAX_LEVELS, MAX_ROOMS, MAX_FOES, MAX_COINS, MAX_KEYS = 12, 5, 6, 99, 9
+MAX_WIDE = 8  # screens in a level that scrolls
 TILES = ".#=^oKESLPwjfsHmuB"
 Theme = Literal["auto", "woods", "cave", "castle", "snow", "works"]
 THEMES: tuple[Theme, ...] = ("woods", "cave", "castle", "snow", "works")
@@ -59,7 +60,6 @@ NAMES = {
     "works": ("THE NIGHT SHIFT", "STEEL AND STEAM", "THE LAST MACHINE"),
 }
 NOT_YET = (
-    (r"\bscroll\w*", "scrolling (the screen changes when the player walks out at its side)"),
     (r"\bropes?\b|\bvines?\b", "ropes (ladders are there)"),
     (r"\bpower.?ups?\b|\bweapons?\b|\bshoot\w*|\bguns?\b|\bswords?\b", "weapons and power-ups"),
     (r"\bwater\b|\bswim\w*", "water to swim in"),
@@ -70,6 +70,7 @@ NOT_YET = (
 
 LADDERS = r"\bladders?\b"
 BOSS = r"\bboss(?:es)?\b"
+SCROLL = r"\b(?:side.?)?scroll\w*"
 MOVING = r"\bmoving platforms?\b|\bplatforms? that moves?\b|\belevators?\b|\blifts?\b"
 
 
@@ -83,7 +84,7 @@ class PlatformLevel(BaseModel):
     boss_hits: int = Field(3, ge=1, le=6, description="how often a boss (B) has to be jumped on")
     rooms: list[list[str]] = Field(
         min_length=1,
-        max_length=MAX_ROOMS,
+        max_length=MAX_WIDE,
         description="screens from left to right, each 11 rows of 20 letters: . nothing, # ground, = platform to jump through "
         "from below, ^ spikes, o coin, K key, E door (last screen), S spring, L life, P start (first screen), "
         "w walker, j jumper, f flyer, s spiky, H ladder, m platform that moves to the sides, u platform that moves up and down, "
@@ -154,6 +155,7 @@ class PlatformSpec(BaseModel):
     theme: Theme = Field("auto", description="how the levels look; auto: another one each time")
     ladders: bool = Field(False, description="ladders in levels made by the studio")
     moving_platforms: bool = Field(False, description="moving platforms in levels made by the studio")
+    scroll: bool = Field(False, description="the picture follows the player instead of changing at its side")
     boss: bool = Field(False, description="a boss at the end of the last level the studio makes")
     extra_life: bool = True
     palette: Palette = "ocean"
@@ -208,6 +210,12 @@ class PlatformSpec(BaseModel):
     def _planned(self) -> PlatformSpec:
         if self.plan:
             self.levels = len(self.plan)
+        for n, level in enumerate(self.plan, 1):
+            if not self.scroll and len(level.rooms) > MAX_ROOMS:
+                raise ValueError(f"level {n} has more than {MAX_ROOMS} screens: only a game that scrolls can have {MAX_WIDE}")
+            foes = [sum(x in "wjfsmu" for x in "".join(room)) for room in level.rooms]
+            if self.scroll and any(a + b > MAX_FOES for a, b in zip(foes, foes[1:], strict=False)):
+                raise ValueError(f"level {n}: when it scrolls, two neighboring screens have at most {MAX_FOES} enemies and lifts")
         return self
 
     def changed(self, fields: dict[str, Any]) -> PlatformSpec:
@@ -258,7 +266,8 @@ def auto_level(spec: PlatformSpec, i: int, seed: int | None = None) -> PlatformL
     turn = i // len(THEMES) if spec.theme == "auto" else i
     hard = {"easy": 0.0, "normal": 0.15, "hard": 0.35}[spec.difficulty] + 0.65 * t
     seed = spec.layout_seed if seed is None else seed
-    rooms = make(seed, i, spec.screens_per_level, round(hard, 2), spec.enemies, spec.ladders, spec.moving_platforms)
+    maker = make_wide if spec.scroll else make
+    rooms = maker(seed, i, spec.screens_per_level, round(hard, 2), spec.enemies, spec.ladders, spec.moving_platforms)
     if spec.boss and i == spec.levels - 1:
         rooms = with_boss(rooms, seed, more=False)
     return PlatformLevel(
@@ -331,6 +340,7 @@ def from_text(text: str) -> tuple[PlatformSpec, list[str]]:
         v["enemies"] = 0
     for name, what in (("ladders", LADDERS), ("moving_platforms", MOVING), ("boss", BOSS)):
         v[name] = not re.search(rf"\b(?:no|without)(?: any)? (?:{what})", low)
+    v["scroll"] = bool(re.search(SCROLL, low)) and not re.search(rf"\b(?:no|without)(?: any)? (?:{SCROLL})", low)
     v["boss"] = v["boss"] and bool(re.search(BOSS, low))  # only when it is asked for
     if not long:
         # one look for all levels only when the text is not about single ones
@@ -554,6 +564,12 @@ def change(spec: PlatformSpec, text: str) -> tuple[PlatformSpec, list[str]]:
                 w.done.append(f"{label} were added")
             else:
                 w.put(name, label, True)
+    if m := re.search(rf"\b(no|without|stop|remove)?(?: the| any)* ?(?:{SCROLL})", low):
+        want = not m[1]
+        own = [x.model_dump() for x in spec.plan]
+        if want and own and "own" not in v:
+            v["own"] = [{**x, "rooms": spread(x["rooms"])} for x in own]
+        w.put("scroll", "Scrolling", want)
     if own := v.pop("own", None):
         v["plan"] = own
     named = re.search(r"\b(?:rename|call it|title|tagline|subtitle|slogan)\b", low)

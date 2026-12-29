@@ -11,9 +11,13 @@ HERE = Path(__file__).resolve().parent
 FIRST_SCORE = (0, 0, 5, 0, 0, 0)
 
 
-def source(path: Path) -> str:
-    """An engine's source with ``; include <name>`` replaced by the shared part of that name."""
+def source(path: Path, kind: str = "") -> str:
+    """An engine's source with ``; include <name>`` replaced by the shared part of that name. An engine of more than one kind
+    has parts between ``; if <kind>``, perhaps ``; else``, and ``; endif``; they do not stand in each other."""
     text = path.read_text(encoding="utf-8")
+    if kind:
+        parts = r"^; if (\w+)\n(.*?)(?:^; else\n(.*?))?^; endif\n"
+        text = re.sub(parts, lambda m: m[2] if m[1] == kind else m[3] or "", text, flags=re.M | re.S)
     return re.sub(r"^; include (\w+)$", lambda m: (HERE / f"{m[1]}.asm").read_text(encoding="utf-8"), text, flags=re.M)
 
 
