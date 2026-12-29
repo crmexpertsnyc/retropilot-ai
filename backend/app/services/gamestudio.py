@@ -405,9 +405,17 @@ class GameStudio:
         return [{"engine": e["id"], "name": e["name"], "studio": e["studio"], "in": STUDIOS[e["studio"]][0]} for e in found]
 
     async def create(
-        self, text: str, ai: bool = False, studio: str = "", engine: str = "", sure: bool = False
+        self, text: str, ai: bool = False, studio: str = "", engine: str = "", sure: bool = False, blank: bool = False
     ) -> dict[str, Any]:
         d = self._new(text)
+        if blank:
+            empty = getattr(ENGINES[engine].studio, "blank", None) if engine in ENGINES else None
+            if empty is None:
+                raise StorageError("This kind of game has no empty beginning.")
+            self._add(d, empty(), text, [], "person")
+            self._store(d)
+            await self._tell("project.created", d)
+            return self.get(d["id"])
 
         async def work() -> tuple[GameSpec, list[str]]:
             spec, notes = from_text(text, studio, engine, sure)  # also says early what can't be made
@@ -447,9 +455,15 @@ class GameStudio:
             e = exc.errors()[0]
             raise StorageError(f"{_place(e['loc'])}: {e['msg'].removeprefix('Value error, ')}") from None
 
-    async def edit(self, pid: str, fields: dict[str, Any]) -> dict[str, Any]:
+    async def edit(self, pid: str, fields: dict[str, Any], base: int | None = None) -> dict[str, Any]:
+        """``base``: the version the change was made from. When there is a newer one, nothing is overwritten."""
         async with self._locks[pid]:
             d = self._load(pid)
+            if base is not None and base != d["version"]:
+                raise StorageError(
+                    f"The design was changed somewhere else: it is version {d['version']} now, and your changes began with "
+                    f"version {base}. Nothing was overwritten."
+                )
             old = self._spec(d)
             new = self._with(old, fields)
             if new != old:
@@ -517,9 +531,16 @@ class GameStudio:
         return picture.read(text).png()
 
     async def try_level(
-        self, pid: str, level: int, plan: list[dict[str, Any]] | None, world: dict[str, Any] | None = None
+        self,
+        pid: str,
+        level: int,
+        plan: list[dict[str, Any]] | None,
+        world: dict[str, Any] | None = None,
+        given: dict[str, int] | None = None,
     ) -> dict[str, Any]:
-        """A program that begins at one level, also with levels that are not saved yet. Not a build: it can't be released."""
+        """A program that begins at one level, also with levels that are not saved yet. Not a build: it can't be released.
+
+        ``given``: an adventure begins in that room with these things changed. It is only in this program, never in the design."""
         async with self._locks[pid]:
             d = self._load(pid)
             spec = self._spec(d)
@@ -527,11 +548,13 @@ class GameStudio:
                 if not unsaved.keys() <= type(spec).model_fields.keys():
                     raise StorageError("This kind of game has no such part.")
                 spec = self._with(spec, unsaved)
+            if given is not None and "world" not in type(spec).model_fields:
+                raise StorageError("This kind of game has no such part.")
             if level > spec.levels:
                 raise StorageError("There is no such level.")
 
             async def work() -> bytes:
-                return await asyncio.to_thread(trial, spec, level)
+                return await asyncio.to_thread(trial, spec, level, **({} if given is None else {"given": given}))
 
             try:
                 prg = await self.agents.run("build", work, lambda _: None)
@@ -548,6 +571,20 @@ class GameStudio:
         if world is not None:
             spec = self._with(spec, {"world": world})
         return await asyncio.to_thread(look, spec)
+
+    async def step(
+        self, pid: str, world: dict[str, Any] | None, state: dict[str, Any] | None, move: list[Any] | None
+    ) -> dict[str, Any]:
+        """One step through the story of an adventure, from any state. Nothing is stored."""
+        spec = self._spec(self._load(pid))
+        if (go := getattr(studio(spec), "step", None)) is None:
+            raise StorageError("This kind of game has no such part.")
+        if world is not None:
+            spec = self._with(spec, {"world": world})
+        try:
+            return await asyncio.to_thread(go, spec, state, move)
+        except (ValueError, TypeError) as exc:
+            raise StorageError(str(exc)[:300]) from None
 
     def tried(self, pid: str) -> Path:
         self._load(pid)
@@ -811,6 +848,8 @@ def _without_names(spec: GameSpec) -> GameSpec:
     if plan := getattr(spec, "plan", None):
         named = [x.model_dump() for x in plan]
         fresh["plan"] = [{**x, "name": f"LEVEL {n}"} if "name" in x else x for n, x in enumerate(named, 1)]
+    if own := getattr(studio(spec), "unnamed", None):
+        fresh |= own(spec)
     return spec.changed(fresh | {"title": "MY GAME"})
 
 

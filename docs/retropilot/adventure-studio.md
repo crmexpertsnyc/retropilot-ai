@@ -152,3 +152,44 @@ Open: no real C64 and no person has played it. The remarks of a new adventure al
 Open: a person covering a thing on the floor is not reported. A big story may be inconclusive; then it says so.
 
 **Next:** phase 4, the editor.
+
+## Phase 4: the visual editor (done, 2026-12-29)
+
+A person makes a small adventure without code. The editor is in "Rooms and story" of an adventure and works on the same data as everything else.
+
+- **Start:** two empty rooms, the example, a copy or a template of any game (a template now loses its story texts too), or a text.
+- **Map:** rooms and ways between them; new, copy with ids of its own, connect both ways or one way, start, one-way and broken ways, delete.
+- **Rooms:** paint walls and ground, floor in front of and behind scenery, decoration, things, things to carry, people; areas, places to stand,
+  states with their pictures, a walking preview, and the count of blocks out of 40.
+- **Own pictures:** drawn dot by dot, begun from a picture of the studio, or read from a file in the browser. Up to 40, kept in the design.
+- **What happens:** rules as plain sentences, conditions, effects in order, the line for everything else, things that happen on coming in.
+- **Conversations:** parts and answers, a plain list, and a test from there. **Story:** beginning, endings with why nobody reaches them, what depends
+  on what, hints, events, counters, usual lines.
+- **Test:** faults that lead to their place, the verdict, solutions only when asked for, the story step by step with why something did not happen,
+  one room on the C64 with other values, and the whole game from the beginning. Changed values are marked, and only in the test program.
+- **Protection:** undo and redo, also after saving; unsaved work is kept in the browser; saving over a newer version is refused, and the own work
+  stays one click away; deleting says what needs the part and offers another one in its place.
+
+Files: `frontend/src/services/adventure.ts` and `roomPicture.ts` (no page in them, 11 tests), `pages/Adventure*.tsx`, `pages/RoomCanvas.tsx`;
+server: own pictures, `blank`, `given`, `step`, `PUT /design?base=N`.
+
+**Evidence, in Chromium against a test server:**
+
+- **Pointer:** new game, third room added and linked, a person with a conversation that gives a key, the key opens a gate and ends the game; 23 steps
+  undone and done again to the same data; reloaded unsaved, saved, reloaded, solvable. The ten other projects are the same bytes as before.
+- **Keyboard only:** the same kind of game with Tab, arrows, letters, Space and Enter (637 Tab presses), then its story played to the end.
+- **That game in the VICE core:** played to its ending on PAL and NTSC, all states as the rules say. Whole game, one room, and one room with changed
+  values also begin in the page's emulator, and the project stays the same.
+- **Picture:** the archive looks the same in the editor and in the emulator (compared by eye).
+- **Layouts:** 1280 and 390 dots wide, nothing sticks out sideways.
+- **A change from elsewhere:** a changed title keeps the unsaved work; a changed story shows the newer one and offers the own work back.
+
+Found and fixed on the way: "Night sky" and "Gate open" used a block that did not exist, so a game with them could not be built (since phase 1; every
+picture is now tested). Undo took the focus away, and with it the keys for undo and save.
+
+- **Suites:** the whole backend in six parts, 1,278 passed and 4 skipped; frontend 84 of 84; ruff, eslint, `tsc` clean. The programs of the older
+  engines are still the same bytes as in 0.15.0.
+
+Open: no person has used the editor yet. It is long on a phone. Several tabs that try the same game at once can show each other's test program.
+
+**Next:** phase 5, making and changing adventures with AI, with a stand-in for the provider in all tests.

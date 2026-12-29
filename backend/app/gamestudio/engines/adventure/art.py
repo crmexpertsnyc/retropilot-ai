@@ -21,7 +21,8 @@ BODY = ("trousers", "coat")
 @lru_cache(maxsize=1)
 def starter() -> tuple[dict[str, tuple[int, tuple[str, ...]]], dict[str, dict[str, Any]]]:
     """(blocks by letter: color and 16 rows of 8 dots, stamps by name: kind, size, rows of letters)"""
-    blocks: dict[str, tuple[int, tuple[str, ...]]] = {" ": (0, ("." * 8,) * 16)}
+    empty = (0, ("." * 8,) * 16)
+    blocks: dict[str, tuple[int, tuple[str, ...]]] = {" ": empty, ".": empty}
     stamps: dict[str, dict[str, Any]] = {}
     lines = (HERE / "tiles.txt").read_text(encoding="utf-8").split("\n")
     n = 2
@@ -39,12 +40,37 @@ def starter() -> tuple[dict[str, tuple[int, tuple[str, ...]]], dict[str, dict[st
     return blocks, stamps
 
 
-def over(top: str, below: str) -> tuple[tuple[int, int, int, int], tuple[str, ...]]:
+Kit = tuple[dict[str, Any], dict[str, dict[str, Any]]]
+
+
+def kit(w: World) -> Kit:
+    """The starter pictures and those a person drew for this game."""
+    blocks, stamps = starter()
+    if not w.own:
+        return blocks, stamps
+    blocks, stamps = dict(blocks), dict(stamps)
+    for d in w.own:
+        (wide, high), rows, grid = d.size, d.dots.split("/"), []
+        for y in range(high):
+            grid.append("")
+            for x in range(wide):
+                letter = chr(ord(d.letter) + y * wide + x)
+                own = tuple(int(d.colors[(y * 2 + b) * wide * 2 + x * 2 + a]) for b in (0, 1) for a in (0, 1))
+                blocks[letter] = own, tuple(r[x * 8 : x * 8 + 8] for r in rows[y * 16 : y * 16 + 16])
+                grid[y] += letter
+        stamps[d.id] = {"kind": "thing" if d.clear else "own", "size": (wide, high), "rows": grid}
+    return blocks, stamps
+
+
+def _four(color: int | tuple[int, ...]) -> tuple[int, ...]:
+    return color if isinstance(color, tuple) else (color,) * 4
+
+
+def over(top: str, below: str, blocks: dict[str, Any]) -> tuple[tuple[int, int, int, int], tuple[str, ...]]:
     """A small thing on the block it lies on: where the thing has no dot, the block shows."""
-    blocks, _ = starter()
-    (color, a), (other, b) = blocks[top], blocks[below]
+    (above, a), (under, b) = blocks[top], blocks[below]
     colors, out = [], [list(r) for r in a]
-    for q in range(4):
+    for q, (color, other) in enumerate(zip(_four(above), _four(under), strict=True)):
         rows, cols = range(q // 2 * 8, q // 2 * 8 + 8), range(q % 2 * 4, q % 2 * 4 + 4)
         used = any(a[y][x] == "3" for y in rows for x in cols)
         colors.append(color if used else other)
@@ -56,9 +82,9 @@ def over(top: str, below: str) -> tuple[tuple[int, int, int, int], tuple[str, ..
     return tuple(colors), tuple("".join(r) for r in out)
 
 
-def picture_of(letter: str) -> tuple[tuple[int, int, int, int], tuple[str, ...]]:
-    color, rows = starter()[0][letter]
-    return (color,) * 4, rows
+def picture_of(letter: str, blocks: dict[str, Any]) -> tuple[tuple[int, int, int, int], tuple[str, ...]]:
+    color, rows = blocks[letter]
+    return _four(color), rows
 
 
 def packed(pic: tuple[tuple[int, int, int, int], tuple[str, ...]]) -> bytes:
@@ -73,24 +99,24 @@ def packed(pic: tuple[tuple[int, int, int, int], tuple[str, ...]]) -> bytes:
     return out + bytes(8 + c for c in colors)
 
 
-def stamp_at(room: Any, name: str, at: tuple[int, int]) -> list[tuple[int, Any]]:
+def stamp_at(room: Any, name: str, at: tuple[int, int], pics: Kit) -> list[tuple[int, Any]]:
     """The blocks of a picture in a room: (place, picture)."""
-    s = starter()[1][name]
+    blocks, s = pics[0], pics[1][name]
     out = []
     for y, line in enumerate(s["rows"]):
         for x, letter in enumerate(line):
             bx, by = at[0] + x, at[1] + y
             if bx < BLOCKS and by < BLOCK_ROWS:
-                pic = over(letter, room.blocks[by][bx]) if s["kind"] in CLEAR else picture_of(letter)
+                pic = over(letter, room.blocks[by][bx], blocks) if s["kind"] in CLEAR else picture_of(letter, blocks)
                 out.append((by * BLOCKS + bx, pic))
     return out
 
 
-def plain(room: Any) -> list[Any]:
+def plain(room: Any, pics: Kit) -> list[Any]:
     """The pictures of a room without its things: 160 blocks."""
-    out = [picture_of(b) for line in room.blocks for b in line]
+    out = [picture_of(b, pics[0]) for line in room.blocks for b in line]
     for d in room.decor:
-        for at, pic in stamp_at(room, d.art, d.at):
+        for at, pic in stamp_at(room, d.art, d.at, pics):
             out[at] = pic
     return out
 
@@ -220,6 +246,11 @@ def drawings(own: dict[str, str], w: World, dark: int, skin: int) -> dict[str, A
         ],
         "shared": ["dark", "skin"],
         "pictures": [picture(n) for u in used for n in ART if n.startswith(u)],
+        "kit": {  # what the room editor draws with; pictures of this game's own are in its world
+            "blocks": {k: {"color": c, "rows": rows} for k, (c, rows) in starter()[0].items()},
+            "stamps": [{"id": k, **s} for k, s in starter()[1].items()],
+            "people": now,
+        },
     }
 
 

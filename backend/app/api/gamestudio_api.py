@@ -60,6 +60,7 @@ class NewBody(TextBody):
     studio: str = Field("", max_length=30)
     engine: str = Field("", max_length=40)
     sure: bool = False
+    blank: bool = False
 
 
 class VersionBody(BaseModel):
@@ -70,10 +71,16 @@ class TryBody(BaseModel):
     level: int = Field(ge=1, le=20)
     plan: list[dict[str, Any]] | None = Field(None, max_length=20)
     world: dict[str, Any] | None = None  # an adventure's unsaved rooms and story; its "levels" are rooms
+    given: dict[str, int] | None = Field(None, max_length=250)  # what is different from a new game, only in this program
 
 
 class ReviewBody(BaseModel):
     world: dict[str, Any] | None = None
+
+
+class StepBody(ReviewBody):
+    state: dict[str, Any] | None = None  # none: a new game
+    move: list[str | int] | None = Field(None, max_length=3)  # verb, thing, other thing; or "say" and the answer
 
 
 class TitleBody(BaseModel):
@@ -106,7 +113,7 @@ def overview(c: Container = Depends(get_container)):
 
 @router.post("/games", summary="A new game from a sentence")
 async def create(body: NewBody, s: GameStudio = Depends(person)):
-    return await _run(s.create(body.text, body.ai, body.studio, body.engine, body.sure))
+    return await _run(s.create(body.text, body.ai, body.studio, body.engine, body.sure, body.blank))
 
 
 @router.post("/match", summary="What kinds of games a text sounds like. Nothing is made")
@@ -135,8 +142,8 @@ async def change(pid: str, body: TextBody, s: GameStudio = Depends(person)):
 
 
 @router.put("/games/{pid}/design", summary="Change fields of the design; adds a version")
-async def edit(pid: str, body: dict[str, Any], s: GameStudio = Depends(person)):
-    return await s.edit(pid, body)
+async def edit(pid: str, body: dict[str, Any], base: int | None = Query(None, ge=1), s: GameStudio = Depends(person)):
+    return await s.edit(pid, body, base)
 
 
 @router.post("/games/{pid}/logo", summary="The maker's logo from an image file (the body of the request); adds a version")
@@ -175,12 +182,17 @@ def logo(pid: str, s: GameStudio = Depends(studio)):
 
 @router.post("/games/{pid}/try", summary="A program that begins at one level, to try it, also before the levels are saved")
 async def try_level(pid: str, body: TryBody, s: GameStudio = Depends(person)):
-    return await _run(s.try_level(pid, body.level, body.plan, body.world))
+    return await _run(s.try_level(pid, body.level, body.plan, body.world, body.given))
 
 
 @router.post("/games/{pid}/review", summary="An adventure looked over without building it: faults, sizes, the story")
 async def review(pid: str, body: ReviewBody, s: GameStudio = Depends(person)):
     return await _run(s.review(pid, body.world))
+
+
+@router.post("/games/{pid}/step", summary="One step through the story of an adventure from any state. Nothing is stored")
+async def step(pid: str, body: StepBody, s: GameStudio = Depends(person)):
+    return await _run(s.step(pid, body.world, body.state, body.move))
 
 
 @router.api_route("/games/{pid}/try.prg", methods=["GET", "HEAD"], include_in_schema=False)

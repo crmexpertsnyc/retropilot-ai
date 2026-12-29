@@ -147,9 +147,9 @@ def _engine_hash(engine: Engine) -> str:
     return h.hexdigest()
 
 
-def trial(spec: GameSpec, level: int) -> bytes:
+def trial(spec: GameSpec, level: int, **more: Any) -> bytes:
     """A program that begins at this level (from 1), to try it. Not a build: it can't be released."""
-    return assemble(choose(spec.platform, spec.genre).generate(spec, first=level - 1))[0]
+    return assemble(choose(spec.platform, spec.genre).generate(spec, first=level - 1, **more))[0]
 
 
 def build(spec: GameSpec) -> Build:

@@ -7,12 +7,14 @@ import { BROWSER_PLAY } from '../edition'
 import { api, errorMessage } from '../services/api'
 import { gameStudio } from '../services/gameStudio'
 import { GAMES, pageOf } from '../services/webGame'
+import type { World } from '../services/adventure'
 import { EXAMPLES, gameKind, listWith, question } from '../services/gameKinds'
 import type { LaneLevel } from '../services/lanePlan'
 import type { Level } from '../services/levelPlan'
 import type { PlatformLevel } from '../services/platformPlan'
 import type { Drawings } from '../services/sprites'
 import type { Design, GameBuild, GameProject, Match, StudioOverview, TestKind } from '../services/gameStudio'
+import { AdventureEditor } from './AdventureEditor'
 import { LaneEditor, LevelEditor } from './LevelEditor'
 import { PlatformEditor } from './PlatformEditor'
 import { SpriteEditor } from './SpriteEditor'
@@ -57,7 +59,7 @@ export function GameStudioPage() {
         <h1>Game Studio</h1>
         <Card title="Make your own C64 games">
           <p>Describe a game in a sentence. The studio makes a design, builds a real program for the Commodore 64, tests it and packs it.</p>
-          <p className="muted">It is new, so it starts switched off. It works without AI and without internet. It makes space shooters, platform games, and lane games, where you serve customers at counters.</p>
+          <p className="muted">It is new, so it starts switched off. It works without AI and without internet. It makes space shooters, platform games, point-and-click adventures, and lane games, where you serve customers at counters.</p>
           <button className="btn btn-primary" disabled={!!busy} onClick={() => run('on', async () => { await api.saveSettings({ GAME_STUDIO_ENABLED: true }); await load() })}>Switch on</button>
         </Card>
       </div>
@@ -82,7 +84,7 @@ function Overview({ all, reload, open }: { all: StudioOverview; reload: () => Pr
   const projects = all.projects.filter((p) => !studio || p.studio === studio.id)
   const examples = [...all.examples].reverse().filter((x) => !studio || x.studio === studio.id)
   const choose = (id: string) => { setAsked(null); setParams(id ? { studio: id } : {}) }
-  const make = (choice: { studio?: string; engine?: string; sure?: boolean }) => run('new', async () => { const g = await gameStudio.create(text, ai, choice); await reload(); open(g.id) })
+  const make = (choice: { studio?: string; engine?: string; sure?: boolean; blank?: boolean }) => run('new', async () => { const g = await gameStudio.create(choice.blank ? 'Two empty rooms' : text, ai && !choice.blank, choice); await reload(); open(g.id) })
   /** Words never change what a person chose. When both disagree, or words fit several studios, the person says which. */
   const begin = async () => {
     const found = (await gameStudio.match(text).catch(() => ({ matches: [] as Match[] }))).matches
@@ -112,6 +114,7 @@ function Overview({ all, reload, open }: { all: StudioOverview; reload: () => Pr
         <div className="row-actions">
           <button className="btn btn-primary" disabled={!!busy || text.trim().length < 3} onClick={() => void begin()}>{busy === 'new' ? 'Designing…' : 'Make a design'}</button>
           {!text && engines.filter((e) => EXAMPLES[e.id]).map((e) => <button key={e.id} className="btn btn-ghost" onClick={() => setText(EXAMPLES[e.id])}>Example text: {e.ask}</button>)}
+          {!text && engines.filter((e) => e.editor === 'world').map((e) => <button key={e.id} className="btn" disabled={!!busy} onClick={() => make({ engine: e.id, blank: true })}>Begin with two empty rooms</button>)}
         </div>
       </Card>
 
@@ -223,10 +226,10 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
   const [artOpen, setArtOpen] = useState(false)
   const [levelsOpen, setLevelsOpen] = useState(false)
   const [painted, setPainted] = useState<number | null>(null)
-  const [trial, setTrial] = useState<{ level: number; src: string } | null>(null)
+  const [trial, setTrial] = useState<{ level: number; src: string; title?: string; note?: string } | null>(null)
   const { busy, run } = useJob()
   const version = g?.version
-  const needArt = artOpen || levelsOpen && g?.engine.editor === 'blocks'
+  const needArt = artOpen || levelsOpen && ['blocks', 'world'].includes(g?.engine.editor ?? '')
   useEffect(() => { if (needArt && version) gameStudio.drawings(id).then((data) => setArt({ version, data }), (e) => setProblem(errorMessage(e))) }, [needArt, id, version])
   const reload = useCallback(() => gameStudio.game(id).then(setG, (e) => setProblem(errorMessage(e))), [id])
   useEffect(() => { void reload() }, [reload])
@@ -238,6 +241,12 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
   const kind = gameKind(g.spec.genre)
   const { editor, actions } = g.engine, lanes = editor === 'lanes'
   const showLevel = (level: number, plan: unknown[]) => run('try', async () => { const r = await gameStudio.tryLevel(id, level, plan); setTrial({ level, src: `/emulator/play.html?try=${id}&v=${r.sha256}&port=${r.joystickPort}` }) })
+  const playWorld = (world: World, level: number, given: Record<string, number> | null, name: string) => void run('try', async () => {
+    const r = await gameStudio.tryWorld(id, world, level, given ?? undefined)
+    const test = given && Object.keys(given).length > 0
+    setTrial({ level, src: `/emulator/play.html?try=${id}&v=${r.sha256}&port=${r.joystickPort}`, title: name ? `${test ? 'Test in' : 'Room'}: ${name}` : 'The whole game',
+      note: `Fire begins. The joystick or the arrow keys move the pointer, and fire or Space chooses.${test ? ' This is a test with changed values, not a real play through.' : name ? ' It begins in this room.' : ''} Nothing here is saved.` })
+  })
   const own = Array.isArray(g.spec.plan) && g.spec.plan.length > 0
   const drawing = drawn === g.version || painted === g.version
   const levelProps = <L,>() => ({
@@ -317,7 +326,8 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
         {g.problems.length > 0 && <div role="alert"><p>{editor === 'world' ? 'This game can’t be built yet:' : 'This game can\'t be finished yet. Change the drawing of these levels:'}</p><ul>{g.problems.map((p) => <li key={p}>{p}</li>)}</ul></div>}
         <details onToggle={(e) => setLevelsOpen(e.currentTarget.open)}>
           <summary>{kind.levels}</summary>
-          {editor === 'world' ? <ol>{g.levels.map((r) => <li key={String(r.id)}>{String(r.name)}</li>)}</ol> : editor === 'blocks' ? <PlatformEditor {...levelProps<PlatformLevel>()} art={art?.version === g.version ? art.data : null} theme={String(g.spec.theme)} />
+          {editor === 'world' ? art?.data.kit ? <AdventureEditor id={id} world={g.spec.world as World} version={g.version} art={art.data} busy={!!busy || !!form} onDirty={setDrawn} play={BROWSER_PLAY ? playWorld : undefined}
+            save={(world, base) => new Promise<number>((done, failed) => { void act('levels', async () => { try { const r = await gameStudio.saveWorld(id, world, base); done(r.version); return r } catch (e) { failed(e); throw e } }) })} /> : <p className="muted">Loading…</p> : editor === 'blocks' ? <PlatformEditor {...levelProps<PlatformLevel>()} art={art?.version === g.version ? art.data : null} theme={String(g.spec.theme)} />
             : lanes ? <LaneEditor {...levelProps<LaneLevel>()} guests={g.spec.guest_names as string[]} hazards={g.spec.hazard_names as string[]} /> : <LevelEditor {...levelProps<Level>()} />}
         </details>
         <details>
@@ -355,7 +365,7 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
 }
 
 /** One level in the browser. Closing it ends the game; nothing is kept. */
-function Trial({ level, src, close }: { level: number; src: string; close: () => void }) {
+function Trial({ level, src, title = `Level ${level}`, note, close }: { level: number; src: string; title?: string; note?: string; close: () => void }) {
   const frame = useRef<HTMLIFrameElement>(null)
   useEffect(() => {
     const heard = (e: MessageEvent) => { if (e.origin === window.location.origin && e.source === frame.current?.contentWindow && e.data?.type === 'c64-exit') close() }
@@ -363,10 +373,10 @@ function Trial({ level, src, close }: { level: number; src: string; close: () =>
     return () => window.removeEventListener('message', heard)
   })
   return (
-    <Modal open title={`Level ${level}`} onClose={close}>
-      <iframe ref={frame} className="gs-trial" src={src} title={`Level ${level} in the emulator`} allow="autoplay; fullscreen; gamepad" allowFullScreen
+    <Modal open title={title} onClose={close}>
+      <iframe ref={frame} className="gs-trial" src={src} title={`${title} in the emulator`} allow="autoplay; fullscreen; gamepad" allowFullScreen
         onLoad={() => window.setTimeout(() => frame.current?.focus(), 300)} />
-      <p className="muted small">Fire starts the game. Arrow keys and Space, a gamepad or touch. After GAME OVER it begins at this level again.</p>
+      <p className="muted small">{note ?? 'Fire starts the game. Arrow keys and Space, a gamepad or touch. After GAME OVER it begins at this level again.'}</p>
     </Modal>
   )
 }

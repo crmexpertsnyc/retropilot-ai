@@ -20,7 +20,19 @@ Face = Literal["right", "left", "front"]
 Ident = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,23}$")]
 Ref = Annotated[str, Field(pattern=r"^([a-z][a-z0-9_]{0,23})?$")]
 Say = Annotated[str, Field(max_length=400)]
-MAX = {"rooms": 12, "items": 24, "actors": 8, "objects": 96, "rules": 200, "flags": 48, "counters": 8, "talks": 24, "endings": 8}
+OWN = 0xE000  # letters of blocks a person drew begin here: no keyboard has them
+MAX = {
+    "drawings": 40,
+    "rooms": 12,
+    "items": 24,
+    "actors": 8,
+    "objects": 96,
+    "rules": 200,
+    "flags": 48,
+    "counters": 8,
+    "talks": 24,
+    "endings": 8,
+}
 HIDDEN = "gone"  # the state of an object nobody can see
 GONE, CARRIED, PLACED = 0, 1, 2
 
@@ -222,6 +234,30 @@ class Hero(Part):
     bottom: int = Field(6, ge=0, le=15)
 
 
+class Drawing(Part):
+    """A picture a person drew or brought along: blocks of 8 by 16 double dots, each quarter with a color of its own."""
+
+    id: str = Field(pattern=r"^own_[a-z0-9_]{1,19}$")
+    name: str = Field(min_length=1, max_length=24)
+    letter: str = Field(min_length=1, max_length=1, description="of its first block; the others follow, row by row")
+    size: tuple[int, int] = (1, 1)
+    clear: bool = Field(False, description="what is behind it shows where it has no dot")
+    colors: str = Field(pattern=r"^[0-7]*$", description="the own color of every 4 by 8 dots, row by row")
+    dots: str = Field(pattern=r"^[.123/]*$", max_length=5000, description="rows parted by /")
+
+    @model_validator(mode="after")
+    def _whole(self) -> Drawing:
+        w, h = self.size
+        if not (1 <= w <= 6 and 1 <= h <= 5):
+            raise ValueError("a picture has 1 to 6 by 1 to 5 blocks")
+        rows = self.dots.split("/")
+        if len(rows) != h * 16 or any(len(r) != w * 8 for r in rows) or len(self.colors) != w * h * 4:
+            raise ValueError(f"{self.name} is not {w * 8} by {h * 16} dots with {w * h * 4} colors")
+        if not OWN <= ord(self.letter) <= OWN + 0xF00:
+            raise ValueError(f"{self.name} has a letter that belongs to other blocks")
+        return self
+
+
 class World(Part):
     hero: Hero = Hero()
     room: Ident
@@ -237,6 +273,17 @@ class World(Part):
     endings: list[Ending] = Field(min_length=1, max_length=MAX["endings"])
     hints: list[Hint] = Field([], max_length=24)
     lines: dict[Verb, Say] = Field({}, description="what is said when nothing else fits")
+    own: list[Drawing] = Field([], max_length=MAX["drawings"], description="pictures a person drew")
+
+    @model_validator(mode="after")
+    def _letters(self) -> World:
+        seen: set[int] = set()
+        for d in self.own:
+            now = {ord(d.letter) + n for n in range(d.size[0] * d.size[1])}
+            if now & seen or sum(x.id == d.id for x in self.own) > 1:
+                raise ValueError(f"the picture {d.name} uses the letters of another one")
+            seen |= now
+        return self
 
 
 Room.model_rebuild()

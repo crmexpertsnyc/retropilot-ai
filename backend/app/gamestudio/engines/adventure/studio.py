@@ -7,10 +7,10 @@ from typing import TYPE_CHECKING, Any
 from ...logic import FIRE, LEFT, RIGHT, Crash, Machine
 from ..common.cover import Cover, start
 from . import DARK, PALETTES, SKIN, art
-from .design import AdventureSpec, change, from_text, level_changes, matches, short
+from .design import AdventureSpec, blank, change, from_text, level_changes, matches, short, unnamed
 from .model import Rulebook, explore
 from .pilot import Player, mistakes, route, run
-from .review import review, wrong
+from .review import review, step, wrong
 from .world import Room, World
 
 if TYPE_CHECKING:
@@ -137,14 +137,15 @@ def build_number(spec: AdventureSpec, ending: str) -> int:
 
 def draw_room(c: Cover, w: World, room: Room, x: int, y: int, scale: int = 2) -> None:
     """A room as the game shows it at the beginning. A dot of the C64 is 2 by 1, here times ``scale``."""
-    pics = art.plain(room)
+    kit = art.kit(w)
+    pics = art.plain(room, kit)
     for o in room.objects:
         if name := o.states.get(o.state):
-            for at, pic in art.stamp_at(room, name, o.at):
+            for at, pic in art.stamp_at(room, name, o.at, kit):
                 pics[at] = pic
     for i in w.items:
         if i.room == room.id and not i.carried:
-            for at, pic in art.stamp_at(room, i.art, i.at):
+            for at, pic in art.stamp_at(room, i.art, i.at, kit):
                 pics[at] = pic
     for n, (colors, dots) in enumerate(pics):
         left, top = x + n % 20 * 16 * scale, y + n // 20 * 16 * scale
@@ -222,4 +223,17 @@ def listing(spec: AdventureSpec) -> dict[str, str]:
     }
 
 
-__all__ = ["Level", "Spec", "auto_plan", "change", "from_text", "level_changes", "matches", "review", "short"]
+__all__ = [
+    "Level",
+    "Spec",
+    "auto_plan",
+    "blank",
+    "change",
+    "from_text",
+    "level_changes",
+    "matches",
+    "review",
+    "short",
+    "step",
+    "unnamed",
+]

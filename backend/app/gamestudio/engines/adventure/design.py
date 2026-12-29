@@ -129,6 +129,54 @@ def starter() -> World:
     return World(**json.loads(EXAMPLE.read_text(encoding="utf-8"))["world"])
 
 
+def blank() -> AdventureSpec:
+    """Two empty rooms joined by a way, and an ending nobody can reach yet."""
+    wall = ["(" * 20, *("&" * 20 for _ in range(3)), ")" * 20, *("/" * 20 for _ in range(3))]
+    floor = ["." * 20] * 6 + ["#" * 20] * 6
+
+    def room(n: int, x: int, other: int, there: int) -> dict[str, Any]:
+        door = {"id": f"way_{n}", "name": "Way out", "at": (x, 1), "size": (2, 3), "states": {"normal": "door open"}}
+        door |= {"stand": {"at": (x, 6)}, "to": f"room_{other}", "arrive": {"at": (there, 6)}}
+        return {"id": f"room_{n}", "name": f"Room {n}", "colors": (9, 8), "blocks": wall, "floor": floor, "objects": [door]}
+
+    world = {
+        "room": "room_1",
+        "place": {"at": (9, 8)},
+        "rooms": [room(1, 16, 2, 3), room(2, 2, 1, 17)],
+        "endings": [{"id": "the_end", "title": "The end"}],
+    }
+    return AdventureSpec(title="MY ADVENTURE", tagline="", world=World(**world))
+
+
+def unnamed(spec: AdventureSpec) -> dict[str, Any]:
+    """For a template: rooms, things, pictures and rules stay, every sentence of the story goes."""
+    w = spec.world.model_dump()
+
+    def deeds(many: list[dict[str, Any]]) -> None:
+        for d in many:
+            if d["do"] == "say":
+                d["text"] = "(What is said here?)"
+
+    things = [*w["items"], *w["actors"], *(o for r in w["rooms"] for o in r["objects"])]
+    for t in things:
+        t |= {"look": "", "replies": {}}
+        if t.get("blocked"):
+            t["blocked"] = "(Why is it closed?)"
+    for n, r in enumerate(w["rooms"], 1):
+        r["name"] = f"Room {n}"
+    for rule in (*w["rules"], *(x for r in w["rooms"] for x in r["enter"])):
+        deeds(rule["then"])
+    for t in w["talks"]:
+        for node in t["nodes"]:
+            node["say"] = "(What is said here?)" if node["say"] else ""
+            for n, c in enumerate(node["choices"], 1):
+                c["say"] = f"Answer {n}"
+                deeds(c["then"])
+    for n, e in enumerate(w["endings"], 1):
+        e |= {"title": f"Ending {n}", "text": ""}
+    return {"world": w | {"intro": "", "hints": [], "lines": {}}}
+
+
 # ------------------------------------------------------------------ words
 def matches(text: str) -> int:
     """How much a text sounds like this kind of game."""
@@ -223,7 +271,7 @@ def level_changes(old: AdventureSpec, new: AdventureSpec) -> list[str]:
                 out.append(f"{word} {x}: {', '.join(parts)} changed")
     rest = [
         k
-        for k in ("hero", "room", "place", "intro", "flags", "counters", "hints", "lines")
+        for k in ("hero", "room", "place", "intro", "flags", "counters", "hints", "lines", "own")
         if getattr(old.world, k) != getattr(new.world, k)
     ]
     if rest:
@@ -231,4 +279,16 @@ def level_changes(old: AdventureSpec, new: AdventureSpec) -> list[str]:
     return out if len(out) <= 8 else [*out[:7], f"and {len(out) - 7} more changes"]
 
 
-__all__ = ["GENRE", "LINES", "AdventureSpec", "change", "from_text", "level_changes", "matches", "short", "starter"]
+__all__ = [
+    "GENRE",
+    "LINES",
+    "AdventureSpec",
+    "blank",
+    "change",
+    "from_text",
+    "level_changes",
+    "matches",
+    "short",
+    "starter",
+    "unnamed",
+]

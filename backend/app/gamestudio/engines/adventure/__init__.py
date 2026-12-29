@@ -121,19 +121,32 @@ class Tables:
 
 def rooms_of(spec: AdventureSpec) -> list[dict[str, Any]]:
     """For each room its blocks, what lies on top of them in which state, and all different pictures."""
-    book, out = Rulebook(spec.world), []
+    book, kit, out = Rulebook(spec.world), art.kit(spec.world), []
     for r in spec.world.rooms:
-        plain = art.plain(r)
+        plain = art.plain(r, kit)
         over = []
         for o in r.objects:
             for s, name in o.states.items():
                 if name:
-                    over.append((book.var(o.id), book.state(o.id, s), art.stamp_at(r, name, o.at)))
+                    over.append((book.var(o.id), book.state(o.id, s), art.stamp_at(r, name, o.at, kit)))
         for i in spec.world.items:
             if i.room == r.id:
-                over.append((book.var(i.id), PLACED, art.stamp_at(r, i.art, i.at)))
+                over.append((book.var(i.id), PLACED, art.stamp_at(r, i.art, i.at, kit)))
         every = list(dict.fromkeys([*plain, *(p for _, _, cells in over for _, p in cells)]))
         out.append({"room": r, "plain": plain, "over": over, "pictures": every})
+    return out
+
+
+def room_blocks(spec: AdventureSpec) -> list[dict[str, Any]]:
+    """How many different blocks each room needs. It asks for no rules, so it also counts while those are wrong."""
+    kit, out = art.kit(spec.world), []
+    for r in spec.world.rooms:
+        many = set(art.plain(r, kit))
+        for name, at in [(s, o.at) for o in r.objects for s in o.states.values() if s] + [
+            (i.art, i.at) for i in spec.world.items if i.room == r.id
+        ]:
+            many |= {p for _, p in art.stamp_at(r, name, at, kit)}
+        out.append({"id": r.id, "blocks": len(many), "most": MOST_TILES})
     return out
 
 
@@ -173,7 +186,7 @@ PARTS = (
 
 def sizes(spec: AdventureSpec) -> dict[str, Any]:
     """What this game needs and what there is. The bytes are counted in its source, so they are those of the program."""
-    book, rooms = Rulebook(spec.world), rooms_of(spec)
+    book = Rulebook(spec.world)
     data = generate(spec).split(f"* = ${DATA_FROM:04X}\n", 1)[1]
     parts, label = dict.fromkeys(("pictures", "rooms", "texts", "rules", "music", "tables"), 0), ""
     for line in data.splitlines():
@@ -183,7 +196,7 @@ def sizes(spec: AdventureSpec) -> dict[str, Any]:
         if rest:
             parts[next((k for p, k in PARTS if re.match(p, label)), "tables")] += rest.count(",") + 1
     return {
-        "rooms": [{"id": r["room"].id, "blocks": len(r["pictures"]), "most": MOST_TILES} for r in rooms],
+        "rooms": room_blocks(spec),
         "variables": len(book.names),
         "most_variables": MOST_VARS,
         "things": len(book.things),
@@ -194,7 +207,8 @@ def sizes(spec: AdventureSpec) -> dict[str, Any]:
     }
 
 
-def generate(spec: AdventureSpec, first: int = 0) -> str:
+def generate(spec: AdventureSpec, first: int = 0, given: dict[str, int] | None = None) -> str:
+    """``first`` and ``given`` are only for trying: the room to begin in, and what is different there from a new game."""
     w, t = spec.world, Tables(spec)
     book, rooms = t.book, rooms_of(spec)
     logo = PALETTES[spec.palette]
@@ -281,7 +295,7 @@ def generate(spec: AdventureSpec, first: int = 0) -> str:
     out += [
         split("fpallo", "fpalhi", music.frequencies(music.PAL_HZ)),
         split("fntslo", "fntshi", music.frequencies(music.NTSC_HZ)),
-        rows("varinit", book.start),
+        rows("varinit", book.given(given or {})),
     ]
     # ---- things
     kind = {**dict.fromkeys(book.items, 1), **dict.fromkeys(book.objects, 2), **dict.fromkeys(book.actors, 3)}
@@ -311,10 +325,10 @@ def generate(spec: AdventureSpec, first: int = 0) -> str:
     t.row("endscr", [0])
     t.row("nohint", t.script((("say", "", "You are on your own now."),)))
     start = (*((("say", "", w.intro),) if w.intro else ()), ("go", w.room, w.place.at, w.place.face))
-    if first:  # to try a room: in it at once, where one usually comes in
+    if first or given is not None:  # to try a room: in it at once, where one usually comes in
         there = w.rooms[first]
         ways = [o.arrive for r in w.rooms for o in r.objects if o.to == there.id]
-        free = next((x, y) for y, line in enumerate(there.floor) for x, c in enumerate(line) if c == "#")
+        free = next((x, y) for y, line in enumerate(there.floor) for x, c in enumerate(line) if c != ".")
         place = ways[0] if ways else Place(at=free)
         start = (("go", there.id, place.at, place.face),)
     t.row("startscr", t.script(start))

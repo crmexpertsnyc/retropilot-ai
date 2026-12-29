@@ -79,6 +79,20 @@ class Rulebook:
     def var(self, name: str) -> int:
         return self.names.index(name)
 
+    def given(self, values: dict[str, Any]) -> list[int]:
+        """The memory of a game that begins with some things changed, for trying something. Unknown names are refused."""
+        out = list(self.start)
+        for name, value in values.items():
+            if name not in self.names or isinstance(value, bool) or not isinstance(value, int):
+                raise ValueError(f"The test can't set {str(name)[:60]}")
+            most = 2 if name in self.items else len(self.objects[name].states) if name in self.objects else 1
+            if name in self.world.counters:
+                most = 99
+            if not 0 <= value <= most or value == PLACED and name in self.items and not self.items[name].room:
+                raise ValueError(f"{name} can't be {value}")
+            out[self.var(name)] = value
+        return out
+
     def state(self, obj: str, name: Any) -> int:
         """0: gone, and from 1 the states in their order."""
         return 0 if name == HIDDEN else list(self.objects[obj].states).index(str(name)) + 1
