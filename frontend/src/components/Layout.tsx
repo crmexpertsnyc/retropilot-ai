@@ -14,6 +14,8 @@ import { ProfileSwitcher } from './ProfileSwitcher'
 import { newsSeenAt } from '../pages/NewsPage'
 import { CommandPalette } from './CommandPalette'
 import { SideNav } from './SideNav'
+import { Scenery } from '../scene/Scenery'
+import { areaOf, greetingAt, roomy } from '../scene/scene'
 import { WaitingNotice } from './WaitingNotice'
 import { PasswordNudge } from './PasswordNudge'
 import { Tour } from './Tour'
@@ -38,6 +40,7 @@ export function Layout() {
     singleFire: status?.input?.joystickVia === 'bridge', onConnect: onPad })
   const location = useLocation()
   const stale = useRef(false)
+  const area = areaOf(location.pathname)
 
   // 🆕 badge: news, new releases and videos found since you last opened What's new
   const [fresh, setFresh] = useState(0)
@@ -89,7 +92,7 @@ export function Layout() {
   }
 
   return (
-    <div className="shell">
+    <div className="shell" data-area={area}>
       <aside className="sidebar">
         <div className="brand">
           <div className="brand-stripes"><i /><i /><i /><i /></div>
@@ -132,6 +135,9 @@ export function Layout() {
           </button>}
           </div>
         </header>
+        {roomy(location.pathname) && (area === 'home'
+          ? <div className="hero"><Scenery area="home" lines={76} /><p><span>{greetingAt(new Date().getHours())}</span></p></div>
+          : <Scenery area={area} lines={26} />)}
         <main className="content">
           <UpdateBanner place="page" />
           <PasswordNudge />

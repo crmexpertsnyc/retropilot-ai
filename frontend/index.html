@@ -10,7 +10,7 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="RetroPilot AI" />
-    <meta name="theme-color" content="#1d1b19" />
+    <meta name="theme-color" content="#0c0c13" />
     <script>
       // Settings, Look: on the page before the first picture, so a light page never flashes dark. See src/services/look.ts.
       window.applyLook = function (l) {
@@ -21,14 +21,21 @@
         d.size = l.size || 'normal'
         d.titles = l.titles || 'c64'
         d.motion = l.motion || 'auto'
-        if (meta) meta.content = light ? '#f1ebdf' : '#1d1b19'
+        d.lines = l.lines || 'off'
+        if (meta) meta.content = light ? '#e9e4d6' : '#0c0c13'
       }
       try { window.applyLook(JSON.parse(localStorage.getItem('c64.look')) || {}) } catch (e) { window.applyLook({}) }
     </script>
+    <style>
+      html { background: #0c0c13; } html[data-theme=light] { background: #e9e4d6; }
+      .boot { height: 100vh; display: grid; place-content: center; justify-items: center; gap: 16px; font: 700 16px ui-monospace, Consolas, monospace; color: #8d8a80; opacity: 0; animation: boot-in 1ms .25s forwards; }
+      .boot i { display: block; width: 192px; height: 16px; background: repeating-linear-gradient(90deg, #ffd23f 0 12px, transparent 12px 16px); animation: boot-fill 1.6s steps(12) infinite; }
+      @keyframes boot-in { to { opacity: 1; } } @keyframes boot-fill { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+    </style>
     <title>RetroPilot AI</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot">LOADING<i></i></div></div>
     <script src="/emulator/gamepad-map.js"></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>

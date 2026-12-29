@@ -2,10 +2,47 @@ import { BROWSER_PLAY } from '../edition'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { PixelIcon } from './PixelIcon'
+import type { PixelName } from './PixelIcon'
 import { useDialog } from '../hooks/useDialog'
 import { useAppUpdate } from '../services/appUpdate'
 import { useLook } from '../services/look'
 
+const ICONS: Record<string, PixelName> = {
+  '/': 'home',
+  '/settings': 'sliders',
+  '/library': 'books',
+  '/arcade': 'cabinet',
+  '/on-this-pc': 'folder',
+  '/tidy': 'tidy',
+  '/catalog': 'lens',
+  '/downloads': 'down',
+  '/sync': 'sync',
+  '/emulate': 'play',
+  '/playlists': 'list',
+  '/compatibility': 'check',
+  '/gallery': 'picture',
+  '/stream': 'screen',
+  '/controller': 'joystick',
+  '/jukebox': 'note',
+  '/menu': 'more',
+  '/stick': 'stick',
+  '/files': 'disk',
+  '/devices': 'keyboard',
+  '/troubleshooting': 'question',
+  '/news': 'star',
+  '/handbook': 'book',
+  '/store': 'bag',
+  '/directory': 'world',
+  '/events': 'calendar',
+  '/magazines': 'page',
+  '/bbs': 'phone',
+  '/studio': 'code',
+  '/game-studio': 'brush',
+  '/toys': 'blocks',
+  '/collection': 'trophy',
+  '/shop': 'parts',
+  '/repair': 'wrench',
+}
 interface Item { to: string; label: string; hint?: string; needsInput?: boolean; browserPlay?: boolean; also?: string[] }
 interface Group { id: string; label: string; items: Item[] }
 
@@ -83,9 +120,9 @@ export function SideNav({ online, canInput, fresh }: { online: boolean; canInput
   const toggle = (id: string) => setOpened((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]))
   const badge = (n: number) => n > 0 && <span className="nav-badge" aria-label={`${n} new`}>{n > 99 ? '99+' : n}</span>
   const link = (i: Item, groupId?: string) => (
-    <NavLink key={i.to} to={i.to} end={i.to === '/'} title={groupId === 'c64' && !online ? `${i.hint ?? i.label} — your C64 is offline` : i.hint}
+    <NavLink key={i.to} to={i.to} data-area={groupId ?? (i.to === '/settings' ? 'c64' : 'home')} end={i.to === '/'} title={groupId === 'c64' && !online ? `${i.hint ?? i.label} — your C64 is offline` : i.hint}
       className={({ isActive }) => `nav-link ${isActive || matches(i, pathname) ? 'active' : ''} ${groupId === 'c64' && !online ? 'nav-dim' : ''}`}>
-      <span className="nav-label">{i.label}</span>
+      <PixelIcon name={ICONS[i.to] ?? 'star'} size={18} /><span className="nav-label">{i.label}</span>
       {i.to === '/news' && badge(fresh)}
     </NavLink>
   )
@@ -117,7 +154,7 @@ export function SideNav({ online, canInput, fresh }: { online: boolean; canInput
         {groups.filter((g) => g.items.some((i) => !pins.includes(i.to))).map((g) => {
           const open = g.id === current || opened.includes(g.id)
           return (
-            <div key={g.id} className={`nav-section ${open ? 'open' : ''}`}>
+            <div key={g.id} data-area={g.id} className={`nav-section ${open ? 'open' : ''}`}>
               {heading(g, open)}
               {open && <div className="nav-items">{g.items.filter((i) => !pins.includes(i.to)).map((i) => link(i, g.id))}</div>}
             </div>

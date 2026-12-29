@@ -6,7 +6,7 @@
 .tune > div { min-width: 36rem; display: grid; gap: 3px; }
 .tune-row { display: grid; grid-template-columns: 3.4rem repeat(16, minmax(0, 1fr)); gap: 3px; align-items: center; }
 .tune-row > span { font-size: .85rem; color: var(--muted); }
-.tune-row button { height: 1.9rem; padding: 0; border: 1px solid var(--line); border-radius: 2px; background: var(--field); color: #fff; font: 600 .78rem var(--sans); cursor: pointer; }
+.tune-row button { height: 1.9rem; padding: 0; border: 1px solid var(--line); border-radius: 0; background: var(--field); color: #fff; font: 600 .78rem var(--sans); cursor: pointer; }
 .tune-row button.beat { background: var(--card-2); }
 .tune-row button.step-now { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .tune-row button.on { background: var(--accent-2); border-color: var(--accent); }
@@ -19,7 +19,7 @@
 .petscii-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(1.9rem, 1fr)); gap: 2px; max-height: 15rem; overflow-y: auto; }
 .petscii-pick button { height: 1.9rem; padding: 0; border: 1px solid var(--line); border-radius: 0; background: var(--field); color: var(--text); font: 16px/1 unscii8, monospace; cursor: pointer; }
 .petscii-pick button.on { background: var(--accent-2); color: #fff; border-color: var(--accent); }
-.toy-title { background: #000; border-radius: 4px; padding: 0; margin: .8rem 0; display: grid; place-items: center; }
+.toy-title { background: #000; border-radius: 0; padding: 0; margin: .8rem 0; display: grid; place-items: center; }
 .toy-title canvas { max-width: 100%; max-height: 22rem; image-rendering: pixelated; }
 .toy-maze { width: min(100%, 860px); border: 16px solid; display: block; margin: .8rem 0; }
 @media (max-width: 900px) { .petscii { grid-template-columns: minmax(0, 1fr); } .tune-row button { height: 2.2rem; } }

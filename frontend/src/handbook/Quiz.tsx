@@ -39,19 +39,7 @@ export function Quiz() {
     </Card>)
 }
 
-/** On Home: a question a day, and the places to play and tinker. */
+/** On Home: a question a day. */
 export function SomethingToDo() {
-  return (
-    <Card title="Something to do" className="home-fun">
-      <div className="fun">
-        <div><h3>Question of the day</h3><Ask q={questionOf(today())} seed={today()} /></div>
-        <ul>
-          <li><Link to="/arcade">Arcade</Link><span className="muted small">Eight small games, and Super CRM Brothers</span></li>
-          <li><Link to="/toys">Toy box</Link><span className="muted small">Make a tune, a PETSCII picture, a title or a maze</span></li>
-          <li><Link to="/handbook">C64 handbook</Link><span className="muted small">Commands, keys, colours, history and a quiz</span></li>
-          <li><Link to="/game-studio">Game Studio</Link><span className="muted small">Make a game for the real C64</span></li>
-        </ul>
-      </div>
-    </Card>
-  )
+  return <Card title="Question of the day" actions={<Link className="btn btn-ghost btn-sm" to="/handbook?part=quiz">Ten more</Link>}><Ask q={questionOf(today())} seed={today()} /></Card>
 }

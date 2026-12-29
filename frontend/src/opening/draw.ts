@@ -2,7 +2,7 @@
  * The openings: short films in C64 colours that play while RetroPilot loads. Each one is a function of time, so the
  * same code gives the film and the still in Settings. All drawn here: no picture files, nothing taken from a game.
  */
-export type OpeningId = 'boot' | 'demo' | 'harbor' | 'tape' | 'disk' | 'tv' | 'flight'
+export type OpeningId = 'boot' | 'demo' | 'harbor' | 'tape' | 'disk' | 'tv' | 'flight' | 'level'
 export const OPENINGS: { id: OpeningId; name: string; text: string }[] = [
   { id: 'boot', name: 'Start screen', text: 'Someone types LOAD and RUN' },
   { id: 'demo', name: 'Scene demo', text: 'Colour bars, stars and a scroller' },
@@ -11,12 +11,18 @@ export const OPENINGS: { id: OpeningId; name: string; text: string }[] = [
   { id: 'disk', name: 'Disk drive', text: 'The red light and the directory' },
   { id: 'tv', name: 'Old TV', text: 'The tube warms up' },
   { id: 'flight', name: 'Fly-by', text: 'A ship writes the name' },
+  { id: 'level', name: 'Level one', text: 'A runner wakes the letters' },
 ]
 
 type Pen = CanvasRenderingContext2D
 export interface Frame { g: Pen; W: number; H: number; /** 0 to 1 */ p: number; /** seconds */ s: number; name: string; greeting: string }
 
-const C = ['#000000', '#ffffff', '#9f4e44', '#6abfc6', '#a057a3', '#5cab5e', '#50459b', '#c9d487', '#a1683c', '#6d5412', '#cb7e75', '#626262', '#898989', '#9ae29b', '#887ecb', '#adadad']
+export const C = ['#000000', '#ffffff', '#9f4e44', '#6abfc6', '#a057a3', '#5cab5e', '#50459b', '#c9d487', '#a1683c', '#6d5412', '#cb7e75', '#626262', '#898989', '#9ae29b', '#887ecb', '#adadad']
+/** Our runner, 10 by 12: two steps of a run. The digits are colours. */
+export const RUN = [
+  ['...9999...', '..999999..', '..9aaaa...', '..aa0a0...', '...aaaa...', '..77777...', '.a7777.a..', '..7777....', '..6666....', '..66.66...', '.11...11..', '..........'],
+  ['...9999...', '..999999..', '..9aaaa...', '..aa0a0...', '...aaaa...', '..77777...', '..77a77...', '..7777....', '..6666....', '...666....', '...611....', '...11.....'],
+]
 const clamp = (v: number) => Math.max(0, Math.min(1, v))
 /** The same "random" number for the same place, so a film is the same each time. */
 export const noise = (n: number) => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x) }
@@ -215,7 +221,30 @@ function flight(f: Frame) {
   for (let i = 0; i < 5; i++) g.fillRect(W * 0.8 - H * 0.22 + i * 6, H * 0.84 + i * 9, H * 0.36 - i * 4, 3)
 }
 
-const FILMS: Record<OpeningId, (f: Frame) => void> = { boot, demo, harbor, tape, disk, tv, flight }
+function level(f: Frame) {
+  const { g, W, H, p, s } = f
+  const box = (c: number, x: number, y: number, w: number, h: number) => { g.fillStyle = C[c]; g.fillRect(Math.round(x), Math.round(y), w, h) }
+  const ground = Math.round(H * 0.78), size = letterSize(f.name, W), left = (W - f.name.length * size) / 2, y = Math.round(ground - 34 - size * 1.4)
+  ;[6, 6, 4, 2, 10, 8, 7].forEach((c, i) => box(c, 0, Math.floor((i * ground) / 7), W, Math.ceil(ground / 7)))
+  stars(f, 0, 40, ground * 0.3)
+  for (let i = 0; i < W / 26 + 1; i++) { const h = 18 + Math.floor(noise(i + 5) * H * 0.2); box(0, i * 26 - 6, ground - h, 24, h); for (let wy = ground - h + 4; wy < ground - 3; wy += 6) for (let k = 0; k < 4; k++) if (noise(i * 9 + wy + k * 3) > 0.6) box(7, i * 26 - 2 + k * 5, wy, 2, 2) }
+  for (let i = 0; i < W / 16 + 1; i++) { box(9, i * 16, ground, 16, H - ground); box(8, i * 16 + 1, ground + 5, 14, 5); box(8, i * 16 - 7, ground + 13, 14, 5) }
+  box(5, 0, ground, W, 4); box(13, 0, ground, W, 1)
+  const x = -20 + (W + 50) * clamp(p / 0.66)
+  let jump = 0
+  ;[...f.name].forEach((ch, i) => {
+    const cx = left + i * size, since = (x - cx - size / 2) / size
+    if (ch === ' ') return
+    const pop = since > 0 && since < 1.4 ? Math.sin((since / 1.4) * Math.PI) * 9 : 0
+    if (Math.abs(since) < 0.5) jump = Math.max(jump, Math.cos(since * Math.PI) * 13)
+    box(0, cx + 1, y - pop - 3, size - 2, size + 6); box(since > 0 ? 6 : 11, cx + 2, y - pop - 2, size - 4, size + 4)
+    if (since > 0) write(g, ch, cx, y - pop, C[1], size); else { box(12, cx + 4, y, 2, 2); box(12, cx + size - 6, y, 2, 2); box(12, cx + 4, y + size - 2, 2, 2); box(12, cx + size - 6, y + size - 2, 2, 2) }
+  })
+  RUN[jump > 2 ? 0 : Math.floor(s * 9) % 2].forEach((row, r) => [...row].forEach((d, i) => { if (d !== '.') box(parseInt(d, 16), x + i * 2, ground - 22 - jump + r * 2, 2, 2) }))
+  if (p > 0.74) { const w = f.greeting.length * 8 + 16; box(0, (W - w) / 2, ground + 14, w, 16); middle(f, f.greeting, ground + 18, C[7]) }
+}
+
+const FILMS: Record<OpeningId, (f: Frame) => void> = { boot, demo, harbor, tape, disk, tv, flight, level }
 export function drawOpening(id: OpeningId, f: Frame) {
   f.g.imageSmoothingEnabled = false
   FILMS[id](f)

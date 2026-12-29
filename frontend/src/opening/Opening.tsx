@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { APP_NAME } from '../edition'
 import { look } from '../services/look'
 import { playTune, stopTune } from '../services/tune'
-import { OPENINGS, drawOpening, pictureSize } from './draw'
+import { OPENINGS, drawOpening, noise, pictureSize } from './draw'
 import type { OpeningId } from './draw'
 import { another, shouldOpen } from './when'
 
@@ -46,7 +46,28 @@ export function Opening() {
   const [id, setId] = useState<OpeningId | null>(first)
   const [out, setOut] = useState(false)
   const canvas = useRef<HTMLCanvasElement>(null)
-  const end = useCallback(() => { setOut(true); stopTune(); window.setTimeout(() => { setId(null); setOut(false) }, 220) }, [])
+  const leaving = useRef(false)
+  /** The picture breaks up into blocks and the page stands behind it. */
+  const end = useCallback(() => {
+    if (leaving.current) return
+    leaving.current = true
+    setOut(true); stopTune()
+    const c = canvas.current, g = c?.getContext('2d'), done = () => { leaving.current = false; setId(null); setOut(false) }
+    if (!c || !g || look().motion === 'less' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { done(); return }
+    const size = 16, cols = Math.ceil(c.width / size), rows = Math.ceil(c.height / size)
+    const left = Array.from({ length: cols * rows }, (_, i) => i).sort((a, b) => noise(a) + (a % cols) / cols - noise(b) - (b % cols) / cols)
+    const all = left.length
+    let from = 0
+    const step = (now: number) => {
+      from ||= now
+      const until = all * (1 - Math.min(1, (now - from) / 520))
+      while (left.length > until) { const i = left.shift()!; g.clearRect((i % cols) * size, Math.floor(i / cols) * size, size, size) }
+      if (left.length) requestAnimationFrame(step); else done()
+    }
+    requestAnimationFrame(step)
+    // A page in the background gets no frames; it must not stay covered.
+    window.setTimeout(() => { if (leaving.current) done() }, 1500)
+  }, [])
   useEffect(() => {
     const play = (e: Event) => { setOut(false); setId(pick((e as CustomEvent<string>).detail)) }
     window.addEventListener(OPENING_EVENT, play)
@@ -59,6 +80,7 @@ export function Opening() {
     const long = still ? 1.8 : SECONDS[l.openingLength]
     let begun = 0, frame = 0, over = false
     const draw = (now: number) => {
+      if (leaving.current) return
       begun ||= now
       const s = (now - begun) / 1000, { W, H } = pictureSize(window.innerWidth, window.innerHeight)
       if (c.width !== W || c.height !== H) { c.width = W; c.height = H }

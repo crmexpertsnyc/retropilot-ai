@@ -5,6 +5,8 @@ import { startTour, tourDone } from '../components/Tour'
 import { api } from '../services/api'
 import { introSeen } from '../services/intro'
 import { setLook, useLook } from '../services/look'
+import { Scenery } from '../scene/Scenery'
+import { Tiles } from '../scene/Tiles'
 import { OPENINGS } from '../opening/draw'
 import { OpeningStill, playOpening } from '../opening/Opening'
 import './welcome.css'
@@ -49,7 +51,8 @@ export function WelcomePage() {
   const light = document.documentElement.dataset.theme === 'light'
   const go = (to: string, label: string) => ready !== false && <Link to={to} onClick={() => { introSeen(); tourDone() }}>{label}</Link>
   return (
-    <div className="intro">
+    <div className="intro" data-area="home">
+      <Scenery area="home" lines={104} />
       <header className="intro-top">
         <div className="brand-stripes"><i /><i /><i /><i /></div>
         <strong className="brand-name">{APP_NAME}</strong>
@@ -65,6 +68,8 @@ export function WelcomePage() {
           </div>
           <div className="intro-screen" aria-hidden><p>READY.<br /><Typing /></p></div>
         </section>
+
+        {ready !== false && <section><h2>Jump in</h2><Tiles onGo={() => { introSeen(); tourDone() }} /></section>}
 
         <section className="intro-row">
           <img src="/intro/ferry.webp" width={960} height={600} alt="Super CRM Brothers: eleven heroes on the Staten Island Ferry, in front of the Statue of Liberty" />
@@ -84,15 +89,6 @@ export function WelcomePage() {
             <p>Game Studio builds real C64 games: space shooters, platform games, adventures and more. Draw the characters and the levels,
               then copy the game to your C64 or put it on the web. Last Ferry at Midnight was made with it.</p>
             {go('/game-studio', 'Open Game Studio')}
-          </div>
-        </section>
-
-        <section>
-          <h2>Pass the time</h2>
-          <div className="intro-three">
-            <div><h3>Arcade</h3><p>Eight small games that run right here, on a computer or a phone. No C64 needed.</p>{go('/arcade', 'Play something')}</div>
-            <div><h3>Toy box</h3><p>Make a tune, draw with PETSCII, or write a title in C64 letters. Save what you make.</p>{go('/toys', 'Open the toy box')}</div>
-            <div><h3>C64 handbook</h3><p>Commands, keys, colours, file types and history, with a quiz at the end.</p>{go('/handbook', 'Look something up')}</div>
           </div>
         </section>
 

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { GettingStarted } from '../components/GettingStarted'
 import { useLook } from '../services/look'
 import { SomethingToDo } from '../handbook/Quiz'
+import { Tiles } from '../scene/Tiles'
 import { HomeHub } from '../components/HomeHub'
 import { FirmwareNotice } from '../components/FirmwareNotice'
 import { useNavigate } from 'react-router-dom'
@@ -98,6 +99,7 @@ export function Dashboard() {
           Power
         </button>
       </div>}
+      {!hide.includes('fun') && <Tiles />}
       <GettingStarted played={recent.length > 0} />
 
       {(cur?.title || job) && <Card title="Now playing" className="home-now">

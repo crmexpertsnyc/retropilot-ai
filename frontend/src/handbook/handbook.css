@@ -18,8 +18,3 @@
 .quiz-answers .quiz-right, .quiz-answers .quiz-right:disabled { border-color: var(--ok); color: var(--ok); opacity: 1; }
 .quiz-answers .quiz-wrong, .quiz-answers .quiz-wrong:disabled { border-color: var(--bad); color: var(--bad); opacity: 1; }
 .quiz-why { min-height: 1.5em; margin: .7rem 0; }
-.fun { display: grid; grid-template-columns: 3fr 2fr; gap: 1rem 2.5rem; }
-.fun h3 { margin-top: 0; }
-.fun ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .7rem; align-content: start; }
-.fun li { display: grid; }
-@media (max-width: 800px) { .fun { grid-template-columns: minmax(0, 1fr); } }
