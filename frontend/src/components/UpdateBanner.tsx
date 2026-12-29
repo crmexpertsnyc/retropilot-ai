@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { errorMessage } from '../services/api'
 import { installUpdate, updateLater, useAppUpdate } from '../services/appUpdate'
+import { updateNews, updateRead } from '../services/intro'
 import { Spinner } from './common'
 import { useToast } from './Toasts'
 
@@ -15,10 +17,23 @@ export function UpdateButton({ small = false }: { small?: boolean }) {
     {phase === 'installing' ? <><Spinner /> Updating…</> : 'Update now'}</button>
 }
 
+/** After an update, until OK is pressed: which version this is now. */
+function Updated({ version }: { version: string }) {
+  const [show, setShow] = useState(() => updateNews(version))
+  if (!show) return null
+  return (
+    <div className="update-banner" role="status">
+      <div className="grow"><strong>RetroPilot was updated</strong><span>You now have version {version}. Your settings, library and saves are as you left them.</span></div>
+      <button className="btn btn-primary" onClick={() => { updateRead(version); setShow(false) }}>OK</button>
+    </div>
+  )
+}
+
 /** On top of every page while a newer version is out. "Later" leaves a small button in the top bar until the browser is closed. */
 export function UpdateBanner({ place }: { place: 'page' | 'topbar' }) {
   const { st, phase, later } = useAppUpdate()
   const { pathname } = useLocation()
+  if (place === 'page' && st && !st.newer && phase === 'idle') return <Updated version={st.version} />
   if (!st || st.packaged || (!st.newer && phase === 'idle')) return null
   const small = phase === 'idle' && (later === st.latest || pathname.startsWith('/emulate/'))
   if (place === 'topbar') return small ? <UpdateButton small /> : null
