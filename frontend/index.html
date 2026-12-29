@@ -19,7 +19,8 @@
         d.theme = light ? 'light' : 'dark'
         d.color = l.color || 'blue'
         d.size = l.size || 'normal'
-        d.titles = l.titles || 'c64'
+        d.font = l.font || (l.titles === 'plain' ? 'plain' : 'retro')
+        d.reading = l.reading || 'easy'
         d.motion = l.motion || 'auto'
         d.lines = l.lines || 'off'
         if (meta) meta.content = light ? '#e9e4d6' : '#0c0c13'

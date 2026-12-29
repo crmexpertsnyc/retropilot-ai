@@ -77,8 +77,6 @@
 :root[data-size=small] { font-size: 90%; }
 :root[data-size=large] { font-size: 114%; }
 :root[data-size=huge] { font-size: 130%; }
-:root[data-titles=plain] { --pixel: var(--sans); }
-[data-titles=plain] h1 { font-weight: 600; }
 [data-motion=less] *, [data-motion=less] *::before, [data-motion=less] *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 
 * { box-sizing: border-box; }
@@ -915,7 +913,7 @@ h3 .badge-new { position: static; vertical-align: middle; }
   font: inherit; white-space: nowrap; cursor: pointer; text-align: left; }
 .nav-head:hover { color: var(--text); background: var(--card-2); }
 .nav-head-label { flex: 1; }
-.nav-caret { font: 16px/1 var(--pixel); }
+.nav-caret { font: 16px/1 unscii8, monospace; }
 .nav-items { display: flex; flex-direction: column; gap: 1px; margin-bottom: .5rem; }
 .nav-items .nav-link { padding: .32rem .6rem .32rem 1.4rem; font-size: .93rem; }
 .nav-dim { color: var(--muted); }
