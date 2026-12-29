@@ -17,6 +17,7 @@ import { SideNav } from './SideNav'
 import { WaitingNotice } from './WaitingNotice'
 import { PasswordNudge } from './PasswordNudge'
 import { Tour } from './Tour'
+import { UpdateBanner } from './UpdateBanner'
 
 
 export function Layout() {
@@ -123,6 +124,7 @@ export function Layout() {
             {socket !== 'open' && <span className="badge badge-unknown" title="Live updates">live: {socket}</span>}
           </div>
           <div className="topbar-actions">
+          <UpdateBanner place="topbar" />
           <WaitingNotice />
           <button className="btn btn-ghost btn-sm" onClick={() => window.dispatchEvent(new Event('open-palette'))} title="Go to a page, find a game or do something (Ctrl+K)">
             Go to<kbd className="hide-sm">Ctrl K</kbd></button>
@@ -135,6 +137,7 @@ export function Layout() {
           </div>
         </header>
         <main className="content">
+          <UpdateBanner place="page" />
           <PasswordNudge />
           <SettingsBanner />
           <PickupPanel />

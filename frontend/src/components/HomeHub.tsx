@@ -7,7 +7,6 @@ import type { RetroEvent } from '../services/eventsApi'
 import { useLive } from '../hooks/useLive'
 import { DailyMoment } from './DailyMoment'
 import { startTour } from './Tour'
-import { UpdateNotice } from './UpdateCard'
 import { Card } from './common'
 
 interface Unlock { title: string; icon: string; description: string; game: string; gameId: number; at: string | null; name: string; emoji: string; source: string }
@@ -45,7 +44,6 @@ export function HomeHub() {
   const ev = h.events
   return (
     <div className="home-hub">
-      <UpdateNotice />
       <DailyMoment />
       <p className="muted small home-tour">New here, or looking for something? <button className="link" onClick={startTour}>Take the 1-minute tour</button></p>
       {BROWSER_PLAY && saves.length > 0 && (

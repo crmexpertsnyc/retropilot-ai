@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { get, post, request, errorMessage } from '../services/api'
 import { useToast } from './Toasts'
 import { Spinner } from './common'
+import { UpdateButton } from './UpdateBanner'
 
 interface UpdateJob {
   key: string; label: string; area: string; note: string; every: number; everyDefault: number; enabled: boolean
@@ -68,6 +69,7 @@ export function UpdatesPanel() {
                 {Object.entries(u.choices).map(([k, v]) => <option key={k} value={v}>{EVERY_LABEL[k] ?? k}{v === j.everyDefault ? ' (default)' : ''}</option>)}
               </select>
               <label className="small"><input type="checkbox" checked={j.enabled} onChange={(e) => change(j.key, { enabled: e.target.checked })} /> On</label>
+              {j.key === 'app-update' && <UpdateButton small />}
               <button className="btn btn-sm" disabled={j.running || j.queued || !!j.blocked} onClick={() => run(j)}>Check now</button>
             </div>
           </li>

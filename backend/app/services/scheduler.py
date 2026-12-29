@@ -37,6 +37,7 @@ class Job:
     run: Callable[[], Awaitable[Any]]
     available: Callable[[], str | None] = lambda: None   # a reason it can't run now (missing keys…), or None
     note: str = ""
+    forgot: Callable[[], bool] = lambda: False           # its answer was lost with a restart: due at once, before the others
 
 
 def summarize(result: Any) -> str:
@@ -133,7 +134,9 @@ class Scheduler:
             if not j["enabled"] or j["blocked"]:
                 continue
             last = datetime.fromisoformat(j["lastAt"]) if j["lastAt"] else None
-            if last is None or (now - last).total_seconds() >= j["every"]:
+            if self.jobs[j["key"]].forgot():
+                due.insert(0, j["key"])
+            elif last is None or (now - last).total_seconds() >= j["every"]:
                 due.append(j["key"])
         return due
 
@@ -277,6 +280,7 @@ def build(container) -> Scheduler:  # noqa: ANN001, C901
     upd = getattr(c, "app_update", None)
     if upd is not None:
         sch.add(Job("app-update", "⬆ New version of the console", "system", DAY, upd.check,
+                    forgot=lambda: upd.state["checkedAt"] is None,      # its answer does not outlive a restart
                     note="Checks GitHub (or your git copy) for a newer version — never installs anything by itself"))
     vault = getattr(c, "vault", None)
     if vault is not None:

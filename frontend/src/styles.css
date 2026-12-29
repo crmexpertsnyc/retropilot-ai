@@ -989,7 +989,11 @@ h3 .badge-new { position: static; vertical-align: middle; }
 /* ⬆ updates */
 .update-card .row-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin: .4rem 0; }
 .update-new { padding: .5rem .7rem; border-radius: 10px; border: 1px solid var(--ok); background: rgba(95, 209, 110, .08); }
-.update-notice { margin: 0; padding: .5rem .8rem; border-radius: var(--radius); border: 1px solid var(--ok); background: rgba(95, 209, 110, .08); }
+.update-banner { display: flex; align-items: center; gap: .75rem 1rem; flex-wrap: wrap; margin-bottom: 1rem; padding: .9rem 1.1rem;
+  border-radius: var(--radius); border: 2px solid var(--ok); background: rgba(95, 209, 110, .14); }
+.update-banner .grow { flex: 1 1 260px; display: grid; gap: .2rem; }
+.update-banner strong { font-size: 1.1rem; }
+.btn-update { font-size: 1.05rem; padding: .7rem 1.3rem; }
 .moment-art > span { opacity: .85; }
 .moment-item:first-child .moment-art:not(:has(img)) { background: linear-gradient(135deg, #1f1d33, #40318d); }
 @media (max-width: 640px) {
