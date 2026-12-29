@@ -18,7 +18,7 @@ from .deps import get_container
 
 def admin(request: Request, c: Container = Depends(get_container)) -> Container:
     if not is_admin(request.scope, c):
-        raise HTTPException(403, "Library sync needs the console password: set one in Settings → Security and sign in, "
+        raise HTTPException(403, "Library sync needs the console password: set one in Settings → Phones and password, "
                                  "or use this on the console's own computer.")
     return c
 

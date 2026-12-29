@@ -11,6 +11,20 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="RetroPilot AI" />
     <meta name="theme-color" content="#1d1b19" />
+    <script>
+      // Settings, Look: on the page before the first picture, so a light page never flashes dark. See src/services/look.ts.
+      window.applyLook = function (l) {
+        var d = document.documentElement.dataset, meta = document.querySelector('meta[name=theme-color]')
+        var light = l.theme === 'light' || (l.theme === 'auto' && matchMedia('(prefers-color-scheme: light)').matches)
+        d.theme = light ? 'light' : 'dark'
+        d.color = l.color || 'blue'
+        d.size = l.size || 'normal'
+        d.titles = l.titles || 'c64'
+        d.motion = l.motion || 'auto'
+        if (meta) meta.content = light ? '#f1ebdf' : '#1d1b19'
+      }
+      try { window.applyLook(JSON.parse(localStorage.getItem('c64.look')) || {}) } catch (e) { window.applyLook({}) }
+    </script>
     <title>RetroPilot AI</title>
   </head>
   <body>

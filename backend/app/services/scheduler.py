@@ -2,7 +2,7 @@
 
 One loop, one job at a time (polite to the sites, light on the machine). Each job has a default interval
 (30 min for news … weekly for web research and the magazine archive) that can be changed or switched off in
-Settings → Sources & updates, and a "run now". The last result of every job is remembered across restarts, so a
+Settings → Updates, and a "run now". The last result of every job is remembered across restarts, so a
 restart doesn't re-crawl everything. The whole scheduler follows the NEWS_MONITOR setting (off in tests).
 """
 
@@ -208,9 +208,9 @@ def build(container) -> Scheduler:  # noqa: ANN001, C901
 
     def ai_web() -> str | None:
         if not c.ask.provider.configured:
-            return "needs an AI model (Settings → AI assistant)"
+            return "needs an AI model (Settings → AI)"
         if not c.ask.web_search_on:
-            return "needs web search with a Brave key (Settings → AI assistant)"
+            return "needs web search with a Brave key (Settings → AI)"
         return None
 
     sch.add(Job("news", "News, new releases & videos", "news", 30 * MIN, c.news.refresh,
@@ -260,7 +260,7 @@ def build(container) -> Scheduler:  # noqa: ANN001, C901
             sch.add(Job("hardware-new", "New hardware from the makers", "hardware", DAY, shop.crawl_products,
                         note="New products in the C64 makers' shops"))
         sch.add(Job("price-watches", "eBay price watches", "hardware", 6 * HOUR, shop.check_watches,
-                    available=lambda: None if shop.ebay.configured else "needs eBay keys (Settings → Hardware shop & eBay)"))
+                    available=lambda: None if shop.ebay.configured else "needs eBay keys (Settings → Publishing and shops)"))
     collect = getattr(c, "collect", None)
     if collect is not None:
         sch.add(Job("auto-collect", "Automatic downloads", "releases", HOUR, collect.run_timed, available=collect.why_not,

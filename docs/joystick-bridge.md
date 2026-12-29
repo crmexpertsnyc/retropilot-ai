@@ -114,7 +114,7 @@ Tip: in your router, give the board a fixed address (a "DHCP reservation") so it
 
 ## 5. Connect it to the console
 
-1. **Settings → Joystick bridge → 🔍 Find on network**, then click the board. Or type its address
+1. **Settings → My C64 → 🔍 Find on network**, then click the board. Or type its address
    and click **Save**.
 2. The top bar shows **🕹 joystick bridge**. Settings shows the round‑trip time and Wi‑Fi signal.
 3. Click **Test wiring**. The console taps up, down, left, right and fire in turn. The ESP32's LED

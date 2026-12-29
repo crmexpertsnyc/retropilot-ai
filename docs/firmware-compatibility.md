@@ -30,7 +30,7 @@ builds a matrix with four states:
 | ftp / telnet | TCP connect to ports 21 / 23 (banner only) |
 | reset, reboot, pause, resume, power off, menu button, drive control/ROM/mode | **not probed** → unverified |
 
-The evidence (HTTP status + body excerpt) for each decision is shown in **Settings → Capabilities** and
+The evidence (HTTP status + body excerpt) for each decision is shown in **Settings → Advanced** and
 in `/api/capabilities`, so you can check a verdict against your device.
 
 ## Commodore firmware 1.1.0 / Spiffy (“legacy”)

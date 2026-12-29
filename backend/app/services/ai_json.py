@@ -23,7 +23,7 @@ async def ask_json(ask, system: str, user: str, *, search: str | None = None, co
     """Returns (reply, web results). Raises AskError with a user-friendly message."""
     provider = ask.provider
     if not provider.configured:
-        raise AskError("This needs an AI model — add your Claude API key under Settings → AI assistant")
+        raise AskError("This needs an AI model — add your Claude API key under Settings → AI")
     results: list[dict[str, str]] = []
     if search and ask.web_search_on:
         try:

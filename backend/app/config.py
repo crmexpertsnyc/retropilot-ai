@@ -139,7 +139,7 @@ class Settings(BaseSettings):
     # Address shown to phones/tablets (QR code) when auto-detection is wrong, e.g. in Docker:
     # PUBLIC_URL=http://192.168.1.50:8064
     PUBLIC_URL: str = ""
-    # Optional console password (salted PBKDF2 hash; set from Settings → Password). Empty = no sign-in.
+    # Optional console password (salted PBKDF2 hash; set from Settings → Phones and password). Empty = no sign-in.
     APP_PASSWORD_HASH: str = ""
 
     # --- Ask mode: questions answered by the AI, optionally with a web search ---

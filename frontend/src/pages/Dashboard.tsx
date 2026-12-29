@@ -1,6 +1,8 @@
 import { DiskBar } from '../components/Disks'
 import { BROWSER_PLAY } from '../edition'
 import { useEffect, useState } from 'react'
+import { GettingStarted } from '../components/GettingStarted'
+import { useLook } from '../services/look'
 import { HomeHub } from '../components/HomeHub'
 import { FirmwareNotice } from '../components/FirmwareNotice'
 import { useNavigate } from 'react-router-dom'
@@ -18,6 +20,7 @@ import type { Game } from '../shared/types'
 export function Dashboard() {
   const { status, audit, job, session } = useLive()
   const toast = useToast()
+  const { hide } = useLook()
   const navigate = useNavigate()
   const [ai, setAi] = useState<{ provider: string; model: string; configured: boolean; local: boolean } | null>(null)
   const [recent, setRecent] = useState<Game[]>([])
@@ -68,7 +71,7 @@ export function Dashboard() {
 
       <CommandBar context={{ menuOpen }} />
 
-      <div className="console-buttons">
+      {!hide.includes('keys') && <div className="console-buttons">
         <button className="cbtn cbtn-play" onClick={() => setModal('play')} disabled={!connected}>
           Play
         </button>
@@ -93,7 +96,8 @@ export function Dashboard() {
         <button className="cbtn cbtn-power" onClick={() => setModal('power')} disabled={!connected || !caps?.usable.machinePowerOff}>
           Power
         </button>
-      </div>
+      </div>}
+      <GettingStarted played={recent.length > 0} />
 
       {(cur?.title || job) && <Card title="Now playing" className="home-now">
           {cur?.title && (
@@ -117,10 +121,10 @@ export function Dashboard() {
           </div>
       </Card>}
       <HomeHub />
-      <ForYou />
-      <YourWeek />
+      {!hide.includes('foryou') && <ForYou />}
+      {!hide.includes('yourweek') && <YourWeek />}
 
-      <details className="home-machine">
+      {!hide.includes('machine') && <details className="home-machine">
         <summary>Machine, drives and recent actions</summary>
       <div className="grid-2">
         <Card title="Machine">
@@ -155,7 +159,7 @@ export function Dashboard() {
         <Card title="Recent actions" actions={<button className="btn btn-ghost" onClick={() => navigate('/troubleshooting')}>All →</button>}>
           <ActivityFeed entries={audit} />
         </Card>
-      </details>
+      </details>}
 
       <Modal open={modal === 'power'} title="Power off the C64 Ultimate?" onClose={() => setModal(null)} footer={
         <>

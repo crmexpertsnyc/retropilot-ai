@@ -37,6 +37,8 @@ export function startTour(): void {
   window.dispatchEvent(new Event(TOUR_EVENT))
 }
 
+export function tourDone(): void { try { localStorage.setItem(DONE_KEY, '1') } catch { /* private window */ } }
+
 export function Tour() {
   const navigate = useNavigate()
   const [step, setStep] = useState<number | null>(null)

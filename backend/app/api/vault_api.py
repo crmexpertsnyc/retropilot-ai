@@ -25,7 +25,7 @@ def admin(request: Request, c: Container = Depends(get_container)) -> Container:
     if not is_admin(request.scope, c):
         raise HTTPException(
             403,
-            "This needs the console password: set one in Settings → Security and sign in, "
+            "This needs the console password: set one in Settings → Phones and password, "
             "or use this on the console's own computer.",
         )
     return c

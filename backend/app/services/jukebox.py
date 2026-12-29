@@ -170,7 +170,7 @@ class JukeboxService:
 
     def _client(self) -> Assembly64Client:
         if not self.c.catalog.configured:
-            raise JukeboxError(409, "The Assembly64 catalog isn't set up — add it under Settings → Online catalog")
+            raise JukeboxError(409, "The Assembly64 catalog isn't set up — add it under Settings → Advanced → Assembly64 servers")
         return self.c.catalog.client()
 
     def status(self) -> dict[str, Any]:

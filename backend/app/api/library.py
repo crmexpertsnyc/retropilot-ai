@@ -536,7 +536,7 @@ async def import_url(body: ImportUrlBody, c: Container = Depends(get_container),
 async def find_sources(title: str = Query(..., min_length=1, max_length=120), c: Container = Depends(get_container)):
     from app.services.imports import find_elsewhere
     if not c.settings.BRAVE_API_KEY:
-        raise HTTPException(409, "Searching other sources needs a Brave Search API key (Settings → AI assistant)")
+        raise HTTPException(409, "Searching other sources needs a Brave Search API key (Settings → AI)")
     try:
         return {"title": title, "results": await find_elsewhere(title, c.settings.BRAVE_API_KEY, c.catalog)}
     except Exception as exc:  # noqa: BLE001

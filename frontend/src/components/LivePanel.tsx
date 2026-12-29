@@ -66,7 +66,7 @@ export function LivePanel() {
       ) : (
         <div className="live-off">
           <button className="btn btn-sm live-go" disabled={busy || !st.ffmpeg || !liveReady}
-            title={liveReady ? `Stream to ${st.rtmpUrl}` : 'Add your stream key in Settings → Streaming'}
+            title={liveReady ? `Stream to ${st.rtmpUrl}` : 'Add your stream key in Settings → Publishing and shops'}
             onClick={() => act(() => api.liveStart('live'), 'You are live!')}>● Go live</button>
           <button className="btn btn-sm" disabled={busy || !st.ffmpeg} onClick={() => act(() => api.liveStart('record'), 'Recording…')}>
             ⏺ Record

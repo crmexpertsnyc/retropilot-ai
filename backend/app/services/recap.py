@@ -131,7 +131,7 @@ class RecapService:
             except AskError as exc:
                 recap["note"] = str(exc)
         else:
-            recap["note"] = "Set up an AI model (Settings → AI assistant) for a written recap and weekly challenges."
+            recap["note"] = "Set up an AI model (Settings → AI) for a written recap and weekly challenges."
         path.write_text(json.dumps(recap, ensure_ascii=False), encoding="utf-8")
         return recap
 

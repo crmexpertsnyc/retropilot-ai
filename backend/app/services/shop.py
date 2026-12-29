@@ -223,7 +223,7 @@ class EbayClient:
 
     async def search(self, query: str, *, max_price: float | None = None, limit: int = 20) -> list[dict[str, Any]]:
         if not self.configured:
-            raise EbayError("eBay listings need eBay developer keys (Settings → Shop)")
+            raise EbayError("eBay listings need eBay developer keys (Settings → Publishing and shops)")
         s = self._settings()
         _, _, currency = EBAY_SITES.get(s.EBAY_MARKETPLACE, EBAY_SITES["EBAY_US"])
         params: dict[str, Any] = {"q": query[:100], "limit": max(1, min(limit, 50))}

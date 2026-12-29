@@ -155,7 +155,7 @@ class AskService:
         if not question:
             raise AskError("Ask a question")
         if not self.provider.configured:
-            raise AskError("Ask needs an AI model — add your Claude API key under Settings → AI assistant")
+            raise AskError("Ask needs an AI model — add your Claude API key under Settings → AI")
         results: list[dict[str, str]] = []
         search_note = None
         engine = self.engine

@@ -1,0 +1,68 @@
+import { useSyncExternalStore } from 'react'
+
+/**
+ * How RetroPilot looks on this device: Settings, Look. Kept in this browser, so a phone can be dark while the PC is
+ * light. index.html puts it on the page before the first picture is drawn (window.applyLook).
+ */
+export interface Look {
+  theme: 'dark' | 'light' | 'auto'
+  color: 'blue' | 'green' | 'amber' | 'red'
+  size: 'small' | 'normal' | 'large' | 'huge'
+  titles: 'c64' | 'plain'
+  motion: 'auto' | 'less'
+  /** The page RetroPilot opens on. */
+  start: string
+  /** Pages always in view in the menu. */
+  pins: string[]
+  /** Parts of Home that are switched off. */
+  hide: string[]
+}
+
+export const PLAIN_LOOK: Look = {
+  theme: 'dark', color: 'blue', size: 'normal', titles: 'c64', motion: 'auto', start: '/', pins: ['/library', '/stream', '/game-studio'], hide: [],
+}
+export const HOME_PARTS: [string, string][] = [
+  ['keys', 'Row of buttons'], ['moment', "Today's C64 moment"], ['week', 'This week in C64'], ['events', 'Coming up'],
+  ['foryou', 'For you'], ['yourweek', 'Your week'], ['achievements', 'Achievements'], ['hardware', 'New hardware'], ['machine', 'Machine and drives'],
+]
+export const MAX_PINS = 8
+
+const KEY = 'c64.look'
+const CHOICES = {
+  theme: ['dark', 'light', 'auto'], color: ['blue', 'green', 'amber', 'red'], size: ['small', 'normal', 'large', 'huge'],
+  titles: ['c64', 'plain'], motion: ['auto', 'less'],
+}
+const paths = (v: unknown): string[] | null =>
+  Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string'))] : null
+
+/** What was stored, with anything unknown or broken put back to how it comes. */
+export function readLook(text: string | null): Look {
+  let raw: Record<string, unknown> = {}
+  try { const got = JSON.parse(text || '{}'); if (got && typeof got === 'object') raw = got } catch { /* broken: start over */ }
+  const look = { ...PLAIN_LOOK } as Look & Record<string, unknown>
+  for (const [k, allowed] of Object.entries(CHOICES)) if (allowed.includes(raw[k] as string)) look[k] = raw[k]
+  // One slash first: a page of this app, never another address.
+  if (typeof raw.start === 'string' && /^\/(?![/\\])/.test(raw.start)) look.start = raw.start
+  look.pins = paths(raw.pins)?.slice(0, MAX_PINS) ?? PLAIN_LOOK.pins
+  look.hide = paths(raw.hide) ?? []
+  return look
+}
+
+const stored = () => { try { return localStorage.getItem(KEY) } catch { return null } }
+let now = readLook(typeof localStorage === 'undefined' ? null : stored())
+const listeners = new Set<() => void>()
+const show = () => { (window as unknown as { applyLook?: (l: Look) => void }).applyLook?.(now); listeners.forEach((f) => f()) }
+
+export const look = () => now
+export function setLook(change: Partial<Look>): void {
+  now = readLook(JSON.stringify({ ...now, ...change }))
+  try { localStorage.setItem(KEY, JSON.stringify(now)) } catch { /* private window: until the page is closed */ }
+  show()
+}
+export function useLook(): Look {
+  return useSyncExternalStore((f) => { listeners.add(f); return () => { listeners.delete(f) } }, look)
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => { if (e.key === KEY) { now = readLook(e.newValue); show() } })
+  window.matchMedia?.('(prefers-color-scheme: light)').addEventListener('change', show)
+}

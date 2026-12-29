@@ -184,7 +184,7 @@ export function EventsPage() {
         </div>
         <div className="row-actions">
           <button className="btn btn-ghost" onClick={research} disabled={busy !== null}
-            title={st && !st.aiConfigured ? 'Needs an AI model (Settings → AI assistant)' : st && !st.webSearch ? 'Needs web search (a Brave Search key)' : 'The AI searches the web for fairs, expos and meetups — only events with a real source link are kept'}>
+            title={st && !st.aiConfigured ? 'Needs an AI model (Settings → AI)' : st && !st.webSearch ? 'Needs web search (a Brave Search key)' : 'The AI searches the web for fairs, expos and meetups — only events with a real source link are kept'}>
             {busy === 'research' ? <><Spinner /> Searching…</> : 'Find more events'}</button>
           <button className="btn" onClick={refresh} disabled={busy !== null} title="Check CSDb's events calendar now">
             {busy === 'refresh' ? <Spinner /> : '↻'} CSDb</button>
