@@ -13,6 +13,23 @@ Order matters more than dates. A phase starts when the one before it meets its e
 | 7 | Marketplace | Legal and tax advice, payment provider | |
 | 8 | Collector editions, more platforms | A game that sells; quotes approved | |
 
+## Getting a finished game out (asked for by the owner on 2026-12-29)
+
+None of the new parts is built yet. They follow the Adventure Studio, in this order, because the later ones use the earlier ones.
+
+| # | Goal | There already | To build | Done when |
+|---|---|---|---|---|
+| A | **Save a game in several file formats** | PRG and D64 | D71 and D81, T64 and TAP for tape, CRT for cartridge. One list of formats on the game's page; one that a game can't use says why (size, saving scores) | Each file starts in VICE and plays; the build is the same bytes twice |
+| B | **Copy a game to the C64 Ultimate** | "Start on my C64" runs a build from memory. A game in the library can be copied to a USB stick or drive of the Ultimate from its page | One button on the build: choose format and folder, copy, check the copy, start it if wished. Files with the same name are never replaced without asking | A game copied to a real C64 Ultimate starts from its own menu, without the computer |
+| C | **Cover art from the description and the game** | A cover drawn by rules from the game's own pictures and title | Suggestions made from the description, the design and what is really in the program (rooms, people, colors, pictures from the test), in the sizes for itch.io, the library and a printed box. Several to choose from, own text and picture. By rules without AI; a picture model only when the owner sets one up, with the price shown first | A person chooses one; it shows nothing that is not in the game; its origin is in `PROVENANCE.json` |
+| D | **Publish on itch.io** | The package, the text for the page and the steps to do it by hand | Connect an account once, see everything that will be sent, press Publish, later send updates. Uploads go through butler, itch.io's own tool. The page itself (text, price, cover) is made on itch.io if it has no way for programs to do it; this has to be checked first | The owner's first draft page holds the uploaded game, and it starts from there |
+
+Rules for all four: nothing is uploaded or copied without a click by a person who sees what goes where. Publishing stays closed until the release
+gates pass. The key for itch.io is kept like other secrets and never goes into a project, a log or a package. Files hold no ROM.
+
+**Needed from the owner:** an itch.io account and its key (D), a try on the real C64 Ultimate (B), and the decision whether covers may use a paid
+picture model (C). A and most of B and C can be built without them.
+
 ## First milestone: how it is judged
 
 1. A sentence gives a design a person can read, change and take back.
