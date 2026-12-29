@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { wasUpdated } from '../src/services/intro.ts'
 import { MAX_PINS, PLAIN_LOOK, readLook } from '../src/services/look.ts'
 import { SECTIONS, sectionOf } from '../src/services/settingsSections.ts'
 
@@ -53,4 +54,12 @@ test('text can be read in light and dark, in every colour (4.5 to 1)', () => {
     check('#ffffff', v['accent-2'])
     check(v['screen-ink'], v.screen)
   }
+})
+
+test('"RetroPilot was updated" shows after an update, never on a new device', () => {
+  assert.equal(wasUpdated('0.23.0', '0.23.1', true), true)
+  assert.equal(wasUpdated(null, '0.23.1', true), true) // here before versions were kept
+  assert.equal(wasUpdated('0.23.1', '0.23.1', true), false)
+  assert.equal(wasUpdated('new', '0.23.1', true), false)
+  assert.equal(wasUpdated(null, '0.23.1', false), false)
 })

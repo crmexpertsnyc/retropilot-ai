@@ -1,8 +1,9 @@
 import { BROWSER_PLAY } from '../edition'
 import { useEffect, useState } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import { PixelIcon } from './PixelIcon'
 import { useDialog } from '../hooks/useDialog'
+import { useAppUpdate } from '../services/appUpdate'
 import { useLook } from '../services/look'
 
 interface Item { to: string; label: string; hint?: string; needsInput?: boolean; browserPlay?: boolean; also?: string[] }
@@ -65,6 +66,7 @@ const matches = (item: Item, path: string) =>
 export function SideNav({ online, canInput, fresh }: { online: boolean; canInput: boolean; fresh: number }) {
   const { pathname } = useLocation()
   const { pins } = useLook()
+  const version = useAppUpdate().st?.version
   const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => (!i.needsInput || canInput) && (BROWSER_PLAY || !i.browserPlay)) }))
   const here = (all: boolean) => groups.find((g) => g.items.some((i) => (all || !pins.includes(i.to)) && matches(i, pathname)))?.id ?? null
   const current = here(false)
@@ -118,7 +120,8 @@ export function SideNav({ online, canInput, fresh }: { online: boolean; canInput
             </div>
           )
         })}
-        <div className="nav-bottom">{link(SETTINGS)}</div>
+        <div className="nav-bottom">{link(SETTINGS)}
+          {version && <Link className="nav-version" to="/settings#updates-app">Version {version}</Link>}</div>
       </nav>
 
       <nav className="nav-mobile" aria-label="Main">
