@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from ...logic import FIRE, LEFT, RIGHT, Crash, Machine
-from ..common.cover import Cover, start
+from ..common.cover import Cover, Scene, start
 from . import DARK, PALETTES, SKIN, art, codes, writer
 from .design import AdventureSpec, blank, change, from_text, level_changes, matches, short, unnamed
 from .model import Game, Rulebook, explore
@@ -200,15 +200,34 @@ def draw_person(c: Cover, spec: AdventureSpec, who: Any, at: tuple[int, int], fa
 
 
 def cover(spec: AdventureSpec) -> bytes:
+    c = scenes(spec)[0].draw()
+    c.logo(spec.title, logo_colors(spec))
+    return c.png()
+
+
+def logo_colors(spec: AdventureSpec) -> tuple[int, ...]:
+    return PALETTES[spec.palette]
+
+
+def scenes(spec: AdventureSpec) -> list[Scene]:
+    """Rooms as they are when a game begins, the first one first."""
     w = spec.world
-    room = next(r for r in w.rooms if r.id == w.room)
+    out = []
+    for r in sorted(w.rooms, key=lambda r: r.id != w.room)[:12]:
+        there = " ".join([o.name for o in r.objects] + [a.name for a in w.actors if a.room == r.id and a.present])
+        out.append(Scene(f"room-{r.id}", r.name.title(), f"{r.name} {there}", lambda r=r: _scene(spec, r), 244))
+    return out
+
+
+def _scene(spec: AdventureSpec, room: Room) -> Cover:
+    w = spec.world
     c, top = Cover((10, 10, 20)), 500 - 256
     draw_room(c, w, room, -5, top)
-    people = [(a, a.place) for a in w.actors if a.room == room.id and a.present] + [(w.hero, w.place)]
+    people = [(a, a.place) for a in w.actors if a.room == room.id and a.present]
+    people += [(w.hero, w.place)] if room.id == w.room else []
     for who, place in sorted(people, key=lambda p: p[1].at[1]):
         draw_person(c, spec, who, place.at, place.face, -5, top)
-    c.logo(spec.title, PALETTES[spec.palette])
-    return c.png()
+    return c
 
 
 def manual(spec: AdventureSpec) -> str:

@@ -10,8 +10,8 @@ from ... import assets
 from ...logic import LEFT, RIGHT, pilot
 from ...spec import SHOOTER, GameSpec, Level, auto_plan, change, from_text
 from ...spec import level_changes as _level_changes
-from ..common.cover import Cover, about_score, start
-from . import HERE, colors, drawings, levels
+from ..common.cover import Cover, Scene, about_score, start
+from . import HERE, KINDS, colors, drawings, levels
 
 Spec = GameSpec
 # id, what the test says, joystick, pictures, and whether x grows
@@ -62,7 +62,29 @@ def short(spec: GameSpec) -> str:
 
 
 def cover(spec: GameSpec) -> bytes:
-    _, dark, light, ship, kinds, bosses, logo = colors(spec)
+    c = scenes(spec)[0].draw()
+    c.logo(spec.title, logo_colors(spec))
+    return c.png()
+
+
+def logo_colors(spec: GameSpec) -> tuple[int, ...]:
+    return colors(spec)[-1]
+
+
+def scenes(spec: GameSpec) -> list[Scene]:
+    """The bosses the game has, then its enemies."""
+    lv = levels(spec)
+    looks = sorted({1 - x["boss"] % 2 for x in lv if x["boss"]})
+    kinds = sorted({k for x in lv for w in x["waves"] for k in w["mix"]})
+    words = "boss space ship war giant"
+    out = [Scene(f"boss{n + 1}", f"Boss {n + 1}", words, lambda n=n: _scene(spec, n, kinds)) for n in looks]
+    fleet = " ".join(KINDS[k] for k in kinds)
+    words = f"enemies fleet attack swarm invasion {fleet}"
+    return [*out, Scene("fleet", "The enemies", words, lambda: _scene(spec, None, kinds))]
+
+
+def _scene(spec: GameSpec, boss: int | None, there: list[int]) -> Cover:
+    _, dark, light, ship, kinds, bosses, _ = colors(spec)
     c = Cover((4, 4, 12))
     rng = random.Random(spec.title)
     for _ in range(150):
@@ -73,12 +95,17 @@ def cover(spec: GameSpec) -> bytes:
     def sprite(name: str, x: int, y: int, scale: int, color: int) -> None:
         c.sprite([half + half[::-1] for half in art[name]], x, y, scale, {"1": dark, "2": color, "3": light})
 
-    sprite("bossA", 195, 150, 5, bosses[0])
-    for x, y, name, color in ((60, 190, "drifter0", kinds[0]), (490, 170, "weaver0", kinds[1]), (90, 330, "hunter0", kinds[2])):
-        sprite(name, x, y, 4, color)
+    if boss is None:
+        for n in range(8):
+            k = there[(n + n // 4) % len(there)]
+            sprite(f"{KINDS[k]}{n % 2}", 75 + n % 4 * 130 + n // 4 * 25, 165 + n // 4 * 105, 4, kinds[k])
+    else:
+        sprite(("bossA", "bossB")[boss], 195, 150, 5, bosses[boss])
+        for n, (x, y) in enumerate(((60, 190), (490, 170), (90, 330))):
+            k = there[n % len(there)]
+            sprite(f"{KINDS[k]}0", x, y, 4, kinds[k])
     sprite("ship0", 278, 395, 4, ship)
-    c.logo(spec.title, logo)
-    return c.png()
+    return c
 
 
 def manual(spec: GameSpec) -> str:

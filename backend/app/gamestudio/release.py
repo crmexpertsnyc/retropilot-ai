@@ -102,7 +102,8 @@ A draft to copy by hand. Nothing was uploaded.
 - **Kind:** Game, downloadable. **Platforms:** none of the listed ones; it is a C64 program ({formats}).
 - **Tags:** {own["tags"]}
 - **Price:** decide before you publish.
-- **Cover:** `cover.png` (630 x 500). **Pictures:** the files in `screenshots`.
+- **Cover:** `cover.png` (630 x 500). `cover-box.png`, if it is there, is for a printed box.
+- **Pictures:** the files in `screenshots`.
 - **Use of generative AI:** answer the question on the page truthfully. The design, art, music and code come from RetroPilot's
   engine and rules, which were written with the help of an AI.
 
@@ -134,8 +135,10 @@ def package(
     version: str,
     draft: bool,
     with_source: bool = True,
+    chosen: dict[str, Any] | None = None,
 ) -> tuple[str, bytes, dict[str, str]]:
-    """(file name, ZIP, checksums). ``files``: game.prg, game.d64, source.asm and screenshots/*.png of this build."""
+    """(file name, ZIP, checksums). ``files``: game.prg, game.d64, source.asm and screenshots/*.png of this build.
+    ``chosen``: the cover a person chose: its ``files`` by name, and ``about``, where it comes from."""
     name, table, checks = file_name(spec.title), compatibility(build, targets), gates(spec, build, project)
     engine = choose(spec.platform, spec.genre)
     lines = "\n".join(f"| {t['name']} | {t['state']} | {t['at'][:10]} |" for t in table)
@@ -149,7 +152,8 @@ def package(
     for k, v in files.items():
         if k.startswith("screenshots/"):
             content[k] = v
-    content["cover.png"] = cover(spec)
+    content |= chosen["files"] if chosen else {"cover.png": cover(spec)}
+    build = {**build, "provenance": {**build["provenance"], "cover": chosen["about"]}} if chosen else build
     draft_note = " (draft, not for release)" if draft else ""
     texts = {
         "README.md": f"# {spec.title}\n\nVersion {version}{draft_note}. By {spec.author.title()}.\n\n"
@@ -163,6 +167,7 @@ def package(
         "The design, the title and a logo belong to the maker of this game. Names of companies and products are trademarks of "
         "their owners and are not covered by the MIT license.\n\n"
         + "\n".join(f"- {a['what']}: {a['origin']} ({a['license']})" for a in build["provenance"]["assets"])
+        + (f"\n- Cover: {chosen['about']['origin']}" if chosen else "")
         + "\n\nNo ROM, no emulator and no part of another game is included.\n\n"
         + (Path(__file__).with_name("ENGINE-LICENSE.txt").read_text(encoding="utf-8")),
         "store/LISTING.md": listing(spec, table),

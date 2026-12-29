@@ -6,9 +6,10 @@ import { useDialog } from '../hooks/useDialog'
 import { useLive } from '../hooks/useLive'
 import { api, errorMessage } from '../services/api'
 import { rank } from '../services/focus'
-import { setLook } from '../services/look'
+import { COLORS, THEMES, setLook } from '../services/look'
 import type { Look } from '../services/look'
 import { GAMES } from '../arcade/games'
+import { startSaver } from '../scene/ScreenSaver'
 import { FONTS } from './LookSettings'
 import { recent } from '../services/recent'
 import { SECTIONS } from '../services/settingsSections'
@@ -86,6 +87,8 @@ export function CommandPalette({ canInput }: { canInput: boolean }) {
     if (status?.connected) add('release', 'Release all keys and joysticks', '', say('release all'))
     add('lucky', 'Surprise me', 'a random arcade game', go(`/arcade?game=${GAMES[Math.floor(Math.random() * GAMES.length)].id}`))
     add('look', 'Change the look', 'font, light or dark, colour, text size', show('look'))
+    add('daily', 'Game of the day', 'arcade', go('/arcade?daily=1'))
+    add('saver', 'Start the screen saver', 'any key ends it', () => { setOpen(false); window.setTimeout(startSaver) })
     add('keys', 'Keyboard shortcuts', '', show('keys'))
     const pages: Entry[] = PAGES.filter((p) => (!p.needsInput || canInput) && (BROWSER_PLAY || !p.browserPlay))
       .map((p) => ({ id: p.to, label: p.label, hint: p.hint, kind: 'Page', run: go(p.to) }))
@@ -94,7 +97,8 @@ export function CommandPalette({ canInput }: { canInput: boolean }) {
     const more: Entry[] = !q.trim() ? [] : [
       ...FONTS.map(([id, name]) => ({ id: `font-${id}`, label: `Font: ${name.replace(' (default)', '')}`, hint: 'letters of the whole app', kind: 'Look', run: wear({ font: id }) })),
       ...(['dark', 'light', 'auto'] as const).map((theme) => ({ id: `theme-${theme}`, label: { dark: 'Dark mode', light: 'Light mode', auto: 'Light or dark like this device' }[theme], hint: 'look', kind: 'Look', run: wear({ theme }) })),
-      ...(['blue', 'green', 'amber', 'red'] as const).map((color) => ({ id: `color-${color}`, label: `Screen colour: ${color}`, hint: 'look', kind: 'Look', run: wear({ color }) })),
+      ...THEMES.map((t) => ({ id: `wear-${t.id}`, label: `Theme: ${t.name}`, hint: t.text, kind: 'Look', run: wear(t.set) })),
+      ...COLORS.map(([color, name]) => ({ id: `color-${color}`, label: `Screen colour: ${name}`, hint: 'look', kind: 'Look', run: wear({ color }) })),
       ...GAMES.map((g) => ({ id: `arcade-${g.id}`, label: g.name, hint: `Arcade: ${g.text}`, kind: 'Arcade', run: go(`/arcade?game=${g.id}`) })),
     ]
     const found = [...actions, ...pages, ...settings, ...more].map((e) => ({ e, score: rank(q, e.label, e.hint) })).filter((x) => x.score > 0)

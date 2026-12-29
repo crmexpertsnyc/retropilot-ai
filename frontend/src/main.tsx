@@ -17,6 +17,7 @@ import { AuthGate } from './components/SignIn'
 import { BROWSER_PLAY } from './edition'
 import { api } from './services/api'
 import './services/install'
+import { startClicks } from './services/clicks'
 
 /** A page is loaded when it is opened, so a visit holds only the pages it used. */
 const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) => lazy(() => load().then((m) => ({ default: m[name] })))
@@ -180,6 +181,8 @@ createRoot(document.getElementById('root')!).render(
     </ToastProvider>
   </StrictMode>,
 )
+
+startClicks()
 
 // Installable as an app (needs a secure address: https or localhost). The worker caches nothing.
 if ('serviceWorker' in navigator && window.isSecureContext && location.port !== '5173') { // not on the Vite dev server

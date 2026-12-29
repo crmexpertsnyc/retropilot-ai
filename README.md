@@ -128,8 +128,8 @@ UI edits are stored in `DATA_DIR/settings.json` (created with owner‑only permi
 * **Library sync** — two copies of RetroPilot at home (say, the Windows app and the browser version) share games, favorites and
   ratings, both ways, without an account. Nothing is deleted, and nothing leaves your network.
 * **Look** — a hard 8-bit surface: pixel frames, an icon and a colour for every part of the menu, and moving pixel landscapes at the top
-  of the pages. Settings → Look has light and dark, monitor lines, a still landscape or none, and
-  seven fonts, retro to begin with. The **Look** button at the top of every page has the most used of these, and keeps the page
+  of the pages. Settings → Look has eight themes for one click, light and dark, seven colours, monitor lines, a still landscape or none,
+  seven fonts, a pet in the menu, button sounds and a screen saver. The **Look** button at the top of every page has the most used of these, and keeps the page
   you are on at the top of the menu if you like.
 * **Quick to reach** — Search (Ctrl+K) finds pages, games, settings, arcade games and fonts, and starts with the pages you opened last;
   Home shows those too. Chrome and Edge can install RetroPilot as an app with its own icon (Settings → Phones and password).
@@ -137,7 +137,8 @@ UI edits are stored in `DATA_DIR/settings.json` (created with owner‑only permi
   back every ten minutes. Settings → Memory shows what is in use.
 * **Opening** — a short film while the app loads: eight to choose from, a different one each time, or none. Settings → Look also sets
   how often and how long it plays, music, and your own line in it. Any key or a tap skips it.
-* **Arcade** — twelve small games made for RetroPilot that run in the browser, on a keyboard or a phone, with your best scores.
+* **Arcade** — twelve small games made for RetroPilot that run in the browser, on a keyboard or a phone, with your best scores,
+  medals, and a game of the day that is the same for everyone.
 * **Toy box** — a tune maker (saves a WAV), a PETSCII drawing pad and a title maker (save a PNG), and the one-line maze.
 * **C64 handbook** — BASIC commands, useful POKEs, keys, file types, colours, history, and a quiz.
 * **Gallery** — screenshots and recordings: view, share, download, use a screenshot as cover art.

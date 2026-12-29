@@ -20,6 +20,7 @@ import { AdventureAi } from './AdventureAi'
 import { AdventureEditor } from './AdventureEditor'
 import { LaneEditor, LevelEditor } from './LevelEditor'
 import { PlatformEditor } from './PlatformEditor'
+import { CoverPicker } from './CoverPicker'
 import { SpriteEditor } from './SpriteEditor'
 import { TunePicker } from './TunePicker'
 import './platform.css'
@@ -354,6 +355,8 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
           {approved && <button className={`btn ${build?.version === g.version ? '' : 'btn-primary'}`} disabled={!!busy || !!form || drawing} onClick={() => act('build', () => gameStudio.build(id))}>{busy === 'build' ? 'Building…' : build?.version === g.version ? 'Build again' : 'Build'}</button>}
         </div>
       </Card>
+
+      <CoverPicker id={id} version={g.version} tested={build ? `${build.id}${build.tests['emulator-pal']?.at ?? ''}` : ''} busy={!!busy} />
 
       {trial && <Trial {...trial} close={() => setTrial(null)} />}
 

@@ -4,8 +4,8 @@ import { Link, useLocation } from 'react-router-dom'
 import { APP_NAME } from '../edition'
 import { useDialog } from '../hooks/useDialog'
 import { useInstall } from '../services/install'
-import { MAX_PINS, setLook, useLook } from '../services/look'
-import { Choice, FONTS } from './LookSettings'
+import { COLORS, MAX_PINS, setLook, useLook } from '../services/look'
+import { Choice, FONTS, Themes } from './LookSettings'
 import { PixelIcon } from './PixelIcon'
 import { PAGES } from './SideNav'
 
@@ -49,12 +49,13 @@ export function QuickLook() {
           <div ref={box} className="modal quick" role="dialog" aria-modal aria-label={open === 'keys' ? 'Keyboard' : 'Look'} onClick={(e) => e.stopPropagation()}>
             <header className="quick-head"><h2>{open === 'keys' ? 'Keyboard' : 'Look'}</h2><button className="btn btn-sm" onClick={close}>Close</button></header>
             {open === 'keys' ? <dl className="quick-keys">{KEYS.map(([k, what]) => <div key={k}><dt><kbd>{k}</kbd></dt><dd>{what}</dd></div>)}</dl> : <>
+              <Themes />
               <Choice name="theme" title="Light or dark" options={[['dark', 'Dark'], ['light', 'Light'], ['auto', 'Automatic']]} />
               <fieldset className="look-row"><legend>Font</legend>
                 <div className="look-choices quick-fonts">{FONTS.map(([id, name]) => (
                   <label key={id} data-font={id} className={`look-choice ${look.font === id ? 'on' : ''}`}>
                     <input type="radio" name="quick-font" checked={look.font === id} onChange={() => setLook({ font: id })} />{name.replace(' (default)', '')}</label>))}</div></fieldset>
-              <Choice name="color" title="Screen colour" options={[['blue', 'Blue'], ['green', 'Green'], ['amber', 'Amber'], ['red', 'Red']]} />
+              <Choice name="color" title="Screen colour" options={COLORS} />
               <Choice name="size" title="Text size" options={[['small', 'Small'], ['normal', 'Normal'], ['large', 'Large'], ['huge', 'Very large']]} />
               <Choice name="scenery" title="Landscape" options={[['moving', 'Moving'], ['still', 'Still'], ['off', 'None']]} />
               {page && <label className="toggle look-row"><input type="checkbox" checked={pinned} disabled={!pinned && look.pins.length >= MAX_PINS}

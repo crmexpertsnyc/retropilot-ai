@@ -8,25 +8,29 @@ adds a version, so nothing is lost. Evidence belongs to one build: a new build s
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import re
 import secrets
 import time
 from collections import defaultdict
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from typing import Any
 
+from PIL import Image
 from pydantic import ValidationError
 
 from app.ai import costs
-from app.gamestudio import checks, emulator, formats, logic, music, picture, release
+from app.gamestudio import checks, covers, emulator, formats, logic, music, picture, release
 from app.gamestudio.agents import AGENTS, Runner
 from app.gamestudio.build import Build, BuildError, build, file_name, sha256, trial
 from app.gamestudio.command_center import CommandCenter, NotConnected, event
 from app.gamestudio.engines import ENGINES, STUDIOS, catalog, choose, fitting, from_text, load, studio
 from app.gamestudio.platforms import PLATFORMS
 from app.gamestudio.spec import GameSpec
+from app.models.db import Game
 from app.ultimate.client import UltimateError
 from app.ultimate.streams import PALETTE
 
@@ -232,6 +236,106 @@ class GameStudio:
             "runs": d["runs"][::-1],
             "limit": self.c.settings.GAME_STUDIO_USD_LIMIT,
         }
+
+    # -------------------------------------------------------------- the cover
+    def _pictures(self, d: dict[str, Any], spec: GameSpec, version: int) -> list[covers.Picture]:
+        """What a cover can show: the game's own scenes, pictures from the tests of this design, and the maker's picture."""
+        out = covers.pictures(studio(spec), spec)
+        b = next((b for b in reversed(d["builds"]) if b["ok"] and b["version"] == version), None)
+        for kind in TESTS[1:] if b else ():
+            for name in (b["tests"].get(kind) or {}).get("screenshots", []):
+                file, short = self._folder(d["id"]) / "builds" / b["id"] / kind / Path(name).name, Path(name).stem
+                if file.is_file() and short.startswith("play") and not any(p.id == f"test-{short}" for p in out):
+                    label = f"From the test, {short.replace('-', ' ')}"
+                    out.append(covers.Picture(f"test-{short}", label, "", partial(_open, file)))
+        own = self._folder(d["id"]) / "cover-own.png"
+        if own.is_file():
+            out.append(covers.Picture("own", "Your picture", "", partial(_open, own)))
+        return out
+
+    def covers(self, pid: str) -> dict[str, Any]:
+        """Covers to choose from for the design as it is now, and the chosen one."""
+        d = self._load(pid)
+        spec = self._spec(d)
+        own = studio(spec).listing(spec)
+        shown = self._pictures(d, spec, d["version"])
+        lines = [x[: covers.LINE] for x in (spec.tagline, own["content"], f"A new {own['kind']}") if x.strip()]
+        about = f"{d['request']} {spec.title} {spec.tagline}"
+        own_file, chosen = self._folder(pid) / "cover-own.png", d.get("cover")
+        return {
+            "version": d["version"],
+            "suggestions": covers.suggest([p for p in shown if p.id != "own"], about, lines),
+            "pictures": [{"id": p.id, "name": p.name} for p in shown],
+            "layouts": [{"id": k, "name": v} for k, v in covers.LAYOUTS.items()],
+            "sizes": [{"id": k, "name": v[0], "width": v[1], "height": v[2]} for k, v in covers.SIZES.items()],
+            "lines": lines,
+            "own": hashlib.sha256(own_file.read_bytes()).hexdigest()[:8] if own_file.is_file() else None,
+            "chosen": chosen,
+            "gone": bool(chosen) and not any(p.id == chosen["picture"] for p in shown),  # the design has changed since
+        }
+
+    def _cover(self, d: dict[str, Any], version: int, choice: dict[str, Any], size: str) -> bytes:
+        spec = self._spec(d, version)
+        shown = self._pictures(d, spec, version)
+        at = next((n for n, p in enumerate(shown) if p.id == choice["picture"]), None)
+        if at is None:
+            raise StorageError("The picture of this cover is no longer in the game. Choose a cover again.")
+        if choice["layout"] not in covers.LAYOUTS or size not in covers.SIZES:
+            raise StorageError("There is no such cover.")
+        rest = [p for p in shown[at + 1 :] + shown[:at] if p.id != "own" and not p.id.startswith("test-")]
+        use = [p.draw() for p in (shown[at], *(rest[:2] if choice["layout"] == "strip" else []))]
+        return covers.make(spec.title, choice["line"], studio(spec).logo_colors(spec), use, choice["layout"], size)
+
+    def cover(self, pid: str, choice: dict[str, Any] | None, size: str) -> bytes:
+        """A cover as a PNG: this one, or the chosen one."""
+        d = self._load(pid)
+        choice = choice or d.get("cover")
+        if not choice:
+            raise StorageError("No cover was chosen yet.")
+        return self._cover(d, d["version"], choice, size)
+
+    async def set_cover(self, pid: str, choice: dict[str, Any] | None) -> dict[str, Any]:
+        """The cover a person chose. It goes into the package, and to the game in the library. None: the automatic one."""
+        async with self._locks[pid]:
+            d = self._load(pid)
+            if choice:
+                await asyncio.to_thread(self._cover, d, d["version"], choice, "itch")  # must work before it is kept
+                d["cover"] = {**choice, "at": _now()}
+            else:
+                d.pop("cover", None)
+            self._store(d)
+            for b in d["builds"]:
+                self._to_shelf(d, b)
+            return self.covers(pid)
+
+    async def own_cover(self, pid: str, data: bytes) -> dict[str, Any]:
+        """The maker's own picture for a cover. It stays on this computer and is never shown to a model."""
+        async with self._locks[pid]:
+            self._load(pid)
+            try:
+                made = await asyncio.to_thread(covers.own_picture, data)
+            except ValueError as exc:
+                raise StorageError(str(exc)) from None
+            file = self._folder(pid) / "cover-own.png"
+            part = file.with_suffix(".part")
+            part.write_bytes(made)
+            part.replace(file)
+            return self.covers(pid)
+
+    def _to_shelf(self, d: dict[str, Any], b: dict[str, Any]) -> None:
+        """The chosen cover for the game in the library. A cover that a person set there is left alone."""
+        if not b.get("gameId"):
+            return
+        ours, choice = f"/api/gamestudio/games/{d['id']}/cover.png", d.get("cover")
+        with self.c.sf() as s:
+            g = s.get(Game, b["gameId"])
+            if g is None or (g.cover_url or "").startswith("/api/screenshots/"):
+                return
+            if choice:
+                g.cover_url = f"{ours}?size=library&v={int(datetime.fromisoformat(choice['at']).timestamp())}"
+            elif (g.cover_url or "").startswith(ours):
+                g.cover_url = None
+            s.commit()
 
     def formats(self, pid: str, bid: str) -> list[dict[str, Any]]:
         """All kinds of files this build can be had as, the two that were tested first."""
@@ -849,11 +953,21 @@ class GameStudio:
                     shot = folder / kind / Path(name).name
                     if kind.endswith("-pal") and shot.is_file():
                         content[f"screenshots/{shot.name}"] = shot.read_bytes()
-            draft = not b["approved"]
+            draft, targets = not b["approved"], PLATFORMS["c64"].to_dict()["targets"]
+            chosen = None
+            if choice := d.get("cover"):
+                names = {"cover.png": "itch", "cover-tall.png": "library", "cover-box.png": "box"}
+                made = {k: await asyncio.to_thread(self._cover, d, b["version"], choice, v) for k, v in names.items()}
+                origin = (
+                    "a picture supplied by the maker of this game, with its title"
+                    if choice["picture"] == "own"
+                    else "made by RetroPilot's rules from pictures of this game. No AI was used"
+                )
+                chosen = {"files": made, "about": {**choice, "origin": origin}}
 
             async def work() -> tuple[str, bytes, dict[str, str]]:
                 return await asyncio.to_thread(
-                    release.package, spec, content, b, d, PLATFORMS["c64"].to_dict()["targets"], version, draft, with_source
+                    release.package, spec, content, b, d, targets, version, draft, with_source, chosen
                 )
 
             name, data, sums = await self._step(d, "publishing", work)
@@ -875,6 +989,7 @@ class GameStudio:
             b["gameId"] = await self.c.imports.import_bytes(
                 f"{file_name(spec.title)}.prg", self._files(d, b).prg, title=spec.title.title(), source="gamestudio"
             )
+            self._to_shelf(d, b)
             self._store(d)
             return self.get(pid)
 
@@ -887,6 +1002,11 @@ class GameStudio:
                 "id"
             ]
         }
+
+
+def _open(file: Path) -> Image.Image:
+    with Image.open(file) as img:
+        return img.convert("RGB")
 
 
 def _without_names(spec: GameSpec) -> GameSpec:

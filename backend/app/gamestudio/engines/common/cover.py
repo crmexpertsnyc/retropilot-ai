@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import io
+from collections.abc import Callable
+from typing import NamedTuple
 
 from PIL import Image, ImageDraw
 
@@ -44,6 +46,16 @@ class Cover:
         out = io.BytesIO()
         self.img.save(out, "PNG", optimize=True)
         return out.getvalue()
+
+
+class Scene(NamedTuple):
+    """One picture of the game for a cover, without the title. ``draw`` makes it 630 x 500 with room for the title on top."""
+
+    id: str
+    name: str
+    words: str  # what the picture shows, to find the one that fits a description
+    draw: Callable[[], Cover]
+    top: int = 130  # where the picture begins below the title
 
 
 def about_score(on_disk: bool) -> str:

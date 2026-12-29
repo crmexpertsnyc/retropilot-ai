@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { TodaysGame } from '../arcade/Today'
 import { Card } from '../components/common'
 import { QUESTIONS, questionOf, shuffled } from './facts'
 import type { Question } from './facts'
@@ -39,7 +40,7 @@ export function Quiz() {
     </Card>)
 }
 
-/** On Home: a question a day. */
+/** On Home: a game and a question a day. */
 export function SomethingToDo() {
-  return <Card title="Question of the day" actions={<Link className="btn btn-ghost btn-sm" to="/handbook?part=quiz">Ten more</Link>}><Ask q={questionOf(today())} seed={today()} /></Card>
+  return <div className="grid-2"><TodaysGame /><Card title="Question of the day" actions={<Link className="btn btn-ghost btn-sm" to="/handbook?part=quiz">Ten more</Link>}><Ask q={questionOf(today())} seed={today()} /></Card></div>
 }

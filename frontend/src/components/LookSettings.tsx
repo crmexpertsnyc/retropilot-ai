@@ -1,14 +1,17 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { APP_NAME, BROWSER_PLAY } from '../edition'
-import { HOME_PARTS, MAX_PINS, PLAIN_LOOK, setLook, useLook } from '../services/look'
+import { COLORS, HOME_PARTS, MAX_PINS, PLAIN_LOOK, THEMES, setLook, useLook, wears } from '../services/look'
 import type { Look } from '../services/look'
 import { OPENINGS } from '../opening/draw'
 import { OpeningStill, playOpening } from '../opening/Opening'
+import { PETS } from '../scene/pet'
+import { SAVERS } from '../scene/saver'
+import { startSaver } from '../scene/ScreenSaver'
 import { Card } from './common'
 import { PAGES } from './SideNav'
 
-export function Choice<K extends 'theme' | 'color' | 'size' | 'reading' | 'motion' | 'scenery' | 'lines' | 'openingWhen' | 'openingLength'>({ name, title, note, options }: {
+export function Choice<K extends 'theme' | 'color' | 'size' | 'reading' | 'motion' | 'scenery' | 'lines' | 'pet' | 'clicks' | 'saver' | 'saverKind' | 'openingWhen' | 'openingLength'>({ name, title, note, options }: {
   name: K; title: string; note?: ReactNode; options: [Look[K], string][]
 }) {
   const look = useLook()
@@ -22,6 +25,17 @@ export function Choice<K extends 'theme' | 'color' | 'size' | 'reading' | 'motio
       {note && <p className="muted small">{note}</p>}
     </fieldset>
   )
+}
+
+/** Whole looks. The one that is worn is marked until something in it is changed. */
+export function Themes() {
+  const look = useLook()
+  return (
+    <fieldset className="look-row"><legend>Theme</legend>
+      <div className="look-themes">{THEMES.map((t) => { const on = wears(look, t.set); return (
+        <button key={t.id} type="button" className={`look-theme ${on ? 'on' : ''}`} aria-pressed={on} title={t.text} onClick={() => setLook(t.set)}>
+          <i className={`look-swatch look-${t.set.color}`} aria-hidden /><strong>{t.name}</strong><span className="muted small">{t.text}</span></button>) })}</div>
+    </fieldset>)
 }
 
 export const FONTS: [Look['font'], string][] = [
@@ -67,9 +81,10 @@ export function LookSettings() {
     <>
       <Card title="Look" actions={<button className="btn btn-ghost btn-sm" onClick={() => setLook(PLAIN_LOOK)}>Put everything back</button>}>
         <p className="muted small">Changes show at once and are kept on this device. Your phone and your PC can look different.</p>
+        <Themes />
         <Choice name="theme" title="Light or dark" options={[['dark', 'Dark'], ['light', 'Light'], ['auto', 'Same as this device']]}
           note="The TV page and the emulator stay dark." />
-        <Choice name="color" title="Screen colour" options={[['blue', 'C64 blue'], ['green', 'Green monitor'], ['amber', 'Amber monitor'], ['red', 'Red']]} />
+        <Choice name="color" title="Screen colour" options={COLORS} />
         <Choice name="size" title="Text size" options={[['small', 'Small'], ['normal', 'Normal'], ['large', 'Large'], ['huge', 'Very large']]} />
         <fieldset className="look-row">
           <legend>Font</legend>
@@ -81,7 +96,14 @@ export function LookSettings() {
         {look.font !== 'plain' && <Choice name="reading" title="Longer text" options={[['easy', 'Easy to read'], ['same', 'In the same font']]} />}
         <Choice name="scenery" title="Landscape at the top of pages" options={[['moving', 'Moving'], ['still', 'Still'], ['off', 'None']]} />
         <Choice name="lines" title="Monitor lines" options={[['off', 'Off'], ['on', 'On']]} />
+        <Choice name="pet" title="Pet in the menu" options={[['off', 'None'], ...PETS]} note="It walks above Settings on a large screen, and sleeps at night. Click it." />
+        <Choice name="clicks" title="Button sounds" options={[['off', 'Off'], ['on', 'On']]} />
         <Choice name="motion" title="Movement" options={[['auto', 'Same as this device'], ['less', 'As little as possible']]} />
+      </Card>
+      <Card title="Screen saver" actions={<button className="btn btn-sm" onClick={startSaver}>Start it now</button>}>
+        <p className="muted small">Any key, a click or the mouse ends it. It does not start while a video plays or a game runs.</p>
+        <Choice name="saver" title="When nobody does anything for" options={[['off', 'Never'], ['5', '5 minutes'], ['10', '10 minutes'], ['30', '30 minutes']]} />
+        <Choice name="saverKind" title="Which one" options={[['random', 'A different one each time'], ...SAVERS]} />
       </Card>
       <OpeningSettings />
       <Card title="Home and menu">

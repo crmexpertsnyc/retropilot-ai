@@ -1,6 +1,7 @@
 import { BROWSER_PLAY } from '../edition'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
+import { PixelPet } from '../scene/PixelPet'
 import { PixelIcon } from './PixelIcon'
 import type { PixelName } from './PixelIcon'
 import { useDialog } from '../hooks/useDialog'
@@ -160,7 +161,7 @@ export function SideNav({ online, canInput, fresh }: { online: boolean; canInput
             </div>
           )
         })}
-        <div className="nav-bottom">{link(SETTINGS)}
+        <div className="nav-bottom"><PixelPet />{link(SETTINGS)}
           {version && <Link className="nav-version" to="/settings#updates-app">Version {version}</Link>}</div>
       </nav>
 
