@@ -39,7 +39,7 @@ export interface StudioOverview {
   studios: { id: string; name: string; summary: string; engines: string[] }[]
   projects: { id: string; title: string; studio: string; stage: string; version: number; updatedAt: string; usd: number }[]
   numbers: { games: number; builds: number; buildsFailed: number; emulator: number; hardware: number; playtests: number; approved: number; usd: number }
-  examples: { engine: string; studio: string; title: string }[]
+  examples: { id: string; engine: string; studio: string; title: string }[]
   engines: EngineInfo[]
   ai: { configured: boolean; local: boolean; cloudAllowed: boolean; usable: boolean; limit: number }
   emulator: { ok: boolean; why: string | null }; device: { connected: boolean; simulated: boolean }
@@ -77,7 +77,7 @@ export const gameStudio = {
   overview: () => get<StudioOverview | { enabled: false }>('/api/gamestudio'),
   create: (text: string, ai: boolean, choice: { studio?: string; engine?: string; sure?: boolean; blank?: boolean } = {}) => post<GameProject>('/api/gamestudio/games', { text, ai, ...choice }),
   match: (text: string) => post<{ matches: Match[] }>('/api/gamestudio/match', { text }),
-  example: (engine: string) => post<GameProject>(`/api/gamestudio/examples/${engine}`),
+  example: (id: string) => post<GameProject>(`/api/gamestudio/examples/${id}`),
   control: (body: { stopped?: boolean; agent?: string; on?: boolean }) => request('PUT', '/api/gamestudio/agents', body),
   game: (id: string) => get<GameProject>(at(id)),
   change: (id: string, text: string, ai: boolean) => post<GameProject>(`${at(id)}/change`, { text, ai }),

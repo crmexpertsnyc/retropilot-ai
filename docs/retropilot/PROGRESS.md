@@ -179,3 +179,14 @@ tests on the page too: the rules test does not know about the screen, sprites ov
 - Labels are not case-sensitive in the assembler: `LIVES` and `lives` are the same name.
 - `$0340-$0357` belongs to the game's report. Other tables there made the game stop in VICE while the rules test passed.
 - A test step in `emulator.py` may not have the same `id` as the `do` of another step.
+
+## Super CRM Brothers for the C64 (platformer engine 1.3.0 and 1.4.0)
+
+- New in the engine, for every platform game: levels that scroll (up to 8 screens), the looks New York and Harbor with a skyline, signs
+  behind a level, and up to three heroes to choose from on the title. All can be edited in Game Studio.
+- "SUPER CRM BROTHERS" is a finished example in Game Studio: 5 levels, JP, Michal and Daria, the Staten Island Ferry, a boss. It is a game of
+  its own, not a copy of the browser version: no weapons, no special powers, no story pages.
+- All pictures and levels were drawn for RetroPilot (`skylines.txt`, `tiles.txt`, `example-super-crm-brothers.json`).
+- Checked: the test player wins it on PAL (Michal) and NTSC (Daria) without losing a life, and it runs in the emulator on both. Games without
+  scrolling come out byte for byte as before.
+- Not checked: a real C64, and whether people find it fun.

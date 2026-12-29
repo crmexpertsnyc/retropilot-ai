@@ -1,0 +1,48 @@
+# Original skylines for the platformer engine: what stands far behind a level. MIT license, drawn for RetroPilot.
+# Each is 32 by 11 blocks and comes again after 32. "letter tile color" says what a letter is, see tiles.txt; a dot is the sky.
+= city
+w wall 7
+v wall2 3
+n roof 7
+_ flat 7
+A crown 7
+^ spire 7
+T tank 7
+o moon 1
+................................
+......o.........................
+................................
+..........^.....................
+..........A.....................
+.....n....w...............^.....
+.....w....w..T........n...A...n.
+.T...v_n..w..w...n....w...w...w.
+.w_..wwv.nw..v..nw_.T.v.nTv_..v_
+_vw.nwvwnwvn_w_nvvw_wnwnvwwv.nww
+wwvnwwwvvwwwwvwwwwvwwvwvwwvwwwwv
+= harbor
+o moon 1
+t torch 5
+s statue 5
+i island 3
+F funnel 7
+B bridge 7
+< stern 7
+c cabin 7
+> bow 7
+[ hullstern 3
+h hull 3
+] hullbow 3
+f far 3
+~ wave 3
+................................
+..............................o.
+................................
+................................
+................................
+.....F..........................
+....BB...........t..............
+...<cccc>........s..............
+fff[hhhh]ffffffffiffffffffffffff
+~~~.~~~~~.~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

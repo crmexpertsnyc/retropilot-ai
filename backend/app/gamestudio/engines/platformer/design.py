@@ -43,13 +43,21 @@ SURE = r"\bplatform(?:er|ers| games?)\b|\b(?:run and jump|jump and run|jump'?n'?
 MAX_LEVELS, MAX_ROOMS, MAX_FOES, MAX_COINS, MAX_KEYS = 12, 5, 6, 99, 9
 MAX_WIDE = 8  # screens in a level that scrolls
 TILES = ".#=^oKESLPwjfsHmuB"
-Theme = Literal["auto", "woods", "cave", "castle", "snow", "works"]
-THEMES: tuple[Theme, ...] = ("woods", "cave", "castle", "snow", "works")
+Theme = Literal["auto", "woods", "cave", "castle", "snow", "works", "city", "harbor"]
+THEMES: tuple[Theme, ...] = ("woods", "cave", "castle", "snow", "works", "city", "harbor")
+IN_TURN = THEMES[:5]  # what "auto" goes through
+SKYLINES = ("city", "harbor")  # those with something far behind them, when the level scrolls
+MOST_LOOKS = 4  # in one game, when a skyline is among them: there are only 256 characters
+MOST_HEROES, MOST_SIGNS, SIGN_CELLS = 3, 24, 240
+HERO_PICTURES = ("hero0", "hero1", "hero2", "herojump", "herodead", "heroclimb")
+COPIES = {f"{p}_{n}": p for n in (2, 3) for p in HERO_PICTURES}  # the second and third hero begin as the first one
 THEME_WORDS = (
+    ("harbor", r"\bharbou?rs?\b|\bferr(?:y|ies)\b|\bdocks?\b|\bpiers?\b|\bstaten island\b"),
+    ("city", r"\bcit(?:y|ies)\b|\bnew york\b|\bmanhattan\b|\bskylines?\b|\bskyscrapers?\b|\brooftops?\b"),
     ("snow", r"\bsnow\w*|\bice\b|\bicy\b|\bfrozen\b|\bfrost\w*|\bwinter\b|\bglacier\b|\barctic\b"),
     ("cave", r"\bcav(?:e|es|ern|erns)\b|\bmines?\b|\bunderground\b|\btunnels?\b|\bcrystals?\b"),
     ("castle", r"\bcastles?\b|\bdungeons?\b|\btowers?\b|\bknights?\b|\bfortress\b|\btemples?\b"),
-    ("works", r"\bfactor(?:y|ies)\b|\bmachines?\b|\brobots?\b|\bworks\b|\bsteel\b|\bpipes?\b|\bcity\b|\boffices?\b|\bspace\b"),
+    ("works", r"\bfactor(?:y|ies)\b|\bmachines?\b|\brobots?\b|\bworks\b|\bsteel\b|\bpipes?\b|\boffices?\b|\bspace\b"),
     ("woods", r"\bwoods?\b|\bforests?\b|\bjungle\b|\bgarden\b|\bhills?\b|\bmeadows?\b|\btrees?\b"),
 )
 NAMES = {
@@ -58,6 +66,8 @@ NAMES = {
     "castle": ("THE GATE", "THE EMPTY HALLS", "THE HIGH TOWER"),
     "snow": ("FIRST SNOW", "THIN ICE", "THE COLD PEAK"),
     "works": ("THE NIGHT SHIFT", "STEEL AND STEAM", "THE LAST MACHINE"),
+    "city": ("CITY LIGHTS", "ROOFTOPS", "THE TALLEST TOWER"),
+    "harbor": ("THE FERRY", "PIER SEVEN", "ACROSS THE BAY"),
 }
 NOT_YET = (
     (r"\bropes?\b|\bvines?\b", "ropes (ladders are there)"),
@@ -74,6 +84,36 @@ SCROLL = r"\b(?:side.?)?scroll\w*"
 MOVING = r"\bmoving platforms?\b|\bplatforms? that moves?\b|\belevators?\b|\blifts?\b"
 
 
+class Sign(BaseModel):
+    """Letters behind the level, like a neon sign. Shown in levels that scroll."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    screen: int = Field(1, ge=1, le=MAX_WIDE)
+    row: int = Field(2, ge=0, le=ROWS - 1, description="blocks from the top")
+    col: int = Field(2, ge=0, le=COLS - 1, description="blocks from the left")
+    text: str = Field(min_length=1, max_length=40, description="one or two lines, parted by |; a block is two letters wide")
+    color: int = Field(1, ge=1, le=7)
+
+    @field_validator("text")
+    @classmethod
+    def _letters(cls, v: str) -> str:
+        lines = [" ".join(assets.clean(x).split()) for x in v.split("|")]
+        if len(lines) > 2 or not any(lines):
+            raise ValueError("a sign has one or two lines")
+        return "|".join(lines)
+
+    @model_validator(mode="after")
+    def _inside(self) -> Sign:
+        if self.col + self.width > COLS:
+            raise ValueError(f"the sign {self.text.replace('|', ' ')} goes over the edge of its screen")
+        return self
+
+    @property
+    def width(self) -> int:
+        return (max(map(len, self.text.split("|"))) + 1) // 2
+
+
 class PlatformLevel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -82,6 +122,7 @@ class PlatformLevel(BaseModel):
     time: int = Field(150, ge=30, le=250, description="seconds")
     speed: int = Field(100, ge=40, le=220, description="percent, on top of the game's enemy speed")
     boss_hits: int = Field(3, ge=1, le=6, description="how often a boss (B) has to be jumped on")
+    signs: list[Sign] = Field([], max_length=MOST_SIGNS, description="letters behind the level, in games that scroll")
     rooms: list[list[str]] = Field(
         min_length=1,
         max_length=MAX_WIDE,
@@ -131,6 +172,7 @@ class PlatformLevel(BaseModel):
 
 ART = Path(__file__).with_name("art.txt")
 COLORS = ("dark", "light", "player", "walker", "jumper", "flyer", "spiky", "lift", "boss")
+HERO_COLORS = ("player", "player_2", "player_3")
 
 
 class PlatformSpec(BaseModel):
@@ -156,6 +198,7 @@ class PlatformSpec(BaseModel):
     ladders: bool = Field(False, description="ladders in levels made by the studio")
     moving_platforms: bool = Field(False, description="moving platforms in levels made by the studio")
     scroll: bool = Field(False, description="the picture follows the player instead of changing at its side")
+    heroes: list[str] = Field([], max_length=MOST_HEROES, description="names to choose from on the title; empty: one player")
     boss: bool = Field(False, description="a boss at the end of the last level the studio makes")
     extra_life: bool = True
     palette: Palette = "ocean"
@@ -191,15 +234,23 @@ class PlatformSpec(BaseModel):
             raise ValueError("at most 38 letters each")
         return v
 
+    @field_validator("heroes")
+    @classmethod
+    def _names(cls, v: list[str]) -> list[str]:
+        v = [" ".join(assets.clean(x).split()) for x in v]
+        if any(not 1 <= len(x) <= 12 for x in v):
+            raise ValueError("the name of a hero has 1 to 12 letters")
+        return v
+
     @field_validator("sprites")
     @classmethod
     def _own(cls, v: dict[str, str]) -> dict[str, str]:
-        return assets.check_own(ART, None, v)
+        return assets.check_own(ART, None, v, COPIES)
 
     @field_validator("colors")
     @classmethod
     def _colored(cls, v: dict[str, int]) -> dict[str, int]:
-        return assets.check_colors(COLORS, v)
+        return assets.check_colors((*COLORS, *HERO_COLORS[1:]), v)
 
     @field_validator("formats")
     @classmethod
@@ -210,6 +261,12 @@ class PlatformSpec(BaseModel):
     def _planned(self) -> PlatformSpec:
         if self.plan:
             self.levels = len(self.plan)
+        if self.scroll:
+            looks = {theme_of(self, x, i) for i, x in enumerate(self.plan)}
+            if looks & set(SKYLINES) and len(looks) > MOST_LOOKS:
+                raise ValueError(f"a game with the city or the harbor can have at most {MOST_LOOKS} different looks")
+            if len(sign_cells(self.plan)) > SIGN_CELLS:
+                raise ValueError("the signs of this game have too many letters")
         for n, level in enumerate(self.plan, 1):
             if not self.scroll and len(level.rooms) > MAX_ROOMS:
                 raise ValueError(f"level {n} has more than {MAX_ROOMS} screens: only a game that scrolls can have {MAX_WIDE}")
@@ -238,6 +295,22 @@ class PlatformSpec(BaseModel):
         return PlatformSpec(**{**v, "plan": plan})
 
 
+def sign_cells(plan: list[PlatformLevel]) -> dict[tuple[str, int], int]:
+    """The parts the signs are made of, two by two letters each with their color, and the number of each."""
+    parts: dict[tuple[str, int], int] = {}
+    for level in plan:
+        for sign in level.signs:
+            for _, what in cells_of_sign(sign):
+                parts.setdefault((what, sign.color), len(parts))
+    return parts
+
+
+def cells_of_sign(sign: Sign) -> list[tuple[int, str]]:
+    """Its blocks from left to right, with their four letters."""
+    above, below = (x.center(sign.width * 2) for x in [*sign.text.split("|"), ""][:2])
+    return [(sign.col + i, above[2 * i : 2 * i + 2] + below[2 * i : 2 * i + 2]) for i in range(sign.width)]
+
+
 def _fewer(rooms: list[list[str]], part: float) -> list[list[str]]:
     """The same screens with only this part of their enemies, evenly taken out."""
     seen = 0
@@ -256,14 +329,14 @@ def theme_of(spec: PlatformSpec, level: PlatformLevel, i: int) -> str:
         return level.theme
     if x := next((n for n, p in THEME_WORDS if re.search(p, level.name, re.I)), None):
         return x
-    return THEMES[i % len(THEMES)] if spec.theme == "auto" else spec.theme
+    return IN_TURN[i % len(IN_TURN)] if spec.theme == "auto" else spec.theme
 
 
 def auto_level(spec: PlatformSpec, i: int, seed: int | None = None) -> PlatformLevel:
     """Level ``i`` from the numbers of the design: every one a little harder."""
     t = i / max(spec.levels - 1, 1)
-    theme = THEMES[i % len(THEMES)] if spec.theme == "auto" else spec.theme
-    turn = i // len(THEMES) if spec.theme == "auto" else i
+    theme = IN_TURN[i % len(IN_TURN)] if spec.theme == "auto" else spec.theme
+    turn = i // len(IN_TURN) if spec.theme == "auto" else i
     hard = {"easy": 0.0, "normal": 0.15, "hard": 0.35}[spec.difficulty] + 0.65 * t
     seed = spec.layout_seed if seed is None else seed
     maker = make_wide if spec.scroll else make
@@ -410,6 +483,8 @@ def level_changes(old: PlatformSpec, new: PlatformSpec) -> list[str]:
             continue
         if before is None or x.rooms != before.rooms:
             more.append(describe(x))
+        if before and x.signs != before.signs:
+            more.append(_s(len(x.signs), "sign"))
         if x.name and (before is None or x.name != before.name):
             more.append(f"called {x.name}")
         if before and x.theme != before.theme:
@@ -422,6 +497,12 @@ def level_changes(old: PlatformSpec, new: PlatformSpec) -> list[str]:
             more.append(f"enemy speed {before.speed} to {x.speed}")
         out.append(f"Level {i + 1}: {'; '.join(more) or 'changed'}")
     return out if len(out) <= 6 else [*out[:5], f"and {len(out) - 5} more levels"]
+
+
+def unnamed(spec: PlatformSpec) -> dict[str, Any]:
+    """For a game that begins as a copy of this one: no names of heroes, no signs."""
+    plan = [{**x.model_dump(), "name": f"LEVEL {n}", "signs": []} for n, x in enumerate(spec.plan, 1)]
+    return {"heroes": [f"HERO {n}" for n in range(1, len(spec.heroes) + 1)], "plan": plan}
 
 
 def short(spec: PlatformSpec) -> str:

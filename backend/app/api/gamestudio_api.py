@@ -139,7 +139,7 @@ def match(body: TextBody, s: GameStudio = Depends(studio)):
     return {"matches": s.match(body.text)}
 
 
-@router.post("/examples/{engine}", summary="Open the finished game that comes with an engine, built and ready to play")
+@router.post("/examples/{engine}", summary="Open a finished game that comes with RetroPilot, by its id, built and ready to play")
 async def example(engine: str, s: GameStudio = Depends(person)):
     return await _run(s.open_example(engine))
 

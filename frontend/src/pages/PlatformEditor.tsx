@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
-import { BLOCKS, COLS, FOE, LIFTS, LOOKS, MAX_PLATFORM_LEVELS, MAX_ROOMS, ROWS, lookOf, mistake, plainRoom, summary, tidy, withBlock } from '../services/platformPlan'
-import type { PlatformLevel } from '../services/platformPlan'
-import { line } from '../services/sprites'
+import { BLOCKS, COLS, FOE, LIFTS, LOOKS, MAX_PLATFORM_LEVELS, MAX_ROOMS, MAX_SIGNS, MAX_WIDE, ROWS, lookOf, mistake, movedSigns, plainRoom, summary, tidy, withBlock } from '../services/platformPlan'
+import type { PlatformLevel, Sign } from '../services/platformPlan'
+import { COLOR_NAMES, line } from '../services/sprites'
 import type { Drawings } from '../services/sprites'
 import { Levels, Num } from './LevelEditor'
 import type { LevelEditorProps } from './LevelEditor'
@@ -44,6 +44,31 @@ function block(pen: CanvasRenderingContext2D, art: Drawings, look: string, room:
   }
 }
 
+/** What stands far behind a level that scrolls: it comes again after 32 blocks. */
+function skyline(pen: CanvasRenderingContext2D, art: Drawings, look: string, room: string[], n: number) {
+  const far = art.skylines?.[look], { one, two } = art.looks![look]
+  if (!far) return
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    const what = '#=^oKESLH'.includes(room[y][x]) ? undefined : far.tiles[far.rows[y][(n * COLS + x) % 32]]
+    if (what) art.tiles![what[0]].forEach((r, i) => [...r].forEach((dot, j) => {
+      if (dot === '.') return
+      pen.fillStyle = art.palette[dot === '1' ? one : dot === '2' ? two : what[1]]
+      pen.fillRect(x * 16 + j * 2, y * 16 + i, 2, 1)
+    }))
+  }
+}
+
+function writing(pen: CanvasRenderingContext2D, art: Drawings, signs: Sign[]) {
+  pen.font = 'bold 9px monospace'
+  pen.textAlign = 'center'
+  pen.textBaseline = 'top'
+  for (const s of signs) {
+    const lines = s.text.toUpperCase().split('|').map((x) => x.trim()), wide = Math.ceil(Math.max(...lines.map((x) => x.length)) / 2) * 2
+    pen.fillStyle = art.palette[s.color]
+    lines.forEach((text, i) => { const first = (wide - text.length) >> 1; [...text].forEach((c, k) => pen.fillText(c, s.col * 16 + (first + k) * 8 + 4, s.row * 16 + i * 8)) })
+  }
+}
+
 function Block({ art, look, letter }: { art: Drawings; look: string; letter: string }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
@@ -58,8 +83,8 @@ function Block({ art, look, letter }: { art: Drawings; look: string; letter: str
   return <canvas ref={ref} width={24} height={24} aria-hidden="true" />
 }
 
-function Screen({ art, look, rooms, n, letter, put }: {
-  art: Drawings; look: string; rooms: string[][]; n: number; letter: string; put: (change: (rooms: string[][]) => string[][]) => void
+function Screen({ art, look, rooms, n, letter, put, scroll, signs }: {
+  scroll: boolean; signs: Sign[]; art: Drawings; look: string; rooms: string[][]; n: number; letter: string; put: (change: (rooms: string[][]) => string[][]) => void
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const last = useRef<[number, number] | null>(null)
@@ -71,6 +96,7 @@ function Screen({ art, look, rooms, n, letter, put }: {
     if (!pen) return
     pen.fillStyle = art.palette[art.looks![look].ground]
     pen.fillRect(0, 0, COLS * 16, ROWS * 16)
+    if (scroll) { skyline(pen, art, look, room, n); writing(pen, art, signs.filter((s) => s.screen === n + 1)) }
     for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) block(pen, art, look, room, x, y)
     pen.fillStyle = 'rgba(255,255,255,.13)'
     for (let x = 1; x < COLS; x++) pen.fillRect(x * 16, 0, 1, ROWS * 16)
@@ -97,35 +123,54 @@ function Screen({ art, look, rooms, n, letter, put }: {
     onPointerUp={() => { last.current = null }} onPointerCancel={() => { last.current = null }} onKeyDown={key} />
 }
 
-function Rooms({ art, look, level, put }: { art: Drawings; look: string; level: PlatformLevel; put: (values: Partial<PlatformLevel>) => void }) {
+const SIGN_COLORS = [1, 2, 3, 4, 5, 6, 7]
+function Signs({ signs, n, put }: { signs: Sign[]; n: number; put: (signs: Sign[]) => void }) {
+  const set = (i: number, values: Partial<Sign>) => put(signs.map((s, k) => k === i ? { ...s, ...values } : s))
+  return <details>
+    <summary>Signs in this screen</summary>
+    <p className="muted small">Letters behind the level. A | begins a second line. Blocks and things stand in front of them.</p>
+    {signs.map((s, i) => s.screen === n + 1 && <div className="gs-form" key={i}>
+      <label className="field">Text<input value={s.text} maxLength={40} onChange={(e) => set(i, { text: e.target.value })} /></label>
+      <Num label="Column" value={s.col + 1} min={1} max={COLS} set={(v) => set(i, { col: Math.round(v) - 1 })} />
+      <Num label="Row" value={s.row + 1} min={1} max={ROWS} set={(v) => set(i, { row: Math.round(v) - 1 })} />
+      <label className="field">Color<select value={s.color} onChange={(e) => set(i, { color: Number(e.target.value) })}>{SIGN_COLORS.map((c) => <option key={c} value={c}>{COLOR_NAMES[c]}</option>)}</select></label>
+      <button type="button" className="btn btn-sm btn-ghost" aria-label={`Delete the sign ${s.text}`} onClick={() => put(signs.filter((_, k) => k !== i))}>Delete sign</button>
+    </div>)}
+    <button type="button" className="btn btn-sm" disabled={signs.length >= MAX_SIGNS} onClick={() => put([...signs, { screen: n + 1, row: 1, col: 5, text: 'YOUR SIGN', color: 7 }])}>Add a sign</button>
+  </details>
+}
+
+function Rooms({ art, look, level, put, scroll }: { scroll: boolean; art: Drawings; look: string; level: PlatformLevel; put: (values: Partial<PlatformLevel>) => void }) {
   const [at, setAt] = useState(0)
   const [letter, setLetter] = useState('#')
-  const [past, setPast] = useState<string[][][]>([])
+  const [past, setPast] = useState<Pick<PlatformLevel, 'rooms' | 'signs'>[]>([])
+  const signs = level.signs ?? [], most = scroll ? MAX_WIDE : MAX_ROOMS
   const rooms = level.rooms, n = Math.min(at, rooms.length - 1)
-  const change = (next: string[][]) => { if (next !== rooms) { setPast((p) => [...p.slice(-99), rooms]); put({ rooms: next }) } }
+  const change = (next: string[][], now = signs) => { if (next !== rooms) { setPast((p) => [...p.slice(-99), { rooms, signs }]); put({ rooms: next, signs: now }) } }
   const here = letter === 'P' && n > 0 ? 'The start is always in the first screen.' : letter === 'E' && n < rooms.length - 1 ? 'The door is always in the last screen.' : letter === 'B' && n < rooms.length - 1 ? 'The boss is always in the last screen.' : ''
   return <>
     <div className="gs-tabs" role="group" aria-label="Screen">
       {rooms.map((_, i) => <button key={i} type="button" className={`btn btn-sm ${i === n ? 'btn-primary' : ''}`} aria-pressed={i === n} onClick={() => setAt(i)}>Screen {i + 1}</button>)}
     </div>
-    <Screen art={art} look={look} rooms={rooms} n={n} letter={letter} put={(f) => change(f(rooms))} />
+    <Screen art={art} look={look} rooms={rooms} n={n} letter={letter} scroll={scroll} signs={signs} put={(f) => change(f(rooms))} />
     <div className="gs-blocks" role="group" aria-label="Draw with">
       {BLOCKS.map(([l, label]) => <button key={l} type="button" className={l === letter ? 'on' : ''} aria-pressed={l === letter} onClick={() => setLetter(l)}><Block art={art} look={look} letter={l} />{label}</button>)}
     </div>
     {here && <p className="muted small" role="status">{here}</p>}
     <div className="row-actions">
-      <button type="button" className="btn btn-sm" disabled={!past.length} onClick={() => { put({ rooms: past[past.length - 1] }); setPast(past.slice(0, -1)) }}>Undo last step</button>
-      <button type="button" className="btn btn-sm" disabled={rooms.length >= MAX_ROOMS} onClick={() => { change(tidy([...rooms.slice(0, n + 1), plainRoom(), ...rooms.slice(n + 1)])); setAt(n + 1) }}>Add a screen</button>
-      <button type="button" className="btn btn-sm" disabled={rooms.length >= MAX_ROOMS} onClick={() => { change(tidy([...rooms.slice(0, n + 1), rooms[n], ...rooms.slice(n + 1)])); setAt(n + 1) }}>Copy screen</button>
-      <button type="button" className="btn btn-sm btn-ghost" disabled={rooms.length === 1} onClick={() => { change(tidy(rooms.filter((_, i) => i !== n))); setAt(Math.max(0, n - 1)) }}>Delete screen</button>
+      <button type="button" className="btn btn-sm" disabled={!past.length} onClick={() => { put(past[past.length - 1]); setPast(past.slice(0, -1)) }}>Undo last step</button>
+      <button type="button" className="btn btn-sm" disabled={rooms.length >= most} onClick={() => { change(tidy([...rooms.slice(0, n + 1), plainRoom(), ...rooms.slice(n + 1)]), movedSigns(signs, n, 'add')); setAt(n + 1) }}>Add a screen</button>
+      <button type="button" className="btn btn-sm" disabled={rooms.length >= most} onClick={() => { change(tidy([...rooms.slice(0, n + 1), rooms[n], ...rooms.slice(n + 1)]), movedSigns(signs, n, 'copy')); setAt(n + 1) }}>Copy screen</button>
+      <button type="button" className="btn btn-sm btn-ghost" disabled={rooms.length === 1} onClick={() => { change(tidy(rooms.filter((_, i) => i !== n)), movedSigns(signs, n, 'delete')); setAt(Math.max(0, n - 1)) }}>Delete screen</button>
     </div>
+    {scroll && <Signs signs={signs} n={n} put={(next) => put({ signs: next })} />}
   </>
 }
 
 /** Levels of a platform game, drawn block by block. */
-export function PlatformEditor({ art, theme, ...props }: LevelEditorProps<PlatformLevel> & { art: Drawings | null; theme: string }) {
+export function PlatformEditor({ art, theme, scroll, ...props }: LevelEditorProps<PlatformLevel> & { art: Drawings | null; theme: string; scroll: boolean }) {
   return (
-    <Levels {...props} max={MAX_PLATFORM_LEVELS} time={() => 0} mark={() => ''} fresh={(l) => l} wrong={mistake}>
+    <Levels {...props} max={MAX_PLATFORM_LEVELS} time={() => 0} mark={() => ''} fresh={(l) => l} wrong={(l) => mistake(l, scroll)}>
       {(level, n, put) => {
         const look = lookOf(level, n, theme)
         return <>
@@ -137,7 +182,7 @@ export function PlatformEditor({ art, theme, ...props }: LevelEditorProps<Platfo
             <Num label="Enemy speed %" value={level.speed} min={40} max={220} set={(v) => put({ speed: Math.round(v) })} />
             {level.rooms[level.rooms.length - 1].some((r) => r.includes('B')) && <Num label="Hits the boss takes" value={level.boss_hits} min={1} max={6} set={(v) => put({ boss_hits: Math.round(v) })} />}
           </div>
-          {art?.tiles ? <Rooms key={`${props.version} ${n}`} art={art} look={look} level={level} put={put} /> : <p className="muted">Loading…</p>}
+          {art?.tiles ? <Rooms key={`${props.version} ${n}`} art={art} look={look} level={level} put={put} scroll={scroll} /> : <p className="muted">Loading…</p>}
         </>
       }}
     </Levels>

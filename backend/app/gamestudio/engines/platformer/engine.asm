@@ -1,4 +1,4 @@
-; RetroPilot engine: platformer, version 1.3.0. Copyright (c) the RetroPilot authors, MIT license.
+; RetroPilot engine: platformer, version 1.4.0. Copyright (c) the RetroPilot authors, MIT license.
 ; Run and jump through levels of several screens on the Commodore 64: find the keys, reach the door. The screens change when
 ; the player walks out at the side, or the picture follows the player: "; if scroll" and "; if rooms" mark what only one of
 ; the two needs, "scroll.asm" has the rest. "model.py" moves in the same way, step by step: whoever
@@ -162,6 +162,10 @@ bt      = $6B           ; 0 to 111 it walks, to 143 it warns, to 191 it leaps
 bstun   = $6C           ; it was hit: for a moment nothing happens
 bspeed  = $6D
 bmax    = $6E           ; the hits at the beginning of the level
+; if heroes
+hero    = $8E           ; who plays
+hcol    = $8F
+; endif
 ; if scroll
 ; only when the level scrolls. The player counts x from the left edge of the column "cam"
 cam     = $70           ; the first column of blocks in the picture
@@ -189,6 +193,9 @@ blx     = $87
 bvx     = $88
 bvis    = $89
 colno   = $8A
+bptr    = $8B           ; what is far away in a column
+bdptr   = $90           ; and in this level
+spback  = $92           ; the color behind everything
 ; else
 blx     = bx
 bvx     = bx
@@ -1001,6 +1008,9 @@ tt3:    LDA hiscore,X
         STA screen+381,X
         DEX
         BPL tt3
+; if heroes
+        JSR heroshow
+; endif
         LDX #0
         JMP setsong
 
@@ -1053,7 +1063,11 @@ dt3:    CMP #22
         BNE dt4
         LDX #TFIREROW
         JSR wiperow
-dt4:    JSR newfire
+dt4:
+; if heroes
+        JSR heropick
+; endif
+        JSR newfire
         BNE newgame
         RTS
 
@@ -2369,7 +2383,11 @@ setsprites:
         CLC
         ADC #45
         STA shy
+; if heroes
+        LDA hcol
+; else
         LDA #PCOL
+; endif
         STA shc
         LDA #1
         STA shon

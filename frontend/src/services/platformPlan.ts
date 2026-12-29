@@ -1,14 +1,16 @@
 /** Levels of a platform game: screens of 20 by 11 blocks, one letter for each. The rules are those of the engine's design.py. */
-export interface PlatformLevel { name: string; theme: string; time: number; speed: number; boss_hits: number; rooms: string[][] }
+export interface PlatformLevel { name: string; theme: string; time: number; speed: number; boss_hits: number; rooms: string[][]; signs?: Sign[] }
+/** Letters behind a level that scrolls: one or two lines, parted by "|". */
+export interface Sign { screen: number; row: number; col: number; text: string; color: number }
 
-export const COLS = 20, ROWS = 11, MAX_ROOMS = 5, MAX_PLATFORM_LEVELS = 12, MAX_FOES = 6, MAX_KEYS = 9, MAX_COINS = 99
+export const COLS = 20, ROWS = 11, MAX_ROOMS = 5, MAX_WIDE = 8, MAX_SIGNS = 24, MAX_PLATFORM_LEVELS = 12, MAX_FOES = 6, MAX_KEYS = 9, MAX_COINS = 99
 export const BLOCKS: [letter: string, label: string][] = [
   ['.', 'Nothing'], ['#', 'Ground'], ['=', 'Platform'], ['^', 'Spikes'], ['o', 'Coin'], ['K', 'Key'], ['S', 'Spring'], ['L', 'Extra life'],
   ['P', 'Start'], ['E', 'Door'], ['w', 'Walker'], ['j', 'Jumper'], ['f', 'Flyer'], ['s', 'Spiky'],
   ['H', 'Ladder'], ['m', 'Moves sideways'], ['u', 'Lift, up and down'], ['B', 'Boss'],
 ]
 export const LOOKS: [string, string][] = [
-  ['auto', 'One that fits the name'], ['woods', 'Woods'], ['cave', 'Cave'], ['castle', 'Castle'], ['snow', 'Snow'], ['works', 'Machines'],
+  ['auto', 'One that fits the name'], ['woods', 'Woods'], ['cave', 'Cave'], ['castle', 'Castle'], ['snow', 'Snow'], ['works', 'Machines'], ['city', 'New York'], ['harbor', 'Harbor'],
 ]
 export const FOE: Record<string, string> = { w: 'walker0', j: 'jumper0', f: 'flyer0', s: 'spiky0' }
 /** A moving platform is 3 blocks wide, drawn from its middle. */
@@ -45,7 +47,22 @@ export function withBlock(rooms: string[][], n: number, x: number, y: number, le
   return rooms.map((rows, i) => i !== n ? rows : put('PEB'.includes(letter) ? swap(rows, letter) : rows, x, y, letter))
 }
 
-export function mistake(level: PlatformLevel): string {
+/** The signs after a screen was put in behind screen n (counted from 0), a copy of it or an empty one, or after it was taken out. */
+export function movedSigns(signs: Sign[], n: number, what: 'add' | 'copy' | 'delete'): Sign[] {
+  if (what === 'delete') return signs.filter((s) => s.screen !== n + 1).map((s) => s.screen > n + 1 ? { ...s, screen: s.screen - 1 } : s)
+  const out = signs.map((s) => s.screen > n + 1 ? { ...s, screen: s.screen + 1 } : s)
+  return what === 'add' ? out : [...out, ...signs.filter((s) => s.screen === n + 1).map((s) => ({ ...s, screen: n + 2 }))].slice(0, MAX_SIGNS)
+}
+/** How many blocks wide a sign is. */
+export const signWidth = (text: string) => Math.ceil(Math.max(...text.split('|').map((x) => x.trim().length)) / 2)
+
+export function mistake(level: PlatformLevel, scroll = false): string {
+  if (level.rooms.length > (scroll ? MAX_WIDE : MAX_ROOMS)) return `A level has at most ${MAX_ROOMS} screens, or ${MAX_WIDE} when it scrolls.`
+  const near = scroll ? level.rooms.findIndex((r, n) => n > 0 && count([level.rooms[n - 1], r], 'wjfs' + LIFTS) > MAX_FOES) : -1
+  if (near >= 0) return `Screens ${near} and ${near + 1} have more than ${MAX_FOES} enemies and moving platforms together. That is the most when a level scrolls.`
+  const sign = (level.signs ?? []).find((s) => !s.text.replace('|', '').trim() || s.text.split('|').length > 2 || s.col + signWidth(s.text) > COLS)
+  if (sign) return sign.text.trim() ? `The sign “${sign.text}” goes over the edge of screen ${sign.screen}, or has more than two lines.` : 'A sign has no text.'
+
   const crowded = level.rooms.findIndex((r) => count([r], 'wjfs' + LIFTS) > MAX_FOES)
   if (crowded >= 0) return `Screen ${crowded + 1} has more than ${MAX_FOES} enemies and moving platforms.`
   const tight = level.rooms.findIndex((r) => r.some((row) => [...row].some((c, x) => LIFTS.includes(c)
@@ -66,10 +83,12 @@ export function summary(level: PlatformLevel): string {
 
 /** The look "auto" stands for, as theme_of in design.py finds it. */
 const WORDS: [string, RegExp][] = [
+  ['harbor', /\bharbou?rs?\b|\bferr(?:y|ies)\b|\bdocks?\b|\bpiers?\b|\bstaten island\b/i],
+  ['city', /\bcit(?:y|ies)\b|\bnew york\b|\bmanhattan\b|\bskylines?\b|\bskyscrapers?\b|\brooftops?\b/i],
   ['snow', /\bsnow\w*|\bice\b|\bicy\b|\bfrozen\b|\bfrost\w*|\bwinter\b|\bglacier\b|\barctic\b/i],
   ['cave', /\bcav(?:e|es|ern|erns)\b|\bmines?\b|\bunderground\b|\btunnels?\b|\bcrystals?\b/i],
   ['castle', /\bcastles?\b|\bdungeons?\b|\btowers?\b|\bknights?\b|\bfortress\b|\btemples?\b/i],
-  ['works', /\bfactor(?:y|ies)\b|\bmachines?\b|\brobots?\b|\bworks\b|\bsteel\b|\bpipes?\b|\bcity\b|\boffices?\b|\bspace\b/i],
+  ['works', /\bfactor(?:y|ies)\b|\bmachines?\b|\brobots?\b|\bworks\b|\bsteel\b|\bpipes?\b|\boffices?\b|\bspace\b/i],
   ['woods', /\bwoods?\b|\bforests?\b|\bjungle\b|\bgarden\b|\bhills?\b|\bmeadows?\b|\btrees?\b/i],
 ]
 export function lookOf(level: PlatformLevel, n: number, game: string): string {

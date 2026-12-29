@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { gameKind } from '../src/services/gameKinds.ts'
-import { lookOf, mistake, plainRoom, summary, tidy, withBlock } from '../src/services/platformPlan.ts'
+import { lookOf, mistake, movedSigns, plainRoom, summary, tidy, withBlock } from '../src/services/platformPlan.ts'
 import type { PlatformLevel } from '../src/services/platformPlan.ts'
 
 const level = (rooms: string[][], more: Partial<PlatformLevel> = {}): PlatformLevel => ({ name: '', theme: 'auto', time: 150, speed: 100, rooms, ...more })
@@ -49,4 +49,24 @@ test('the look follows the name, then the game', () => {
   assert.equal(lookOf(level(rooms), 2, 'works'), 'works')
   assert.equal(lookOf(level(rooms, { theme: 'cave', name: 'THIN ICE' }), 0, 'auto'), 'cave')
   assert.equal(gameKind('platformer').levels, 'Levels')
+})
+
+test('signs move with their screens', () => {
+  const signs = [1, 2, 3].map((screen) => ({ screen, row: 1, col: 2, text: `S${screen}`, color: 7 }))
+  const is = (x: typeof signs) => x.map((s) => `${s.text}@${s.screen}`)
+  assert.deepEqual(is(movedSigns(signs, 1, 'add')), ['S1@1', 'S2@2', 'S3@4'])
+  assert.deepEqual(is(movedSigns(signs, 1, 'copy')), ['S1@1', 'S2@2', 'S3@4', 'S2@3'])
+  assert.deepEqual(is(movedSigns(signs, 1, 'delete')), ['S1@1', 'S3@2'])
+})
+
+test('a level that scrolls has rules of its own', () => {
+  const foes = plainRoom().map((r, i) => i === 8 ? '....w..w..w..w......' : r)
+  const rooms = tidy([foes, foes])
+  assert.equal(mistake(level(rooms)), '')
+  assert.match(mistake(level(rooms), true), /together/)
+  const long = tidy(Array.from({ length: 8 }, plainRoom))
+  assert.match(mistake(level(long)), /at most 5/)
+  assert.equal(mistake(level(long), true), '')
+  assert.match(mistake(level(tidy([plainRoom()]), { signs: [{ screen: 1, row: 1, col: 17, text: 'LONG TEXT', color: 7 }] }), true), /over the edge/)
+  assert.equal(lookOf(level([], { name: 'New York nights' }), 0, 'auto'), 'city')
 })

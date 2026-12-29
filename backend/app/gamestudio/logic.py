@@ -228,7 +228,9 @@ class Machine:
                 mem[addr] = a if name == "STA" else x if name == "STX" else y
                 own = self.symbols  # a game may draw some of its characters itself
                 if 0x080D <= addr < self.code_end and addr != own["sfxsave"] or (
-                    0x2000 <= addr < 0x4000 and not 0 <= addr - own.get("backdrop", 0) < own.get("backdropsize", 128)
+                    0x2000 <= addr < 0x4000
+                    and not ("heroshow" in own and own["pics"] <= addr < own["pics"] + 0xC00)
+                    and not 0 <= addr - own.get("backdrop", 0) < own.get("backdropsize", 128)
                 ):
                     raise Crash(f"${pc:04X} wrote into the program itself, at ${addr:04X}.")
             elif mode == "re":

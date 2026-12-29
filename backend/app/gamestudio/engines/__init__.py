@@ -48,6 +48,13 @@ class Engine:
         return json.loads(Path(str(self.studio.__file__)).with_name("example.json").read_text(encoding="utf-8"))
 
     @property
+    def examples(self) -> dict[str, dict[str, Any]]:
+        """All its finished games by their id: the one above has that of the engine, others lie in ``example-<id>.json``."""
+        here = Path(str(self.studio.__file__)).parent
+        more = {f.stem.removeprefix("example-"): f for f in sorted(here.glob("example-*.json"))}
+        return {self.id: self.example} | {n: json.loads(f.read_text(encoding="utf-8")) for n, f in more.items()}
+
+    @property
     def version(self) -> str:
         return self.info["version"]
 

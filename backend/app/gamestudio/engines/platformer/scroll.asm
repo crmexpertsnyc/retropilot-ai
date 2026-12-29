@@ -33,6 +33,8 @@ beam:   PHA
         STA $D016
         LDA sp18
         STA $D018
+        LDA spback
+        STA $D021
         ASL $D019
         PLA
         RTI
@@ -46,6 +48,10 @@ setsplit:
         LDX bufsel
         LDA sp18s,X
         STA sp18
+        LDY level
+        LDX lvtheme,Y
+        LDA thback,X
+        STA spback
         RTS
 sp18s:  .byte $1E,$DE
 
@@ -57,6 +63,8 @@ scrolled:
         STA $D016
         LDA #$1E
         STA $D018
+        LDA #0                  ; the numbers always stand on black
+        STA $D021
         LDA commit
         BEQ sc1
         LDA bufsel
@@ -348,6 +356,13 @@ dr1:    STA est,X
         INX
         CPX #NFOE
         BNE dr1
+        JSR putsigns
+        LDY level
+        LDX lvtheme,Y
+        LDA thbdlo,X
+        STA bdptr
+        LDA thbdhi,X
+        STA bdptr+1
         JSR setsplit
         LDA #39
         STA colno
@@ -390,6 +405,8 @@ dr7:    LDX colno
         LDA (fptr),Y
         CMP #FOES
         BCC dr8
+        CMP #16                 ; a sign
+        BCS dr8
         STY half
         JSR addfoe
         LDA slot
@@ -438,9 +455,16 @@ column: STA tmp
         STA dptr
         BCC cu1
         INC dptr+1
-cu1:    LDY #0
+cu1:    TXA                     ; what is far away in this column
+        CLC
+        ADC cam
+        SEC
+        SBC #1
+        JSR behind
+        LDY #0
 cu2:    JSR pick
         LDA dcol
+        BMI cusign
         AND half
         CLC
         ADC tile
@@ -457,7 +481,7 @@ cu2:    JSR pick
         LDA what
         STA colcol,X
         STA colcol+1,X
-        LDY prow
+cu2a:   LDY prow
         INY
         CPY #11
         BNE cu2
@@ -477,6 +501,68 @@ cu2:    JSR pick
 cu3:    LDA #32
         STA colchr+22
         RTS
+
+; a part of a sign: four letters
+cusign: LDA prow
+        ASL A
+        TAX
+        LDY tile
+        LDA what
+        STA colcol,X
+        STA colcol+1,X
+        LDA half
+        BNE cus1
+        LDA sg0,Y
+        STA colchr,X
+        LDA sg2,Y
+        STA colchr+1,X
+        JMP cu2a
+cus1:   LDA sg1,Y
+        STA colchr,X
+        LDA sg3,Y
+        STA colchr+1,X
+        JMP cu2a
+
+; A: a column of the level. Finds what is far away there: the same again after 32 columns
+behind: AND #31
+        TAY
+        LDA bdlo,Y
+        CLC
+        ADC bdptr
+        STA bptr
+        LDA bdhi,Y
+        ADC bdptr+1
+        STA bptr+1
+        RTS
+
+; the signs of the level go into its cells, as numbers from 16 on
+putsigns:
+        LDX level
+        LDA lvsglo,X
+        STA tptr
+        LDA lvsghi,X
+        STA tptr+1
+        LDX #0
+ps21:   LDY #2
+        LDA (tptr),Y
+        BEQ ps29
+        STA tmp
+        LDY #0
+        LDA (tptr),Y
+        STA ptr
+        INY
+        LDA (tptr),Y
+        STA ptr+1
+        LDA tmp
+        STA (ptr,X)
+        LDA tptr
+        CLC
+        ADC #3
+        STA tptr
+        BCC ps21
+        INC tptr+1
+        BNE ps21
+ps29:   RTS
 
 ; dptr: a column, Y: row. Gives the picture of the cell: tile, dcol, what (its color)
 pick:   STY prow
@@ -512,7 +598,9 @@ pktheme:
         LDA #1
         STA dcol
         RTS
-pk2:    CMP #LADDER
+pk2:    CMP #16
+        BCS pksign
+        CMP #LADDER
         BNE pk2a
         LDA #11
         BNE pk3
@@ -541,15 +629,37 @@ pk4:    INY                     ; nothing: perhaps the upper part of a door, or 
         BNE pk5
         LDA #10
         BNE pk3
-pk5:    LDA dptr
+pk5:    LDA bdptr+1
+        BEQ pk6
+        LDY prow                ; a skyline
+        LDA (bptr),Y
+        BEQ pk7
+        TAX
+        LDA bdtile,X
+        STA tile
+        LDA bdcol,X
+        STA what
+        LDA #1
+        STA dcol
+        RTS
+pksign: SBC #16
+        TAX
+        STA tile
+        LDA sgcol,X
+        STA what
+        LDA #$80
+        STA dcol
+        RTS
+pk6:    LDA dptr
         CLC
         ADC prow
         ADC level
         TAY
         LDX #3
         LDA fartab,Y
-        BNE pktheme
-        LDA #32
+        BEQ pk7
+        JMP pktheme
+pk7:    LDA #32
         STA tile
         LDA #0
         STA dcol
@@ -577,6 +687,13 @@ dc2:    TAY
         LDA mptr+1
         ADC #0
         STA dptr+1
+        STY prow
+        LDA colno
+        LSR A
+        CLC
+        ADC cam
+        JSR behind
+        LDY prow
         JSR pick
         LDA camf
         LSR A

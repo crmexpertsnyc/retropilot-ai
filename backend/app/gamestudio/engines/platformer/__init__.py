@@ -9,7 +9,20 @@ from typing import Any
 from ... import assets, music
 from ...spec import SKILL
 from ..common import FIRST_SCORE, rows, score_file, score_id, source, split, within
-from .design import COLORS, MAX_FOES, THEMES, PlatformSpec, auto_plan, theme_of
+from .design import (
+    COLORS,
+    COPIES,
+    HERO_COLORS,
+    HERO_PICTURES,
+    MAX_FOES,
+    SKYLINES,
+    THEMES,
+    PlatformSpec,
+    auto_plan,
+    cells_of_sign,
+    sign_cells,
+    theme_of,
+)
 from .model import (
     BOB,
     COLS,
@@ -68,8 +81,12 @@ LOOKS = {
     "castle": (0, 9, 8, (7, 7, 7, 6)),
     "snow": (6, 14, 1, (3, 3, 3, 3)),
     "works": (0, 11, 12, (4, 4, 4, 6)),
+    "city": (6, 0, 11, (3, 3, 2, 7)),
+    "harbor": (6, 0, 8, (7, 7, 7, 1)),
 }
 FIRST_TILE = 96
+MORE_HEROES = (13, 7)  # their colors, when nobody chose others
+FREE = (64, 68, 72, 76, 88, 92)  # characters no level uses: room for more tiles
 
 
 def levels(spec: PlatformSpec) -> list[dict[str, Any]]:
@@ -84,6 +101,7 @@ def levels(spec: PlatformSpec) -> list[dict[str, Any]]:
                 "time": level.time,
                 "speeds": [within(p * speed, 20, 250) if p else 0 for p in PACE],
                 "rooms": level.rooms,
+                "signs": level.signs,
                 "boss": boss_of(level.rooms[-1]),
                 "boss_hits": level.boss_hits,
                 "boss_speed": within(BOSS_PACE * speed, 40, 180),
@@ -114,7 +132,13 @@ def disk_files(spec: PlatformSpec) -> list[tuple[str, bytes]]:
 def colors(spec: PlatformSpec) -> dict[str, int]:
     """The palette by name, with the colors a person chose."""
     dark, player, _ = PALETTES[spec.palette]
-    return dict(zip(COLORS, (dark, SKIN, player, *FOE_COLORS, LIFT_COLOR, BOSS_COLOR), strict=True)) | spec.colors
+    more = dict(zip(HERO_COLORS[1:], MORE_HEROES, strict=True))
+    return dict(zip(COLORS, (dark, SKIN, player, *FOE_COLORS, LIFT_COLOR, BOSS_COLOR), strict=True)) | more | spec.colors
+
+
+def hero_pictures(n: int) -> list[str]:
+    """The names of the pictures of a hero, 0 to 2."""
+    return [f"{p}_{n + 1}" if n else p for p in HERO_PICTURES]
 
 
 def drawings(spec: PlatformSpec) -> dict[str, Any]:
@@ -123,11 +147,24 @@ def drawings(spec: PlatformSpec) -> dict[str, Any]:
     label |= {f"{k}{i}": f"{k.capitalize()}, picture {i + 1}" for k in FOES for i in (0, 1)}
     label |= {"puff": "Cloud", "heroclimb": "You, climbing", "lift": "Moving platform"}
     label |= {"boss0": "Boss, picture 1", "boss1": "Boss, picture 2"}
-    first, paint = assets.read_art(HERE / "art.txt", None), colors(spec)
-    now = assets.with_own(HERE / "art.txt", None, spec.sprites)
-    names = ("Shared dark", "Shared light", "You", *(k.capitalize() for k in FOES), "Moving platform", "Boss")
+    first, paint = assets.with_own(HERE / "art.txt", None, {}, COPIES), colors(spec)
+    now = assets.with_own(HERE / "art.txt", None, spec.sprites, COPIES)
+    names = ["Shared dark", "Shared light", "You", *(k.capitalize() for k in FOES), "Moving platform", "Boss"]
+    who = [x.capitalize() if len(x) > 2 else x for x in spec.heroes]
+    several = len(who) > 1
+    ids, every = list(COLORS), [(n, n.startswith("hero") and "player") for n in PICTURES]
+    if who:
+        names[2] = who[0]
+        label |= {n: label[n].replace("You", who[0]) for n in HERO_PICTURES}
+    if several:
+        for i, x in enumerate(who[1:], 1):
+            ids.append(HERO_COLORS[i])
+            names.append(x)
+            for a, b in zip(hero_pictures(0), hero_pictures(i), strict=True):
+                label[b] = label[a].replace(who[0], x)
+                every.append((b, HERO_COLORS[i]))
     return {
-        "colors": [{"id": i, "label": n, "color": paint[i]} for i, n in zip(COLORS, names, strict=True)],
+        "colors": [{"id": i, "label": n, "color": paint[i]} for i, n in zip(ids, names, strict=True)],
         "shared": ["dark", "light"],
         **tile_set(),
         "pictures": [
@@ -135,12 +172,12 @@ def drawings(spec: PlatformSpec) -> dict[str, Any]:
                 "id": n,
                 "label": label[n],
                 "mirror": False,
-                "color": "light" if n == "puff" else "player" if n.startswith("hero") else n if n == "lift" else n[:-1],
+                "color": hero or ("light" if n == "puff" else n if n == "lift" else n[:-1]),
                 "below": None,
                 "rows": now[n],
                 "original": first[n],
             }
-            for n in PICTURES
+            for n, hero in every
         ],
     }
 
@@ -173,6 +210,24 @@ def tile_chars(dots: list[str]) -> bytes:
     )
 
 
+@lru_cache(maxsize=1)
+def skylines() -> dict[str, tuple[dict[str, tuple[str, int]], list[str]]]:
+    """What stands far behind the looks that have it: what each letter is, tile and color, and 11 rows of 32 letters."""
+    out: dict[str, tuple[dict[str, tuple[str, int]], list[str]]] = {}
+    for line in (HERE / "skylines.txt").read_text(encoding="utf-8").splitlines():
+        if line.startswith("= "):
+            here = out[line[2:]] = ({}, [])
+        elif line and not line.startswith("# "):
+            letter, *what = line.split()
+            if what:
+                here[0][letter] = (what[0], int(what[1]))
+            else:
+                here[1].append(line)
+    if any(len(m) != ROWS or any(len(r) != 32 or set(r) - {".", *k} for r in m) for k, m in out.values()):
+        raise ValueError("A skyline is 32 by 11 blocks.")
+    return out
+
+
 def look(theme: str) -> dict[str, Any]:
     """The colors of a theme by name, for the page that draws levels."""
     ground, one, two, own = LOOKS[theme]
@@ -185,15 +240,51 @@ def tile_set() -> dict[str, Any]:
     return {
         "tiles": art,
         "looks": {t: look(t) for t in THEMES},
+        "skylines": {t: {"tiles": {k: list(v) for k, v in key.items()}, "rows": m} for t, (key, m) in skylines().items()},
         "things": dict(zip(THINGS, THING_COLORS, strict=True)),
     }
+
+
+def far_away(spec: PlatformSpec, themes: list[str], lv: list[dict[str, Any]], places: dict[str, int]) -> str:
+    """The skylines and the signs, for "scroll.asm"."""
+    kinds, maps = [("", 0)], {}
+    for t in themes:
+        if t in SKYLINES:
+            key, drawn = skylines()[t]
+            kinds += [x for x in dict.fromkeys(key.values()) if x not in kinds]
+            maps[t] = [kinds.index(key[drawn[r][c]]) if drawn[r][c] != "." else 0 for c in range(32) for r in range(ROWS)]
+    parts = sign_cells(spec.plan) or {("    ", 1): 0}
+    letters = [[assets.codes(what)[i] for what, _ in parts] for i in range(4)]
+    out = [
+        rows("bdtile", [places.get(n, 0) for n, _ in kinds]),
+        rows("bdcol", [8 + c for _, c in kinds]),
+        split("bdlo", "bdhi", [ROWS * c for c in range(32)]),
+        "".join(f"{'' if i else 'thbdlo:'} .byte {f'<bd{t}' if t in maps else 0}\n" for i, t in enumerate(themes)),
+        "".join(f"{'' if i else 'thbdhi:'} .byte {f'>bd{t}' if t in maps else 0}\n" for i, t in enumerate(themes)),
+        *(rows(f"bd{t}", m) for t, m in maps.items()),
+        *(rows(f"sg{i}", x) for i, x in enumerate(letters)),
+        rows("sgcol", [c for _, c in parts]),
+        "".join(f"{'' if i else 'lvsglo:'} .byte <ls{i}\n" for i in range(len(lv))),
+        "".join(f"{'' if i else 'lvsghi:'} .byte >ls{i}\n" for i in range(len(lv))),
+    ]
+    for i, x in enumerate(lv):
+        data: dict[int, int] = {}
+        for sign in x["signs"]:
+            if sign.screen > len(x["rooms"]):
+                continue
+            for col, what in cells_of_sign(sign):
+                if x["rooms"][sign.screen - 1][sign.row][col] == "." and what.strip():
+                    at = 0xC200 + ((sign.screen - 1) * COLS + col) * ROWS + sign.row
+                    data[at] = 16 + parts[what, sign.color]
+        out.append(rows(f"ls{i}", [b for at, n in data.items() for b in (at & 255, at >> 8, n)] + [0, 0, 0]))
+    return "".join(out)
 
 
 def generate(spec: PlatformSpec, first: int = 0) -> str:
     """The whole source. ``first``: the level a game begins with, only for trying it."""
     logo, paint = PALETTES[spec.palette][2], colors(spec)
     lv = levels(spec)
-    kind = "scroll" if spec.scroll else "rooms"
+    kinds = ["scroll" if spec.scroll else "rooms", *(["heroes"] if len(spec.heroes) > 1 else [])]
     grey = 12
     pic = {n: 160 + i for i, n in enumerate(PICTURES)}
     used = [n for n in range(4) if any("wjfs"[n] in r for x in lv for room in x["rooms"] for r in room)]
@@ -209,6 +300,8 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
         (19, None, 11, "FIRE JUMPS, UP AND DOWN ON LADDERS" if climbs else "LEFT, RIGHT, AND FIRE OR UP TO JUMP"),
         (24, None, grey, spec.author or " "),
     ]
+    if len(spec.heroes) > 1:
+        title.append((13, None, 11, "LEFT, RIGHT - WHO PLAYS?"))
     win = [2, 4, 6, 8] if len(spec.win_lines) > 3 else [3, 5, 7]
     more = [
         ("THUD", 0, 1, 3, "SCORE"),
@@ -233,6 +326,8 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
         *((f"TWIN{i or ''}", win[i], None, 13 if i else 7, x or " ") for i, x in enumerate(spec.win_lines)),
     ]
     texts = title + [m[1:] for m in more] + [(1, None, 1, x["name"] or " ") for x in lv]
+    heroes = spec.heroes if len(spec.heroes) > 1 else []
+    texts += [(14, None, paint[HERO_COLORS[i]], x) for i, x in enumerate(heroes)]
     themes = [t for t in THEMES if any(x["theme"] == t for x in lv)]  # only those of this game
     jump, up = JUMP & 0xFFFF, SPRING_UP & 0xFFFF
     const = {
@@ -279,11 +374,13 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
     }
     if spec.scroll:
         const |= {"backdrop": "$3400", "backdropsize": 1024}  # the second picture, which the game draws itself
+    if heroes:
+        const |= {"NHEROES": len(heroes), "THERO": len(texts) - len(heroes)}
     const |= {m[0]: len(title) + i for i, m in enumerate(more)}
     middle = [where.get(i, 0) for i in range(-1, 4)]
     left = [x * 2 + 12 for x in middle]
     out = [
-        source(HERE / "engine.asm", kind),
+        source(HERE / "engine.asm", *kinds),
         f"; {spec.title}: made from its design, see design.json\n",
         "".join(f"{k:<9} = {v}\n" for k, v in const.items()),
         rows("foepic", [pic[f"{k}0"] for k in FOES]),
@@ -342,6 +439,15 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
     chars[85 * 8 : 86 * 8] = bytes.fromhex("0066FFFFFF7E3C18")  # a heart
     for n in (*THINGS, *(f"{t}{i}" for t in themes for i in range(4))):
         chars += tile_chars(art[n])
+    # what stands far away: behind the other tiles, then where characters are free
+    behind = list(dict.fromkeys(w[0] for t in themes if spec.scroll and t in SKYLINES for w in skylines()[t][0].values()))
+    room = [*range(len(chars) // 8, 253, 4), *FREE]
+    places_of = dict(zip(behind, room, strict=False))
+    if len(places_of) < len(behind):
+        raise ValueError("This game has too many different looks for its characters.")
+    chars += bytes(max(0, 8 * (max([0, *places_of.values()]) + 4) - len(chars)))
+    for n, at in places_of.items():
+        chars[at * 8 : at * 8 + 32] = tile_chars(art[n])
     songs = [music.compose(spec.music_seed, spec.mood, 8), music.compose(spec.music_seed + 1, spec.mood, 8)]
     out += [
         rows("playchars", chars),
@@ -361,9 +467,23 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
         "".join(f"{'lvdathi:' if not i else ''}        .byte >ld{i}\n" for i in range(len(lv))),
     ]
     bosses = any(x["boss"] for x in lv)
-    out.append(source(HERE / "boss.asm", kind) if bosses else "addboss:\nmoveboss:\nmeetboss:\nbosspic:\nlocboss:\n        RTS\n")
+    no_boss = "addboss:\nmoveboss:\nmeetboss:\nbosspic:\nlocboss:\n        RTS\n"
+    out.append(source(HERE / "boss.asm", *kinds) if bosses else no_boss)
+    if heroes:
+        art, n = assets.with_own(HERE / "art.txt", None, spec.sprites, COPIES), len(PICTURES)
+        at = [i + n * left for left in (0, 1) for i in (PICTURES.index(p) for p in HERO_PICTURES)]
+        out += [
+            source(HERE / "heroes.asm"),
+            rows("herocol", [paint[HERO_COLORS[i]] for i in range(len(heroes))]),
+            split("herotolo", "herotohi", [0x2800 + 64 * i for i in reversed(at)]),
+            "".join(f"{'' if i else 'herolo:'} .byte <hero{i}s\n" for i in range(len(heroes))),
+            "".join(f"{'' if i else 'herohi:'} .byte >hero{i}s\n" for i in range(len(heroes))),
+        ]
+        for i in range(len(heroes)):
+            both = [assets.sprite([x[::-1] if left else x for x in art[p]]) for left in (0, 1) for p in hero_pictures(i)]
+            out.append(rows(f"hero{i}s", b"".join(both)))
     if spec.scroll:
-        out += [source(HERE / "scroll.asm"), scroll_code()]
+        out += [source(HERE / "scroll.asm"), scroll_code(), far_away(spec, themes, lv, places_of)]
     for i, x in enumerate(lv):
         cells = [c for room in x["rooms"] for c in numbers(room)[:220]]
         if spec.scroll:  # column by column
