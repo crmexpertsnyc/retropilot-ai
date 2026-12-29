@@ -1,5 +1,6 @@
 ; Choosing who plays, on the title. Only games with more than one hero get this part; it stands behind the tables at $4000.
 heropick:
+        JSR heroleft
         LDA hcol
         STA shc
         LDA joyold
@@ -37,26 +38,74 @@ heroshow:
         LDX hero
         LDA herocol,X
         STA hcol
-        LDA herolo,X
-        STA tptr
-        LDA herohi,X
-        STA tptr+1
-        LDX #11                 ; 12 pictures: 6 to the right, 6 to the left
-hw1:    LDA herotolo,X
+        LDA #1
+        STA herowait            ; those to the left come with the next picture: both at once take too long
+        LDX #5                  ; 6 pictures to the right
+hw1:    JSR heroat
+        LDA herotolo,X
         STA ptr
         LDA herotohi,X
         STA ptr+1
-        LDY #63
+        LDY #62
 hw2:    LDA (tptr),Y
         STA (ptr),Y
         DEY
         BPL hw2
-        LDA tptr
-        CLC
-        ADC #64
-        STA tptr
-        BCC hw3
-        INC tptr+1
-hw3:    DEX
+        DEX
         BPL hw1
+        RTS
+
+; X: picture. Where it comes from
+heroat: LDY hero
+        LDA herolo,Y
+        CLC
+        ADC herosteplo,X
+        STA tptr
+        LDA herohi,Y
+        ADC herostephi,X
+        STA tptr+1
 hp9:    RTS
+
+; the same 6 pictures, looking to the left: each line is turned around
+heroleft:
+        LDA herowait
+        BEQ hp9
+        LDA #0
+        STA herowait
+        LDX #5
+ho1:    JSR heroat
+        LDA herotolo+6,X
+        STA ptr
+        LDA herotohi+6,X
+        STA ptr+1
+        STX tmp
+        LDY #0
+ho2:    LDA (tptr),Y
+        PHA
+        INY
+        LDA (tptr),Y
+        PHA
+        INY
+        LDA (tptr),Y
+        DEY
+        DEY
+        TAX
+        LDA heroturn,X
+        STA (ptr),Y
+        INY
+        PLA
+        TAX
+        LDA heroturn,X
+        STA (ptr),Y
+        INY
+        PLA
+        TAX
+        LDA heroturn,X
+        STA (ptr),Y
+        INY
+        CPY #63
+        BNE ho2
+        LDX tmp
+        DEX
+        BPL ho1
+        RTS

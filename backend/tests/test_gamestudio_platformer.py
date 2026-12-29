@@ -741,6 +741,9 @@ def test_scrolling_in_words():
 
 
 # ------------------------------------------------------------------ skylines, signs and heroes
+CREW = ["JP", "MICHAL", "DARIA", "GWEN", "PRINCESS", "NANDINI", "AGUSTIN", "HESHAM", "FERNANDO", "JULIEN", "LIAM"]
+
+
 def crm():
     return PlatformSpec(**ENGINE.examples["super-crm-brothers"])
 
@@ -748,11 +751,11 @@ def crm():
 def test_every_finished_game_that_comes_along_can_be_won_as_it_is():
     assert list(ENGINE.examples) == ["c64-platformer", "super-crm-brothers"]
     spec = crm()
-    assert platformer.problems(spec) == [] and spec.heroes == ["JP", "MICHAL", "DARIA"]
+    assert platformer.problems(spec) == [] and spec.heroes == CREW
     assert build(spec).prg == build(spec).prg
 
 
-@pytest.mark.parametrize(("pal", "who"), [(True, 1), (False, 2)])
+@pytest.mark.parametrize(("pal", "who"), [(True, 4), (False, 10)])
 def test_super_crm_brothers_is_played_to_its_end(pal, who):
     spec = crm()
     made = build(spec)
@@ -764,7 +767,7 @@ def test_super_crm_brothers_is_played_to_its_end(pal, who):
         run(m, 0, 3)
     assert mem[y["hero"]] == who
     run(m, logic.FIRE, 2)
-    for _ in range(9000):
+    for _ in range(12000):
         t = m.frame(ENGINE.studio.pilot(m))
         assert t.lives >= spec.lives
         if t.state == "win":
@@ -780,7 +783,7 @@ def test_the_chosen_hero_has_their_own_pictures_and_color():
     y, mem = m.symbols, m.memory
     m.frame()
     art = platformer.assets.with_own(platformer.HERE / "art.txt", None, spec.sprites, platformer.COPIES)
-    for n in (0, 1, 2, 0):
+    for n in (*range(11), 0):
         assert mem[y["hero"]] == n and mem[y["hcol"]] == platformer.colors(spec)[platformer.HERO_COLORS[n]]
         for name, own in zip(platformer.HERO_PICTURES, platformer.hero_pictures(n), strict=True):
             for left in (0, 1):
@@ -842,11 +845,57 @@ def test_the_city_in_words_and_a_copy_without_names():
     assert from_text("A platform game about a ferry")[0].theme == "harbor"
     assert {x.theme for x in auto_plan(PlatformSpec(levels=12))} == {"woods", "cave", "castle", "snow", "works"}
     fresh = crm().changed(ENGINE.studio.unnamed(crm()))
-    assert fresh.heroes == ["HERO 1", "HERO 2", "HERO 3"] and fresh.plan[0].name == "LEVEL 1"
-    assert not any(x.signs for x in fresh.plan)
+    assert fresh.heroes == [f"HERO {n}" for n in range(1, 12)] and fresh.plan[0].name == "LEVEL 1"
+    assert not any(x.signs or x.lesson for x in fresh.plan)
     assert fresh.sprites and build(fresh)
     text = ENGINE.studio.manual(crm())
-    assert "Jp" not in text and "JP, Michal or Daria" in text and "goes with you" in text
+    assert "Jp" not in text and "JP, Michal, Daria" in text and "Julien or Liam" in text and "goes with you" in text
     names, alone = ({p["id"] for p in ENGINE.studio.drawings(x)["pictures"]} for x in (crm(), PlatformSpec()))
     assert {"hero0", "hero0_2", "heroclimb_3"} <= names and "hero0_2" not in alone
     assert ENGINE.studio.cover(crm())[:4] == b"\x89PNG"
+
+
+def test_the_pictures_to_the_left_are_there_even_when_the_game_starts_at_once():
+    spec = crm()
+    made = build(spec)
+    m = logic.Machine(made.prg, made.symbols)
+    m.frame()
+    run(m, logic.RIGHT | logic.FIRE, 1)  # another player and the start in the same moment
+    art = platformer.assets.with_own(platformer.HERE / "art.txt", None, spec.sprites, platformer.COPIES)
+    at = 0x2800 + 64 * (platformer.PICTURES.index("hero0") + len(platformer.PICTURES))
+    n = m.memory[m.symbols["hero"]]
+    assert n == 1 and bytes(m.memory[at : at + 63]) == platformer.assets.sprite([x[::-1] for x in art[f"hero0_{n + 1}"]])[:63]
+
+
+def screen(m, row):
+    line = m.memory[0x400 + row * 40 : 0x428 + row * 40]
+    return "".join(chr(c + 64) if 1 <= c <= 26 else chr(c) if 32 <= c < 64 else "." for c in line)
+
+
+def test_a_level_tells_what_it_teaches_when_it_is_done():
+    lesson = ["SAVE WATER", "CLOSE THE TAP", "WHILE YOU BRUSH"]
+    walk = [list(x) for x in wide_level(*WALK).rooms]
+    seen = {}
+    for told in (lesson, []):
+        spec = PlatformSpec(plan=[PlatformLevel(rooms=walk, lesson=told), PlatformLevel(rooms=walk)], scroll=True)
+        m = machine(spec)
+        for _ in range(3000):
+            if m.frame(ENGINE.studio.pilot(m)).state == "clear":
+                break
+        rows, n = [screen(m, r).strip() for r in (16, 18, 19, 20)], 0
+        assert rows == ([*lesson, ""] if told else [""] * 4)
+        while m.frame(0).state == "clear":
+            n += 1
+        seen[bool(told)] = n
+    assert seen[True] > 1.9 * seen[False]  # time to read
+    with pytest.raises(ValidationError, match="at most 38"):
+        PlatformLevel(rooms=walk, lesson=["X" * 39])
+
+
+def test_the_largest_game_still_fits():
+    plan = []
+    for x in crm().plan[:4] * 3:
+        rooms = [list(r) for r in x.rooms]
+        plan.append({**x.model_dump(), "signs": [], "rooms": (rooms[:1] + rooms[1:-1] * 8)[:7] + rooms[-1:]})
+    d = {**crm().model_dump(), "plan": plan, "levels": 12, "heroes": [*CREW, "ONE MORE"]}
+    assert len(build(PlatformSpec(**d)).prg) < 0x9800

@@ -190,3 +190,15 @@ tests on the page too: the rules test does not know about the screen, sprites ov
 - Checked: the test player wins it on PAL (Michal) and NTSC (Daria) without losing a life, and it runs in the emulator on both. Games without
   scrolling come out byte for byte as before.
 - Not checked: a real C64, and whether people find it fun.
+
+## Super CRM Brothers: eleven players and a product in each level (0.19.0)
+
+- Players: JP, Michal, Daria, Gwen, Princess, Nandini, Agustin, Hesham, Fernando, Julien, Liam, in the browser and on the C64. In the browser
+  each has another mix of weapon, special and speed. The one to be freed is now a customer, since Princess plays.
+- Each level teaches one product: a card after the level, in the browser also a question. The right answer opens the next level, a wrong one
+  shows the card again. New browser level 1-4, The Five-Star Store. The boss is now in 1-5.
+- Browser: the two secrets of a level give two more cards. The product book in the menu has 15 pages and keeps what was found.
+- All of it can be edited: heroes added and removed (up to 12), lesson, question and cards in each level; on the C64 the lesson of each level.
+- Texts say nothing about prices. What is not on sale yet is marked "in development" on its card; internal systems are left out.
+- Assembler: the largest program is now 38 KB instead of 32 KB, up to the BASIC ROM.
+- Not tried: a real C64, and a person playing it.

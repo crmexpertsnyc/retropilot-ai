@@ -2,16 +2,19 @@
  * put back, so that somebody can make a game of their own from a finished one. The engine is never touched. */
 /** How a hero looks: head and body as rows of 16 letters (a color each, a dot is see-through), and the rest of the figure. */
 export interface WebLook { head: string[]; body: string[]; build: 'broad' | 'slim'; tall: number; sleeve: string; hand: string; trousers: string }
-export interface WebHero { look?: WebLook; name: string; role: string; sprite: string; weapon: string; special: string; speed: number; lines: string[] }
-export interface WebLevel { id: string; name: string; theme: string; music: string; signs: string[]; parts: string[][]; rooms: string[][] }
+export interface WebHero { look?: WebLook; knows?: string; name: string; role: string; sprite: string; weapon: string; special: string; speed: number; lines: string[] }
+/** What a level teaches: a heading and up to three lines, and a question about it. The right answer opens the next level. */
+export interface WebQuiz { ask: string[]; answers: string[]; right: number }
+/** `secrets`: what the target and the secret door of a level tell, for the book in the menu. */
+export interface WebLevel { lesson?: string[]; quiz?: WebQuiz; secrets?: string[][]; id: string; name: string; theme: string; music: string; signs: string[]; parts: string[][]; rooms: string[][] }
 export interface WebGame {
   format: string; title: string; save: string; harbor?: { sign: string; lines: string[] }; banners?: string[]; credits: string[]; menu: string[]; story: string[]; heroes: WebHero[]
   items: Record<string, { name: string }>; enemies: Record<string, { name: string; w: number; h: number; speed: number; points: number }>
   texts: Record<string, string | string[]>; levels: WebLevel[]; music: Record<string, { bpm: number; lead: string; [k: string]: unknown }>; try?: number
 }
 export const FORMAT = 'retropilot-platform-1', WIDE = 20, HIGH = 11
-export const GAMES = [{ id: 'super-crm-brothers', title: 'Super CRM Brothers', summary: 'A side-scrolling platform game for the browser: four levels, three heroes and a boss.' }]
-export const BANNERS = 20, BANNER_WIDE = 24
+export const GAMES = [{ id: 'super-crm-brothers', title: 'Super CRM Brothers', summary: 'A side-scrolling platform game for the browser: five levels, eleven heroes and a boss. Each level teaches one product.' }]
+export const BANNERS = 20, BANNER_WIDE = 24, HEROES = 12
 export const pageOf = (id: string) => `/games/${id}/index.html`
 
 export const TOOLS: [letter: string, label: string][] = [
@@ -55,8 +58,12 @@ export function writeGame(page: string, game: WebGame): string {
   return page.replace(DATA, (_, a: string, _b, c: string) => `${a}\n${json}\n${c}`).replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
 }
 
+/** Pictures of the engine: a hero with such a name would paint over them. */
+const ENGINE_PICTURES = new Set(['captive', 'cage', 'crystal', 'ferry', 'hall', 'harbor', 'switch', 'save', 'door', 'exit', 'arrow', 'hub', 'puff', 'robot'])
 const lines = (v: unknown, n: number, wide: number) => Array.isArray(v) && v.length <= n && v.every((x) => typeof x === 'string' && x.length <= wide)
 const maps = (v: unknown) => Array.isArray(v) && v.every((p) => Array.isArray(p) && p.length === HIGH && p.every((r) => typeof r === 'string' && r.length === WIDE && [...r].every((c) => LETTERS.has(c))))
+/** A page of the book: a heading and up to three lines. */
+const card = (v: unknown) => lines(v, 4, 44) && (v as string[]).length > 0 && (v as string[])[0].trim().length > 0
 /** Why the engine could not read this. Empty: it can. */
 export function damage(g: WebGame): string {
   if (!g || typeof g !== 'object' || g.format !== FORMAT) return 'This is not a game of this kind.'
@@ -65,8 +72,8 @@ export function damage(g: WebGame): string {
   if (typeof g.save !== 'string' || !/^[a-z0-9-]{1,60}$/.test(g.save)) return 'The name for saved games is wrong.'
   if (!lines(g.credits, 2, 52) || !lines(g.menu, 3, 20) || g.menu.length !== 3) return 'The two lines at the bottom have at most 52 letters.'
   if (!lines(g.story, 10, 44)) return 'The story has at most 10 lines of 44 letters.'
-  if (!Array.isArray(g.heroes) || g.heroes.length < 1 || g.heroes.length > 3 || !g.heroes.every((h) => h && typeof h.name === 'string' && h.name.length > 0 && h.name.length <= 7 && typeof h.role === 'string' && h.role.length <= 24
-    && ['jp', 'michal', 'daria'].includes(h.sprite) && ['blaster', 'boomerang', 'plane'].includes(h.weapon) && ['slow', 'reveal', 'agents'].includes(h.special) && h.speed >= 1.5 && h.speed <= 2.5 && lines(h.lines, 4, 23))) return 'A hero needs a name of 1 to 7 letters, a role of at most 24, and at most 4 lines of 23 letters.'
+  if (!Array.isArray(g.heroes) || g.heroes.length < 1 || g.heroes.length > HEROES || new Set(g.heroes.map((h) => h?.sprite)).size !== g.heroes.length || !g.heroes.every((h) => h && typeof h.name === 'string' && h.name.length > 0 && h.name.length <= 8 && typeof h.role === 'string' && h.role.length <= 24
+    && typeof h.sprite === 'string' && /^[a-z]{2,10}\d{0,2}$/.test(h.sprite) && !ENGINE_PICTURES.has(h.sprite.replace(/\d+$/, '')) && (h.knows === undefined || typeof h.knows === 'string' && h.knows.length <= 48) && ['blaster', 'boomerang', 'plane'].includes(h.weapon) && ['slow', 'reveal', 'agents'].includes(h.special) && h.speed >= 1.5 && h.speed <= 2.5 && lines(h.lines, 4, 23))) return 'A hero needs a name of 1 to 8 letters, a role of at most 24, and at most 4 lines of 23 letters.'
   if (g.heroes.some((h) => h.look !== undefined && !looksRight(h.look))) return 'The picture of a hero is damaged.'
   if (g.harbor !== undefined && !(g.harbor && typeof g.harbor.sign === 'string' && g.harbor.sign.length <= 24 && lines(g.harbor.lines, 4, 40))) return 'The ferry has a name of at most 24 letters and at most 4 lines of 40 letters.'
   if (g.banners !== undefined && !lines(g.banners, BANNERS, BANNER_WIDE)) return `There are at most ${BANNERS} banners of ${BANNER_WIDE} letters.`
@@ -76,6 +83,7 @@ export function damage(g: WebGame): string {
   if (!g.music || !TUNES.every((k) => { const m = g.music[k]; return m && m.bpm >= 40 && m.bpm <= 240 && typeof m.lead === 'string' && m.lead.length < 4000 && m.lead.split(' ').every((x) => /^([A-G]#?\d|\.):\d{1,2}$/.test(x)) && typeof m.chords === 'string' && m.chords.split(' ').every((x) => /^[A-G]#?m?$/.test(x)) && typeof m.bass === 'string' && typeof m.drums === 'string' && typeof m.duty === 'number' })) return 'The music is damaged.'
   if (!Array.isArray(g.levels) || g.levels.length < 1 || g.levels.length > 12) return 'A game has 1 to 12 levels.'
   for (const l of g.levels) if (!l || typeof l.id !== 'string' || l.id.length > 5 || typeof l.name !== 'string' || l.name.length > 40 || !THEMES.some(([t]) => t === l.theme) || !TUNES.includes(l.music) || !lines(l.signs, 40, 29) || !maps(l.parts) || l.parts.length < 1 || l.parts.length > 20 || !maps(l.rooms ?? []) || (l.rooms ?? []).length > 4) return `Level ${l?.id ?? ''} is damaged.`
+  for (const l of g.levels) if (l.lesson !== undefined && !card(l.lesson) || l.secrets !== undefined && !(Array.isArray(l.secrets) && l.secrets.length === 2 && l.secrets.every(card)) || l.quiz !== undefined && !(l.quiz && lines(l.quiz.ask, 2, 48) && lines(l.quiz.answers, 3, 36) && l.quiz.answers.length > 1 && l.quiz.answers.every((x) => x.trim()) && Number.isInteger(l.quiz.right) && l.quiz.right >= 0 && l.quiz.right < l.quiz.answers.length)) return `What level ${l.id} teaches is damaged: a heading and 3 lines of 44 letters, a question and 2 or 3 answers of 36.`
   return ''
 }
 /** Texts a person may change: key, label, lines (0: a single text), letters in a line. */
@@ -85,6 +93,7 @@ export const TEXTS: [key: string, label: string, lines: number, wide: number][] 
   ['sat', 'Health', 0, 12], ['checkpoint', 'Checkpoint', 0, 40], ['secret', 'A secret', 0, 40], ['paused', 'Pause', 0, 11], ['cards', 'Cards', 0, 24], ['leads', 'Leads', 0, 24], ['enemies', 'Enemies', 0, 24], ['secrets', 'Secrets', 0, 24], ['total', 'Score', 0, 20], ['name', 'High score', 0, 48],
 ]
 
+const NAMES = ['ALEX', 'BO', 'CLEO', 'DREW', 'EVE', 'FINN', 'GIA', 'HUGO', 'IVY', 'JAY', 'KIT', 'LEO']
 const ROLES: Record<string, string> = { jp: 'THE INVENTOR', michal: 'THE EXPLORER', daria: 'THE PILOT' }
 const WEAPON: Record<string, string[]> = { blaster: ['BLASTER', 'Shoots straight and far'], boomerang: ['BOOMERANG', 'Fetches items for you'], plane: ['PAPER PLANES', 'Steer toward the target'] }
 const SPECIAL: Record<string, string[]> = { slow: ['SPECIAL: SLOW TIME', 'Enemies at half speed'], reveal: ['SPECIAL: DISCOVERY', 'Shows hidden things'], agents: ['SPECIAL: HELPERS', 'Bring items to you'] }
@@ -93,11 +102,11 @@ export function neutral(g: WebGame, id: string): WebGame {
   return {
     ...structuredClone(g), title: 'My Platform Game', save: `my-game-${id}`, credits: ['Made by me', 'Made with RetroPilot'], banners: ['YOUR BANNER HERE'], ...(g.harbor && { harbor: { sign: 'HARBOR FERRY', lines: ['ONE EVENING IN THE HARBOR', 'Friends take the ferry', 'to the big city.'] } }),
     story: ['OUR TOWN IS IN TROUBLE!', '', 'A giant has taken our friend', 'and the bright crystals.', '', 'Brave heroes set out', 'to bring them back...'],
-    heroes: structuredClone(g.heroes).map((h, i) => ({ ...h, name: ['ALEX', 'BO', 'CLEO'][i], role: ROLES[h.sprite] ?? '', lines: [...WEAPON[h.weapon], ...SPECIAL[h.special]] })),
+    heroes: structuredClone(g.heroes).map((h, i) => ({ ...h, name: NAMES[i], role: ROLES[h.sprite] ?? 'A BRAVE FRIEND', knows: undefined, lines: [...WEAPON[h.weapon], ...SPECIAL[h.special]] })),
     items: { f: { name: 'FASTER!' }, x: { name: 'SHIELD!' }, r: { name: 'A HELPER IS WITH YOU!' }, c: { name: 'EXTRA LIFE!' } },
-    texts: { ...g.texts, sat: 'HEALTH', checkpoint: 'CHECKPOINT!', creeper: ['I am still', 'growing.'], churn: 'OH NO!', pit: 'WATCH YOUR STEP', over: ['GAME OVER', '', 'Do you want to', 'try again?'], boss: ['You will never', 'get past me!'], bossname: 'THE GIANT', freed: ['Thank you!', 'I knew you would come.'], crystal: ['You won the first', 'BRIGHT CRYSTAL!'], end: ['WORLD 1 IS DONE', 'WELL PLAYED'], soon: 'THANKS FOR PLAYING', choose: 'WHO GOES FIRST?', cards: 'CARDS', leads: 'FINDS', clear: 'LEVEL DONE!' },
+    texts: { ...g.texts, book: 'THINGS TO KNOW', sat: 'HEALTH', checkpoint: 'CHECKPOINT!', creeper: ['I am still', 'growing.'], churn: 'OH NO!', pit: 'WATCH YOUR STEP', over: ['GAME OVER', '', 'Do you want to', 'try again?'], boss: ['You will never', 'get past me!'], bossname: 'THE GIANT', freed: ['Thank you!', 'I knew you would come.'], crystal: ['You won the first', 'BRIGHT CRYSTAL!'], end: ['WORLD 1 IS DONE', 'WELL PLAYED'], soon: 'THANKS FOR PLAYING', choose: 'WHO GOES FIRST?', cards: 'CARDS', leads: 'FINDS', clear: 'LEVEL DONE!' },
     enemies: Object.fromEntries(Object.entries(g.enemies).map(([k, e]) => [k, { ...e, name: TOOLS.find(([l]) => l === k)?.[1] ?? k }])),
-    levels: g.levels.map((l, i) => ({ ...structuredClone(l), name: `LEVEL NUMBER ${i + 1}`, signs: l.signs.map(() => 'YOUR SIGN|HERE') })),
+    levels: g.levels.map((l, i) => ({ ...structuredClone(l), lesson: undefined, quiz: undefined, secrets: undefined, name: `LEVEL NUMBER ${i + 1}`, signs: l.signs.map(() => 'YOUR SIGN|HERE') })),
   }
 }
 
@@ -189,4 +198,10 @@ export const WAYS: [name: string, steps: string[]][] = [
 export function embedCode(address: string, title: string): string {
   const safe = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
   return `<iframe src="${safe(address.trim() || 'https://YOUR-SITE.com/games/my-game/')}" title="${safe(title)}" style="width:100%;max-width:960px;aspect-ratio:8/5;min-height:480px;border:0;display:block;margin:0 auto" allow="autoplay; fullscreen; gamepad" allowfullscreen loading="lazy"></iframe>`
+}
+
+/** One more hero: a copy of the last one, with a picture of its own. */
+export function moreHeroes(g: WebGame): WebHero[] {
+  const n = Array.from({ length: HEROES + 1 }, (_, i) => `hero${i + 1}`).find((x) => !g.heroes.some((h) => h.sprite === x))!
+  return [...g.heroes, { ...structuredClone(g.heroes[g.heroes.length - 1]), sprite: n, name: 'NEW' }]
 }
