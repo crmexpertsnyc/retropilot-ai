@@ -129,10 +129,15 @@ UI edits are stored in `DATA_DIR/settings.json` (created with owner‑only permi
   ratings, both ways, without an account. Nothing is deleted, and nothing leaves your network.
 * **Look** — a hard 8-bit surface: pixel frames, an icon and a colour for every part of the menu, and moving pixel landscapes at the top
   of the pages. Settings → Look has light and dark, monitor lines, a still landscape or none, and
-  seven fonts, retro to begin with.
+  seven fonts, retro to begin with. The **Look** button at the top of every page has the most used of these, and keeps the page
+  you are on at the top of the menu if you like.
+* **Quick to reach** — Search (Ctrl+K) finds pages, games, settings, arcade games and fonts, and starts with the pages you opened last;
+  Home shows those too. Chrome and Edge can install RetroPilot as an app with its own icon (Settings → Phones and password).
+* **Small in memory** — pages load when they are opened, the MCP server loads when a program first uses it, and unused memory is given
+  back every ten minutes. Settings → Memory shows what is in use.
 * **Opening** — a short film while the app loads: eight to choose from, a different one each time, or none. Settings → Look also sets
   how often and how long it plays, music, and your own line in it. Any key or a tap skips it.
-* **Arcade** — eight small games made for RetroPilot that run in the browser, on a keyboard or a phone, with your best scores.
+* **Arcade** — twelve small games made for RetroPilot that run in the browser, on a keyboard or a phone, with your best scores.
 * **Toy box** — a tune maker (saves a WAV), a PETSCII drawing pad and a title maker (save a PNG), and the one-line maze.
 * **C64 handbook** — BASIC commands, useful POKEs, keys, file types, colours, history, and a quiz.
 * **Gallery** — screenshots and recordings: view, share, download, use a screenshot as cover art.

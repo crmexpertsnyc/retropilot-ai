@@ -205,3 +205,15 @@ kbd { font: var(--label); }
 @media (prefers-reduced-motion: reduce) { .dot-ok, .nav-dot.on, .main > .content { animation: none; } }
 /* Wide fonts: a button breaks its text rather than reach into its neighbour. */
 .game-card .btn { white-space: normal; min-width: 0; }
+
+/* The Look panel: over a corner of the page, which stays in view so that a change shows at once. */
+.quick-back { position: fixed; inset: 0; z-index: 110; }
+.modal.quick { position: absolute; top: 4.2rem; right: 1.25rem; width: min(30rem, calc(100vw - 1.5rem)); max-height: calc(100vh - 5.5rem); overflow: auto; padding: 1rem 1.15rem 1.15rem; }
+.quick-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; } .quick-head h2 { margin: 0; }
+.quick .look-row { margin-top: .8rem; } .quick .look-row legend { margin-bottom: .3rem; } .quick .look-choices { gap: .35rem; }
+.quick .look-choice { padding: .35rem .6rem .45rem; gap: .4rem; } .quick .row-actions { margin-top: 1rem; flex-wrap: wrap; }
+.quick-keys { margin: .8rem 0 0; } .quick-keys div { display: flex; gap: 1rem; align-items: baseline; padding: .35rem 0; } .quick-keys dt { flex: 0 0 5rem; } .quick-keys dd { margin: 0; }
+.jump-back { display: flex; flex-wrap: wrap; grid-auto-flow: row; align-items: center; gap: .5rem; margin: 0 0 1.25rem; } .jump-back > span { font: var(--label); color: var(--muted); }
+.jump-back .btn svg, .topbar .btn svg { margin-right: .4rem; }
+.page-wait { padding: 2rem 0; animation: boot-in 1ms .4s both; }
+@media (max-width: 760px) { .modal.quick { top: auto; bottom: .75rem; right: .75rem; max-height: 72vh; } }

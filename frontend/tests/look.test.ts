@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { wasUpdated } from '../src/services/intro.ts'
 import { CHOICES, MAX_PINS, PLAIN_LOOK, readLook } from '../src/services/look.ts'
+import { readRecent, withPage } from '../src/services/recent.ts'
 import { SECTIONS, sectionOf } from '../src/services/settingsSections.ts'
 
 test('a stored look comes back; anything unknown is put back to how it comes', () => {
@@ -28,10 +29,19 @@ test('the font: retro unless chosen, a plain look from before is kept, every fon
   for (const f of ['jersey-10', 'press-start-2p', 'vt323', 'silkscreen', 'courier-prime']) assert.match(readFileSync(new URL(`../public/fonts/${f}-LICENSE.txt`, import.meta.url), 'utf8'), /SIL Open Font License/i)
 })
 
+test('the pages opened last: newest first, each once, six at most, never Home; broken storage is empty', () => {
+  assert.deepEqual(withPage(['/a', '/b'], '/b'), ['/b', '/a'])
+  assert.deepEqual(withPage(['/a'], '/'), ['/a'])
+  assert.equal(['/1', '/2', '/3', '/4', '/5', '/6', '/7', '/8'].reduce(withPage, [] as string[]).length, 6)
+  assert.deepEqual(readRecent('{no'), [])
+  assert.deepEqual(readRecent('{"a":1}'), [])
+  assert.deepEqual(readRecent('["/a",4,"/a"]'), ['/a'])
+})
+
 test('every settings address in the app opens the part that holds it', () => {
   assert.equal(sectionOf(''), 'look')
   assert.equal(sectionOf('#nothing'), 'look')
-  for (const [hash, id] of [['streaming', 'online'], ['publish', 'online'], ['password', 'access'], ['mcp', 'ai'], ['updates-app', 'updates'], ['library', 'library']]) assert.equal(sectionOf(`#${hash}`), id)
+  for (const [hash, id] of [['streaming', 'online'], ['publish', 'online'], ['password', 'access'], ['mcp', 'ai'], ['updates-app', 'updates'], ['library', 'library'], ['memory', 'memory']]) assert.equal(sectionOf(`#${hash}`), id)
   const page = readFileSync(new URL('../src/pages/SettingsPage.tsx', import.meta.url), 'utf8')
   for (const s of SECTIONS) assert.ok(page.includes(`section === '${s.id}'`), s.id)
 })

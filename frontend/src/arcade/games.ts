@@ -1,21 +1,7 @@
-/**
- * The arcade: small games of our own, 320 by 200 dots in C64 colours. Each game is a world that moves in steps of
- * 1/60 second and can draw itself; nothing here knows the page, so the rules can be tested.
- */
-export interface Pad { left: boolean; right: boolean; up: boolean; down: boolean; fire: boolean; /** fire went down in this step */ hit: boolean; /** a letter typed in this step */ key: string }
-export interface World { score: number; lives: number; over: boolean; step(pad: Pad): Sound | null; draw(g: CanvasRenderingContext2D): void }
-export type Sound = 'good' | 'bad' | 'tick' | 'low' | 'one' | 'two' | 'three' | 'four'
-export interface Game { id: string; name: string; text: string; keys: string; typing?: boolean; make: (rnd?: () => number) => World }
-
-export const INK = ['#000000', '#ffffff', '#9f4e44', '#6abfc6', '#a057a3', '#5cab5e', '#50459b', '#c9d487', '#a1683c', '#6d5412', '#cb7e75', '#626262', '#898989', '#9ae29b', '#887ecb', '#adadad']
-export const NO_PAD: Pad = { left: false, right: false, up: false, down: false, fire: false, hit: false, key: '' }
-export const W = 320, H = 200
-
-type G = CanvasRenderingContext2D
-const box = (g: G, c: number, x: number, y: number, w: number, h: number) => { g.fillStyle = INK[c]; g.fillRect(Math.round(x), Math.round(y), w, h) }
-export const text = (g: G, s: string, x: number, y: number, c: number, size = 8) => { g.font = `${size}px unscii8, monospace`; g.textBaseline = 'top'; g.fillStyle = INK[c]; g.fillText(s, Math.round(x), Math.round(y)) }
-const hud = (g: G, w: World, right = '') => { text(g, `SCORE ${w.score}`, 4, 2, 7); text(g, right || (w.lives > 0 ? `LIVES ${w.lives}` : ''), 250, 2, 3) }
-const near = (ax: number, ay: number, aw: number, ah: number, bx: number, by: number, bw: number, bh: number) => ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by
+import { H, W, box, hud, near, text } from './kit.ts'
+import type { G, Game, Pad, Sound, World } from './kit.ts'
+import { Grid, Lander, Pairs, Rally } from './more.ts'
+export * from './kit.ts'
 
 /** A cable that grows with every plug it reaches. */
 class Cable implements World {
@@ -288,4 +274,8 @@ export const GAMES: Game[] = [
   { id: 'echo', name: 'Echo', text: 'Four tones. Listen, then play them back.', keys: 'Arrow keys', make: (r = Math.random) => new Echo(r) },
   { id: 'skyline', name: 'Skyline', text: 'Fly between the towers. One button.', keys: 'Hold Space to climb', make: (r = Math.random) => new Skyline(r) },
   { id: 'typein', name: 'Type-In', text: 'Type the falling words, like a listing from a magazine.', keys: 'Your keyboard', typing: true, make: (r = Math.random) => new TypeIn(r) },
+  { id: 'landing', name: 'Soft Landing', text: 'Set the ship down gently, before the fuel runs out.', keys: 'Left and right, hold Space for the engine', make: (r = Math.random) => new Lander(r) },
+  { id: 'rally', name: 'Rally', text: 'You against the computer. It gets better.', keys: 'Up and down', make: (r = Math.random) => new Rally(r) },
+  { id: 'grid', name: 'Power Grid', text: 'Each switch turns its neighbours too. Light every house.', keys: 'Arrow keys, Space to switch', make: (r = Math.random) => new Grid(r) },
+  { id: 'pairs', name: 'Pairs', text: 'Find the two cards that match.', keys: 'Arrow keys, Space to turn a card', make: (r = Math.random) => new Pairs(r) },
 ]

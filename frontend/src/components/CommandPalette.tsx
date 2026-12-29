@@ -6,6 +6,11 @@ import { useDialog } from '../hooks/useDialog'
 import { useLive } from '../hooks/useLive'
 import { api, errorMessage } from '../services/api'
 import { rank } from '../services/focus'
+import { setLook } from '../services/look'
+import type { Look } from '../services/look'
+import { GAMES } from '../arcade/games'
+import { FONTS } from './LookSettings'
+import { recent } from '../services/recent'
 import { SECTIONS } from '../services/settingsSections'
 import type { Game } from '../shared/types'
 import { PAGES } from './SideNav'
@@ -50,6 +55,9 @@ export function CommandPalette({ canInput }: { canInput: boolean }) {
 
   const entries = useMemo<Entry[]>(() => {
     const go = (to: string) => () => { setOpen(false); navigate(to) }
+    const wear = (change: Partial<Look>) => () => { setOpen(false); setLook(change) }
+    // After this dialog has closed, so that the next one gets the keyboard.
+    const show = (which: string) => () => { setOpen(false); window.setTimeout(() => window.dispatchEvent(new CustomEvent('open-look', { detail: which }))) }
     const say = (text: string) => async () => {
       setBusy(true)
       setAnswer(null)
@@ -76,15 +84,29 @@ export function CommandPalette({ canInput }: { canInput: boolean }) {
     }
     add('fixes', 'Known fixes', 'games that had a problem', say('known fixes'))
     if (status?.connected) add('release', 'Release all keys and joysticks', '', say('release all'))
+    add('lucky', 'Surprise me', 'a random arcade game', go(`/arcade?game=${GAMES[Math.floor(Math.random() * GAMES.length)].id}`))
+    add('look', 'Change the look', 'font, light or dark, colour, text size', show('look'))
+    add('keys', 'Keyboard shortcuts', '', show('keys'))
     const pages: Entry[] = PAGES.filter((p) => (!p.needsInput || canInput) && (BROWSER_PLAY || !p.browserPlay))
       .map((p) => ({ id: p.to, label: p.label, hint: p.hint, kind: 'Page', run: go(p.to) }))
     const settings: Entry[] = q.trim() ? SECTIONS.map((x) => ({ id: `set-${x.id}`, label: `Settings: ${x.label}`, hint: x.hint, kind: 'Setting', run: go(`/settings#${x.id}`) })) : []
-    const found = [...actions, ...pages, ...settings].map((e) => ({ e, score: rank(q, e.label, e.hint) })).filter((x) => x.score > 0)
+    // Only when something is typed: these would crowd the short list.
+    const more: Entry[] = !q.trim() ? [] : [
+      ...FONTS.map(([id, name]) => ({ id: `font-${id}`, label: `Font: ${name.replace(' (default)', '')}`, hint: 'letters of the whole app', kind: 'Look', run: wear({ font: id }) })),
+      ...(['dark', 'light', 'auto'] as const).map((theme) => ({ id: `theme-${theme}`, label: { dark: 'Dark mode', light: 'Light mode', auto: 'Light or dark like this device' }[theme], hint: 'look', kind: 'Look', run: wear({ theme }) })),
+      ...(['blue', 'green', 'amber', 'red'] as const).map((color) => ({ id: `color-${color}`, label: `Screen colour: ${color}`, hint: 'look', kind: 'Look', run: wear({ color }) })),
+      ...GAMES.map((g) => ({ id: `arcade-${g.id}`, label: g.name, hint: `Arcade: ${g.text}`, kind: 'Arcade', run: go(`/arcade?game=${g.id}`) })),
+    ]
+    const found = [...actions, ...pages, ...settings, ...more].map((e) => ({ e, score: rank(q, e.label, e.hint) })).filter((x) => x.score > 0)
       .sort((a, b) => b.score - a.score).map((x) => x.e)
     const mine: Entry[] = games.map((g) => ({ id: `g${g.id}`, label: g.title, hint: [g.publisher, g.year].filter(Boolean).join(', '), kind: 'Game', run: go(`/games/${g.id}`) }))
     const typed: Entry[] = q.trim() ? [{ id: 'say', label: `Do: ${q.trim()}`, hint: 'as a command or a question', kind: 'Say', run: say(q.trim()) }] : []
-    return [...found.slice(0, q ? 7 : 14), ...mine, ...typed]
-  }, [q, games, here, session, status, job, canInput, navigate, toast])
+    if (!q.trim()) {
+      const before = recent().flatMap((to) => pages.filter((p) => p.id === to && to !== pathname)).slice(0, 4).map((p) => ({ ...p, kind: 'Recent' }))
+      return [...before, ...found.filter((e) => !before.some((b) => b.id === e.id))].slice(0, 18)
+    }
+    return [...found.slice(0, 7), ...mine, ...typed]
+  }, [q, games, here, session, status, job, canInput, navigate, toast, pathname])
   const now = Math.min(at, entries.length - 1)
   useEffect(() => { document.getElementById(`palette-${now}`)?.scrollIntoView({ block: 'nearest' }) }, [now])
 

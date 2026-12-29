@@ -10,12 +10,14 @@ Access rules (checked on every request, so changing the token in Settings applie
 
 from __future__ import annotations
 
+import ast
+import asyncio
 import hmac
+import importlib.util
 import json
 import logging
+from pathlib import Path
 from typing import Any
-
-from mcp.server.transport_security import TransportSecuritySettings
 
 from app.auth import is_local, signed_in
 from app.config import ConfigStore
@@ -79,9 +81,58 @@ class MCPGuard:
         return await self.app(scope, receive, send)
 
 
-def build_mcp_route(config: ConfigStore):  # noqa: ANN201
-    """Returns (starlette Route for /mcp, session_manager) — the manager must be run in the app lifespan."""
-    from starlette.routing import Route
+class LazyMCP:
+    """The MCP server itself, loaded with the first request that is let in. It takes about 30 MB, and most people never
+    connect a program to it."""
+
+    def __init__(self, config: ConfigStore):
+        self.config = config
+        self._endpoint: Any = None
+        self._lock = asyncio.Lock()
+        self._stop = asyncio.Event()
+        self._task: asyncio.Task | None = None
+
+    @property
+    def loaded(self) -> bool:
+        return self._endpoint is not None
+
+    async def __call__(self, scope: dict[str, Any], receive, send) -> None:  # noqa: ANN001
+        if self._endpoint is None:
+            async with self._lock:
+                if self._endpoint is None:
+                    self._endpoint = await self._load()
+        await self._endpoint(scope, receive, send)
+
+    async def _load(self) -> Any:
+        endpoint, sessions = await asyncio.to_thread(_build, self.config)
+        ready = asyncio.Event()
+
+        async def hold() -> None:                       # one task opens and closes it, as its task group demands
+            async with sessions.run():
+                ready.set()
+                await self._stop.wait()
+
+        self._task = asyncio.create_task(hold(), name="mcp-sessions")
+        waiting = asyncio.create_task(ready.wait())
+        await asyncio.wait({self._task, waiting}, return_when=asyncio.FIRST_COMPLETED)
+        if not ready.is_set():
+            waiting.cancel()
+            await self._task                            # says why it did not start
+            raise RuntimeError("the MCP server did not start")
+        log.info("MCP server loaded (first request)")
+        return endpoint
+
+    async def stop(self) -> None:
+        self._stop.set()
+        if self._task is not None:
+            try:
+                await self._task
+            except Exception as exc:  # noqa: BLE001 - the console is closing
+                log.info("MCP server: %s", exc)
+
+
+def _build(config: ConfigStore):  # noqa: ANN202
+    from mcp.server.transport_security import TransportSecuritySettings
 
     from app.mcp.server import mcp, set_api_base
 
@@ -92,6 +143,29 @@ def build_mcp_route(config: ConfigStore):  # noqa: ANN201
         transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
     )
     inner = next(r for r in sub.routes if getattr(r, "path", None) == "/mcp")
-    endpoint = inner.app if hasattr(inner, "app") else inner.endpoint
-    route = Route("/mcp", endpoint=MCPGuard(endpoint, config))
-    return route, mcp.session_manager
+    return (inner.app if hasattr(inner, "app") else inner.endpoint), mcp.session_manager
+
+
+def build_mcp_route(config: ConfigStore):  # noqa: ANN201
+    """Returns (starlette Route for /mcp, LazyMCP) — the app calls its ``stop`` when it closes."""
+    from starlette.routing import Route
+
+    lazy = LazyMCP(config)
+    return Route("/mcp", endpoint=MCPGuard(lazy, config)), lazy
+
+
+def tool_names() -> list[str]:
+    """The names of the tools, read from the source: listing them must not load the server."""
+    if importlib.util.find_spec("mcp") is None:
+        return []
+    source = Path(__file__).with_name("server.py")
+    if not source.is_file():                            # a packed copy without sources
+        from app.mcp import server
+        return sorted(t.name for t in server.mcp._tool_manager.list_tools())
+    names = []
+    for node in ast.parse(source.read_text(encoding="utf-8")).body:
+        for mark in getattr(node, "decorator_list", []):
+            if isinstance(mark, ast.Call) and ast.unparse(mark.func) == "mcp.tool":
+                given = [ast.literal_eval(k.value) for k in mark.keywords if k.arg == "name"]
+                names.append(given[0] if given else node.name)
+    return sorted(names)

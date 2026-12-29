@@ -1,6 +1,7 @@
 import { DiskBar } from '../components/Disks'
 import { BROWSER_PLAY } from '../edition'
 import { useEffect, useState } from 'react'
+import { JumpBack } from '../components/JumpBack'
 import { GettingStarted } from '../components/GettingStarted'
 import { useLook } from '../services/look'
 import { SomethingToDo } from '../handbook/Quiz'
@@ -100,6 +101,7 @@ export function Dashboard() {
         </button>
       </div>}
       {!hide.includes('fun') && <Tiles />}
+      <JumpBack />
       <GettingStarted played={recent.length > 0} />
 
       {(cur?.title || job) && <Card title="Now playing" className="home-now">

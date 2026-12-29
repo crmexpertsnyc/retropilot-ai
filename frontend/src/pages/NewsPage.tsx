@@ -1,3 +1,4 @@
+import { markSeen, newsSeenAt } from '../services/newsSeen'
 import { PixelIcon } from '../components/PixelIcon'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -89,14 +90,6 @@ function PopBadge({ item, sort }: { item: NewsItem; sort: Sort }) {
   const top = Math.max(1, Math.round(100 - v))
   return <span className={`badge-pop ${v >= 90 ? 'hot' : ''}`} title={`Top ${top}% of recent ${item.sourceLabel} ${item.kind === 'video' ? 'videos' : 'releases'}${sort === 'trending' ? ' for its age' : ''}`}>
     Top {top}%</span>
-}
-
-const SEEN_KEY = 'c64.newsSeenAt'
-export function newsSeenAt(): string {
-  try { return localStorage.getItem(SEEN_KEY) || new Date(Date.now() - 3 * 86400000).toISOString() } catch { return new Date().toISOString() }
-}
-function markSeen() {
-  try { localStorage.setItem(SEEN_KEY, new Date().toISOString()) } catch { /* private mode */ }
 }
 
 function ago(iso: string | null): string {

@@ -7,7 +7,7 @@ import { useDialog } from '../hooks/useDialog'
 import { useAppUpdate } from '../services/appUpdate'
 import { useLook } from '../services/look'
 
-const ICONS: Record<string, PixelName> = {
+export const ICONS: Record<string, PixelName> = {
   '/': 'home',
   '/settings': 'sliders',
   '/library': 'books',

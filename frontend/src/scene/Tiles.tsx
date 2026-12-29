@@ -69,7 +69,7 @@ const arcade: Paint = scaled((g) => {
 
 const TILES: { to: string; name: string; text: string; area: Area; paint: Paint }[] = [
   { to: '/library', name: 'Library', text: 'All your games', area: 'play', paint: shelf },
-  { to: '/arcade', name: 'Arcade', text: 'Eight quick games', area: 'play', paint: arcade },
+  { to: '/arcade', name: 'Arcade', text: 'Twelve quick games', area: 'play', paint: arcade },
   { to: '/game-studio', name: 'Game Studio', text: 'Make your own', area: 'hobby', paint: studio },
   { to: '/stream', name: 'C64 Screen', text: 'Watch it live', area: 'c64', paint: screen },
   { to: '/toys', name: 'Toy box', text: 'Tunes and pictures', area: 'hobby', paint: toys },

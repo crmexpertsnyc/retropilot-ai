@@ -8,7 +8,7 @@ import { OpeningStill, playOpening } from '../opening/Opening'
 import { Card } from './common'
 import { PAGES } from './SideNav'
 
-function Choice<K extends 'theme' | 'color' | 'size' | 'reading' | 'motion' | 'scenery' | 'lines' | 'openingWhen' | 'openingLength'>({ name, title, note, options }: {
+export function Choice<K extends 'theme' | 'color' | 'size' | 'reading' | 'motion' | 'scenery' | 'lines' | 'openingWhen' | 'openingLength'>({ name, title, note, options }: {
   name: K; title: string; note?: ReactNode; options: [Look[K], string][]
 }) {
   const look = useLook()
@@ -24,7 +24,7 @@ function Choice<K extends 'theme' | 'color' | 'size' | 'reading' | 'motion' | 's
   )
 }
 
-const FONTS: [Look['font'], string][] = [
+export const FONTS: [Look['font'], string][] = [
   ['retro', 'Retro (default)'], ['c64', 'C64'], ['arcade', 'Arcade'], ['terminal', 'Terminal'], ['handheld', 'Handheld'], ['typewriter', 'Typewriter'], ['plain', 'Plain'],
 ]
 
