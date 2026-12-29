@@ -221,3 +221,37 @@ project); `/games/{id}/ai` in the API; `frontend/src/pages/AdventureAi.tsx`.
 - **Suites:** the whole backend in four parts, 1,331 passed and 4 skipped; ruff, eslint and `tsc` clean.
 
 **Next:** phase 6, the sample game.
+
+## Phase 6: the sample game (done, 2026-12-29)
+
+**LAST FERRY AT MIDNIGHT** (working title) is a finished example in Game Studio, normal content in `engines/adventure/example-last-ferry.json`:
+four rooms, two people, three puzzles that build on each other, two good endings, hints in up to three steps. All of it is original.
+"NIGHT AT THE ARCHIVE" stays as the small starter.
+
+- **Counted before assembly:** 14,952 of 18,432 bytes, 33 variables, 36, 20, 31 and 29 of 40 blocks. Nothing had to be left out.
+- **The story:** 231 states, no dead end. A test goes through all of them: both endings stay reachable from every state until the last step.
+- **Not special:** a test looks for words of the story in the engine. A second story, "SNAIL MAIL" (`tests/data/adventure-snail-mail.json`), has other
+  rooms, a picture of its own, a counter, PULL and CLOSE, and a bad ending. It passes the same checks.
+- **C64:** all endings of both stories with the joystick on PAL and NTSC in the quick check. In the VICE core the ferry story ended with the manifest
+  on PAL and with the signed log on NTSC, every state as the rules say; the same for both endings of the snail. Pictures were looked at.
+- **As every other game:** a copy makes the same program, byte for byte; the package speaks of an adventure and gives no solution away.
+
+**Two walkthroughs** (spoilers; they are not in the manual of the game):
+
+1. Booth: ask the clerk for the punch, HL-7. Hall: use the punch with the blank slip, the pass with the workshop door. Workshop: show the pass to the
+   mechanic, use the fuse with the terminal. Pier: give the manifest to the Harbor Light. (14 moves, the shortest known)
+2. The same up to the open workshop. Pier: look at the backup switch. Workshop: pick up the log book, give it to the mechanic. Pier: use the
+   signed log with the switch. (17 moves, the shortest known)
+
+The code can be guessed; the board in the hall tells it. That is meant: a wrong code costs nothing.
+
+Found and fixed on the way:
+
+- A rule for giving something to a thing (not a person) worked on the C64, but the rules in Python did not know it. So the check and the test desk
+  said nothing about it. Both agree now.
+- After a pause in a rule, the player stood on the text of the ending. Hats touched the line under the title.
+- A title of an adventure may have 22 letters.
+
+Open: no person has played it; nobody has listened to it; no real C64.
+
+**Next:** phase 7, going on with a game (codes), packaging and the checks for a release.

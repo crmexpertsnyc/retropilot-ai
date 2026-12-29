@@ -587,7 +587,7 @@ gt3:    LDA titleon,X
         STA aon,X
         LDA titlex,X
         STA ax,X
-        LDA #120
+        LDA #124
         STA ay,X
         LDA #2
         STA aface,X
@@ -1460,6 +1460,7 @@ opfin:  JSR fetch
         STA aon
         STA aon+1
         STA aon+2
+        JSR people              ; nobody stands on the text, also after a pause in a script
         LDX #5
         JSR textpage            ; the title of the ending
         LDX #9

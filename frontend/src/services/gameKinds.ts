@@ -35,7 +35,7 @@ const KINDS: Record<string, GameKind> = {
     hint: '“add 2 levels”, “fewer enemies”, “make level 3 look like snow”, “new layout for level 2” or “call level 1 The Old Mine”', levels: 'Levels',
   },
   'point-and-click-adventure': {
-    texts: [...TITLE, ['presents', 'Line above the title', 38]], lists: [], numbers: [], extraLife: '',
+    texts: [['title', 'Title', 22], ...TITLE.slice(1), ['presents', 'Line above the title', 38]], lists: [], numbers: [], extraLife: '',
     wish: 'Call it The Lost Page', hint: '“call it The Lost Page”, “other colors” or “a new tune”', levels: 'Rooms and story',
   },
   'service-lanes': {

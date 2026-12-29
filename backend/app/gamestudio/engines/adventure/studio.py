@@ -18,6 +18,7 @@ if TYPE_CHECKING:
 
 Spec, Level = AdventureSpec, Room
 # id, what the test says, joystick, pictures, and whether the place grows
+WORKS = "The rules work, every ending can be reached, and nobody gets stuck"
 MOVES = (
     ("right", "The joystick moves the pointer to the right", RIGHT, 10, True),
     ("left", "The joystick moves the pointer to the left", LEFT, 8, False),
