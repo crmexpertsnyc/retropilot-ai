@@ -465,3 +465,22 @@ def test_what_is_a_question():
         assert writer.is_question(text), text
     for text in ("Make the clerk less helpful", "Can you change the ending?", "Shorten all lines that overflow the C64 display"):
         assert not writer.is_question(text), text
+
+
+def test_a_job_that_ends_while_somebody_looks_was_not_interrupted(tmp_path, monkeypatch):
+    from app.services import gamestudio_ai
+
+    class Games:
+        _folder = staticmethod(lambda pid: tmp_path)
+
+    jobs, real = gamestudio_ai.Proposals(Games()), json.loads
+    jobs._save("g", {"id": "0123abcd", "state": "working"})
+    assert jobs._read("g", "0123abcd")["state"] == "stopped"  # nobody works on it: RetroPilot was started again
+    jobs._tasks["0123abcd"] = None
+
+    def ends_now(text):
+        jobs._tasks.clear()
+        return real(text)
+
+    monkeypatch.setattr(gamestudio_ai.json, "loads", ends_now)
+    assert jobs._read("g", "0123abcd")["state"] == "working"

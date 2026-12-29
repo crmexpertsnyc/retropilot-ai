@@ -70,11 +70,12 @@ class Proposals:
     def _read(self, pid: str, ident: str) -> dict[str, Any]:
         if not re.fullmatch(r"[a-f0-9]{8}", ident):
             raise StorageError("There is no such proposal.")
+        working = ident in self._tasks  # before the file is read: a job writes its end first and then leaves this list
         try:
             p = json.loads((self._folder(pid) / f"{ident}.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             raise StorageError("There is no such proposal.") from None
-        if p["state"] == "working" and ident not in self._tasks:
+        if p["state"] == "working" and not working:
             p |= {"state": "stopped", "why": "RetroPilot was restarted while it worked."}
         return p
 
