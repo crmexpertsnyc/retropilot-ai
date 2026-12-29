@@ -1,7 +1,7 @@
 {
   "id": "c64-adventure",
   "name": "Point-and-click adventure",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "platforms": ["c64"],
   "genres": ["point-and-click-adventure"],
   "studio": "adventure",
@@ -13,10 +13,11 @@
   "source": "original, written for RetroPilot",
   "summary": "One-player adventure: walk through rooms, look at things, talk to people and use what you find, with verbs and a pointer.",
   "features": ["up to 12 rooms", "ten verbs and an inventory", "using one thing with another", "people to talk to, with answers to choose from",
-    "things that change", "several endings", "hints in up to three steps", "a character who finds the way and walks behind the scenery",
+    "things that change", "several endings", "hints in up to three steps", "codes to go on another day", "a character who finds the way and walks behind the scenery",
     "joystick, keyboard and, in the browser, a mouse", "a studio that looks for dead ends", "sound effects", "music", "PAL and NTSC"],
   "parameters": ["title", "tagline", "presents", "author", "palette", "joystick_port", "music", "sound_effects", "mood", "music_seed", "sprites", "colors", "world"],
   "limitations": ["Rooms are one screen wide", "At most two people in a room besides the player", "At most 40 different blocks in a room",
-    "A game in progress can't be saved yet", "Texts, rooms and pictures together have to fit into the memory: the studio shows how much is left",
+    "A code brings back the story, not the place where the player stood; nothing is written to a disk",
+    "A story with very much to remember has no codes", "Texts, rooms and pictures together have to fit into the memory: the studio shows how much is left",
     "One player", "One SID chip"]
 }

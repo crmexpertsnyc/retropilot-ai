@@ -6,10 +6,10 @@ from typing import TYPE_CHECKING, Any
 
 from ...logic import FIRE, LEFT, RIGHT, Crash, Machine
 from ..common.cover import Cover, start
-from . import DARK, PALETTES, SKIN, art, writer
+from . import DARK, PALETTES, SKIN, art, codes, writer
 from .design import AdventureSpec, blank, change, from_text, level_changes, matches, short, unnamed
-from .model import Rulebook, explore
-from .pilot import Player, mistakes, route, run
+from .model import Game, Rulebook, explore
+from .pilot import Desk, Player, mistakes, route, run
 from .review import review, step, wrong
 from .world import Room, World
 
@@ -115,6 +115,11 @@ def logic_checks(build: Build, spec: AdventureSpec) -> tuple[list[dict[str, Any]
             facts[tv] = {"cycles_99_percent": usual, "cycles_available": m.budget, "worst_raster_lines": t.worst_lines}
             seen = f"{usual:,} of {m.budget - 2600:,} cycles"
             check(f"time-{tv}", f"The work fits into one picture ({tv})", usual + 2600 < m.budget, seen)
+    if codes.letters(book) and "gocode" in build.symbols:  # builds of older engines have no codes
+        for pal in (True, False):
+            ok, seen = resume(spec, build.prg, build.symbols, pal)
+            tv = "PAL" if pal else "NTSC"
+            check(f"codes-{tv}", f"A code brings a game back, a wrong one is refused ({tv})", ok, seen)
     if not found["endings"]:
         check("endings", "An ending can be reached", False, "none" if found["complete"] else "inconclusive")
     # a way that was found proves that way only; whether one can get stuck is another question
@@ -130,6 +135,32 @@ def logic_checks(build: Build, spec: AdventureSpec) -> tuple[list[dict[str, Any]
     else:
         check("stuck", "No dead end was seen (inconclusive: too many states to look at all)", bool(found["endings"]), looked)
     return out, facts
+
+
+def resume(spec: AdventureSpec, prg: bytes, symbols: dict[str, int], pal: bool) -> tuple[bool, str]:
+    """The code after half of the longest way: shown, entered into another C64 with a mistake, and put right."""
+    book = Rulebook(spec.world)
+    way = max(explore(book)["endings"].values(), key=len, default=[])
+    g, free = Game(book), []
+    for move in way:  # a code can be had whenever nobody waits for an answer
+        if not g.node:
+            free.append(g.copy())
+        g.play(move)
+    if not free:
+        return True, "there is no moment for a code"
+    g = free[len(free) // 2]
+    code = codes.make(g, spec.title)
+    one, two = Desk(spec, prg, symbols, pal), Desk(spec, prg, symbols, pal)
+    one.set(g)
+    if (shown := one.shown()) != code:
+        return False, f"the C64 shows {shown}, not {code}"
+    fresh = two.game().key
+    two.enter(code[:-1] + codes.ALPHABET[(codes.ALPHABET.index(code[-1]) + 1) % 32])
+    if two["state"] != two.ENTER or two.game().key != fresh:
+        return False, "a wrong code was taken"
+    two.click(24, 24)
+    two.type(code[-1])
+    return two["state"] == two.PLAY and two.game().key == g.key, f"{len(code)} signs"
 
 
 def build_number(spec: AdventureSpec, ending: str) -> int:
@@ -185,6 +216,14 @@ def manual(spec: AdventureSpec) -> str:
     w = spec.world
     ends = len(w.endings)
     talk = "- TALK TO somebody, then point at an answer and press fire.\n" if w.actors else ""
+    n = codes.letters(Rulebook(w))
+    later = "- A game in progress is not saved.\n"
+    if n:
+        later = f"""- To go on another day: MENU, SHOW A CODE FOR LATER, and write down the {n} signs. Then begin a game, choose
+  MENU and GO ON WITH A CODE, and enter them by pointing or on the keyboard. DELETE takes the last one back, BACK leaves without a
+  change. What you did and what you carry is as it was; you stand at the entrance of the room. Nothing is written to the
+  disk. A code fits only this game, and it may not fit a newer version of it.
+"""
     return f"""# {spec.title}
 
 {spec.tagline.capitalize().rstrip(".")}.
@@ -201,9 +240,14 @@ def manual(spec: AdventureSpec) -> str:
 - USE something you carry, then choose what to use it with. GIVE works the same way. The same thing again leaves it.
 {talk}- Fire turns the page when somebody speaks.
 - HINT helps, a little more each time. It never costs anything.
-- RUN/STOP or MENU: go on, a hint, or begin again. A game in progress is not saved.
-
+- RUN/STOP or MENU: go on, a hint, or begin again.
+{later}
 Keys for the verbs: L look at, P pick up, U use, T talk to, O open, C close, G give, S push, Y pull, W walk to, H hint, M menu.
+
+## Good to know
+
+- The game needs no second drive, no memory expansion and no network, and it writes nothing to a disk.
+- One player. The keyboard works beside the joystick. A mouse or a finger works in the studio's Browser Play.
 
 There {"is one ending" if ends == 1 else f"are {ends} endings"}. There is no time limit.
 """

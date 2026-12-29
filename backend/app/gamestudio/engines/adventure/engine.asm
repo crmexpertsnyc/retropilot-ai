@@ -42,6 +42,9 @@ now     = $C200         ; the blocks of the room as they should be
 shown   = $C300         ; and as they are on the screen
 dirs    = $C400         ; for each step of the floor: which way leads to the goal
 queue   = $C500
+codebuf = $C700         ; a code as numbers from 0 to 31
+inbuf   = $C740         ; the one that is entered
+sav     = $C800         ; what a code holds: the room, then the variables
 walkmap = $C600         ; 0 blocked, 1 floor, 2 floor behind the scenery
 
 ptr     = $02
@@ -127,6 +130,19 @@ okd     = $5E
 oku     = $5F
 gap     = $65           ; 1: an empty row between the answers
 near    = $60
+crc     = $66           ; codes: the check
+crch    = $67
+bitv    = $68           ; the letter that is made, and how many bits it still needs
+bitn    = $69
+cpos    = $6A           ; its place
+rdv     = $6B           ; the letter that is read, its bits, its place
+rdn     = $6C
+rdp     = $6D
+field   = $6E
+typed   = $6F           ; letters of a code that were entered
+wrong   = $70           ; 1: the code did not fit
+sum     = $71
+sumh    = $72
 best    = $61
 paint   = $62
 hiverb  = $63
@@ -152,6 +168,8 @@ SREADY  = 1
 SPLAY   = 2
 SWIN    = 5
 SPAUSE  = 6
+SCODE   = 7
+SENTER  = 8
 
 ; ---------------------------------------------------------------- start
         * = $0801
@@ -311,8 +329,8 @@ runstate:
         LDA sthi,X
         STA tptr+1
         JMP (tptr)
-stlo:   .byte <dotitle,<dotitle,<doplay,<dotitle,<dotitle,<dowin,<dopause
-sthi:   .byte >dotitle,>dotitle,>doplay,>dotitle,>dotitle,>dowin,>dopause
+stlo:   .byte <dotitle,<dotitle,<doplay,<dotitle,<dotitle,<dowin,<dopause,<docode,<doenter
+sthi:   .byte >dotitle,>dotitle,>doplay,>dotitle,>dotitle,>dowin,>dopause,>docode,>doenter
 mark1:  .byte $52,$50,$47,$53,1
 
 ; include input
@@ -611,13 +629,24 @@ dotitle:
         JSR people
         LDA hit
         BEQ dt9
-        LDX #0
-newgame:
-        LDA varinit,X
+        JSR forget
+        LDX #1
+        JSR clear
+        LDA #<startscr
+        STA sptr
+        LDA #>startscr
+        STA sptr+1
+        LDA #MGO
+        STA mode
+        JMP begin
+
+; everything as in a new game
+forget: LDX #0
+fg1:    LDA varinit,X
         STA vars,X
         INX
         CPX #NVARS
-        BNE newgame
+        BNE fg1
         LDA #0
         STA invtop
         STA deeds
@@ -637,19 +666,11 @@ newgame:
         STA cx
         LDA #100
         STA cy
-        LDX #1
-        JSR clear
-        LDA #<startscr
-        STA sptr
-        LDA #>startscr
-        STA sptr+1
-        LDA #SPLAY
+dt9:    RTS
+begin:  LDA #SPLAY
         STA state
-        LDA #MGO
-        STA mode
         LDX #1
         JMP setsong
-dt9:    RTS
 
 ; ---------------------------------------------------------------- playing
 doplay: JSR movecur
@@ -1692,7 +1713,7 @@ ro1:    CLC
 gopause:
         LDA #SPAUSE
         STA state
-        LDA #1
+        LDA #MENUGAP
         STA gap
         JSR wipepanel
         LDX #16
@@ -1714,7 +1735,7 @@ gp1:    TXA
         PLA
         TAX
         INX
-        CPX #3
+        CPX #MENUN
         BNE gp1
         STX nchoice
         LDA #$FE
@@ -1735,8 +1756,13 @@ dopause:
         CMP #1
         BEQ dp2
         CMP #2
+        BEQ dp3
+        CMP #3
+        BEQ gocode
+        CMP #4
         BNE dp9
-        JMP gotitle
+        JMP goenter
+dp3:    JMP gotitle
 dp1:    LDA #SPLAY
         STA state
         JMP panel
@@ -1744,6 +1770,394 @@ dp2:    LDA #SPLAY
         STA state
         JMP givehint
 dp9:    RTS
+
+; ---------------------------------------------------------------- codes, the same as in codes.py
+gocode: LDX rm                  ; what has to be remembered
+        STX sav
+        LDY #1
+gc1:    CPY #NSAVE
+        BCS gc2
+        LDX savvar,Y
+        LDA vars,X
+        STA sav,Y
+        INY
+        BNE gc1
+gc2:    JSR makecode
+        LDA #SCODE
+        STA state
+        JSR wipepanel
+        LDA #<codebuf
+        STA tptr
+        LDA #NCODE
+        JSR letters
+        LDX #VCODE
+        LDY #20
+        JSR label
+        LDX #VFIRE
+        LDY #24
+        JMP label
+
+docode: JSR movecur
+        JSR people
+        JSR pointer
+        JSR newstop
+        BNE dp1
+        LDA hit
+        BNE dp1
+        RTS
+
+goenter:
+        LDA #0
+        STA typed
+        STA wrong
+        LDA #$FF
+        STA keyold
+        LDA #SENTER
+        STA state
+        JSR wipepanel
+        LDX #VCODE+3
+        LDY #24
+        JSR label
+        LDA #3
+        STA paint
+        LDX #31
+ge1:    TXA                     ; the letters to choose from: two rows of 16
+        PHA
+        AND #16
+        LSR A
+        LSR A
+        LSR A
+        CLC
+        ADC #20
+        TAX
+        JSR setrow
+        PLA
+        PHA
+        AND #15
+        ASL A
+        ADC #4
+        TAY
+        PLA
+        TAX
+        LDA alpha,X
+        STA (ptr),Y
+        LDA paint
+        STA (cptr),Y
+        DEX
+        BPL ge1
+; what was entered until now
+entered:
+        LDA #<inbuf
+        STA tptr
+        LDA typed
+        JSR letters
+        LDX #16
+        JSR wipeall
+        LDX #VCODE+1
+        LDA wrong
+        BEQ en2
+        INX
+en2:    LDY #16
+        JMP label
+en9:    RTS
+
+doenter:
+        JSR movecur
+        JSR people
+        JSR pointer
+        JSR newstop
+        BEQ de0
+        JMP dp1
+de0:    JSR typekey
+        BPL enter
+        LDA hit
+        BEQ en9
+        LDA cy
+        LSR A
+        LSR A
+        LSR A
+        CMP #24
+        BEQ de5
+        CMP #20
+        BCC en9
+        CMP #24
+        BCS en9
+        SBC #19                 ; C is clear: rows 20 and 21, 22 and 23
+        AND #2
+        ASL A
+        ASL A
+        ASL A
+        STA tmp
+        LDA cx                  ; the letter nearest to the pointer
+        SEC
+        SBC #14
+        BCC en9
+        LSR A
+        LSR A
+        LSR A
+        CMP #16
+        BCS en9
+        ORA tmp
+        JMP enter
+de5:    LDA cx
+        CMP #80
+        BCS erase
+        JMP dp1                 ; back to the game that was there
+erase:  LDX typed
+        BEQ en9
+        DEC typed
+        JMP en1
+
+; A: a number from 0 to 31, or 32 to take one back
+enter:  CMP #32
+        BEQ erase
+        LDX typed
+        CPX #NCODE
+        BCS en9
+        STA inbuf,X
+        INC typed
+en1:    LDA #0
+        STA wrong
+        LDA #NCODE
+        CMP typed
+        BNE en3
+        JSR readcode
+        BCS goon
+        INC wrong
+        LDA #5
+        JSR sfx
+en3:    JMP entered
+
+; the code fits: that game, at the entrance of its room
+goon:   JSR forget
+        LDY #1
+go1:    CPY #NSAVE
+        BCS go2
+        LDX savvar,Y
+        LDA sav,Y
+        STA vars,X
+        INY
+        BNE go1
+go2:    LDX sav
+        STX rm
+        LDA rmcome,X
+        STA pcell
+        LDA rmface,X
+        STA aface
+        LDA rmseen,X
+        TAX
+        LDA #1
+        STA vars,X
+        STA aon
+        JSR loadroom
+        JSR begin
+        JMP opend
+
+; X: words, Y: row. In the middle of the panel's color
+label:  TYA
+        PHA
+        JSR verbof
+        PLA
+        TAX
+        JSR setrow
+        LDA #7
+        STA paint
+        LDY #2
+        JMP puts
+
+; tptr: low byte of a buffer in codebuf's page, A: how many letters are there. The others are shown as dots
+letters:
+        STA cnt
+        LDA #>codebuf
+        STA tptr+1
+        LDA #0
+        STA col
+        LDX #17
+        STX row
+lt1:    LDX row
+        JSR setrow
+        LDX #5                  ; groups of five
+        LDY #2
+lt2:    STY tmp3
+        LDY col
+        CPY #NCODE
+        BCS lt9
+        LDA #'.'
+        CPY cnt
+        BCS lt3
+        LDA (tptr),Y
+        TAY
+        LDA alpha,Y
+lt3:    LDY tmp3
+        STA (ptr),Y
+        LDA #1
+        STA (cptr),Y
+        INC col
+        INY
+        DEX
+        BNE lt2
+        INY
+        LDX #5
+        CPY #38
+        BCC lt2
+        INC row
+        BNE lt1
+lt9:    RTS
+
+; what is in sav becomes letters in codebuf
+makecode:
+        LDA #<CODESEED
+        STA crc
+        LDA #>CODESEED
+        STA crch
+        LDX #0
+        STX cpos
+        STX field
+        LDA #5
+        STA bitn
+mk1:    LDX field
+        LDA sav,X
+        STA tmp
+        LDY savbits,X
+        BEQ mk3
+mk2:    LSR tmp
+        JSR outbit
+        DEY
+        BNE mk2
+mk3:    INC field
+        LDA field
+        CMP #NSAVE
+        BNE mk1
+mk4:    LDA bitn                ; the last letter is filled with zeros
+        CMP #5
+        BEQ mk5
+        CLC
+        JSR outbit
+        JMP mk4
+mk5:    LDA crc
+        ASL A
+        STA sum
+        LDA crch
+        ROL A
+        STA sumh
+        LDY #15
+mk6:    ASL sum
+        ROL sumh
+        JSR outbit
+        DEY
+        BNE mk6
+        RTS
+
+; C: the next bit. Keeps Y
+outbit: ROL bitv
+        ASL crc
+        ROL crch
+        LDA bitv
+        LSR A
+        LDA #0
+        ROR A
+        EOR crch
+        PHP
+        LDA crch
+        AND #$7F
+        STA crch
+        PLP
+        BPL ob1
+        EOR #$45
+        STA crch
+        LDA crc
+        EOR #$99
+        STA crc
+ob1:    DEC bitn
+        BNE ob2
+        LDX cpos
+        LDA bitv
+        AND #31
+        STA codebuf,X
+        INC cpos
+        LDA #5
+        STA bitn
+ob2:    RTS
+
+; inbuf to sav. C set: the code fits. Until then nothing of the game that is played has changed
+readcode:
+        LDX #0
+        STX rdp
+        STX rdn
+        STX field
+rc1:    LDX field
+        LDY savbits,X
+        BEQ rc4
+        LDA #0
+        STA tmp
+rc2:    DEC rdn
+        BPL rc3
+        LDX rdp
+        INC rdp
+        LDA inbuf,X
+        ASL A
+        ASL A
+        ASL A
+        STA rdv
+        LDA #4
+        STA rdn
+rc3:    ASL rdv
+        ROR tmp
+        DEY
+        BNE rc2
+        LDX field               ; the bits are at the upper end: move them down
+        SEC
+        LDA #8
+        SBC savbits,X
+        TAY
+        LDA tmp
+rc3a:   LSR A
+        DEY
+        BNE rc3a
+        BEQ rc5
+rc4:    LDA #0
+rc5:    LDX field
+        STA sav,X
+        LDA savmost,X
+        CMP sav,X
+        BCC rc9                 ; more than there is
+        INC field
+        LDA field
+        CMP #NSAVE
+        BNE rc1
+        JSR makecode            ; the same letters have to come out again
+        LDX #NCODE
+rc6:    LDA inbuf-1,X
+        CMP codebuf-1,X
+        BNE rc8
+        DEX
+        BNE rc6
+        SEC
+        RTS
+rc8:    CLC
+rc9:    RTS
+
+; a key that is pressed now: A 0 to 32, or N set
+typekey:
+        LDA joy
+        BNE tk9
+        LDX #32
+tk1:    LDA alrow,X
+        STA $DC00
+        LDA $DC01
+        AND albit,X
+        BEQ tk2
+        DEX
+        BPL tk1
+tk2:    LDA #$FF
+        STA $DC00
+        CPX keyold
+        BEQ tk9
+        STX keyold
+        TXA
+        RTS
+tk9:    LDA #$FF
+        RTS
 
 ; ---------------------------------------------------------------- rooms
 loadroom:

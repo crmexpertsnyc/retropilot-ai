@@ -1,0 +1,18 @@
+{
+  "id": "test-lamps",
+  "name": "Lamp puzzle",
+  "version": "0.0.1",
+  "platforms": ["c64"],
+  "genres": ["lamp-puzzle"],
+  "studio": "puzzle",
+  "editor": "boards",
+  "input": "joystick",
+  "actions": ["levels", "try"],
+  "ask": "lamp puzzle",
+  "license": "MIT",
+  "source": "original, written for RetroPilot's tests; it is not part of the app",
+  "summary": "One-player puzzle: a lamp switches itself and its neighbors. Put them all out.",
+  "features": ["boards that can always be solved", "PAL and NTSC"],
+  "parameters": ["title", "tagline", "author", "joystick_port", "plan"],
+  "limitations": ["Only for tests", "No sound"]
+}

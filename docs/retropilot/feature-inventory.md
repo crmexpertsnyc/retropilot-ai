@@ -31,7 +31,7 @@ something from outside). The state is the one after this phase.
 | Bosses in platform games | Built | Engine 1.2.0; never tried on a real C64 |
 | Browser games: Super CRM Brothers | Built | `frontend/public/games/super-crm-brothers/index.html`, one file; a script finished an earlier version with three heroes, and the new level 1-4 with four of the eleven; a person liked an earlier version |
 | Own version of a finished game | Built | Browser game: `/game-studio/web/<id>`, download as one HTML file. C64 games: “Use as template” |
-| Point-and-click adventures: a two-room prototype with verbs, inventory, conversations, rules, hints | Built | `engines/adventure` 0.1.0; no saved games yet; never tried on a real C64 |
+| Point-and-click adventures: a two-room prototype with verbs, inventory, conversations, rules, hints | Built | `engines/adventure` 0.2.0; codes to go on another day; never tried on a real C64 |
 | Finished adventure: LAST FERRY AT MIDNIGHT | Built | `engines/adventure/example-last-ferry.json`; both endings played in VICE; not yet by a person |
 | Visual editor for adventures: map, rooms, own pictures, rules, conversations, story, tests | Built | `pages/AdventureEditor.tsx`; tried in a browser with pointer and keys only, not yet by a person |
 | Mouse and touch in Browser Play for adventures | Built | `public/emulator/pointer.js`; other games are never touched |

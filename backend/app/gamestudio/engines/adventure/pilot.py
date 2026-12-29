@@ -9,6 +9,7 @@ from collections.abc import Callable
 from typing import Any
 
 from ...logic import DOWN, FIRE, LEFT, RIGHT, UP, Machine
+from . import codes
 from .design import AdventureSpec
 from .model import Game, Rulebook, explore, sentence
 from .world import VERBS
@@ -208,3 +209,62 @@ def run(machine: Machine, player: Player, most: int = 40_000) -> int:
         if player.done and len(player.trace) > player.at:
             break
     return n
+
+
+class Desk:
+    """A C64 with a pointer and keys, in the first command of a new game."""
+
+    PLAY, PAUSE, CODE, ENTER = 2, 6, 7, 8
+
+    def __init__(self, spec: Any, prg: bytes, symbols: dict[str, int], pal: bool = True):
+        self.y, self.book = symbols, Rulebook(spec.world)
+        self.spec, self.m = spec, Machine(prg, symbols, pal=pal)
+        for stick in (*[0] * 20, FIRE, FIRE, 0):
+            self.m.frame(stick)
+        for n in range(1500):
+            if self["state"] == self.PLAY and self["mode"] == 0:
+                break
+            if self["mode"] == MCHOICE:  # a story can begin with a question
+                self.click(5, 18)
+            self.m.frame(FIRE if n % 8 < 3 else 0)
+
+    def __getitem__(self, name: str) -> int:
+        return self.m.memory[self.y[name]]
+
+    def click(self, col: int, row: int) -> None:
+        mem = self.m.memory
+        mem[0x361], mem[0x362] = col * 4 + 2, row * 8 + 4
+        mem[0x360], mem[0x363] = mem[0x360] + 1 & 255, mem[0x363] + 1 & 255
+        for _ in range(3):
+            self.m.frame(0)
+
+    def menu(self, n: int) -> None:
+        self.click(20, 24)
+        self.click(5, 18 + n)
+
+    def line(self, row: int) -> str:
+        got = self.m.memory[0x400 + row * 40 : 0x428 + row * 40]
+        return "".join(chr(c + 64) if 1 <= c <= 26 else chr(c) if 32 <= c < 64 else "?" for c in got).rstrip()
+
+    def shown(self) -> str:
+        self.menu(3)
+        return (self.line(17) + self.line(18)).replace(" ", "")
+
+    def enter(self, code: str) -> None:
+        self.menu(4)
+        self.type(code)
+
+    def type(self, code: str) -> None:
+        for c in code:
+            n = codes.ALPHABET.index(c)
+            self.click(4 + n % 16 * 2, 20 + n // 16 * 2)
+
+    def set(self, g: Game) -> None:
+        """This state, as if somebody had played to it."""
+        self.m.memory[self.y["rm"]] = self.book.rooms.index(g.room)
+        for n, v in enumerate(g.vars):
+            self.m.memory[self.y["vars"] + n] = v
+
+    def game(self) -> Game:
+        at = self.y["vars"]
+        return Game(self.book, list(self.m.memory[at : at + len(self.book.names)]), self.book.rooms[self["rm"]])

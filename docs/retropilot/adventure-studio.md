@@ -82,7 +82,7 @@ parts. No new app, database, build service or AI gateway. No change of saved des
 
 ## Phase 2: two rooms on a C64 (done, 2026-12-29)
 
-Engine `c64-adventure` 0.1.0 with the example "NIGHT AT THE ARCHIVE". What it can do, its memory map and its limits: `engines/adventure/README.md`.
+Engine `c64-adventure` (then 0.1.0) with the example "NIGHT AT THE ARCHIVE". What it can do, its memory map and its limits: `engines/adventure/README.md`.
 
 - **Standalone:** the PRG holds everything. It needs no network, no AI and no second file. The D64 holds the same PRG.
 - **Size:** 21,493 bytes, `$0801` to `$5BF5`. Free: about 1 KB of program space below `$2000`, about 11 KB for tables up to `$8800`.
@@ -255,3 +255,89 @@ Found and fixed on the way:
 Open: no person has played it; nobody has listened to it; no real C64.
 
 **Next:** phase 7, going on with a game (codes), packaging and the checks for a release.
+
+## Phase 7: going on, packaging, and the hard cases (done, 2026-12-29)
+
+**Three things that are kept apart:** versions of a project (in the studio, never lost), the state set for a test in the editor (never saved, and its
+codes don't fit the game), and the progress of a player (a code).
+
+- **Codes** (engine 0.2.0): MENU, SHOW A CODE FOR LATER; MENU, GO ON WITH A CODE. Entered by pointing or on the keyboard. The ferry story has 8 signs,
+  the archive 6, the snail 7. How they work and what they refuse: `engines/adventure/README.md`.
+- **Limit, said in the manual:** the player stands at the entrance of the room, not where they stood. No code during a talk.
+- **Nothing is written to a disk.** Saving to a disk was left out: the free ROM can't write files, a disk of the library is not to be written to,
+  and a code works everywhere.
+- **Gates:** the quick check of a build now also shows a code, refuses a wrong one and goes on with the right one, on PAL and NTSC. The other
+  gates stay as they were; a person still has to play, check the name and approve.
+- **Manual in the package:** controls, what is needed, codes, what the game does not do. No solutions: a test looks for them.
+
+**Evidence:**
+
+| What | How | Result |
+|---|---|---|
+| Codes in Python | 900 states of three stories, each sign changed to each other one, neighbors changed | all as expected |
+| Codes on the C64 | 36 states shown and 36 entered, PAL and NTSC, 25 random codes refused, both endings after going on | the same as Python |
+| Codes in VICE | Browser Play, PAL: shown, typed wrong, deleted, half typed and half pointed | goes on |
+| D64 | Cold start in the VICE core with a 1541 ROM; the code of the PRG entered | goes on |
+| Ferry in VICE | PAL 16 of 16 states, NTSC 19 of 19, a different ending each | right |
+| Largest game | 12 rooms, longest title, texts up to the last 260 bytes | plays to its end |
+| Clumsy hands | Pointer at all edges, button held, two clicks, clicks while a room changes, places outside the picture | nothing breaks |
+| Names, texts, pictures | Longest names in the command line; pages of 38 x 6; a missing picture is named before a build | fits |
+
+Looked at by eye: the menu, both code screens, title and room after going on. Not done: a person playing, listening, a real C64.
+
+The program of the ferry is 29,566 bytes; about 14,950 of 18,432 bytes for its data are used.
+
+### Limits
+
+| In a game | At most |
+|---|---|
+| Rooms, people, things to carry, things in rooms | 12, 8, 24, 96 (20 in a room) |
+| People in a room beside the player | 2 |
+| Rules, conversations, endings, hints | 200, 24, 8, 24 |
+| Tests and deeds in a rule | 6 and 12 |
+| Different blocks | 40 in a room, 255 in the game |
+| Things to remember | 250 |
+| Data | 18,432 bytes |
+| Name of a thing to carry, of a thing in a room, title | 11, 16 and 22 letters |
+| Code to go on | 60 signs, otherwise none |
+
+## Phase 8: can another studio be added? (done, 2026-12-29)
+
+Yes, with a folder, two names and an editor component. `add-a-studio.md` lists every change, what a role-playing game could reuse, and the targets.
+
+- `tests/lamp_puzzle` is a complete small puzzle, registered only in a test. It uses the shared projects, changes, checks of an AI answer (a
+  stand-in), build, tests, gates and package. The app does not show it.
+- Found on the way: comparing two versions of a design failed for a kind of game without pictures of its own. Fixed in `services/gamestudio.py`.
+- The rules and conversations load without the rest of the adventure engine. They stay where they are until a second game uses them.
+- Not shown: an editor for the puzzle on the page (each kind of game needs its own), and the puzzle in VICE.
+
+## For the person who makes games
+
+1. **Switch it on:** Game Studio in the menu, "Switch on". It is off by default. Off again: Settings, `GAME_STUDIO_ENABLED`. Games are kept.
+2. **Open an example:** Adventure Studio, "LAST FERRY AT MIDNIGHT". It opens as a copy of your own, built and ready.
+3. **Play:** "Play in the browser". Arrows and Space, or the mouse.
+4. **Change a puzzle:** open "Rooms and story", choose a rule, change it, Save. "Is it right?" says whether the story can still be finished, and
+   "Show me the solutions" gives the way to each ending.
+5. **A new game:** write a sentence, or begin empty with two rooms.
+6. **The files:** approve the design, then build. PRG and D64 are beside the build. The package holds both with manual, cover and checksums.
+
+**From this checkout:** `cd backend`, then `GAME_STUDIO_ENABLED=true SIMULATE_C64=true uvicorn app.main:app --port 8064`. The page has to be built once:
+`npm ci && npm run build` in `frontend`. In PowerShell: `$env:GAME_STUDIO_ENABLED="true"` first, on a line of its own.
+
+### When something is wrong
+
+| What you see | What to do |
+|---|---|
+| "This game can't be built yet" | Each line names the place and a repair |
+| "The game needs … bytes" | Take out texts or pictures from the largest part, which is named |
+| A dead end | "Is it right?" shows a way into it. Usually a thing can be lost that is needed later |
+| "THIS CODE DOES NOT FIT" | Look for a wrong sign. After a change of what the story remembers, old codes are gone |
+| The disk does not start in the browser | It needs the ROM of a 1541. Use the PRG |
+| The mouse does nothing | Only games of the studio's own library entry read it. Arrows and Space always work |
+
+**Back to an older app:** saved games stay in their folders, and finished builds keep their own program. Version 0.19.0 and older take titles of at most
+21 letters: an adventure whose title has 22, as LAST FERRY AT MIDNIGHT, is listed there as unreadable until the newer app is back or the title is shorter.
+
+**All together, 2026-12-29:** 1,410 backend tests passed and 4 were skipped, 91 frontend tests passed; ruff, eslint, `tsc` and the build are clean. The
+programs and disks of Cavern Keys, Super CRM Brothers, CRM: THE GAME and Star Patrol are the same bytes as in 0.19.0, and sentences lead to the same
+kinds of games.

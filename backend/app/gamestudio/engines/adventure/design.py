@@ -44,7 +44,6 @@ NOT_YET = (
     (r"\bspeech\b|\bvoices?\b|\bvoice.?acting\b", "spoken words"),
     (r"\bfight\w*|\bcombat\b|\bshoot\w*", "fights"),
     (r"two.?player|2.?player|co-?op\b|multiplayer", "two players"),
-    (r"\bsave(?:s|d)? games?\b|\bsaving\b", "saving a game in progress"),
     (r"\breal.?time\b|\bcountdown\b|\btime limit\b", "a clock that runs while you play"),
 )
 COLORS = ("dark", "skin")

@@ -716,7 +716,7 @@ def test_a_logo_goes_through_the_studio(web):
 def test_the_finished_examples_open_ready_to_play(web):
     said = web.get("/api/gamestudio").json()["examples"]
     assert {"id": "c64-service-lanes", "engine": "c64-service-lanes", "studio": "arcade", "title": "CRM: THE GAME"} in said
-    assert len(said) == len(engines.ENGINES) + 1  # the platform engine has two
+    assert len(said) == sum(len(e.examples) for e in engines.ENGINES.values()) > len(engines.ENGINES)  # some have two
     for x in said:
         r = web.post(f"/api/gamestudio/examples/{x['id']}")
         assert r.status_code == 200, r.text
