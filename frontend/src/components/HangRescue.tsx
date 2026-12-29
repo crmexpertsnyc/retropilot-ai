@@ -38,7 +38,7 @@ export function HangRescue({ gameId, before, onNudge, onDismiss, onLeave }: {
       const id = a.gameId ?? (a.catalog ? (await api.catalogFetch(a.catalog)).gameId : null)
       if (!id) return
       onLeave()
-      toast(`🛟 Trying ${a.title}`, 'ok')
+      toast(`Trying ${a.title}`, 'ok')
       navigate(`/emulate/${id}`)
     } catch (e) {
       toast(errorMessage(e), 'error')
@@ -49,7 +49,7 @@ export function HangRescue({ gameId, before, onNudge, onDismiss, onLeave }: {
 
   return (
     <div className="emu-rescue" role="alert">
-      <strong>{before ? '🛟 This version got stuck loading last time.' : '🛟 This seems stuck while loading.'}</strong>
+      <strong>{before ? 'This version got stuck loading last time.' : 'This seems stuck while loading.'}</strong>
       <span className="muted small">{before ? 'Another version usually starts fine in the browser:' : "Nothing has changed on screen for a while. Some releases' fast loaders don't work in the emulator."}</span>
       <div className="row-actions">
         {alts === null && <span className="muted small">Looking for other versions…</span>}

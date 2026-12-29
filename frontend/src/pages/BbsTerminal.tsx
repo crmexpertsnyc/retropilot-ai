@@ -26,7 +26,7 @@ const PETSCII_PAD: { label: string; bytes: number[]; title?: string }[] = [
   { label: 'HOME', bytes: [K.HOME] }, { label: 'CLR', bytes: [K.CLR] }, { label: 'RUN/STOP', bytes: [K.STOP] },
   { label: 'F1', bytes: [K.F1] }, { label: 'F3', bytes: [K.F3] }, { label: 'F5', bytes: [K.F5] }, { label: 'F7', bytes: [K.F7] },
   { label: 'F2', bytes: [K.F2] }, { label: 'F4', bytes: [K.F4] }, { label: 'F6', bytes: [K.F6] }, { label: 'F8', bytes: [K.F8] },
-  { label: '⬅ (back arrow)', bytes: [K.LEFT_ARROW], title: 'The C64 ← key — many boards use it to go back' },
+  { label: '(back arrow)', bytes: [K.LEFT_ARROW], title: 'The C64 ← key — many boards use it to go back' },
   { label: '£', bytes: [K.POUND] }, { label: '↑ (up arrow)', bytes: [K.UP_ARROW] },
   { label: 'RVS ON', bytes: [K.RVS_ON] }, { label: 'RVS OFF', bytes: [K.RVS_OFF] },
 ]
@@ -236,7 +236,7 @@ export function BbsTerminal() {
               {[...new Set([7, 8, 9, 10, 12, 13, 15, 17, 20, 24, fontSize])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}px</option>)}</select></label>}
         <button className="btn btn-sm" onClick={clear}>Clear screen</button>
         <button className="btn btn-sm" onClick={() => setPad(!pad)} aria-pressed={pad}>⌨ Keys</button>
-        <button className="btn btn-ghost btn-sm" onClick={copy}>📋 Details</button>
+        <button className="btn btn-ghost btn-sm" onClick={copy}>Details</button>
       </div>
 
       {state !== 'idle' && (
@@ -267,7 +267,7 @@ export function BbsTerminal() {
       )}
 
       <p className="muted small">
-        🔓 <b>Telnet is not encrypted.</b> Anything you type — including your BBS password — travels in plain text between the console and
+        <b>Telnet is not encrypted.</b> Anything you type — including your BBS password — travels in plain text between the console and
         the board. Use a password you don't use anywhere else. Nothing you type or see is saved by the console.
         {mode === 'petscii' && <> Keyboard: letters, digits, RETURN, DEL (Backspace), cursor keys, Home (Shift+Home = CLR), Esc = RUN/STOP,
           F1–F8, Ctrl+1–8 colours, Ctrl+9/0 reverse on/off.</>}

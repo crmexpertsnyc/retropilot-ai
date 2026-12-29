@@ -147,7 +147,7 @@ export function Library() {
   const play = async (g: Game) => {
     try {
       await api.play(g.id)
-      toast(`📺 Loading ${g.title} on your C64…`, 'ok')
+      toast(`Loading ${g.title} on your C64…`, 'ok')
       navigate('/stream')
     } catch (e) {
       toast(errorMessage(e), 'error')
@@ -155,6 +155,8 @@ export function Library() {
   }
 
   const offset = query.offset ?? 0
+  const picks = ['multiplayer', 'unplayed', 'keyboard', 'format', 'fits', 'category', 'publisher', 'year', 'genre', 'port'].filter((k) => params.get(k)).length
+  const [more, setMore] = useState(picks > 0)
 
   // ✨ Fill in details for the whole library (background job; progress polled).
   useEffect(() => {
@@ -163,7 +165,7 @@ export function Library() {
       api.detailsJob().then((j) => {
         setDetails(j)
         if (!j.running) {
-          toast(`✨ Details filled in for ${j.filled} game${j.filled === 1 ? '' : 's'}${j.errors ? ` · ${j.errors} not found` : ''}`, j.errors && !j.filled ? 'error' : 'ok')
+          toast(`Details filled in for ${j.filled} game${j.filled === 1 ? '' : 's'}${j.errors ? ` · ${j.errors} not found` : ''}`, j.errors && !j.filled ? 'error' : 'ok')
         }
       }).catch(() => {})
     }, 2000)
@@ -172,7 +174,7 @@ export function Library() {
   const fillAll = async () => {
     try {
       const j = await api.fillAllDetails(true)
-      if (!j.total) toast('✨ Every game already has details', 'ok')
+      if (!j.total) toast('Every game already has details', 'ok')
       setDetails(j)
     } catch (e) {
       toast(errorMessage(e), 'error')
@@ -186,7 +188,7 @@ export function Library() {
     for (const f of Array.from(files ?? [])) {
       try {
         const id = await importFile(f)
-        toast(`⬆ ${f.name} added — play it 📺 on your C64${BROWSER_PLAY ? ' or 💻 in the browser' : ''}`, 'ok')
+        toast(`${f.name} added — play it on your C64${BROWSER_PLAY ? ' or in the browser' : ''}`, 'ok')
         navigate(`/games/${id}`)
       } catch (e) {
         toast(errorMessage(e), 'error')
@@ -201,31 +203,36 @@ export function Library() {
       onDrop={(e) => { e.preventDefault(); setDragging(false); addFiles(e.dataTransfer.files) }}>
       <div className="page-head">
         <h1>Library</h1>
-        <button className="btn btn-ghost" onClick={findCovers} disabled={covers?.running}
-          title="Box art and title screens for every title (your own cover choices are kept)">
-          {covers?.running ? `🖼 Finding art… ${covers.done}/${covers.total}` : '🖼 Find cover art'}
-        </button>
-        <button className="btn btn-ghost" onClick={fillAll} disabled={details?.running}
-          title="✨ Look up genre, players, year, publisher and style tags (co-op, great music, relaxing…) for games that don't have them — web + AI. Your own edits are kept.">
-          {details?.running ? `✨ Filling in… ${details.done}/${details.total}` : '✨ Fill in details'}
-        </button>
-        <button className="btn btn-ghost" onClick={() => navigate('/years')} title="Look up when your games first came out. You see every year before anything changes.">📅 Release years</button>
-        <button className="btn" onClick={() => picker.current?.click()}
-          title="Add a game you downloaded (itch.io, CSDb, Lemon64, a developer's site…): .prg .d64 .crt .t64 .p00 .g64 .zip — or drop the file on this page">
-          ⬆ Add game file</button>
-        <input ref={picker} type="file" hidden multiple accept=".prg,.d64,.d71,.d81,.g64,.t64,.tap,.crt,.p00,.x64,.sid,.zip"
-          onChange={(e) => { addFiles(e.target.files); e.target.value = '' }} />
-        <button className="btn btn-ghost" onClick={() => navigate('/compatibility')} title="Games that did not work in Browser Play, with diagnostics">🐞 Compatibility log</button>
         <span className="muted">{total} title{total === 1 ? '' : 's'}</span>
         {scan?.running && <span className="badge badge-unverified"><Spinner /> scanning…</span>}
+        <details className="drop"><summary className="btn btn-ghost">{covers?.running || details?.running ? 'Tools (working…)' : 'Tools'}</summary><div className="drop-list">
+        <button className="btn btn-ghost" onClick={findCovers} disabled={covers?.running}
+          title="Box art and title screens for every title (your own cover choices are kept)">
+          {covers?.running ? `Finding art… ${covers.done}/${covers.total}` : 'Find cover art'}
+        </button>
+        <button className="btn btn-ghost" onClick={fillAll} disabled={details?.running}
+          title="Look up genre, players, year, publisher and style tags (co-op, great music, relaxing…) for games that don't have them — web + AI. Your own edits are kept.">
+          {details?.running ? `Filling in… ${details.done}/${details.total}` : 'Fill in details'}
+        </button>
+        <button className="btn btn-ghost" onClick={() => navigate('/years')} title="Look up when your games first came out. You see every year before anything changes.">Release years</button>
+        <button className="btn btn-ghost" onClick={() => navigate('/compatibility')} title="Games that did not work in Browser Play, with diagnostics">Compatibility log</button>
+        </div></details>
+        <button className="btn btn-primary" onClick={() => picker.current?.click()}
+          title="Add a game you downloaded (itch.io, CSDb, Lemon64, a developer's site…): .prg .d64 .crt .t64 .p00 .g64 .zip — or drop the file on this page">
+          Add game file</button>
+        <input ref={picker} type="file" hidden multiple accept=".prg,.d64,.d71,.d81,.g64,.t64,.tap,.crt,.p00,.x64,.sid,.zip"
+          onChange={(e) => { addFiles(e.target.files); e.target.value = '' }} />
       </div>
       <PlayModesHint />
 
       <div className="filters">
         <input className="search" placeholder="Search, or ask: two player games from 1986" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" />
         <button className={`chip ${query.favorites ? 'on' : ''}`} onClick={() => toggle('favorites')}>★ Favorites</button>
-        <button className={`chip ${query.recent ? 'on' : ''}`} onClick={() => toggle('recent')}>⟲ Recently played</button>
-        <button className={`chip ${query.multiplayer ? 'on' : ''}`} onClick={() => toggle('multiplayer')}>👥 Multiplayer</button>
+        <button className={`chip ${query.recent ? 'on' : ''}`} onClick={() => toggle('recent')}>Recently played</button>
+        <button className={`chip ${picks ? 'on' : ''}`} aria-expanded={more} onClick={() => setMore(!more)}>Filters{picks ? ` (${picks})` : ''} {more ? '−' : '+'}</button>
+      </div>
+      {more && <div className="filters">
+        <button className={`chip ${query.multiplayer ? 'on' : ''}`} onClick={() => toggle('multiplayer')}>Multiplayer</button>
         <button className={`chip ${query.unplayed ? 'on' : ''}`} onClick={() => toggle('unplayed')}>Never played</button>
         <button className={`chip ${query.no_joystick ? 'on' : ''}`} onClick={() => toggle('keyboard')} title="Games whose details say they work from the keyboard">No joystick needed</button>
         <select value={params.get('format') ?? ''} onChange={(e) => set('format', e.target.value || null)} aria-label="Format">
@@ -261,8 +268,9 @@ export function Library() {
           <option value="1">Joystick port 1</option>
           <option value="2">Joystick port 2</option>
         </select>
-      </div>
+      </div>}
 
+      <div className="list-order">
       {!understood && (
         <div className="place-row"><SortBy<Sort> value={sort} others={[...(query.recent ? [['played', 'Last played'] as [Sort, string]] : []), ['added', 'Newest added'], ['title', 'Title']]}
           onChange={(s) => set('sort', s === 'played' || (s === 'added' && !query.recent) ? null : s)} /></div>)}
@@ -274,6 +282,7 @@ export function Library() {
             <button key={f} className={`chip ${place === f ? 'on' : ''}`} aria-pressed={place === f}
               onClick={() => set('place', place === f ? null : f)}>{FILTERS[f]}<b>{places.counts[f]}</b></button>))}
         </div>)}
+      </div>
       {place && place !== 'app' && place !== 'nowhere' && (
         <p className="muted small place-note">
           {!listed.length ? <>Only copies this app made or added are known. <Link to="/stick">{device === 'TeensyROM' ? "Read what's on your TeensyROM" : "Read what's on your C64's stick"}</Link> to see the rest.</>

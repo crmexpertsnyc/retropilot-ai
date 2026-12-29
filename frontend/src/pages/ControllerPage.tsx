@@ -101,7 +101,7 @@ export function ControllerPage() {
           <Keyboard mode={status?.connected ? mode : 'none'} />
         </Card>
       </div>
-      <GearSuggestions context="controller" using="keyboard" title="🕹 Play with a real joystick" />
+      <GearSuggestions context="controller" using="keyboard" title="Play with a real joystick" />
     </div>
   )
 }

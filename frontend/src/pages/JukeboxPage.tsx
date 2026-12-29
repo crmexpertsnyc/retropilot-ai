@@ -116,7 +116,7 @@ export function JukeboxPage() {
     if (!queue) return
     if (queue.index + 1 >= queue.list.tracks.length) {
       setQueue(null)
-      toast(`📻 End of “${queue.list.name}”`, 'info')
+      toast(`End of “${queue.list.name}”`, 'info')
       return
     }
     void playQueueAt(queue.list, queue.index + 1, queue.turn)
@@ -245,7 +245,7 @@ export function JukeboxPage() {
       const st = await jukeboxApi.makeStation(p)
       setOpen(st)
       loadStations()
-      toast(`🤖 “${st.name}”: ${st.tracks.length} tunes${st.dropped ? ` (${st.dropped} not found in HVSC)` : ''}`, 'ok')
+      toast(`“${st.name}”: ${st.tracks.length} tunes${st.dropped ? ` (${st.dropped} not found in HVSC)` : ''}`, 'ok')
     } catch (e) {
       toast(errorMessage(e), 'error')
     } finally {
@@ -276,27 +276,27 @@ export function JukeboxPage() {
   return (
     <div className="page jukebox">
       <div className="page-head">
-        <h1>🎵 SID Jukebox</h1>
-        <span className={`chip ${canPlay ? 'on' : ''}`}>{canPlay ? '🔊 Real SID ready' : '🔇 C64 not ready'}</span>
+        <h1>SID Jukebox</h1>
+        <span className={`chip ${canPlay ? 'on' : ''}`}>{canPlay ? 'Real SID ready' : 'C64 not ready'}</span>
       </div>
 
       {!connected && (
-        <div className="jb-banner">🔌 The C64 Ultimate isn't connected — connect it to hear tunes on its real SID chip. You can still search and build stations.</div>
+        <div className="jb-banner">The C64 Ultimate isn't connected — connect it to hear tunes on its real SID chip. You can still search and build stations.</div>
       )}
       {connected && !sidOk && (
         <div className="jb-banner">This Ultimate's firmware doesn't offer SID playback over its network API, so tunes can't be played from here.</div>
       )}
       {!catalogOk && (
-        <div className="jb-banner">📚 The Assembly64 catalog isn't set up — add it under Settings → Online catalog to search HVSC.</div>
+        <div className="jb-banner">The Assembly64 catalog isn't set up — add it under Settings → Online catalog to search HVSC.</div>
       )}
 
       {now && (
         <div className="jb-now" aria-live="polite">
           <div className="jb-now-info">
-            <div className="jb-now-title">🎶 {now.title}</div>
+            <div className="jb-now-title">{now.title}</div>
             <div className="muted small">
               {[now.composer, now.released].filter(Boolean).join(' · ') || 'Unknown composer'}
-              {queue && <> · 📻 {queue.list.name} ({queue.index + 1}/{queue.list.tracks.length})</>}
+              {queue && <> · {queue.list.name} ({queue.index + 1}/{queue.list.tracks.length})</>}
               {now.chip && <> · made for the {now.chip === 'both' ? '6581 and 8580' : now.chip}</>}
               {now.by && now.mine === false && <> · started by {now.by}</>}
             </div>
@@ -317,7 +317,7 @@ export function JukeboxPage() {
                 </select>
               </label>
             )}
-            {queue && <span className="small muted jb-timer">⏱ {mmss(remaining)}</span>}
+            {queue && <span className="small muted jb-timer">{mmss(remaining)}</span>}
             {queue && <button className="btn btn-sm" onClick={next} disabled={!canPlay || !!busy}>⏭ Next</button>}
             <button className="btn btn-sm" onClick={stop} disabled={!connected || !!busy} title="Stops the music by resetting the C64">
               {busy === 'stop' ? <Spinner /> : '⏹ Stop'}
@@ -328,7 +328,7 @@ export function JukeboxPage() {
 
       <div className="jb-grid">
         <div className="jb-col">
-          <Card title="🔎 Search HVSC">
+          <Card title="Search HVSC">
             <form className="jb-search" onSubmit={search}>
               <div className="seg" role="group" aria-label="Search by">
                 <button type="button" className={`seg-btn ${by === 'title' ? 'on' : ''}`} onClick={() => setBy('title')}>Title</button>
@@ -339,7 +339,7 @@ export function JukeboxPage() {
               <button className="btn btn-primary" type="submit" disabled={searching || (!query.trim() && !filter.own && !filter.chip && !filter.first && !filter.last)}>{searching ? <Spinner /> : 'Search'}</button>
             </form>
             <div className="chips jb-filter">
-              <button className={`chip ${filter.own ? 'on' : ''}`} aria-pressed={!!filter.own} onClick={() => setFilter({ ...filter, own: !filter.own || undefined })}>📁 Only my files</button>
+              <button className={`chip ${filter.own ? 'on' : ''}`} aria-pressed={!!filter.own} onClick={() => setFilter({ ...filter, own: !filter.own || undefined })}>Only my files</button>
               <label className="small muted jb-sub">Chip <select value={filter.chip ?? ''} onChange={(e) => setFilter({ ...filter, chip: e.target.value || undefined })}>
                 <option value="">any</option><option value="6581">6581 (older)</option><option value="8580">8580 (newer)</option></select></label>
               <label className="small muted jb-sub">Years <input type="number" min={1980} max={2100} value={filter.first ?? ''} aria-label="From year"
@@ -366,7 +366,7 @@ export function JukeboxPage() {
             )}
           </Card>
 
-          <Card title="🕘 You played" actions={history.length > 0 && (
+          <Card title="You played" actions={history.length > 0 && (
             <button className="btn btn-sm btn-ghost" onClick={() => {
               if (window.confirm('Forget everything you played? Other people keep theirs.')) {
                 jukeboxApi.clearHistory().then(() => setHistory([])).catch((e) => toast(errorMessage(e), 'error'))
@@ -395,7 +395,7 @@ export function JukeboxPage() {
         </div>
 
         <div className="jb-col">
-          <Card title="⭐ Your lists" actions={<button className="btn btn-sm" onClick={() => void newList()}>New playlist</button>}>
+          <Card title="Your lists" actions={<button className="btn btn-sm" onClick={() => void newList()}>New playlist</button>}>
             <ul className="jb-stations">
               {lists.map((l) => (
                 <li key={l.id} className={openList === l.id ? 'open' : ''}>
@@ -407,7 +407,7 @@ export function JukeboxPage() {
                     <button className="btn btn-sm" disabled={!canPlay || !!busy || !l.tracks.length} aria-label={`Play ${l.name}`}
                       onClick={() => void playQueueAt(ofList(l), 0)}>▶</button>
                     {(l.kind === 'list' || l.tracks.length > 0) && <button className="btn btn-sm btn-ghost" onClick={() => void dropList(l)}
-                      aria-label={l.kind === 'list' ? `Remove ${l.name}` : `Empty ${l.name}`}>🗑</button>}
+                      aria-label={l.kind === 'list' ? `Remove ${l.name}` : `Empty ${l.name}`}>✕</button>}
                   </div>
                   {openList === l.id && (
                     <div className="jb-station-body">
@@ -432,7 +432,7 @@ export function JukeboxPage() {
             </ul>
           </Card>
 
-          <Card title="🤖 Make a station">
+          <Card title="Make a station">
             <form className="jb-search" onSubmit={(e) => { e.preventDefault(); void makeStation() }}>
               <input value={prompt} onChange={(e) => setPrompt(e.target.value)} maxLength={200}
                 placeholder="e.g. Rob Hubbard classics, chill demo tunes…" aria-label="Station idea" />
@@ -448,7 +448,7 @@ export function JukeboxPage() {
             {making && <p className="muted small">Picking tunes and finding them in the HVSC catalog…</p>}
           </Card>
 
-          <Card title="📻 Stations" actions={
+          <Card title="Stations" actions={
             <label className="small muted jb-sub">
               Each track
               <select value={trackSeconds} onChange={(e) => setDuration(Number(e.target.value))}>
@@ -465,7 +465,7 @@ export function JukeboxPage() {
                         <strong>{s.name}</strong>
                         <span className="muted small">{s.trackCount} tunes · “{s.prompt}”</span>
                       </button>
-                      <button className="btn btn-sm btn-ghost" onClick={() => void deleteStation(s.id)} aria-label="Delete station">🗑</button>
+                      <button className="btn btn-sm btn-ghost" onClick={() => void deleteStation(s.id)} aria-label="Delete station">✕</button>
                     </div>
                     {open?.id === s.id && (
                       <div className="jb-station-body">
@@ -478,7 +478,7 @@ export function JukeboxPage() {
                             return (
                               <li key={`${t.category}-${t.id}`} className={current ? 'current' : ''}>
                                 <div className="jb-track">
-                                  <div className="jb-track-title">{current ? '🔊 ' : ''}{t.title}</div>
+                                  <div className="jb-track-title">{current ? '▶ ' : ''}{t.title}</div>
                                   <div className="muted small">{[t.composer, t.source].filter(Boolean).join(' · ')}</div>
                                 </div>
                                 {tuneTools(t)}

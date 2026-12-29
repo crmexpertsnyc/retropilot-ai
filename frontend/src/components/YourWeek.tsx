@@ -30,14 +30,14 @@ export function YourWeek() {
   const tick = async (i: number, done: boolean) => {
     try {
       setR(await api.recapChallenge(i, done))
-      if (done) toast('🏆 Challenge complete!', 'ok')
+      if (done) toast('Challenge complete!', 'ok')
     } catch (e) { toast(errorMessage(e), 'error') }
   }
   if (!r) return null
   const st = r.stats
   const hours = st.minutes >= 60 ? `${Math.floor(st.minutes / 60)} h ${st.minutes % 60} min` : `${st.minutes} min`
   return (
-    <Card title="📊 Your week" actions={<button className="btn btn-ghost btn-sm" onClick={refresh} disabled={busy} title="Recount and rewrite">{busy ? '…' : '↻'}</button>}>
+    <Card title="Your week" actions={<button className="btn btn-ghost btn-sm" onClick={refresh} disabled={busy} title="Recount and rewrite">{busy ? '…' : '↻'}</button>}>
       {r.headline && <h3 className="recap-headline">{r.headline}</h3>}
       {r.summary && <p>{r.summary}</p>}
       {st.games.length > 0 && (
@@ -55,7 +55,7 @@ export function YourWeek() {
       )}
       {r.challenges.length > 0 && (
         <>
-          <h4>🏆 This week's challenges</h4>
+          <h4>This week's challenges</h4>
           <ul className="recap-challenges">
             {r.challenges.map((c, i) => (
               <li key={i} className={c.done ? 'done' : ''}>

@@ -28,7 +28,7 @@ export function FolderPicker({ onPick }: { onPick: (path: string) => void }) {
       {error && <div className="error-text small">{error}</div>}
       <ul className="picker-list">
         {dirs.map((d) => (
-          <li key={d}><button className="link" onClick={() => setPath(d)}>📁 {d.split(/[\\/]/).filter(Boolean).pop() ?? d}</button></li>
+          <li key={d}><button className="link" onClick={() => setPath(d)}>{d.split(/[\\/]/).filter(Boolean).pop() ?? d}/</button></li>
         ))}
         {!dirs.length && !error && <li className="muted small">No sub-folders.</li>}
       </ul>

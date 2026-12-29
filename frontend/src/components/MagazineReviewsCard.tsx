@@ -40,7 +40,7 @@ export function MagazineReviewsCard({ gameId, title }: { gameId: number; title: 
       const d = await magazinesApi.findGameReviews(gameId)
       setData(d)
       const n = d.reviews?.length ?? 0
-      toast(n ? `📚 ${n} magazine review${n === 1 ? '' : 's'} found` : `No reviews of ${title} in the searchable magazines`, n ? 'ok' : 'info')
+      toast(n ? `${n} magazine review${n === 1 ? '' : 's'} found` : `No reviews of ${title} in the searchable magazines`, n ? 'ok' : 'info')
     } catch (e) {
       toast(errorMessage(e), 'error')
     } finally {
@@ -49,17 +49,17 @@ export function MagazineReviewsCard({ gameId, title }: { gameId: number; title: 
   }
   const reviews = data?.reviews ?? null
   return (
-    <Card title="📚 Magazine reviews" actions={
+    <Card title="Magazine reviews" actions={
       <button className="btn btn-ghost btn-sm" onClick={find} disabled={busy}
         title={`Search the magazines you've made searchable for reviews of ${title}`}>
-        {busy ? <><Spinner /> Reading…</> : reviews ? '🤖 ↻' : '🤖 Find reviews'}
+        {busy ? <><Spinner /> Reading…</> : reviews ? '↻' : 'Find reviews'}
       </button>
     }>
       {reviews === null && (
-        <p className="muted small">See what Zzap!64, Commodore Format and others scored {title}. Make a magazine searchable under 📚 Magazines, then press 🤖 Find reviews.</p>
+        <p className="muted small">See what Zzap!64, Commodore Format and others scored {title}. Make a magazine searchable under Magazines, then press Find reviews.</p>
       )}
       {reviews && reviews.length === 0 && (
-        <p className="muted small">No reviews of {title} in the searchable magazines yet — make more of them searchable under 📚 Magazines.</p>
+        <p className="muted small">No reviews of {title} in the searchable magazines yet — make more of them searchable under Magazines.</p>
       )}
       {reviews && reviews.length > 0 && (
         <ul className="mag-reviews">
@@ -70,7 +70,7 @@ export function MagazineReviewsCard({ gameId, title }: { gameId: number; title: 
                 <strong>{r.magazine}</strong> <span className="muted small">{r.issue}{r.date ? ` · ${issueDate(r.date)}` : ''}</span>
                 {r.verdict && <span className="mag-verdict small">“{r.verdict}”</span>}
                 <span className="mag-links">
-                  <button className="btn btn-ghost btn-sm" onClick={() => setReader({ title: `${r.magazine} · ${r.issue}`, readerUrl: r.readerUrl, link: r.link })}>📖 Read</button>
+                  <button className="btn btn-ghost btn-sm" onClick={() => setReader({ title: `${r.magazine} · ${r.issue}`, readerUrl: r.readerUrl, link: r.link })}>Read</button>
                   <a className="btn btn-ghost btn-sm" href={r.link} target="_blank" rel="noopener noreferrer">archive.org ↗</a>
                 </span>
               </span>
@@ -78,7 +78,7 @@ export function MagazineReviewsCard({ gameId, title }: { gameId: number; title: 
           ))}
         </ul>
       )}
-      {reviews && reviews.length > 0 && <p className="muted small">🤖 Read from the OCR text of the scans — tap 📖 to check the page.</p>}
+      {reviews && reviews.length > 0 && <p className="muted small">Read from the OCR text of the scans. Open the page to check it.</p>}
       <MagazineReader target={reader} onClose={closeReader} />
     </Card>
   )

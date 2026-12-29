@@ -8,7 +8,7 @@ import { modelName, money } from '../services/money'
 import { AskAnswer } from './AskAnswer'
 import type { AskResult } from './AskAnswer'
 
-const EXAMPLES = ['Play Bruce Lee', 'Put disk 2 in', 'Press fire', "What's mounted?", 'What are the best C64 shoot ’em ups?', 'Reset the C64']
+const EXAMPLES = ['Play Bruce Lee', "What's mounted?", 'What are the best C64 shoot ’em ups?']
 
 interface Exchange { id: number; text: string; result?: CommandResult; error?: string; ask?: boolean }
 
@@ -92,36 +92,37 @@ export function CommandBar({ context = {}, compact = false }: { context?: Record
 
   return (
     <div className={`commandbar ${compact ? 'commandbar-compact' : ''}`}>
+      {!compact && <p className="commandbar-ready" aria-hidden>READY.</p>}
       <form className="commandbar-form" onSubmit={(e) => { e.preventDefault(); run(text) }}>
         <button type="button" className={`btn btn-sm ask-toggle ${askMode ? 'on' : ''}`} onClick={() => { setAskMode((v) => !v); inputRef.current?.focus() }}
           title={askMode ? 'Ask mode: questions answered by your AI (with web search). Click for commands.' : 'Commands (questions are recognised too). Click for Ask mode.'}
-          aria-pressed={askMode}>{askMode ? '💬 Ask' : '▶ Do'}</button>
+          aria-pressed={askMode}>{askMode ? 'Ask' : 'Do'}</button>
         <input
           ref={inputRef}
           data-command-input
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={askMode ? 'Ask anything about the C64…  e.g. “what are the best Epyx games?”' : 'Tell your C64…  e.g. “play Bruce Lee”, “play it in the browser”, or ask “what are the best racing games?”'}
+          placeholder={askMode ? 'Ask anything about the C64' : 'Play or ask'}
           aria-label="Command"
           maxLength={300}
           autoComplete="off"
         />
         {SpeechRec && (
           <button type="button" className={`btn btn-ghost mic ${listening ? 'mic-on' : ''}`} onClick={listen}
-            title="Speak a command (browser speech recognition)" aria-label="Speak a command">🎙</button>
+            title="Speak a command (browser speech recognition)" aria-label="Speak a command">Speak</button>
         )}
         <button className="btn btn-primary" disabled={busy || !text.trim()}>{busy ? '…' : 'Go'}</button>
       </form>
-      {costs?.perQuestion != null && (askMode || !compact) && (
-        <div className="cost-line">
-          <strong>💰 Each question costs about {money(costs.perQuestion)}</strong>
-          <span className="muted small">{modelName(costs.model)}{costs.engine === 'off' ? ', no web search' : ` + ${costs.engine === 'claude' ? 'Claude' : 'Brave'} web search`}
-            {' · '}this month: about {money(costs.month.usd)} · <Link to="/settings#ai">Change</Link></span>
-        </div>
-      )}
       {!compact && (
         <div className="chips">
           {EXAMPLES.map((ex) => <button key={ex} className="chip" onClick={() => run(ex)}>{ex}</button>)}
+        </div>
+      )}
+      {costs?.perQuestion != null && (askMode || !compact) && (
+        <div className="cost-line">
+          <span>Each question costs about {money(costs.perQuestion)}</span>
+          <span className="muted small">{modelName(costs.model)}{costs.engine === 'off' ? ', no web search' : ` + ${costs.engine === 'claude' ? 'Claude' : 'Brave'} web search`}
+            {' · '}this month: about {money(costs.month.usd)} · <Link to="/settings#ai">Change</Link></span>
         </div>
       )}
       {log.length > 0 && (
@@ -129,7 +130,7 @@ export function CommandBar({ context = {}, compact = false }: { context?: Record
           {log.map((x) => (
             <li key={x.id}>
               <div className="you">› {x.text}</div>
-              {!x.result && !x.error && <div className="reply muted">{x.ask || /\?$|^(what|which|who|why|how|research|recommend|tell me)/i.test(x.text) ? '🔎 researching…' : 'working…'}</div>}
+              {!x.result && !x.error && <div className="reply muted">{x.ask || /\?$|^(what|which|who|why|how|research|recommend|tell me)/i.test(x.text) ? 'researching…' : 'working…'}</div>}
               {x.error && <div className="reply reply-bad">{x.error}</div>}
               {x.result && (
                 <div className={`reply ${x.result.ok ? 'reply-ok' : 'reply-bad'}`}>

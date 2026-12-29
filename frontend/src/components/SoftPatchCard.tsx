@@ -32,11 +32,11 @@ export function SoftPatchCard({ onClose }: { onClose: () => void }) {
 
   const project = <a href={st?.project ?? 'https://github.com/jusii/prkl_ultimate'} target="_blank" rel="noopener noreferrer">prkl ↗</a>
   return (
-    <Card title="🧩 Spiffy features on firmware 1.2.1" className="softpatch"
+    <Card title="Spiffy features on firmware 1.2.1" className="softpatch"
       actions={<button className="btn btn-ghost" onClick={onClose}>Close</button>}>
       {!st && !error && <Spinner />}
       {st?.running ? (
-        <p role="status">✅ <strong>Your C64 is running {st.running}.</strong> If you started it from this page, it is only in memory:
+        <p role="status"><strong>Your C64 is running {st.running}.</strong> If you started it from this page, it is only in memory:
           switch the C64 off and on to go back to Commodore's firmware.</p>
       ) : st && !copied && (
         <>
@@ -51,7 +51,7 @@ export function SoftPatchCard({ onClose }: { onClose: () => void }) {
       )}
       {waiting && copied && (
         <>
-          <p role="status">✅ <strong>{copied.file}</strong> passed its checksum and is on your C64. Nothing has been started yet.</p>
+          <p role="status"><strong>{copied.file}</strong> passed its checksum and is on your C64. Nothing has been started yet.</p>
           <p>Now start it <strong>on the C64 itself</strong>, with its own keyboard. Save your game first: whatever is running will stop.</p>
           <ol>
             <li>Open the C64's menu and go to the file browser.</li>

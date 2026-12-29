@@ -5,7 +5,7 @@ import type { QuickCardData } from '../services/manualsApi'
 import { QuickCardRows } from './QuickCard'
 import type { ScreenSample } from '../services/startAnalyzer'
 
-const LEVEL_LABEL = ['', '💡 Nudge', '🧭 More help', '🔓 Solution']
+const LEVEL_LABEL = ['', 'Nudge', 'More help', 'Solution']
 
 /**
  * 💡 "I'm stuck": spoiler-free help from what is on the C64's screen right now — a nudge first, then more
@@ -43,7 +43,7 @@ export function HintPanel({ gameId, screen, onClose }: {
 
   return (
     <div className="emu-panel" role="dialog" aria-label="Hints">
-      <header><strong>💡 Stuck?</strong><button className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close">✕</button></header>
+      <header><strong>Stuck?</strong><button className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close">✕</button></header>
       {card && card.known > 0 && <details><summary>Quick card</summary><QuickCardRows card={card} /></details>}
       <p className="muted small">Help for what's on screen right now — a nudge first, the solution only if you ask.</p>
       <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="What are you stuck on? (optional)"
@@ -59,8 +59,8 @@ export function HintPanel({ gameId, screen, onClose }: {
       {error && <p className="error-text small">{error}</p>}
       <div className="row-actions">
         <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => ask(next)}>
-          {busy ? 'Thinking…' : hints.length ? (next === 3 ? '🔓 Show the solution' : '🧭 More help') : '💡 Give me a nudge'}</button>
-        {hints.length > 0 && next < 3 && <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => ask(3)}>🔓 Just the solution</button>}
+          {busy ? 'Thinking…' : hints.length ? (next === 3 ? 'Show the solution' : 'More help') : 'Give me a nudge'}</button>
+        {hints.length > 0 && next < 3 && <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => ask(3)}>Just the solution</button>}
       </div>
     </div>
   )

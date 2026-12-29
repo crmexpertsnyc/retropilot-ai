@@ -72,7 +72,7 @@ function CostLine({ cost }: { cost: NonNullable<AskResult['cost']> }) {
   const n = cost.claudeSearches + cost.braveSearches
   return (
     <div className="cost-line">
-      <strong>💰 This answer cost about {money(cost.usd)}{cost.complete ? '' : ' or more'}</strong>
+      <strong>This answer cost about {money(cost.usd)}{cost.complete ? '' : ' or more'}</strong>
       <span className="muted small">Claude {money(cost.aiUsd)}{n > 0 && ` + ${n} web search${n === 1 ? '' : 'es'} ${money(cost.searchUsd)}`}</span>
     </div>
   )
@@ -87,7 +87,7 @@ export function AskAnswer({ result }: { result: AskResult }) {
     try {
       if (g.gameId) await api.play(g.gameId)
       else if (g.catalog) await api.catalogPlay(g.catalog)
-      toast(`📺 Loading ${g.title} on your C64…`, 'ok')
+      toast(`Loading ${g.title} on your C64…`, 'ok')
       navigate('/stream')
     } catch (e) {
       toast(errorMessage(e), 'error')
@@ -131,7 +131,7 @@ export function AskAnswer({ result }: { result: AskResult }) {
       {result.cost && <CostLine cost={result.cost} />}
       <div className="muted small">
         {result.fromManuals && !result.model ? `From your manuals and the quick card${result.sure ? '' : ', not certain'}. Nothing was sent.` : <>
-        {result.webSearch ? `🔎 Web search (${result.searchEngine === 'claude' ? 'Claude' : 'Brave'}) + ` : ''}🤖 {result.model ? modelName(result.model) : 'AI'}
+        {result.webSearch ? `Web search (${result.searchEngine === 'claude' ? 'Claude' : 'Brave'}) + ` : ''}{result.model ? modelName(result.model) : 'AI'}
         {result.searchNote ? ` · web search skipped: ${result.searchNote}` : ''}
         {!result.fromManuals && !result.webSearch && !result.searchNote ? ' · from the model’s own knowledge (choose a web search under Settings → AI assistant)' : ''}
         {!!result.sent?.length && ` · Sent: ${result.sent.join(', ').toLowerCase()}`}</>}

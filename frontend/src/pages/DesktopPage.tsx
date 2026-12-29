@@ -191,7 +191,7 @@ export function DesktopPage() {
       {!active && (
         <div className="desktop-panel" role="dialog" aria-label="C64 desktop">
           <div className="desktop-card">
-            <h1>🖥 C64 desktop</h1>
+            <h1>C64 desktop</h1>
             {!status ? <Spinner /> : problem ? <p>{problem}</p> : <>
               <p>Your C64 fills the screen, and this computer's {canMouse ? 'mouse and keyboard work' : 'keyboard works'} on it.</p>
               <button className="btn btn-primary desktop-start" onClick={() => void start()} autoFocus>▶ Use my C64</button>
@@ -213,8 +213,8 @@ export function DesktopPage() {
             </>}
             <div className="row-actions">
               {canMenu && canType && <button className="btn" onClick={() => void openMenu()}>☰ C64's own menu</button>}
-              {canVideo && <button className="btn" onClick={() => void shoot()}>📷 Screenshot</button>}
-              {canAudio && <button className="btn" onClick={toggleSound} aria-pressed={sound}>{sound ? '🔊 Sound on' : '🔇 Sound off'}</button>}
+              {canVideo && <button className="btn" onClick={() => void shoot()}>Screenshot</button>}
+              {canAudio && <button className="btn" onClick={toggleSound} aria-pressed={sound}>{sound ? 'Sound on' : 'Sound off'}</button>}
               <button className="btn btn-ghost" onClick={() => void leave()}>Leave</button>
             </div>
           </div>

@@ -75,7 +75,7 @@ export function FirmwareCard() {
       <p>{g.reason}</p>
       {fw.newer && (<>
         {g.changes.map((c) => <div key={c.version}><h3>New in {c.version}</h3><ul>{c.changes.map((x) => <li key={x}>{x}</li>)}</ul>
-          {c.warnings.map((x) => <p key={x} className="small">⚠ {x}</p>)}</div>)}
+          {c.warnings.map((x) => <p key={x} className="small">{x}</p>)}</div>)}
         <h3>Before you update</h3><ul>{g.backup.map((x) => <li key={x}>{x}</li>)}</ul>
         <h3>If something goes wrong</h3><p>{g.recovery}</p>
         <p className="muted small">{fw.note} The maker's page was read on {new Date(g.readOn).toLocaleDateString()}.</p></>)}

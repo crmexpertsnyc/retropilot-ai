@@ -45,7 +45,7 @@ export function ArchivePlay({ source, id, title }: { source: ArchiveResult['sour
       setGameId(game)
       if (where === 'browser') { navigate(`/emulate/${game}`); return }
       await api.play(game)
-      toast(`📺 Loading ${title} on your C64…`, 'ok')
+      toast(`Loading ${title} on your C64…`, 'ok')
       navigate('/stream')
     } catch (e) {
       toast(errorMessage(e), 'error')
@@ -55,7 +55,7 @@ export function ArchivePlay({ source, id, title }: { source: ArchiveResult['sour
   }
   return (
     <span className="row-actions">
-      {busy && <span className="muted small">⬇ Loading…</span>}
+      {busy && <span className="muted small">Loading…</span>}
       <PlayChoice busy={busy} onC64={() => start('c64')} onBrowser={() => start('browser')} />
     </span>
   )
@@ -78,13 +78,13 @@ export function ArchiveSearch({ query, auto = false }: { query: string; auto?: b
       <div className="row-actions center-row">
         <button className="btn" disabled={busy || !query.trim()} onClick={run}
           title="Internet Archive (incl. the Ultimate Tape Archive), C64.com, Games That Weren't, Pouët and Covert Bitops">
-          {busy ? '🌐 Searching archives…' : '🌐 Search online archives'}</button>
+          {busy ? 'Searching archives…' : 'Search online archives'}</button>
       </div>
     )
   }
   return (
     <div className="archive-search">
-      <h4>🌐 Online archives <span className="muted small">for “{res.query}”</span></h4>
+      <h4>Online archives <span className="muted small">for “{res.query}”</span></h4>
       {res.results.length === 0 && <p className="muted small">Nothing in the Internet Archive, C64.com, Games That Weren't or Pouët.</p>}
       {res.results.slice(0, 12).map((r) => (
         <div key={`${r.source}:${r.id}`} className="ask-game">

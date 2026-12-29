@@ -122,7 +122,7 @@ function Titles({ vol, okay, fresh, picker, onChange }: { vol: StickStatus['volu
   const play = async (t: StickTitle) => {
     if (session?.title && !window.confirm(`Start ${t.title}? ${session.title} will stop (unsaved progress is lost).`)) return
     setBusy(t.id)
-    try { await stick.play(t.id); toast(`📺 Loading ${t.title} on your C64`, 'ok'); navigate('/stream') } catch (e) { toast(errorMessage(e), 'error') }
+    try { await stick.play(t.id); toast(`Loading ${t.title} on your C64`, 'ok'); navigate('/stream') } catch (e) { toast(errorMessage(e), 'error') }
     setBusy(null)
   }
   const add = async (t: StickTitle) => {

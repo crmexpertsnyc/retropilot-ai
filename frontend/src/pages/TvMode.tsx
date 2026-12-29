@@ -74,21 +74,21 @@ export function TvMode() {
       ...tvDisks(live.session).map(({ d, title }): Tile => ({ key: `disk${d.diskNumber}`, title, subtitle: live.session?.title ?? '', action: () => {
         insertDisk(d, live.session?.disks.find((x) => x.diskNumber === live.session?.currentDisk)).then((r) => { if (r) toast(`${title}: done`, 'ok') }).catch((e) => toast(errorMessage(e), 'error'))
       } })),
-      { key: 'surprise', title: '🎲 Surprise me', subtitle: 'A random pick for you', action: () => {
+      { key: 'surprise', title: 'Surprise me', subtitle: 'A random pick for you', action: () => {
         const pool = picks.length ? picks : lib.items.map((g) => ({ title: g.title, gameId: g.id, catalog: null, coverUrl: g.coverUrl }))
         const p = pool[Math.floor(Math.random() * pool.length)]
         if (p) { setOpen({ key: 'surprise-pick', title: p.title, gameId: p.gameId, catalog: p.catalog, cover: p.coverUrl ?? titleArt(p.title, p.catalog) }); setOpenIx(0) }
       } },
-      ...(who && who.profiles.length > 1 ? [{ key: 'who', title: '👪 Switch player', subtitle: me?.name, action: () => setAsking(true) }] : []),
+      ...(who && who.profiles.length > 1 ? [{ key: 'who', title: 'Switch player', subtitle: me?.name, action: () => setAsking(true) }] : []),
       { key: 'exit', title: '⏏ Exit TV mode', action: () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); navigate('/') } },
     ] }]
     if (saves.saves.length) out.push({ title: '▶ Continue', tiles: saves.saves.map((s) => ({ key: `s${s.gameId}`, title: s.title, cover: s.thumb ? `${s.thumb}?profile=${currentProfile()}` : s.coverUrl, gameId: s.gameId, resume: true, subtitle: s.device ? `saved on ${s.device}` : 'saved' })) })
-    if (picks.length) out.push({ title: '✨ For you', tiles: picks.map((p) => ({ key: `r${p.title}`, title: p.title, gameId: p.gameId, catalog: p.catalog,
+    if (picks.length) out.push({ title: 'For you', tiles: picks.map((p) => ({ key: `r${p.title}`, title: p.title, gameId: p.gameId, catalog: p.catalog,
       cover: p.coverUrl ?? titleArt(p.matchedTitle ?? p.title, p.catalog), subtitle: p.reason })) })
-    if (lists.playlists.length) out.push({ title: '🎉 Playlists', tiles: lists.playlists.map((l) => ({ key: `p${l.id}`, title: l.name, cover: l.covers[0], playlistId: l.id, subtitle: `${l.count} games` })) })
+    if (lists.playlists.length) out.push({ title: 'Playlists', tiles: lists.playlists.map((l) => ({ key: `p${l.id}`, title: l.name, cover: l.covers[0], playlistId: l.id, subtitle: `${l.count} games` })) })
     if (favs.items.length) out.push({ title: '★ Favorites', tiles: favs.items.map(game) })
-    if (recent.items.length) out.push({ title: '🕘 Recently played', tiles: recent.items.map(game) })
-    out.push({ title: '📚 Library', tiles: lib.items.map(game) })
+    if (recent.items.length) out.push({ title: 'Recently played', tiles: recent.items.map(game) })
+    out.push({ title: 'Library', tiles: lib.items.map(game) })
     setRails(out)
   }, [me?.name, who]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!asking) load() }, [asking, load])
@@ -97,8 +97,8 @@ export function TvMode() {
   const openPlaylist = async (id: number) => {
     try {
       const p = await api.playlist(id)
-      setRails((r) => [r[0], { title: `🎉 ${p.name}`, tiles: p.items.map((it, i) => ({ key: `pi${i}`, title: it.title, gameId: it.gameId, catalog: it.catalog,
-        cover: it.coverUrl ?? titleArt(it.matchedTitle ?? it.title, it.catalog), subtitle: [it.players && `👥 ${it.players}`, it.note].filter(Boolean).join(' · ') })) }, ...r.slice(1)])
+      setRails((r) => [r[0], { title: `${p.name}`, tiles: p.items.map((it, i) => ({ key: `pi${i}`, title: it.title, gameId: it.gameId, catalog: it.catalog,
+        cover: it.coverUrl ?? titleArt(it.matchedTitle ?? it.title, it.catalog), subtitle: [it.players && `${it.players} players`, it.note].filter(Boolean).join(' · ') })) }, ...r.slice(1)])
       setPos({ row: 1, col: 0 })
     } catch (e) { toast(errorMessage(e), 'error') }
   }
@@ -119,13 +119,13 @@ export function TvMode() {
     try {
       if (t.gameId) await api.play(t.gameId)
       else if (t.catalog) await api.catalogPlay(t.catalog)
-      toast(`📺 Loading ${t.title} on your C64 — switch the TV to the C64`, 'ok')
+      toast(`Loading ${t.title} on your C64 — switch the TV to the C64`, 'ok')
       setOpen(null)
     } catch (e) { toast(errorMessage(e), 'error') }
   }
   const overlayButtons = open ? [
-    ...(BROWSER_PLAY ? [{ label: open.resume ? '▶ Continue here' : '💻 Play here', run: () => playHere(open) }] : []),
-    ...(open.gameId || open.catalog ? [{ label: '📺 Play on the C64', run: () => playOnC64(open) }] : []),
+    ...(BROWSER_PLAY ? [{ label: open.resume ? '▶ Continue here' : 'Play here', run: () => playHere(open) }] : []),
+    ...(open.gameId || open.catalog ? [{ label: 'Play on the C64', run: () => playOnC64(open) }] : []),
     ...(open.gameId ? [{ label: '👍 I like this', run: () => api.rate(open.title, 1, open.gameId).then(() => toast('👍 Noted', 'ok')) }] : []),
     { label: '← Back', run: () => setOpen(null) },
   ] : []
@@ -218,7 +218,7 @@ export function TvMode() {
     return (
       <div className="tv" onClick={goFull}>
         <WhoIsPlaying big data={who} onChanged={() => api.profiles().then(setWho)} focusId={who.profiles[whoIx]?.id} afterPick={pickWho} />
-        <p className="tv-hint">🎮 D-pad choose · A select — or click / tap</p>
+        <p className="tv-hint">D-pad choose · A select — or click / tap</p>
       </div>
     )
   }
@@ -227,7 +227,7 @@ export function TvMode() {
     <div className="tv" onClick={goFull}>
       <header className="tv-head">
         <span className="tv-brand"><span className="stripes"><i /><i /><i /><i /></span> C64 Ultimate</span>
-        <span className="tv-hint">🎮 D-pad move · A select · B back</span>
+        <span className="tv-hint">D-pad move · A select · B back</span>
         {me && <span className="tv-me"><span className="profile-emoji" style={{ background: me.color }}>{me.emoji}</span> {me.name}</span>}
         <span className="tv-clock">{clock.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
       </header>

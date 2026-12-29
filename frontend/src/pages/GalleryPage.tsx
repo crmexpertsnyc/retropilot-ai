@@ -76,10 +76,10 @@ export function GalleryPage() {
         <h1>Gallery</h1>
         <div className="seg" role="tablist">
           <button role="tab" aria-selected={tab === 'shots'} className={`seg-btn ${tab === 'shots' ? 'on' : ''}`} onClick={() => setTab('shots')}>
-            📷 Screenshots ({visible.length})
+            Screenshots ({visible.length})
           </button>
           <button role="tab" aria-selected={tab === 'videos'} className={`seg-btn ${tab === 'videos' ? 'on' : ''}`} onClick={() => setTab('videos')}>
-            🎬 Recordings ({recs.length})
+            Recordings ({recs.length})
           </button>
         </div>
         {tab === 'shots' && (
@@ -101,7 +101,7 @@ export function GalleryPage() {
             </figure>
           ))}
         </div>
-      ) : <Card><Empty>No screenshots yet. On the Display page press 📷 (or S) while playing.</Empty></Card>)}
+      ) : <Card><Empty>No screenshots yet. On the Display page press the camera (or S) while playing.</Empty></Card>)}
 
       {tab === 'videos' && (recs.length ? (
         <div className="rec-list">
@@ -110,7 +110,7 @@ export function GalleryPage() {
               <video className="rec-video" src={r.url} controls preload="metadata" />
               <div className="row-actions">
                 <span className="muted small">{when(r.createdAt)} · {formatBytes(r.size)}</span>
-                <a className="btn btn-sm" href={`${r.url}?download=1`}>⬇ Download</a>
+                <a className="btn btn-sm" href={`${r.url}?download=1`}>Download</a>
                 <button className="btn btn-ghost btn-sm" onClick={() => removeRec(r.name)}>Delete</button>
               </div>
             </Card>
@@ -120,9 +120,9 @@ export function GalleryPage() {
 
       <Modal open={!!open} title={open?.title ?? 'Screenshot'} onClose={() => setOpen(null)} footer={open && (
         <>
-          {open.gameId && <button className="btn" onClick={() => cover(open)}>🖼 Use as cover</button>}
+          {open.gameId && <button className="btn" onClick={() => cover(open)}>Use as cover</button>}
           <button className="btn" onClick={() => share(open)}>↗ Share</button>
-          <a className="btn" href={`${open.url}?download=1`}>⬇ Download</a>
+          <a className="btn" href={`${open.url}?download=1`}>Download</a>
           <button className="btn btn-danger" onClick={() => remove(open.name)}>Delete</button>
         </>
       )}>

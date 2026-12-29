@@ -1,3 +1,5 @@
+import { plain } from '../services/plain'
+import { PixelIcon } from '../components/PixelIcon'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Empty, Spinner } from '../components/common'
@@ -29,7 +31,7 @@ export function CollectionPage() {
     setBusy(it.id)
     try {
       const r = await hobbyApi.estimate(it.id)
-      if (r.value !== null) toast(`💲 ${it.title}: about ${money(r.value, r.currency)} (${r.basis})`, 'ok')
+      if (r.value !== null) toast(`${it.title}: about ${money(r.value, r.currency)} (${r.basis})`, 'ok')
       else if (!r.configured) { toast('Live prices need eBay keys (Settings → Shop) — opening eBay sold listings instead', 'ok'); window.open(r.soldUrl, '_blank', 'noopener') }
       else toast('No current listings found — check the sold listings', 'error')
       load()
@@ -45,29 +47,29 @@ export function CollectionPage() {
     <div className="page collection-page">
       <header className="page-head">
         <div>
-          <h1>📦 Collection</h1>
+          <h1>Collection</h1>
           <p className="muted">{s ? `${s.owned} item${s.owned === 1 ? '' : 's'} · ${Object.entries(s.totals).map(([c, v]) => money(v, c)).join(' + ') || 'no values yet'}` : ' '}</p>
         </div>
         <div className="row-actions">
           <button className="btn btn-primary" onClick={() => setEditing('new')}>+ Add</button>
-          <a className="btn btn-ghost" href="/api/collection/export.csv" download>⬇ CSV</a>
-          <a className="btn btn-ghost" href="/api/collection/report" target="_blank" rel="noopener" title="Printable inventory with values — for insurance">🖨 Insurance report</a>
+          <a className="btn btn-ghost" href="/api/collection/export.csv" download>CSV</a>
+          <a className="btn btn-ghost" href="/api/collection/report" target="_blank" rel="noopener" title="Printable inventory with values — for insurance">Insurance report</a>
         </div>
       </header>
       <div className="news-bar">
         <div className="seg">
-          <button className={`seg-btn ${view === 'owned' ? 'on' : ''}`} onClick={() => setView('owned')}>📦 I own</button>
-          <button className={`seg-btn ${view === 'wishlist' ? 'on' : ''}`} onClick={() => setView('wishlist')}>⭐ Wishlist</button>
+          <button className={`seg-btn ${view === 'owned' ? 'on' : ''}`} onClick={() => setView('owned')}>I own</button>
+          <button className={`seg-btn ${view === 'wishlist' ? 'on' : ''}`} onClick={() => setView('wishlist')}>Wishlist</button>
         </div>
         {data && (
           <div className="chips">
             <button className={`chip ${!kind ? 'on' : ''}`} onClick={() => setKind('')}>All</button>
-            {Object.entries(data.kinds).map(([id, label]) => <button key={id} className={`chip ${kind === id ? 'on' : ''}`} onClick={() => setKind(id)}>{label}</button>)}
+            {Object.entries(data.kinds).map(([id, label]) => <button key={id} className={`chip ${kind === id ? 'on' : ''}`} onClick={() => setKind(id)}>{plain(label)}</button>)}
           </div>
         )}
         <input type="search" className="news-search" placeholder="Search your collection…" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
-      {view === 'wishlist' && <p className="muted small">Set a target price and the console watches eBay for you — a listing at or under it shows up as 💰 in What's new (needs eBay keys in Settings).</p>}
+      {view === 'wishlist' && <p className="muted small">Set a target price and the console watches eBay for you — a listing at or under it shows up in What's new (needs eBay keys in Settings).</p>}
 
       {!data ? <Spinner /> : data.items.length === 0 ? (
         <Empty>{view === 'owned' ? 'Nothing logged yet — press + Add. Games you own are matched to your library for box art.' : 'Your wishlist is empty.'}</Empty>
@@ -75,20 +77,20 @@ export function CollectionPage() {
         <div className="collection-grid">
           {data.items.map((it) => (
             <div key={it.id} className="collection-card">
-              <div className="thumb">{it.coverUrl ? <img src={it.coverUrl} alt="" loading="lazy" /> : <span>{(data.kinds[it.kind] ?? '📦').split(' ')[0]}</span>}</div>
+              <div className="thumb">{it.coverUrl ? <img src={it.coverUrl} alt="" loading="lazy" /> : <PixelIcon name="parts" size={36} />}</div>
               <div className="body">
                 <strong>{it.title}</strong>{it.quantity > 1 && <span className="muted"> ×{it.quantity}</span>}
-                <span className="muted small">{[data.kinds[it.kind]?.split(' ').slice(1).join(' '), it.edition, it.condition && data.conditions[it.condition],
-                  it.boxed && 'boxed', it.complete && 'complete', it.location && `📍 ${it.location}`].filter(Boolean).join(' · ')}</span>
+                <span className="muted small">{[plain(data.kinds[it.kind] ?? ''), it.edition, it.condition && data.conditions[it.condition],
+                  it.boxed && 'boxed', it.complete && 'complete', it.location && `${it.location}`].filter(Boolean).join(' · ')}</span>
                 {it.wishlist
-                  ? <span className="small">{it.targetPrice ? `💰 watching for ≤ ${money(it.targetPrice, it.currency)}` : 'Set a target price to get alerts'}</span>
+                  ? <span className="small">{it.targetPrice ? `watching for ≤ ${money(it.targetPrice, it.currency)}` : 'Set a target price to get alerts'}</span>
                   : <span className="small">{it.value !== null ? <b>{money(it.value * it.quantity, it.currency)}</b> : <span className="muted">no value yet</span>}
                     {it.valueSource && <span className="muted"> · {it.valueSource}{it.valueAt ? `, ${it.valueAt.slice(0, 10)}` : ''}</span>}</span>}
                 <div className="row-actions">
-                  {!it.wishlist && <button className="btn btn-ghost btn-sm" disabled={busy === it.id} onClick={() => estimate(it)} title="Value guide from current eBay prices">{busy === it.id ? <Spinner /> : '💲 Value'}</button>}
+                  {!it.wishlist && <button className="btn btn-ghost btn-sm" disabled={busy === it.id} onClick={() => estimate(it)} title="Value guide from current eBay prices">{busy === it.id ? <Spinner /> : 'Value'}</button>}
                   {it.gameId && <Link className="btn btn-ghost btn-sm" to={`/games/${it.gameId}`} title="In your library">▤</Link>}
                   <button className="btn btn-ghost btn-sm" onClick={() => setEditing(it)}>✎</button>
-                  <button className="btn btn-ghost btn-sm" onClick={() => remove(it)} aria-label="Remove">🗑</button>
+                  <button className="btn btn-ghost btn-sm" onClick={() => remove(it)} aria-label="Remove">✕</button>
                 </div>
               </div>
             </div>
@@ -139,7 +141,7 @@ function ItemForm({ item, wishlist, kinds, conditions, onClose, onSaved }: {
         <header><strong>{item ? 'Edit item' : f.wishlist ? 'Add to wishlist' : 'Add to collection'}</strong>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>✕</button></header>
         <div className="form-grid">
-          <label>Kind<select value={f.kind} onChange={(e) => set('kind', e.target.value)}>{Object.entries(kinds).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+          <label>Kind<select value={f.kind} onChange={(e) => set('kind', e.target.value)}>{Object.entries(kinds).map(([k, v]) => <option key={k} value={k}>{plain(v)}</option>)}</select></label>
           <label className="wide">Title<input required list="lib-titles" value={f.title ?? ''} onChange={(e) => set('title', e.target.value)} maxLength={200} autoFocus />
             <datalist id="lib-titles">{titles.map((t) => <option key={t.id} value={t.title} />)}</datalist></label>
           <label className="wide">Edition / publisher / region<input value={f.edition ?? ''} onChange={(e) => set('edition', e.target.value || null)} maxLength={120} /></label>
@@ -148,7 +150,7 @@ function ItemForm({ item, wishlist, kinds, conditions, onClose, onSaved }: {
           <label>Quantity<input type="number" min={1} value={f.quantity ?? 1} onChange={(e) => set('quantity', Number(e.target.value) || 1)} /></label>
           <label className="check"><input type="checkbox" checked={!!f.boxed} onChange={(e) => set('boxed', e.target.checked)} /> Boxed</label>
           <label className="check"><input type="checkbox" checked={!!f.complete} onChange={(e) => set('complete', e.target.checked)} /> Complete (manual, inlays)</label>
-          <label className="check wide"><input type="checkbox" checked={!!f.wishlist} onChange={(e) => set('wishlist', e.target.checked)} /> ⭐ On my wishlist (I don't have it yet)</label>
+          <label className="check wide"><input type="checkbox" checked={!!f.wishlist} onChange={(e) => set('wishlist', e.target.checked)} /> On my wishlist (I don't have it yet)</label>
           {f.wishlist ? (
             <label>Target price<input type="number" min={0} step="0.01" value={f.target_price ?? ''} onChange={(e) => set('target_price', num(e.target.value))} /></label>
           ) : (

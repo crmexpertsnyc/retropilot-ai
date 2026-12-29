@@ -1,13 +1,10 @@
+import { PixelIcon } from './PixelIcon'
 import { createPortal } from 'react-dom'
 import { useEffect, useState } from 'react'
 import { api } from '../services/api'
-import type { AccessInfo, AccessUrl } from '../services/api'
+import type { AccessInfo } from '../services/api'
 import { useToast } from './Toasts'
 import { useDialog } from '../hooks/useDialog'
-
-const KIND_ICON: Record<AccessUrl['kind'], string> = {
-  custom: '★', secure: '🔒', lan: '🏠', tailscale: '🌐', hostname: '💻', other: '⋯',
-}
 
 /** Copy that also works on plain-http LAN pages, where navigator.clipboard is unavailable. */
 async function copyText(text: string): Promise<boolean> {
@@ -57,7 +54,7 @@ export function ShareAccessPanel({ compact = false }: { compact?: boolean }) {
     <div className={`share ${compact ? 'share-compact' : ''}`}>
       {info.localOnly && (
         <div className="banner banner-warn small">
-          ⚠ The console was started for this computer only, so other devices can't connect. Restart it with
+          The console was started for this computer only, so other devices can't connect. Restart it with
           <code> --host 0.0.0.0</code>, or use <code>scripts\install-autostart.ps1</code>, which always lets other devices in.
         </div>
       )}
@@ -68,11 +65,11 @@ export function ShareAccessPanel({ compact = false }: { compact?: boolean }) {
           <p className="small"><b>On your iPhone, iPad or Android:</b> open the camera, point it at the code and tap the link.
             Or type this into the browser:</p>
           {info.urls.find((u) => u.url === current)?.kind === 'secure' && (
-            <p className="small">🔒 <b>Secure address</b> — works at home <i>and</i> away. The phone needs the free
+            <p className="small"><b>Secure address</b> — works at home <i>and</i> away. The phone needs the free
               <b> Tailscale</b> app, signed in to your account. Unlocks the microphone, gamepads and installing as an app.</p>
           )}
           {info.urls.find((u) => u.url === current)?.kind === 'lan' && (
-            <p className="small">🏠 <b>Home address</b> — no app needed, but only works on your home Wi-Fi.</p>
+            <p className="small"><b>Home address</b> — no app needed, but only works on your home Wi-Fi.</p>
           )}
           <div className="share-url">
             <code className="mono" onClick={(e) => window.getSelection()?.selectAllChildren(e.currentTarget)}>{current}</code>
@@ -89,7 +86,6 @@ export function ShareAccessPanel({ compact = false }: { compact?: boolean }) {
             <li key={u.url}>
               <button className={`share-pick ${u.url === current ? 'on' : ''}`} onClick={() => setPicked(u.url)}
                 title="Show QR code for this address">
-                <span aria-hidden>{KIND_ICON[u.kind]}</span>
                 <span className="mono">{u.url}</span>
                 <span className="muted small">{u.label}</span>
               </button>
@@ -103,14 +99,14 @@ export function ShareAccessPanel({ compact = false }: { compact?: boolean }) {
         <ul>
           <li>Check the phone is on your <b>home Wi-Fi</b>, not mobile data or a guest network.</li>
           {useful.filter((u) => u.kind === 'lan').length > 1 && (
-            <li>This PC is on <b>more than one network</b> (cable and Wi-Fi). Try each 🏠 address: only the one on the same network as the phone opens.</li>
+            <li>This PC is on <b>more than one network</b> (cable and Wi-Fi). Try each address: only the one on the same network as the phone opens.</li>
           )}
           <li>Type <code>http://</code> — not <code>https://</code> — and include <code>:{info.port}</code>.</li>
           <li>On this PC, Windows must treat the network as <b>Private</b> and allow Python through the firewall
             (Windows asks the first time the console starts — choose Allow).</li>
-          <li>The 🎙 microphone and gamepads need the 🔒 secure address; on the 🏠 home address everything else works.</li>
+          <li>The microphone and gamepads need the secure address; on the home address everything else works.</li>
           {useful.some((u) => u.kind === 'tailscale') && (
-            <li>🌐 Tailscale addresses work from anywhere, on devices signed in to your Tailscale account.</li>
+            <li>Tailscale addresses work from anywhere, on devices signed in to your Tailscale account.</li>
           )}
           {extra.length > 0 && (
             <li>Other adapters on this PC (usually virtual, not reachable from phones): <span className="mono">{extra.map((u) => u.url).join(', ')}</span></li>
@@ -130,7 +126,7 @@ export function ShareButton() {
   return (
     <>
       <button className="btn btn-ghost btn-sm" onClick={() => setOpen(true)} title="Open this console on a phone, tablet or another computer">
-        📱 <span className="hide-sm">Open on phone</span>
+        <PixelIcon name="phone" /><span className="sr-only">Open on phone</span>
       </button>
       {/* Rendered into <body>: the top bar's backdrop blur would otherwise pin this "fixed" dialog to the
           bar, pushing it off the top of the screen. */}

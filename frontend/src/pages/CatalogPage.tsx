@@ -62,7 +62,7 @@ export function CatalogPage() {
     setBusy(key(r))
     try {
       await api.catalogPlay(r)
-      toast(`📺 Loading ${r.name.replace(/_/g, ' ')} on your C64…`, 'ok')
+      toast(`Loading ${r.name.replace(/_/g, ' ')} on your C64…`, 'ok')
       navigate('/stream')
     } catch (e) {
       toast(errorMessage(e), 'error')
@@ -160,7 +160,7 @@ export function CatalogPage() {
                       <td className="art-cell">{r.category <= 10 && <img src={`/api/art/csdb/${r.id}`} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} />}</td>
                       <td><strong>{r.name.replace(/_/g, ' ')}</strong>
                         {BROWSER_PLAY && (r.category === 33 || r.category === 10 || /easyflash/i.test(r.name)) && (
-                          <span className="tag best-browser" title="One-file cartridge release: starts instantly and plays best with 💻 Play in browser">⭐ best in browser</span>
+                          <span className="tag best-browser" title="One-file cartridge release: starts instantly and plays best with Play in browser">best in browser</span>
                         )}
                         <div className="places"><PlaceLabel place={r.gameId ? 'app' : 'online'} /></div></td>
                       <td className="muted">{r.group?.replace(/_/g, ' ') ?? '—'}</td>
@@ -201,7 +201,7 @@ export function CatalogPage() {
               setSearchingElsewhere(true)
               try { setElsewhere(await api.findSources(q.trim())) } catch (e) { toast(errorMessage(e), 'error') } finally { setSearchingElsewhere(false) }
             }} title="New and homebrew games are often only on itch.io, CSDb or Lemon64">
-              {searchingElsewhere ? '🔎 Searching…' : '🔎 Search itch.io, CSDb & Lemon64'}</button>
+              {searchingElsewhere ? 'Searching…' : 'Search itch.io, CSDb & Lemon64'}</button>
           </div>
           {elsewhere && (
             elsewhere.results.length

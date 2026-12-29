@@ -47,7 +47,7 @@ export interface Recommendations {
   profile: TasteProfile
 }
 
-const KIND_LABEL: Record<Pick['kind'], string | null> = { match: null, gem: '💎 Hidden gem', different: '🎲 Something different' }
+const KIND_LABEL: Record<Pick['kind'], string | null> = { match: null, gem: 'Hidden gem', different: 'Something different' }
 const AUTO_REFRESH_MIN = 30 // new picks by themselves at most this often; the ↻ button any time
 
 /** ✨ For you — games picked from what you search for, play, favorite and rate (👍 / 👎). */
@@ -75,7 +75,7 @@ export function ForYou() {
     try {
       if (p.gameId) await api.play(p.gameId)
       else if (p.catalog) await api.catalogPlay(p.catalog)
-      toast(`📺 Loading ${p.matchedTitle ?? p.title} on your C64…`, 'ok')
+      toast(`Loading ${p.matchedTitle ?? p.title} on your C64…`, 'ok')
       navigate('/stream')
     } catch (e) { toast(errorMessage(e), 'error') }
   }
@@ -95,20 +95,20 @@ export function ForYou() {
   const actions = (
     <span className="row-actions">
       {profile && profile.events + profile.ratings > 0 && (
-        <button className="btn btn-ghost btn-sm" onClick={() => setLearned(true)} title="What the console has learned about your taste">🧠 What I've learned</button>
+        <button className="btn btn-ghost btn-sm" onClick={() => setLearned(true)} title="What the console has learned about your taste">What I've learned</button>
       )}
-      <button className="btn btn-ghost btn-sm" onClick={refresh} disabled={busy} title="Make new picks">{busy ? '✨ Thinking…' : '↻'}</button>
+      <button className="btn btn-ghost btn-sm" onClick={refresh} disabled={busy} title="Make new picks">{busy ? 'Thinking…' : '↻'}</button>
     </span>
   )
 
   return (
-    <Card title="✨ For you" actions={actions} className="foryou">
+    <Card title="For you" actions={actions} className="foryou">
       {data?.summary && <p className="foryou-summary">{data.summary}</p>}
       {basedOn.length > 0 && (
         <p className="muted small">Based on {basedOn.join(', ')}{profile && profile.searches.length ? ` and what you search for` : ''} · 👍 / 👎 to teach it</p>
       )}
       {!data || (busy && !data.picks.length) ? (
-        <p className="muted">{busy ? '✨ Picking games for you…' : 'Loading…'}</p>
+        <p className="muted">{busy ? 'Picking games for you…' : 'Loading…'}</p>
       ) : !data.picks.length ? (
         <p className="muted">Play a few games or give them a 👍 and I'll learn what you like.</p>
       ) : (
@@ -130,7 +130,7 @@ export function ForYou() {
                   {(p.gameId || p.catalog)
                     ? <PlayChoice onC64={() => onC64(p)} onBrowser={() => inBrowser(p)} browserOk={p.browserOk} />
                     : p.elsewhere?.length ? <ElsewhereLinks title={p.title} results={p.elsewhere} />
-                      : <button className="btn btn-sm" onClick={() => navigate(`/catalog?q=${encodeURIComponent(p.title)}&kind=games`)}>🔎 Find it</button>}
+                      : <button className="btn btn-sm" onClick={() => navigate(`/catalog?q=${encodeURIComponent(p.title)}&kind=games`)}>Find it</button>}
                   <Thumbs title={p.title} gameId={p.gameId} value={p.rating} compact onChange={(v) => rated(p, v)} />
                 </div>
               </div>
@@ -154,7 +154,7 @@ export function ForYou() {
       )}
       {data && (
         <p className="muted small foryou-foot">
-          {data.ai ? `${data.webSearch ? '🔎 Web + ' : ''}🤖 ${data.model || 'AI'}` : '📚 From your library'}
+          {data.ai ? `${data.webSearch ? 'Web + ' : ''}${data.model || 'AI'}` : 'From your library'}
           {data.note ? ` · ${data.note}` : ''}
           {data.stale && !busy && data.picks.length > 0 ? <> · <button className="linklike" onClick={refresh}>new picks available ↻</button></> : null}
         </p>
@@ -188,7 +188,7 @@ function Learned({ profile, onClose, onChanged }: { profile: TasteProfile; onClo
     onChanged()
   }
   return (
-    <Modal open title="🧠 What I've learned about your taste" onClose={onClose}
+    <Modal open title="What I've learned about your taste" onClose={onClose}
       footer={<><button className="btn btn-ghost" onClick={clearAll}>Forget everything</button><button className="btn btn-primary" onClick={onChanged}>Done — new picks</button></>}>
       <p className="muted small">Learned from your searches, questions, games you play (and for how long), favorites and 👍 / 👎. It stays on this console.</p>
       {p.liked.length > 0 && (
@@ -204,9 +204,9 @@ function Learned({ profile, onClose, onChanged }: { profile: TasteProfile; onClo
       )}
       {(p.genres.length > 0 || p.publishers.length > 0 || p.decades.length > 0) && (
         <p className="small">
-          {p.genres.length > 0 && <>🎮 {p.genres.join(', ')} </>}
-          {p.publishers.length > 0 && <>· 🏢 {p.publishers.join(', ')} </>}
-          {p.decades.length > 0 && <>· 📅 {p.decades.join(', ')}</>}
+          {p.genres.length > 0 && <>Genres: {p.genres.join(', ')} </>}
+          {p.publishers.length > 0 && <>· Publishers: {p.publishers.join(', ')} </>}
+          {p.decades.length > 0 && <>· Years: {p.decades.join(', ')}</>}
         </p>
       )}
       {p.disliked.length > 0 && (

@@ -10,7 +10,7 @@ import '../pages/hobby.css'
  * 🛒 Hardware that fits what the console knows: a game that needs an REU / EasyFlash / mouse, playing with the
  * keyboard as the joystick, parts for a repair. Renders nothing when there's nothing useful to suggest.
  */
-export function GearSuggestions({ context, gameId, using, title = '🛒 Gear for this' }: {
+export function GearSuggestions({ context, gameId, using, title = 'Gear for this' }: {
   context: 'game' | 'controller' | 'setup'
   gameId?: number
   using?: string

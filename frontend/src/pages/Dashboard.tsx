@@ -70,36 +70,59 @@ export function Dashboard() {
 
       <div className="console-buttons">
         <button className="cbtn cbtn-play" onClick={() => setModal('play')} disabled={!connected}>
-          <span className="cbtn-icon">▶</span>PLAY
+          Play
         </button>
         <button className="cbtn cbtn-reset" onClick={() => act('C64 reset', api.reset)} disabled={!connected}>
-          <span className="cbtn-icon">⟲</span>RESET
+          Reset
         </button>
         <button className="cbtn cbtn-menu" onClick={toggleMenu} disabled={!connected}>
-          <span className="cbtn-icon">☰</span>MENU
+          Menu
         </button>
         <button className="cbtn cbtn-disk" onClick={() => setModal('disk')} disabled={!connected}>
-          <span className="cbtn-icon">◉</span>DISK
+          Disk
         </button>
         {(status?.inputMode === 'rest' || !!status?.input?.joystickSupported) && <button className="cbtn cbtn-joy" onClick={() => navigate('/controller')} disabled={!connected}>
-          <span className="cbtn-icon">✥</span>JOYSTICK
+          Joystick
         </button>}
         {status?.inputMode === 'rest' && <button className="cbtn cbtn-kbd" onClick={() => navigate('/controller#keyboard')} disabled={!connected}>
-          <span className="cbtn-icon">⌨</span>KEYBOARD
+          Keyboard
         </button>}
         <button className="cbtn cbtn-display" onClick={() => navigate('/stream')} disabled={!connected}>
-          <span className="cbtn-icon">▣</span>DISPLAY
+          Screen
         </button>
         <button className="cbtn cbtn-power" onClick={() => setModal('power')} disabled={!connected || !caps?.usable.machinePowerOff}>
-          <span className="cbtn-icon">⏻</span>POWER
+          Power
         </button>
       </div>
 
+      {(cur?.title || job) && <Card title="Now playing" className="home-now">
+          {cur?.title && (
+            <div className="now">
+              <div className="now-title">{cur.title}</div>
+              <div className="muted">{cur.format?.toUpperCase()}{cur.diskCount > 1 ? ` · disk ${cur.currentDisk} of ${cur.diskCount}` : ''}</div>
+              <DiskBar />
+              {cur.gameId && <button className="btn btn-ghost" onClick={() => navigate(`/games/${cur.gameId}`)}>Details →</button>}
+            </div>
+          )}
+          <LaunchProgress job={job} />
+        </Card>}
+      {recent.length > 0 && <Card title="Recently played" actions={<button className="btn btn-ghost" onClick={() => navigate('/library')}>Library →</button>}>
+          <div className="shelf">
+            {recent.map((g) => (
+              <button key={g.id} className="shelf-item" onClick={() => navigate(`/games/${g.id}`)}>
+                <CoverArt game={g} />
+                <span>{g.title}{g.year && <span className="muted"> {g.year}</span>}</span>
+              </button>
+            ))}
+          </div>
+      </Card>}
       <HomeHub />
       <ForYou />
       <YourWeek />
 
-      <div className="grid-3">
+      <details className="home-machine">
+        <summary>Machine, drives and recent actions</summary>
+      <div className="grid-2">
         <Card title="Machine">
           <div className="stats">
             <Stat label="Status" value={connected ? 'Connected' : status?.configured ? 'Offline' : 'Not set up'} />
@@ -109,17 +132,6 @@ export function Dashboard() {
             <Stat label="FPGA / Core" value={[status?.info?.fpgaVersion, status?.info?.coreVersion].filter(Boolean).join(' / ') || undefined} />
             <Stat label="AI model" value={ai?.configured ? ai.model : 'None (rules only)'} hint={ai?.configured ? `${ai.provider}${ai.local ? ' · local' : ''}` : undefined} />
           </div>
-        </Card>
-        <Card title="Now playing">
-          {cur?.title ? (
-            <div className="now">
-              <div className="now-title">{cur.title}</div>
-              <div className="muted">{cur.format?.toUpperCase()}{cur.diskCount > 1 ? ` · disk ${cur.currentDisk} of ${cur.diskCount}` : ''}</div>
-              <DiskBar />
-              {cur.gameId && <button className="btn btn-ghost" onClick={() => navigate(`/games/${cur.gameId}`)}>Details →</button>}
-            </div>
-          ) : <div className="muted">Nothing launched yet. Try “Play Bruce Lee”.</div>}
-          <LaunchProgress job={job} />
         </Card>
         <Card title="Drives & input">
           <ul className="drive-list">
@@ -140,23 +152,10 @@ export function Dashboard() {
         </Card>
       </div>
 
-      <div className="grid-2">
-        <Card title="Recently played" actions={<button className="btn btn-ghost" onClick={() => navigate('/library')}>Library →</button>}>
-          {recent.length ? (
-            <div className="shelf">
-              {recent.map((g) => (
-                <button key={g.id} className="shelf-item" onClick={() => navigate(`/games/${g.id}`)}>
-                  <CoverArt game={g} />
-                  <span>{g.title}{g.year && <span className="muted"> {g.year}</span>}</span>
-                </button>
-              ))}
-            </div>
-          ) : <div className="muted">No games played yet.</div>}
-        </Card>
         <Card title="Recent actions" actions={<button className="btn btn-ghost" onClick={() => navigate('/troubleshooting')}>All →</button>}>
           <ActivityFeed entries={audit} />
         </Card>
-      </div>
+      </details>
 
       <Modal open={modal === 'power'} title="Power off the C64 Ultimate?" onClose={() => setModal(null)} footer={
         <>
@@ -187,9 +186,9 @@ export function Dashboard() {
       <Modal open={modal === 'play'} title="Play" onClose={() => setModal(null)}>
         <div className="seg play-target" role="radiogroup" aria-label="Where to play">
           <button role="radio" aria-checked={target === 'c64'} className={`seg-btn ${target === 'c64' ? 'on' : ''}`}
-            disabled={!status?.connected} title={C64_TIP} onClick={() => setTarget('c64')}>📺 On my C64</button>
+            disabled={!status?.connected} title={C64_TIP} onClick={() => setTarget('c64')}>On my C64</button>
           {BROWSER_PLAY && <button role="radio" aria-checked={target === 'browser'} className={`seg-btn ${target === 'browser' ? 'on' : ''}`}
-            title={BROWSER_TIP} onClick={() => setTarget('browser')}>💻 In browser</button>}
+            title={BROWSER_TIP} onClick={() => setTarget('browser')}>In browser</button>}
         </div>
         {recent.length ? (
           <div className="shelf">
@@ -198,7 +197,7 @@ export function Dashboard() {
                 onClick={() => {
                   setModal(null)
                   if (target === 'browser') navigate(`/emulate/${g.id}`)
-                  else act(`📺 Loading ${g.title} on your C64`, async () => { await api.play(g.id); navigate('/stream') })
+                  else act(`Loading ${g.title} on your C64`, async () => { await api.play(g.id); navigate('/stream') })
                 }}>
                 <CoverArt game={g} />
                 <span>{g.title}</span>

@@ -97,7 +97,7 @@ function Pane({ volumes, value, onPick, path, setPath, selected, setSelected, wi
           </li>))) : entries === null ? <li><Spinner /></li> : shown.map((e) => (
           <li key={e.name} draggable={!e.folder && withLibrary} onDragStart={() => { if (!selected.includes(join(e.name))) setSelected([join(e.name)]) }}>
             {withLibrary && !e.folder && <input type="checkbox" aria-label={e.name} checked={selected.includes(join(e.name))} onChange={() => toggle(join(e.name))} />}
-            {e.folder ? <button className="linklike grow" onClick={() => { setPath(join(e.name)); setSelected([]) }}>📁 {e.name}</button> : <span className="grow" title={e.name}>{e.name}</span>}
+            {e.folder ? <button className="linklike grow" onClick={() => { setPath(join(e.name)); setSelected([]) }}>{e.name}/</button> : <span className="grow" title={e.name}>{e.name}</span>}
             {e.gameId ? <button className="linklike small" onClick={() => onOpenGame(e.gameId!)}>{e.role === 'save' ? 'Save disk' : 'In library'}</button>
               : !e.folder && /\.(prg|crt|d64|d71|d81|g64|t64|p00|sid)$/i.test(e.name) && <button className="linklike small" onClick={() => addToLibrary(e.name)}>Add to library</button>}
             {!e.folder && e.year && <span className="muted small">{e.year}</span>}

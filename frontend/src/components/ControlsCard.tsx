@@ -11,10 +11,10 @@ import { Card } from './common'
 export function ControlsCard({ game, compact = false }: { game: Game; compact?: boolean }) {
   const port = game.joystickPort ?? 2
   return (
-    <Card title="🎮 Controls" className="controls-card">
+    <Card title="Controls" className="controls-card">
       <div className={compact ? 'controls-grid compact' : 'controls-grid'}>
         <section>
-          <h3>📺 On my C64</h3>
+          <h3>On my C64</h3>
           <dl className="kv">
             <dt>Joystick</dt>
             <dd>
@@ -36,7 +36,7 @@ export function ControlsCard({ game, compact = false }: { game: Game; compact?: 
           </table>
         </section>
         <section>
-          <h3>💻 In browser (emulator)</h3>
+          <h3>In browser (emulator)</h3>
           <table className="keys-table">
             <tbody>
               <tr><td>Joystick</td><td>Arrow keys · gamepad D-pad · touch</td></tr>

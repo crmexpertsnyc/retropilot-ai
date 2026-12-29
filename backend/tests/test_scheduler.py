@@ -1,4 +1,5 @@
 import asyncio
+from datetime import UTC, datetime
 
 from app.services.scheduler import DAY, Job, summarize
 
@@ -42,3 +43,19 @@ def test_jobs_listing_configure_and_run(app_client):
         assert jobs["test-ok"]["lastOk"] and jobs["test-ok"]["lastSummary"] == "2 added" and calls == [1]
         assert jobs["test-bad"]["lastOk"] is False and "site down" in jobs["test-bad"]["lastError"]
         assert "test-ok" not in sch._due() and "news" in sch._due() and "events-csdb" not in sch._due()
+
+
+def test_a_newer_version_is_looked_for_again_after_a_restart(app_client):
+    """What was found is not stored, so a console that restarts must not wait a day to say it again."""
+    with app_client() as c:
+        box = c.app.state.container
+        sch = box.scheduler
+        sch.configure("news", enabled=True)
+        with box.sf() as s:
+            for job in sch.jobs:
+                sch._row(s, job).last_at = datetime.now(UTC)
+            s.commit()
+        box.app_update.state["checkedAt"] = None
+        assert sch._due() == ["app-update"]
+        box.app_update.state["checkedAt"] = datetime.now(UTC).isoformat()
+        assert sch._due() == []

@@ -34,7 +34,7 @@ export function ReportProblem({ gameId, title, collect, onClose }: {
     try {
       await api.reportIssue({ gameId, category, source: 'user', note, diagnostics: captured?.diagnostics ?? {},
         screenshot: shot ? captured?.screenshot ?? null : null })
-      toast(`🐞 Reported: ${title} — in the compatibility log`, 'ok')
+      toast(`Reported: ${title} — in the compatibility log`, 'ok')
       onClose()
     } catch (e) {
       toast(errorMessage(e), 'error')
@@ -44,10 +44,10 @@ export function ReportProblem({ gameId, title, collect, onClose }: {
   }
 
   return (
-    <Modal open title={`⚑ Report a problem — ${title}`} onClose={onClose}
+    <Modal open title={`Report a problem — ${title}`} onClose={onClose}
       footer={<>
         <button className="btn btn-ghost" onClick={() => { onClose(); navigate('/compatibility') }}>Open the log</button>
-        <button className="btn btn-primary" onClick={send} disabled={busy || !captured}>{busy ? 'Saving…' : '🐞 Save report'}</button>
+        <button className="btn btn-primary" onClick={send} disabled={busy || !captured}>{busy ? 'Saving…' : 'Save report'}</button>
       </>}>
       <label className="field"><span>What happened?</span>
         <select value={category} onChange={(e) => setCategory(e.target.value)}>

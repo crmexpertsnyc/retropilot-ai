@@ -156,14 +156,14 @@ export function RealAssist({ connected, readsCloseMenu }: { connected: boolean; 
     return (
       <div className="real-assist">
         <div className="real-assist-bar">
-          <strong>🤖 AI assist</strong>
+          <strong>AI assist</strong>
           <span className="muted small">off, so the C64's own menu stays open (this firmware closes it whenever the screen is read)</span>
           <span className="row-actions"><button className="btn btn-sm" onClick={() => setWanted(true)}>Turn on</button></span>
         </div>
       </div>
     )
   }
-  if (error && !p) return <div className="real-assist muted small">🤖 AI assist: {error}</div>
+  if (error && !p) return <div className="real-assist muted small">AI assist: {error}</div>
 
   const paused = p?.paused
   const act = paused ? undefined : analysis?.action
@@ -199,7 +199,7 @@ export function RealAssist({ connected, readsCloseMenu }: { connected: boolean; 
   return (
     <div className="real-assist">
       <div className="real-assist-bar">
-        <strong>🤖 AI assist</strong>
+        <strong>AI assist</strong>
         <span className="muted small">{paused === 'launching' ? 'waiting while the game starts'
           : paused === 'disk' ? "paused while a disk is inserted, because checking the screen can break a disk load"
           : `reading your C64's screen`}{analysis && !paused ? ` · ${STATE_LABEL[analysis.state] ?? analysis.state}` : ''}{p?.sample?.mode && p.sample.mode !== 'text' ? ` (${p.sample.mode})` : ''}</span>
@@ -207,9 +207,9 @@ export function RealAssist({ connected, readsCloseMenu }: { connected: boolean; 
           <button className="btn btn-sm emu-next emu-start" onClick={doIt} disabled={busy} title={act.reason}>
             ▶ Next: {keyLabel(act.key)} — press it</button>
         )}
-        {analysis?.port && analysis.port.confidence >= 75 && <span className="small">🕹 port {analysis.port.port}</span>}
+        {analysis?.port && analysis.port.confidence >= 75 && <span className="small">port {analysis.port.port}</span>}
         {(m.score !== undefined || m.level !== undefined) && (
-          <span className="score-chip">🏆 {m.score !== undefined ? m.score.toLocaleString() : ''}{m.level !== undefined ? ` · round ${m.level}` : ''}
+          <span className="score-chip">{m.score !== undefined ? m.score.toLocaleString() : ''}{m.level !== undefined ? ` · round ${m.level}` : ''}
             {m.lives !== undefined ? ` · ${m.lives} lives` : ''}{best.current ? ` · best ${best.current.toLocaleString()}` : ''} <span className="muted">✓ verified</span></span>
         )}
         <span className="row-actions">
@@ -222,9 +222,9 @@ export function RealAssist({ connected, readsCloseMenu }: { connected: boolean; 
           {readsCloseMenu && <button className="btn btn-sm btn-ghost" onClick={() => { setWanted(false); setPanel(null) }}
             title="Stop reading the screen, so the C64's own menu stays open">Turn off</button>}
           <button className={`btn btn-sm ${panel === 'hint' ? 'btn-primary' : 'btn-ghost'}`} disabled={!gameId}
-            onClick={() => void openHint()} title={gameId ? 'Spoiler-free help for what is on screen' : 'Start a game from the library first'}>💡 Stuck?</button>
+            onClick={() => void openHint()} title={gameId ? 'Spoiler-free help for what is on screen' : 'Start a game from the library first'}>Stuck?</button>
           <button className={`btn btn-sm ${panel === 'copilot' ? 'btn-primary' : 'btn-ghost'}`} disabled={!gameId}
-            onClick={openCopilot} title="Text adventure co-pilot — types commands on the C64">🧭 Co-pilot</button>
+            onClick={openCopilot} title="Text adventure co-pilot — types commands on the C64">Co-pilot</button>
         </span>
       </div>
       <DiskQuestion seen={paused ? null : ask} auto={auto} setAuto={setAuto} canAuto={tested}

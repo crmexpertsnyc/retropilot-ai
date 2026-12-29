@@ -37,13 +37,13 @@ export function PlayChoice({ onC64, onBrowser, browserOk = true, busy = false, n
   const browserPrimary = !c64Ok && browserOk
   return (
     <div className={`play-choice ${size}`} role="group" aria-label="How to play">
-      <button className={`btn ${cls} ${c64Primary ? 'btn-primary' : ''}`} disabled={busy || !c64Ok} onClick={onC64}
-        title={noFile ? NO_FILE : noStart ? `This app can't start ${format!.toUpperCase()} files on the C64.` : c64Ok ? C64_TIP : `Your C64 Ultimate is not connected — ${BROWSER_PLAY ? 'use 💻 Play in browser, or ' : ''}turn the C64 on`}>
-        📺 {size === 'lg' ? 'Play on my C64' : 'Play on C64'}
+      <button className={`btn ${cls} ${c64Primary ? 'btn-primary' : 'btn-quiet'}`} disabled={busy || !c64Ok} onClick={onC64}
+        title={noFile ? NO_FILE : noStart ? `This app can't start ${format!.toUpperCase()} files on the C64.` : c64Ok ? C64_TIP : `Your C64 Ultimate is not connected — ${BROWSER_PLAY ? 'use Play in browser, or ' : ''}turn the C64 on`}>
+        {size === 'lg' ? 'Play on my C64' : 'Play on C64'}
       </button>
-      {BROWSER_PLAY && <button className={`btn ${cls} ${browserPrimary ? 'btn-primary' : ''}`} disabled={busy || !browserOk} onClick={onBrowser}
+      {BROWSER_PLAY && <button className={`btn ${cls} ${browserPrimary ? 'btn-primary' : 'btn-quiet'}`} disabled={busy || !browserOk} onClick={onBrowser}
         title={noFile ? NO_FILE : browserOk ? BROWSER_TIP : 'This file type cannot run in the browser emulator'}>
-        💻 Play in browser
+        Play in browser
       </button>}
     </div>
   )
@@ -61,8 +61,8 @@ export function PlayModesHint() {
   }
   return (
     <div className="play-modes-hint">
-      <span><strong>📺 Play on C64</strong> plays on your real Commodore 64 Ultimate (TV or the C64 Screen page).</span>
-      <span><strong>💻 Play in browser</strong> plays in an emulator right on this device — anywhere, without the C64.</span>
+      <span><strong>Play on C64</strong> plays on your real Commodore 64 Ultimate (TV or the C64 Screen page).</span>
+      <span><strong>Play in browser</strong> plays in an emulator right on this device — anywhere, without the C64.</span>
       <button className="link" onClick={hide} aria-label="Hide this tip">Got it</button>
     </div>
   )

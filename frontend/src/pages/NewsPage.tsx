@@ -1,3 +1,4 @@
+import { PixelIcon } from '../components/PixelIcon'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Card, Empty, Spinner } from '../components/common'
@@ -44,24 +45,24 @@ interface Week { since: string; groups: { kind: string; name: string; items: New
 
 type Tab = 'release' | 'video' | 'news' | 'product'
 const TABS: { id: Tab; label: string; hint: string }[] = [
-  { id: 'release', label: '🆕 New releases', hint: 'New games, demos and music from around the world: the scene (CSDb), homebrew developers (itch.io) and publisher shops' },
-  { id: 'video', label: '🎬 Watch', hint: 'New videos from C64 YouTube channels — watch them here, on the TV too' },
-  { id: 'news', label: '📰 News', hint: 'C64 news articles from several countries' },
-  { id: 'product', label: '🛒 New hardware', hint: 'New products in the C64 makers\' shops (Commodore, Protovision, Fusion Retro, VideoGamePerfection…)' },
+  { id: 'release', label: 'New releases', hint: 'New games, demos and music from around the world: the scene (CSDb), homebrew developers (itch.io) and publisher shops' },
+  { id: 'video', label: 'Watch', hint: 'New videos from C64 YouTube channels — watch them here, on the TV too' },
+  { id: 'news', label: 'News', hint: 'C64 news articles from several countries' },
+  { id: 'product', label: 'New hardware', hint: 'New products in the C64 makers\' shops (Commodore, Protovision, Fusion Retro, VideoGamePerfection…)' },
 ]
 const CATEGORIES = [
-  ['', 'All'], ['game', '🎮 Games'], ['demo', '✨ Demos'], ['music', '🎵 Music'], ['graphics', '🎨 Graphics'], ['tool', '🛠 Tools'], ['amiga', 'Amiga'],
+  ['', 'All'], ['game', 'Games'], ['demo', 'Demos'], ['music', 'Music'], ['graphics', 'Graphics'], ['tool', 'Tools'], ['amiga', 'Amiga'],
 ] as const
 
 const TOPICS = [
-  ['', 'C64'], ['amiga', 'Amiga'], ['hardware', '🔌 Hardware & firmware'], ['tool', '🛠 Emulators & tools'], ['music', '🎵 Music'],
+  ['', 'C64'], ['amiga', 'Amiga'], ['hardware', 'Hardware & firmware'], ['tool', 'Emulators & tools'], ['music', 'Music'],
 ] as const
 
 type Sort = 'newest' | 'popular' | 'trending'
 const SORTS: { id: Sort; label: string; hint: string }[] = [
-  { id: 'newest', label: '🕒 Newest', hint: 'Most recent first' },
-  { id: 'popular', label: '🔥 Most popular', hint: 'CSDb downloads, comments, votes and rating · itch.io ratings and popular list · YouTube views and likes — ranked within each source' },
-  { id: 'trending', label: '📈 Trending', hint: 'Popular for its age: what is catching on right now' },
+  { id: 'newest', label: 'Newest', hint: 'Most recent first' },
+  { id: 'popular', label: 'Most popular', hint: 'CSDb downloads, comments, votes and rating · itch.io ratings and popular list · YouTube views and likes — ranked within each source' },
+  { id: 'trending', label: 'Trending', hint: 'Popular for its age: what is catching on right now' },
 ]
 
 const short = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}k` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n)
@@ -71,13 +72,13 @@ function StatLine({ item }: { item: NewsItem }) {
   const s = item.stats
   if (!s) return null
   const parts: string[] = []
-  if (s.downloads) parts.push(`⬇ ${short(s.downloads)}`)
+  if (s.downloads) parts.push(`${short(s.downloads)} downloads`)
   if (s.rating) parts.push(`★ ${s.rating}/10 (${s.votes})`)
-  else if (s.votes) parts.push(`🗳 ${s.votes} vote${s.votes === 1 ? '' : 's'}`)
-  if (s.comments) parts.push(`💬 ${s.comments}`)
+  else if (s.votes) parts.push(`${s.votes} vote${s.votes === 1 ? '' : 's'}`)
+  if (s.comments) parts.push(`${s.comments} comment${s.comments === 1 ? '' : 's'}`)
   if (s.rank) parts.push(`#${s.rank} popular`)
   if (s.ratings) parts.push(`★ ${s.stars}/5 (${s.ratings})`)
-  if (s.views) parts.push(`👁 ${short(s.views)}`)
+  if (s.views) parts.push(`${short(s.views)} views`)
   if (s.likes) parts.push(`👍 ${short(s.likes)}`)
   return parts.length ? <span className="stat-line small" title={`Popularity on ${item.sourceLabel}`}>{parts.join(' · ')}</span> : null
 }
@@ -87,7 +88,7 @@ function PopBadge({ item, sort }: { item: NewsItem; sort: Sort }) {
   if (v === null || v < 75) return null
   const top = Math.max(1, Math.round(100 - v))
   return <span className={`badge-pop ${v >= 90 ? 'hot' : ''}`} title={`Top ${top}% of recent ${item.sourceLabel} ${item.kind === 'video' ? 'videos' : 'releases'}${sort === 'trending' ? ' for its age' : ''}`}>
-    {sort === 'trending' ? '📈' : '🔥'} Top {top}%</span>
+    Top {top}%</span>
 }
 
 const SEEN_KEY = 'c64.newsSeenAt'
@@ -153,7 +154,7 @@ export function NewsPage() {
     setBusy('refresh')
     try {
       const r = await api.refreshNews()
-      toast(r.added ? `🆕 ${r.added} new item${r.added === 1 ? '' : 's'}` : 'Up to date — nothing new right now', 'ok')
+      toast(r.added ? `${r.added} new item${r.added === 1 ? '' : 's'}` : 'Up to date — nothing new right now', 'ok')
       load()
     } catch (e) { toast(errorMessage(e), 'error') } finally { setBusy(null) }
   }
@@ -178,15 +179,15 @@ export function NewsPage() {
     <div className="page news-page">
       <header className="page-head">
         <div>
-          <h1>📰 C64 News &amp; New Releases</h1>
+          <h1>C64 News &amp; New Releases</h1>
           <p className="muted">New games, demos, music, videos and news from the Commodore 64 world — checked every {st?.intervalMinutes ?? 30} minutes.
             {st?.checkedAt ? ` Last checked ${new Date(st.checkedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.` : ''}
-            {' '}<a href="/settings#updates">🔄 Sources & updates</a></p>
+            {' '}<a href="/settings#updates">Sources & updates</a></p>
         </div>
         <div className="row-actions">
           <button className="btn btn-ghost" aria-expanded={!!week} onClick={() => week ? setWeek(null) : get<Week>('/api/news/week').then(setWeek).catch((e) => toast(errorMessage(e), 'error'))}>This week's list</button>
           <button className="btn btn-ghost" onClick={makeDigest} disabled={busy !== null}
-            title="The AI reads this week's news and picks what's worth a look">{busy === 'digest' ? '🤖 Reading…' : '🤖 This week in C64'}</button>
+            title="The AI reads this week's news and picks what's worth a look">{busy === 'digest' ? 'Reading…' : 'This week in C64'}</button>
           <button className="btn" onClick={refresh} disabled={busy !== null}>{busy === 'refresh' ? <Spinner /> : '↻'} Check now</button>
         </div>
       </header>
@@ -199,13 +200,13 @@ export function NewsPage() {
             <li key={i.id}><a href={i.url} target="_blank" rel="noopener noreferrer">{i.title}</a> <span className="muted small">{[i.author, i.sourceLabel, ago(i.publishedAt)].filter(Boolean).join(', ')}</span></li>))}</ul></div>)}
         </Card>)}
       {digest && (
-        <Card title={`🤖 ${digest.headline}`} className="news-digest" actions={<button className="btn btn-ghost btn-sm" onClick={() => setDigest(null)}>✕</button>}>
+        <Card title={`${digest.headline}`} className="news-digest" actions={<button className="btn btn-ghost btn-sm" onClick={() => setDigest(null)}>✕</button>}>
           {digest.intro && <p>{digest.intro}</p>}
           <ul className="digest-picks">
             {digest.picks.map(({ item, why }) => (
               <li key={item.id}>
                 <button className="link" onClick={() => item.kind === 'video' ? setWatching(item) : set('tab', item.kind)}>
-                  {item.kind === 'video' ? '🎬' : item.kind === 'news' ? '📰' : '🆕'} <strong>{item.title}</strong></button>
+                  <strong>{item.title}</strong></button>
                 {why && <span className="muted"> — {why}</span>}
               </li>
             ))}
@@ -232,7 +233,7 @@ export function NewsPage() {
       </div>
       {topics.length > 0 && (
         <div className="chips" aria-label="Being talked about">
-          <span className="muted small" title="Names that at least two sites or channels mentioned in the last two weeks">🔥 Being talked about:</span>
+          <span className="muted small" title="Names that at least two sites or channels mentioned in the last two weeks">Being talked about:</span>
           {topics.map((t) => (
             <button key={t.text} className={`chip ${q === t.text ? 'on' : ''}`} title={`In ${t.mentions} items from ${t.sources} sources`}
               onClick={() => setQ(q === t.text ? '' : t.text)}>{t.text}</button>
@@ -252,8 +253,8 @@ export function NewsPage() {
 
       {tab !== 'news' && sort !== 'newest' && (
         <p className="muted small">{sort === 'popular'
-          ? '🔥 Ranked by what each site shows: CSDb downloads, comments, votes and rating · itch.io ratings and its worldwide popular list · YouTube views and likes. Publisher shops share no sales numbers, so their games show under Newest. Each item is compared with recent items from the same site; brand-new releases climb as their numbers come in (updated every few hours).'
-          : '📈 Popular for its age — a day-old release with 300 downloads beats a month-old one with 500.'}</p>
+          ? 'Ranked by what each site shows: CSDb downloads, comments, votes and rating · itch.io ratings and its worldwide popular list · YouTube views and likes. Publisher shops share no sales numbers, so their games show under Newest. Each item is compared with recent items from the same site; brand-new releases climb as their numbers come in (updated every few hours).'
+          : 'Popular for its age — a day-old release with 300 downloads beats a month-old one with 500.'}</p>
       )}
       {!data ? <Spinner /> : items.length === 0 ? (
         <Empty>{tab === 'product' ? 'No new hardware yet — the makers\' shops are checked daily (the first look only notes what they already sell).' : st?.checkedAt ? 'Nothing here yet.' : 'The first check is on its way — or press ↻ Check now.'}</Empty>
@@ -291,7 +292,7 @@ export function NewsPage() {
           {items.map((r) => (
             <div key={r.id} className="release-card">
               <div className="thumb">
-                {r.image ? <img src={r.image} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="no-art">{r.category === 'music' ? '🎵' : r.category === 'demo' ? '✨' : '🕹'}</span>}
+                {r.image ? <img src={r.image} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="no-art"><PixelIcon name={r.category === 'music' ? 'note' : 'joystick'} size={36} /></span>}
                 {fresh(r) && <span className="badge-new">NEW</span>}
                 <PopBadge item={r} sort={sort} />
               </div>
@@ -304,7 +305,7 @@ export function NewsPage() {
                 {r.playable || r.gameId ? (
                   <PlayChoice busy={busy === r.id} onC64={() => play(r, 'c64')} onBrowser={() => play(r, 'browser')} />
                 ) : r.source.startsWith('store:') ? (
-                  <a className="btn btn-sm btn-primary" href={r.url} target="_blank" rel="noopener noreferrer" title={`Buy it from ${r.sourceLabel} (new tab)`}>🛍 Buy ↗</a>
+                  <a className="btn btn-sm btn-primary" href={r.url} target="_blank" rel="noopener noreferrer" title={`Buy it from ${r.sourceLabel} (new tab)`}>Buy ↗</a>
                 ) : r.url.includes('.itch.io/') ? (r.source === 'itch-amiga' || r.stats?.webOnly ? (
                   <a className="btn btn-sm" href={r.url} target="_blank" rel="noopener noreferrer" title="Play, download or support the developer on itch.io (new tab)">{r.stats?.webOnly ? '▶ Play on itch.io ↗' : '▶ On itch.io ↗'}</a>
                 ) : <GetOnItch title={r.title} url={r.url} newsId={r.id} />
@@ -327,10 +328,10 @@ export function NewsPage() {
 /** Every site What's new reads, with its country. */
 function SourceList({ feeds, hidden, onHide, onShow }: { feeds: NewsList['state']['feeds']; hidden: HiddenEntry[]
   onHide: (f: NewsList['state']['feeds'][number]) => void; onShow: (x: HiddenEntry) => void }) {
-  const groups = [['release', '🆕 New releases'], ['news', '📰 News'], ['video', '🎬 YouTube channels']] as const
+  const groups = [['release', 'New releases'], ['news', 'News'], ['video', 'YouTube channels']] as const
   return (
     <details className="card">
-      <summary>🌍 Where this comes from ({feeds.length} sources, <Link to="/directory">all sites in the web directory</Link>)</summary>
+      <summary>Where this comes from ({feeds.length} sources, <Link to="/directory">all sites in the web directory</Link>)</summary>
       <div className="source-list">
         {groups.map(([kind, label]) => (
           <div key={kind}><strong>{label}</strong>
@@ -353,7 +354,7 @@ export function ProductGrid({ items, fresh }: { items: NewsItem[]; fresh?: (i: N
       {items.map((p) => (
         <a key={p.id} className="release-card product-card" href={p.url} target="_blank" rel="noopener noreferrer sponsored">
           <div className="thumb">
-            {p.image ? <img src={p.image} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="no-art">🛒</span>}
+            {p.image ? <img src={p.image} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="no-art"><PixelIcon name="parts" size={36} /></span>}
             {fresh?.(p) && <span className="badge-new">NEW</span>}
           </div>
           <strong title={p.title}>{p.title}</strong>

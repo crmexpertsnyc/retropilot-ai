@@ -163,7 +163,7 @@ export function DisplaySurface({ videoKey, onStats, fallback, onFallback, gameId
       {fallback
         ? <img className="video" src={`/api/streams/video.mjpeg?t=${videoKey}`} alt="C64 display" />
         : <VideoCanvas key={videoKey} onStats={onStats} onError={onFallback} />}
-      {captured && <div className="surface-hint">🖱 Your mouse is on the C64 · Esc gives it back</div>}
+      {captured && <div className="surface-hint">Your mouse is on the C64 · Esc gives it back</div>}
       {flash && <div className="shutter" />}
       <div className="surface-controls" onDoubleClick={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.preventDefault() /* the keyboard stays with the picture */}>

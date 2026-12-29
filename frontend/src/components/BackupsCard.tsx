@@ -17,7 +17,7 @@ export function BackupsCard({ dir, keep, onDir, onKeep }: {
   const now = async () => {
     try {
       await post('/api/backups')
-      toast('💾 Backing up — it takes a few seconds', 'ok')
+      toast('Backing up — it takes a few seconds', 'ok')
       window.setTimeout(load, 8000)
     } catch (e) { toast(errorMessage(e), 'error') }
   }
@@ -28,7 +28,7 @@ export function BackupsCard({ dir, keep, onDir, onKeep }: {
   const restore = (name: string) => post<{ folder: string; inUse: string }>(`/api/backups/${encodeURIComponent(name)}/restore`)
     .then((r) => setSaid(`Unpacked and checked in ${r.folder}. To use it, stop the console, rename ${r.inUse} and give the new folder its name.`)).catch((e) => toast(errorMessage(e), 'error'))
   return (
-    <Card title="💾 Backups" actions={<button className="btn btn-sm" onClick={now}>Back up now</button>}>
+    <Card title="Backups" actions={<button className="btn btn-sm" onClick={now}>Back up now</button>}>
       <p className="muted small">Every night the console saves your library, {BROWSER_PLAY && 'Browser Play saves, '}imported games, screenshots, recordings, box art and
         settings to a folder (Sundays also the magazine search index). Covers and catalog downloads aren't included — they come back by themselves.
         The backup includes your API keys, so keep the folder private. Restore unpacks a backup into a new folder, so your present data stays as it is.</p>

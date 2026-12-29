@@ -9,7 +9,7 @@
 .jb-now {
   position: sticky; top: .5rem; z-index: 5;
   display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
-  background: linear-gradient(90deg, var(--accent-2), var(--card));
+  background: var(--accent-2);
   border: 1px solid var(--accent); border-radius: var(--radius); padding: .75rem 1rem;
 }
 .jb-now-info { flex: 1 1 240px; min-width: 0; }
@@ -27,7 +27,7 @@
 .jb-list { list-style: none; margin: .75rem 0 0; padding: 0; display: grid; gap: 2px; }
 .jb-list li {
   display: flex; align-items: center; gap: .6rem; padding: .45rem .5rem;
-  border-radius: 8px; background: var(--bg-2);
+  border-radius: 4px; background: var(--bg-2);
 }
 .jb-list li.current { outline: 1px solid var(--accent); }
 .jb-list li .btn { flex: none; }
@@ -35,7 +35,7 @@
 .jb-track-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .jb-stations { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
-.jb-stations > li { border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.jb-stations > li { border: 1px solid var(--line); border-radius: 4px; background: var(--card); }
 .jb-stations > li.open { border-color: var(--accent); }
 .jb-station-head { display: flex; align-items: center; gap: .5rem; padding: .5rem .6rem; }
 .jb-station-name {

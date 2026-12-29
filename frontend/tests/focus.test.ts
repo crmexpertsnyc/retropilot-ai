@@ -38,7 +38,9 @@ test('text can be read on every surface (WCAG AA, 4.5 to 1)', () => {
       assert.ok(got >= 4.5, `${text} on ${on}: ${got.toFixed(2)}`)
     }
   }
-  assert.ok(contrast('#ffffff', hex('button')) >= 4.5)
+  assert.ok(contrast(hex('button-ink'), hex('button')) >= 4.5)
+  for (const surface of ['screen', 'accent-2']) assert.ok(contrast(hex('screen-ink'), hex(surface)) >= 4.5, `screen-ink on ${surface}`)
+  assert.ok(contrast('#ffffff', hex('accent-2')) >= 4.5)
 })
 
 test('text on a TV is at least 16 px, and movement stops when asked', () => {

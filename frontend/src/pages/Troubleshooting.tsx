@@ -42,8 +42,8 @@ export function Troubleshooting() {
       <DoctorCard />
       <FirmwareCard />
 
-      <Card title="🐞 Browser Play problems">
-        <p className="muted small">Games that did not work in the browser emulator — detected automatically or reported with ⚑ Report — with diagnostics for investigating.</p>
+      <Card title="Browser Play problems">
+        <p className="muted small">Games that did not work in the browser emulator — detected automatically or reported with Report — with diagnostics for investigating.</p>
         <a className="btn" href="/compatibility">Open the compatibility log</a>
       </Card>
 

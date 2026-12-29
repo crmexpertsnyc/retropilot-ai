@@ -71,7 +71,7 @@ export function LivePanel() {
           <button className="btn btn-sm" disabled={busy || !st.ffmpeg} onClick={() => act(() => api.liveStart('record'), 'Recording…')}>
             ⏺ Record
           </button>
-          <button className="btn btn-ghost btn-sm" onClick={copyObs} title={obsUrl}>🔗 OBS link</button>
+          <button className="btn btn-ghost btn-sm" onClick={copyObs} title={obsUrl}>OBS link</button>
           {!liveReady && <button className="link small" onClick={() => navigate('/settings#streaming')}>Set up streaming</button>}
           {!st.ffmpeg && <span className="error-text small">{BROWSER_PLAY ? 'ffmpeg not found' : 'Recording needs ffmpeg, which this version does not include'}</span>}
         </div>
