@@ -43,8 +43,8 @@ something from outside). The state is the one after this phase.
 | Scrolling in platform games | New | The screens change at the side |
 | Puzzle, adventure, racing engines | New | One at a time |
 | Build: PRG, D64 | Implemented | Own assembler, compared with 64tass |
-| CRT, TAP, T64, D71, D81 | New | On the roadmap (A). Not offered anywhere in the app |
-| Copy a build to the C64 Ultimate with one button | New | On the roadmap (B). By hand it works from the game's page in the library |
+| CRT, TAP, T64, D71, D81 | Built | Made from a finished build; started in VICE. Not on real drives, a tape or a real cartridge |
+| Copy a build to the C64 Ultimate with one button | Built, **no real C64 yet** | Chooses format, storage and folder; compares the copy; never replaces a file. Tried on the simulator |
 | Cover suggestions from the description and the game | New | On the roadmap (C). Today one cover is drawn by rules |
 | Test in VICE, pictures | Implemented | Needs Node.js and Playwright on the server |
 | Test on a C64 | Partial | Built, not proven on real hardware |

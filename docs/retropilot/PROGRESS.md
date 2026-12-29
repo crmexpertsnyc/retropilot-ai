@@ -202,3 +202,17 @@ tests on the page too: the rules test does not know about the screen, sprites ov
 - Texts say nothing about prices. What is not on sale yet is marked "in development" on its card; internal systems are left out.
 - Assembler: the largest program is now 38 KB instead of 32 KB, up to the BASIC ROM.
 - Not tried: a real C64, and a person playing it.
+
+## More file formats, and copying a build to the C64 (0.21.0)
+
+- `gamestudio/formats.py` makes D71, D81, T64, TAP and CRT from the tested program when somebody asks. Nothing is stored in the project, so
+  old builds have them too, and PRG and D64 stay byte for byte as they were.
+- CRT: type "Magic Desk", 8 KB banks. 60 lines of our own code copy the game into RAM and switch the cartridge off. Limit: a program up to
+  $D000. TAP: the pulses of the KERNAL's own SAVE, so it loads slowly (4 to 10 minutes for the examples). High scores are kept on disks only.
+- "Copy to my C64" on the build uses the copy jobs of the Files page: approved folders only, read back and compared, never replaces a file.
+  It can start the copy from there afterwards. A disk started by the app is write-protected, as for every game on the stick.
+- Checked in VICE 3.7 (x64sc, true drive, original ROMs of the tester, not part of the project): all six examples as CRT (two of them also
+  NTSC), T64 of three, D71 of four, D81 of three, TAP of Star Patrol. The program in memory was compared with the PRG. CRT, T64, D71 and D81
+  were also played for a moment; the TAP was only seen on its title. `c1541 -validate` accepts the disks, and the game's own routine
+  wrote a new high score to D64, D71 and D81.
+- Not checked: a real C64 Ultimate, real drives, a real tape, a cartridge made of it; TAP of the other games.

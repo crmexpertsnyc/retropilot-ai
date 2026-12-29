@@ -23,7 +23,7 @@ from sqlalchemy import func, or_, select
 from app.library.formats import FITS
 from app.library.media import DiskImage
 from app.library.places import PLACE_OF
-from app.library.scanner import DISK_FORMATS
+from app.library.scanner import DISK_FORMATS, inspect_data
 from app.library.years import year_in
 from app.models.collect import CollectItem
 from app.models.db import Game, Media
@@ -42,6 +42,7 @@ from app.profiles import profile_id
 from app.ultimate.client import UltimateError, UltimateNotFound
 from app.ultimate.trom import TeensyError, TeensyRom
 
+from .launcher import load_time
 from .sticks import Top, recognize, shared, top_of
 from .storage import (
     MAX_FILE,
@@ -440,7 +441,8 @@ class Platform:
             return await self._plan(volume_id, folder, **what)
 
     async def _plan(self, volume_id: int, folder: str, *, game_ids: list[int] | None = None,
-                    media_ids: list[int] | None = None, files: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+                    media_ids: list[int] | None = None, files: list[dict[str, Any]] | None = None,
+                    build: dict[str, Any] | None = None) -> dict[str, Any]:
         vol = await self.volume(volume_id)
         folder = clean_path(folder, vol.device_names)
         interrupts = vol.interrupts
@@ -455,6 +457,10 @@ class Platform:
                            "size": entry.size if entry else 0, "format": path.rpartition(".")[2].lower(),
                            "gameId": None, "mediaId": None, "title": None, "sub": "",
                            "problem": None if entry and not entry.folder else "Only single files can be copied."})
+        if build:
+            name, data = await asyncio.to_thread(self.c.gamestudio.made, build["game"], build["build"], build["format"])
+            wanted.append({"origin": {"build": build}, "name": name, "size": len(data), "format": build["format"],
+                           "gameId": None, "mediaId": None, "title": None, "sub": "", "problem": None})
         if len(wanted) > MAX_ITEMS:
             raise StorageError(f"That is {len(wanted)} files. Copy at most {MAX_ITEMS} at a time.")
         blocked = None
@@ -687,6 +693,9 @@ class Platform:
             if path.stat().st_size > MAX_FILE:
                 raise StorageError("The file is too large.")
             return await asyncio.to_thread(path.read_bytes)
+        if "build" in origin:
+            b = origin["build"]
+            return (await asyncio.to_thread(self.c.gamestudio.made, b["game"], b["build"], b["format"]))[1]
         return await (await self.volume(origin["volumeId"], sure=True)).read(origin["path"])
 
     async def _copy(self, item_id: int, volume_id: int) -> None:
@@ -889,6 +898,31 @@ class Platform:
                 raise StorageError(str(exc)) from exc
             rec.set_response({"ok": True})
         return {"ok": True, "started": loc["path"]}
+
+    async def start_copied(self, job_id: int, source: str = "ui") -> dict[str, Any]:
+        """Starts what a copy put on the C64's own storage from there, so a person sees that the copy itself works."""
+        job = self.job(job_id)
+        if len(job["items"]) != 1 or job["items"][0]["state"] not in ("completed", "skipped"):
+            raise StorageError("Only one file that was copied completely can be started.")
+        path = job["items"][0]["path"]
+        vol, fmt = await self.volume(job["volumeId"], sure=True), path.rpartition(".")[2].lower()
+        if vol.kind == "teensyrom":
+            here = next(x for x in self.locations() if x["volumeId"] == job["volumeId"] and x["path"] == path)
+            return await self.launch_cartridge(here["id"], source)
+        if vol.kind not in ("ultimate", "simulator"):
+            raise StorageError("That copy is not on the C64's own storage.")
+        if fmt not in FITS["c64u"]:
+            raise StorageError(f"A {fmt.upper()} is started from the menu of the C64 Ultimate, not from here.")
+        if self.c.launcher.current_job():
+            raise StorageError("Another game is being started.")
+        data = await vol.read(path)
+        name = path.rpartition("/")[2]
+        out: dict[str, Any] = {"path": f"/{vol.root}/{path}", "format": fmt, "diskNumber": 1}
+        if fmt not in ("prg", "crt"):
+            out["info"] = await asyncio.to_thread(inspect_data, data, fmt)
+            out["data"] = data if fmt in ("t64", "p00") else None
+        await self.c.launcher.launch_from_stick(0, name.rpartition(".")[0], [out], load_time(data, fmt), source)
+        return {"ok": True, "started": path}
 
     # ------------------------------------------------------------ disk workshop
     async def plan_disk(self, *, volume_id: int, folder: str, name: str, fmt: str, tracks: int | None = None,

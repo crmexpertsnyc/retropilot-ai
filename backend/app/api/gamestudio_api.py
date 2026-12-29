@@ -308,6 +308,19 @@ def editor(pid: str, bid: str, s: GameStudio = Depends(person)):
     return s.to_editor(pid, bid)
 
 
+@router.get("/games/{pid}/builds/{bid}/formats", summary="Kinds of files this build can be had as, and why not")
+def formats(pid: str, bid: str, s: GameStudio = Depends(studio)):
+    return {"formats": s.formats(pid, bid)}
+
+
+@router.get("/games/{pid}/builds/{bid}/as/{kind}", summary="The build as PRG, D64, D71, D81, T64, TAP or CRT")
+def made(pid: str, bid: str, kind: str, s: GameStudio = Depends(studio)):
+    name, data = s.made(pid, bid, kind)
+    return Response(
+        data, media_type="application/octet-stream", headers={"Content-Disposition": f'attachment; filename="{name}"'}
+    )
+
+
 @router.get("/games/{pid}/builds/{bid}/files/{name:path}", summary="A file of a build")
 def file(pid: str, bid: str, name: str, s: GameStudio = Depends(studio)):
     path, kind = s.file(pid, bid, name)

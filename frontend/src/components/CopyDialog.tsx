@@ -7,12 +7,13 @@ import { useToast } from './Toasts'
 
 const STATE = { new: ['supported', 'New'], check: ['unknown', 'Compare'], conflict: ['unverified', 'Name taken'], unsupported: ['unsupported', 'Skipped'] } as const
 
-/** Waits for the copy and starts the game: from the cartridge when it went there, else the usual way. */
-async function playWhenCopied(job: number, game: { id: number; title: string }, cartridge: boolean) {
+/** Waits for the copy and starts the game: from the cartridge when it went there, else the usual way. Without an id the copy itself is started. */
+async function playWhenCopied(job: number, game: { id?: number; title: string }, cartridge: boolean) {
   for (let i = 0; i < 600; i++) {
     const t = await platformApi.transfer(job)
     if (t.state === 'completed') {
-      if (cartridge) {
+      if (game.id === undefined) await platformApi.startCopied(job)
+      else if (cartridge) {
         const there = (await platformApi.locations(game.id)).locations.find((l) => l.kind === 'teensyrom' && l.role === 'copy')
         if (!there) throw new Error('The copy was not found on the cartridge')
         await platformApi.playCartridge(there.id)
@@ -27,7 +28,7 @@ async function playWhenCopied(job: number, game: { id: number; title: string }, 
 
 /** What a copy (or a sync) will do, file by file, before anything happens. */
 export function CopyDialog({ body, sync, onClose, onStarted, play, kind }: {
-  play?: { id: number; title: string }; kind?: string | null; body?: CopyBody; sync?: SyncBody; onClose: () => void; onStarted: () => void }) {
+  play?: { id?: number; title: string }; kind?: string | null; body?: CopyBody; sync?: SyncBody; onClose: () => void; onStarted: () => void }) {
   const toast = useToast()
   const [plan, setPlan] = useState<CopyPlan | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
@@ -77,7 +78,7 @@ export function CopyDialog({ body, sync, onClose, onStarted, play, kind }: {
           {!plan.items.length && <li className="muted">Nothing to copy.</li>}
         </ul>
         {conflicts > 0 && !sync && <label className="toggle"><input type="checkbox" checked={rename} onChange={(e) => setRename(e.target.checked)} /> Copy files with a taken name under a new name</label>}
-        {play && !plan.blocked && <label className="toggle"><input type="checkbox" checked={playAfter} onChange={(e) => setPlayAfter(e.target.checked)} /> Play it when it is copied</label>}
+        {play && !plan.blocked && <label className="toggle"><input type="checkbox" checked={playAfter} onChange={(e) => setPlayAfter(e.target.checked)} /> {play.id === undefined ? 'Start the copy when it is there. What runs on the C64 now is stopped' : 'Play it when it is copied'}</label>}
       </>}
       {(ask || plan?.interrupts) && <label className="toggle"><input type="checkbox" checked={interrupt} onChange={(e) => setInterrupt(e.target.checked)} /> {RESET_OK}</label>}
     </Modal>

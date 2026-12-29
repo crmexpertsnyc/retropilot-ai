@@ -18,6 +18,8 @@ export interface GameBuild {
   approved: string | null; packages: { file: string; draft: boolean; bytes: number; at: string }[]; gameId: number | null
   gates: Gate[]; compatibility: { id: string; name: string; state: string; at: string }[]
 }
+/** ``why``: this game can't be had in this format, for this reason. ``saves``: high scores stay on this disk. */
+export interface BuildFormat { id: string; name: string; what: string; note: string; why: string | null; saves: boolean }
 export type TestKind = 'logic' | 'emulator-pal' | 'emulator-ntsc'
 export type Design = Record<string, string | number | boolean | string[] | Record<string, string | number> | World>
 export interface GameProject {
@@ -114,5 +116,7 @@ export const gameStudio = {
   pack: (id: string, b: string, version: string, source: boolean) => post<GameProject>(`${of(id, b)}/package`, { version, source }),
   library: (id: string, b: string) => post<GameProject>(`${of(id, b)}/library`),
   editor: (id: string, b: string) => post<{ projectId: string }>(`${of(id, b)}/editor`),
+  formats: (id: string, b: string) => request<{ formats: BuildFormat[] }>('GET', `${of(id, b)}/formats`),
+  as: (id: string, b: string, kind: string) => `${of(id, b)}/as/${kind}`,
   file: (id: string, b: string, name: string) => `${of(id, b)}/files/${name}`,
 }

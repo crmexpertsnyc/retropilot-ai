@@ -19,7 +19,7 @@ export interface CopyPlan {
   items: PlanItem[]; files: number; bytes: number; already?: number; later?: number
 }
 export interface CopyBody {
-  volumeId: number; folder: string; gameIds?: number[]; files?: { volumeId: number; path: string }[]
+  volumeId: number; folder: string; gameIds?: number[]; files?: { volumeId: number; path: string }[]; build?: { game: string; build: string; format: string }
   rename?: boolean; allowInterrupt?: boolean
 }
 export interface TransferItem { id: number; name: string; path: string; state: string; size: number; error: string | null; verified: string; attempts: number }
@@ -102,6 +102,7 @@ export const platformApi = {
   transfers: () => get<{ items: Transfer[] }>('/api/transfers'),
   cancel: (id: number) => post<Transfer>(`/api/transfers/${id}/cancel`),
   retry: (id: number) => post<Transfer>(`/api/transfers/${id}/retry`),
+  startCopied: (id: number) => post<{ started: string }>(`/api/transfers/${id}/start`),
   locations: (gameId: number) => get<{ locations: Location[] }>(`/api/games/${gameId}/locations`),
   mount: (id: number, drive: string) => post<{ mode: string }>(`/api/locations/${id}/mount`, { drive }),
   restore: (id: number, allowInterrupt = false) => post<{ gameId: number }>(`/api/locations/${id}/restore`, { allowInterrupt }),

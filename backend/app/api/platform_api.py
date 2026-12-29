@@ -136,17 +136,25 @@ class ImportBody(FileRef):
     allowInterrupt: bool = False
 
 
+class BuildRef(BaseModel):
+    game: str = Field(..., max_length=40)
+    build: str = Field(..., max_length=40)
+    format: str = Field(..., max_length=4)
+
+
 class CopyBody(BaseModel):
     volumeId: int
     folder: str = Field("C64Console", max_length=900)
     gameIds: list[int] = Field(default_factory=list, max_length=500)
     mediaIds: list[int] = Field(default_factory=list, max_length=500)
     files: list[FileRef] = Field(default_factory=list, max_length=500)
+    build: BuildRef | None = Field(None, description="A build of the Game Studio as this kind of file")
     rename: bool = False
     allowInterrupt: bool = False
 
     def what(self) -> dict[str, Any]:
-        return {"game_ids": self.gameIds, "media_ids": self.mediaIds, "files": [f.model_dump() for f in self.files]}
+        return {"game_ids": self.gameIds, "media_ids": self.mediaIds, "files": [f.model_dump() for f in self.files],
+                "build": self.build and self.build.model_dump()}
 
 
 @router.get("/api/files", summary="A folder on one storage device")
@@ -199,6 +207,11 @@ async def cancel_copy(job_id: int, c: Container = Depends(get_container), _: str
 @router.post("/api/transfers/{job_id}/retry", summary="Try only the files that did not arrive")
 async def retry_copy(job_id: int, c: Container = Depends(get_container), _: str = Depends(by_person)):
     return c.platform.retry(job_id)
+
+
+@router.post("/api/transfers/{job_id}/start", summary="Start the one file that a finished copy put on the C64's storage")
+async def start_copied(job_id: int, c: Container = Depends(get_container), source: str = Depends(by_person)):
+    return await c.platform.start_copied(job_id, source)
 
 
 # --------------------------------------------------------- copies and disks
