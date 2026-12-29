@@ -110,6 +110,9 @@ It was beaten in VICE on PAL and NTSC too. **Open:** a person has to play it. Sc
 - The game begins with a trip on the Staten Island ferry (can be skipped), and the harbor level shows the hall and the moving ferry. Original drawings.
 - Looks and ferry are data now. Game Studio has a painter for heroes, a card for the ferry, and "Edit the original" next to the start without brands.
 - "Put it on the web": a zip, an embed code and steps for WordPress and other hosts. Tested up to the finished zip; not on a real website.
+- **Publish on Vercel and itch.io** (`services/web_publish.py`): the owner enters a key once, sees what goes where, and confirms each time. Needs
+  the console's own computer or the console password. A Vercel project that was not made here is never touched. itch.io's page has to be made
+  there by hand first. Tested with stand-ins for both; **no real upload was made**, and the download of itch.io's tool was never tried.
 - **Decided order:** scrolling for the C64 platform engine, then Super CRM Brothers as a C64 game that can be cloned and edited, comes before
   phases 6 to 8 of Adventure Studio.
 

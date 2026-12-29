@@ -67,7 +67,13 @@ export interface Proposal extends ProposalHead {
   outline?: Outline; design?: Design; ops?: unknown[]; changes?: Change[]; effect?: Effect; answer?: string; question?: string; options?: string[]
 }
 
+export interface Published { url: string; note: string; target: string; at: string }
+export type WebPlace = 'itch' | 'vercel'
+export interface WebPlaces { allowed: boolean; itch: boolean; vercel: boolean; games: Record<string, Partial<Record<WebPlace, Published>>> }
+
 export const gameStudio = {
+  webPlaces: () => get<WebPlaces>('/api/gamestudio/web/places'),
+  webPublish: (place: WebPlace, body: { page: string; game: string; target: string; agreed: true }) => post<Published>(`/api/gamestudio/web/publish/${place}`, body),
   overview: () => get<StudioOverview | { enabled: false }>('/api/gamestudio'),
   create: (text: string, ai: boolean, choice: { studio?: string; engine?: string; sure?: boolean; blank?: boolean } = {}) => post<GameProject>('/api/gamestudio/games', { text, ai, ...choice }),
   match: (text: string) => post<{ matches: Match[] }>('/api/gamestudio/match', { text }),

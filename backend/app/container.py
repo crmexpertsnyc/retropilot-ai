@@ -57,6 +57,8 @@ class Container:
         self.ask = AskService(lambda: self.config.settings, lambda: self.provider, self.sf, self.catalog)
         self.router.ask = self.ask
         from app.services.site_rest import SiteRest
+        from app.services.web_publish import WebPublish
+        self.web_publish = WebPublish(lambda: self.config.settings)   # finished browser games, to the owner's own accounts
         self.rest = SiteRest(lambda: self.config.settings.data_path)      # sites that said "too many requests"
         from app.services.imports import ImportService
         self.imports = ImportService(lambda: self.config.settings, self.sf, cover_hook=self.ensure_cover)

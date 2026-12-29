@@ -38,7 +38,7 @@ def claude_model_id(name: str) -> str:
 
 
 SECRET_FIELDS = {"C64_ULTIMATE_PASSWORD", "AI_API_KEY", "LIVE_STREAM_KEY", "MCP_TOKEN", "APP_PASSWORD_HASH", "BRAVE_API_KEY",
-                 "EBAY_CLIENT_SECRET"}
+                 "EBAY_CLIENT_SECRET", "ITCH_API_KEY", "VERCEL_TOKEN"}
 # Managed only by the /api/auth endpoints, never by the generic settings API.
 AUTH_FIELDS = {"APP_PASSWORD_HASH", "CLEAR_APP_PASSWORD_HASH"}
 
@@ -106,6 +106,8 @@ EDITABLE_FIELDS = {
     "GAME_STUDIO_ENABLED",
     "GAME_STUDIO_CLOUD_AI",
     "GAME_STUDIO_USD_LIMIT",
+    "ITCH_API_KEY",
+    "VERCEL_TOKEN",
 }
 
 
@@ -201,6 +203,8 @@ class Settings(BaseSettings):
     # Send the text you type there to an AI service on the internet. Off: only fixed rules or a model of your own.
     GAME_STUDIO_CLOUD_AI: bool = False
     GAME_STUDIO_USD_LIMIT: float = Field(1.0, ge=0, le=1000)   # most AI money for one game
+    ITCH_API_KEY: str = ""               # to publish browser games, only when a person says so (services/web_publish.py)
+    VERCEL_TOKEN: str = ""
 
     # --- AI ---------------------------------------------------------------
     AI_PROVIDER: Literal["none", "openai", "openwebui", "vllm", "ollama", "anthropic"] = "anthropic"

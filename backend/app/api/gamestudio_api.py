@@ -36,7 +36,7 @@ def owner(request: Request, c: Container = Depends(get_container), s: GameStudio
     if not is_admin(request.scope, c):
         raise HTTPException(
             403,
-            "Approving needs the console password: set one in Settings → Security and sign in, "
+            "Approving and publishing need the console password: set one in Settings → Security and sign in, "
             "or use this on the console's own computer.",
         )
     return s
@@ -92,6 +92,13 @@ class ProposalBody(BaseModel):
 
 class PickBody(BaseModel):
     changes: list[int] | None = Field(None, max_length=60)  # none: all
+
+
+class PublishBody(BaseModel):
+    page: str = Field(min_length=100, max_length=3_000_000)  # the whole game, one HTML file
+    game: str = Field(pattern=r"^[a-z0-9-]{1,60}$")
+    target: str = Field(min_length=1, max_length=130)  # Vercel: name of the project. itch.io: account/game
+    agreed: bool = False  # a person read what goes where, and said yes
 
 
 class TitleBody(BaseModel):
@@ -307,3 +314,18 @@ def file(pid: str, bid: str, name: str, s: GameStudio = Depends(studio)):
     return FileResponse(
         path, media_type=kind, filename=path.name, content_disposition_type="inline" if kind == "image/png" else "attachment"
     )
+
+
+# ------------------------------------------------------------------ finished browser games on the web
+@router.get("/web/places", summary="Where browser games can be published, and where they already are")
+def web_places(request: Request, _: GameStudio = Depends(studio), c: Container = Depends(get_container)):
+    return {**c.web_publish.places(), "allowed": is_admin(request.scope, c)}
+
+
+@router.post("/web/publish/{place}", summary="Publish a browser game in the owner's own account")
+async def web_publish(
+    place: Literal["itch", "vercel"], body: PublishBody, _: GameStudio = Depends(owner), c: Container = Depends(get_container)
+):
+    if not body.agreed:
+        raise HTTPException(400, "Publishing needs your yes.")
+    return await c.web_publish.publish(place, body.game, body.target, body.page)

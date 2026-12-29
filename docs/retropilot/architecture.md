@@ -54,3 +54,4 @@ An entry in `platforms.py`, an engine, and an emulator adapter. Planned only aft
 | `GAME_STUDIO_ENABLED` | off | The whole feature |
 | `GAME_STUDIO_CLOUD_AI` | off | May send design texts to an AI on the internet |
 | `GAME_STUDIO_USD_LIMIT` | 1.00 | Most AI money for one game. The highest price of a call is compared with it before the call |
+| `ITCH_API_KEY`, `VERCEL_TOKEN` | empty | Secrets for publishing browser games. Used only after a confirmed click by the owner |

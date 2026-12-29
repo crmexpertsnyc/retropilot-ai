@@ -36,6 +36,7 @@ something from outside). The state is the one after this phase.
 | Mouse and touch in Browser Play for adventures | Built | `public/emulator/pointer.js`; other games are never touched |
 | Drawing the heroes of a browser game | Built | Head and body by hand, build, height and colors; the movements follow |
 | Browser game as a package for a website | Built | Zip, embed code, steps for WordPress, itch.io and others; nothing is uploaded. Not tried on a real website |
+| Publish a browser game on Vercel or itch.io | Built, **no real upload yet** | After a key and a confirmed click by the owner; tested with stand-ins |
 | Super CRM Brothers for the C64 | New | Asked for on 2026-12-29. Needs scrolling in the platform engine first |
 | Writing adventures with AI | Built, **no real model tried** | 53 tests and a browser run with a stand-in |
 | Scrolling in platform games | New | The screens change at the side |

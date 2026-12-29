@@ -129,3 +129,4 @@
 .wg-inks { display: flex; flex-wrap: wrap; gap: .3rem; margin-bottom: .5rem; }
 .wg-inks button { width: 2.1rem; height: 2.1rem; border: 2px solid var(--line); border-radius: 6px; color: var(--text); }
 .wg-inks button.on { outline: 3px solid #fff; outline-offset: 1px; }
+.wg-publish { border: 1px solid var(--line); border-radius: 10px; padding: .75rem; margin: .75rem 0; }
