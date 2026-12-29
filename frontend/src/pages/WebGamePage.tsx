@@ -5,7 +5,7 @@ import { Card, Empty } from '../components/common'
 import { useToast } from '../components/Toasts'
 import { errorMessage } from '../services/api'
 import { line } from '../services/sprites'
-import { GAMES, HIGH, TEXTS, THEMES, TOOLS, WIDE, checkLevel, damage, neutral, pageOf, paint, readGame, writeGame } from '../services/webGame'
+import { BANNERS, BANNER_WIDE, GAMES, HIGH, TEXTS, THEMES, TOOLS, WIDE, checkLevel, damage, neutral, pageOf, paint, readGame, writeGame } from '../services/webGame'
 import type { WebGame, WebLevel } from '../services/webGame'
 import './platform.css'
 import './gameStudio.css'
@@ -119,11 +119,14 @@ export function WebGamePage() {
         </div>
         <Lines label="Story" value={game.story} many={10} max={44} set={(story) => put({ story })} />
       </Card>
+      <Card title="Banners in the background">
+        <Lines label="One banner in each line; they repeat through the levels" value={game.banners ?? []} many={BANNERS} max={BANNER_WIDE} set={(banners) => put({ banners })} />
+      </Card>
       <Card title="Heroes">
         {game.heroes.map((h, i) => { const set = (m: Partial<typeof h>) => put({ heroes: game.heroes.map((x, k) => k === i ? { ...x, ...m } : x) }); return <div key={i}>
           <div className="gs-form"><Text label={`Hero ${i + 1}`} value={h.name} max={7} set={(name) => set({ name })} /><Text label="Role" value={h.role} max={24} set={(role) => set({ role })} />
-            <label className="field">Weapon<select value={h.weapon} onChange={(e) => set({ weapon: e.target.value })}><option value="blaster">Blaster: straight and far</option><option value="boomerang">Boomerang: comes back with items</option></select></label>
-            <label className="field">Special<select value={h.special} onChange={(e) => set({ special: e.target.value })}><option value="slow">Slows everything down</option><option value="reveal">Shows hidden things</option></select></label></div>
+            <label className="field">Weapon<select value={h.weapon} onChange={(e) => set({ weapon: e.target.value })}><option value="blaster">Blaster: straight and far</option><option value="boomerang">Boomerang: comes back with items</option><option value="plane">Paper planes: steer toward the target</option></select></label>
+            <label className="field">Special<select value={h.special} onChange={(e) => set({ special: e.target.value })}><option value="slow">Slows everything down</option><option value="reveal">Shows hidden things</option><option value="agents">Helpers bring items</option></select></label></div>
           <Lines label="On the card" value={h.lines} many={4} max={23} set={(lines) => set({ lines })} /></div> })}
       </Card>
       <Card title="Levels">

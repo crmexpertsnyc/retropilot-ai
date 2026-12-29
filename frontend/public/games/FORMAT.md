@@ -27,6 +27,12 @@ that comes and goes, `R` turning platform, `O` two circling platforms.
 
 A gap to jump is at most 4 blocks wide, a climb at most 3 high. Game Studio checks this, and that nobody can get stuck.
 
+## Heroes and background
+
+One to three heroes: `sprite` is `jp`, `michal` or `daria`, `weapon` is `blaster`, `boomerang` or `plane`, `special` is `slow`, `reveal`
+or `agents`. `banners` are up to 20 texts of 24 letters for the signs on the houses. The `theme` of a level picks its view of the city:
+`fields` park, `dungeon` subway, `dusk` harbor, `fortress` night.
+
 ## Music
 
 `lead` is a line of notes, `C#5:3` for a note of three sixteenths and `.:2` for a rest. `chords` has one chord for each bar of 16.

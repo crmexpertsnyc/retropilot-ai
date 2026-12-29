@@ -27,9 +27,10 @@ test('a gap of 5 and a climb of 4 are found, and a trap too', () => {
 })
 
 test('an own game keeps the levels and loses the names and brands of the first one', () => {
-  const mine = neutral(game, 'x1'), text = JSON.stringify(mine)
+  const mine = neutral(game, 'x1'); assert.deepEqual(mine.heroes.map((h) => h.name), ['ALEX', 'BO', 'CLEO']); assert.equal(damage({ ...mine, heroes: mine.heroes.slice(0, 2), banners: undefined }), '')
+  const text = JSON.stringify(mine)
   assert.equal(damage(mine), ''); assert.deepEqual(mine.levels[2].parts, game.levels[2].parts)
-  assert.equal(/crm|elevait|retropilot\.ai|excelius|spreadsheet|"JP"|michal"?,|founder|princess|hubspot/i.test(text.replace(/"sprite":"\w+"/g, '')), false, text.match(/.{20}(crm|elevait|excelius|spreadsheet|founder|princess).{20}/i)?.[0])
+  assert.equal(/crm|elevait|retropilot\.ai|excelius|spreadsheet|"JP"|michal"?,|daria"?,|copilot|outreach|revenue|founder|princess|hubspot/i.test(text.replace(/"sprite":"\w+"/g, '')), false, text.match(/.{20}(crm|elevait|excelius|spreadsheet|founder|princess).{20}/i)?.[0])
 })
 
 test('texts can never become a program', () => {
@@ -52,8 +53,8 @@ const rules = () => vm.runInNewContext(`${/<script id="rules">([\s\S]*?)<\/scrip
 
 test('each level has a secret for each hero, and it opens', () => {
   const R = rules()
-  for (let n = 0; n < 4; n++) {
-    R.loadLevel(R.newRun(0), n); let g = R.g(), T: number[] = []
+  for (const [n, hero] of [0, 1, 2, 3].flatMap((n) => [[n, 0], [n, 2]])) {
+    R.loadLevel(R.newRun(hero), n); let g = R.g(), T: number[] = []
     for (let x = 0; x < g.w; x++) for (let y = 0; y < 11; y++) if (R.tile(x, y) === 'T') T = [x, y]
     R.place([T[0] - 13, T[1]]); for (let i = 0; i < 90; i++) R.step(i === 30 ? 32 : 0)
     assert.equal(g.count.secrets, 1, `target ${n}`); assert.ok(g.gate.every(([x, y]: number[]) => R.tile(x, y) === '.'))
@@ -63,11 +64,20 @@ test('each level has a secret for each hero, and it opens', () => {
   }
 })
 
+test('the agents of the third hero bring what lies near, hidden leads too, and nothing from farther away', () => {
+  const R = rules(); R.loadLevel(R.newRun(2), 0); const g = R.g(), near: number[][] = [], far: number[][] = []
+  for (let x = 0; x < g.w; x++) for (let y = 0; y < 11; y++) if (R.tile(x, y) === 'h') near.push([x, y])
+  const [x, y] = near[0]; let foot = y; while (!R.solid(x, foot + 1)) foot++
+  for (let i = 0; i < g.w; i++) for (let j = 0; j < 11; j++) if ('oqsh'.includes(R.tile(i, j)) && Math.abs(i - x) > 9) far.push([i, j, R.tile(i, j)])
+  R.place([x, foot]); g.p.shield = 9999; R.step(0); R.step(64); for (let i = 0; i < 200; i++) R.step(0)
+  assert.equal(R.tile(x, y), '.'); assert.ok(far.length > 5 && far.every(([i, j, c]) => R.tile(i as number, j as number) === c as unknown))
+})
+
 test('the rules: never more than eight things move, and a new life begins on firm ground with control', () => {
   const R = rules()
   let seed = 11; const dice = () => (seed = seed * 48271 % 2147483647) / 2147483647
   for (let run = 0; run < 160; run++) {
-    R.loadLevel(R.newRun(run & 1), run >> 1 & 3); const g = R.g(); g.run.lives = 99; let held = 0
+    R.loadLevel(R.newRun(run % 3), run >> 1 & 3); const g = R.g(); g.run.lives = 99; let held = 0
     const spots: number[][] = []; for (let x = 3; x < g.w - 3; x++) for (let y = 1; y < 9; y++) if (R.free(x * 16 + 8, (y + 1) * 16, 6, 20) && R.solid(x, y + 1)) spots.push([x, y])
     const at = spots[Math.floor(dice() * spots.length)]; R.place(at); if (g.arena && at[0] >= 220) R.startBoss()
     for (let i = 0; i < 1500; i++) {
