@@ -6,7 +6,7 @@
 # What it does (nothing else):
 #   1. finds Python 3.11+ (and Node 20+ only if the web UI still has to be built)
 #   2. without a project copy: downloads the latest release into %LOCALAPPDATA%\C64Console (a short path - very
-#      long paths break some Python packages on Windows)
+#      long paths break some Python packages on Windows), also over an older version that is there already
 #   3. creates backend\.venv and installs the console into it
 #   4. builds the web UI if the release doesn't include it
 #   5. starts the console at sign-in (a scheduled task with a restart watchdog) - skip with -NoAutostart
@@ -45,11 +45,14 @@ Write-Host "  RetroPilot AI - installer" -ForegroundColor Magenta
 
 # ---------------------------------------------------------------- where is the project?
 $root = $null
+$fresh = $false
 if ($PSScriptRoot -and (Test-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'backend\pyproject.toml'))) {
     $root = Split-Path -Parent $PSScriptRoot
-} elseif (Test-Path (Join-Path $InstallDir 'backend\pyproject.toml')) {
-    $root = $InstallDir
+} elseif (Test-Path (Join-Path $InstallDir '.git')) {
+    $root = $InstallDir                     # somebody's own checkout: never copied over
+    Say "$InstallDir is a git checkout. To get the newest version there, run its scripts\update.ps1."
 } else {
+    # also over an installation that is there already: this command always gives the latest version
     Step "Downloading the latest release"
     if (-not $Repo) { Fail "Tell me which GitHub project to install: -Repo owner/name (or set C64_CONSOLE_REPO)." }
     $rel = Invoke-RestMethod -UseBasicParsing "https://api.github.com/repos/$Repo/releases/latest" -Headers @{ 'User-Agent' = 'c64-console-installer' }
@@ -62,9 +65,10 @@ if ($PSScriptRoot -and (Test-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 
     Expand-Archive -Path $zip -DestinationPath $tmp
     $inner = Get-ChildItem $tmp -Directory | Select-Object -First 1
     New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
-    Copy-Item -Recurse -Force (Join-Path $inner.FullName '*') $InstallDir
+    Get-ChildItem -Force $inner.FullName | Copy-Item -Recurse -Force -Destination $InstallDir     # adds and replaces; your data is not in it
     Remove-Item -Recurse -Force $tmp, $zip
     $root = $InstallDir
+    $fresh = $true
 }
 if ($root.Length -gt 120) {
     Write-Host "  Note: the project path is long ($($root.Length) characters). If Python packages fail to load, move it to a short path such as C:\c64console." -ForegroundColor Yellow
@@ -106,6 +110,10 @@ if (Test-Path (Join-Path $frontend 'dist\index.html')) {
 
 # ---------------------------------------------------------------- start
 if ($NoStart) { Write-Host ''; Write-Host '  Installed (not started: -NoStart).' -ForegroundColor Green; exit 0 }
+if ($fresh) {                               # an older version that still runs would keep answering
+    Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -like '*uvicorn app.main:app*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+}
 if (-not $NoAutostart) {
     Step "Starting the console automatically at sign-in"
     & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'scripts\install-autostart.ps1')
