@@ -10,7 +10,7 @@ from ... import assets, music
 from ...spec import SKILL
 from ..common import FIRST_SCORE, rows, score_file, score_id, source, split, within
 from .design import COLORS, THEMES, PlatformSpec, auto_plan, theme_of
-from .model import BOB, GRAVITY, HOP, JUMP, LIFT_X, LIFT_Y, SPRING_UP, WALK, explore, numbers
+from .model import BOB, GRAVITY, HOP, JUMP, LEAP, LIFT_X, LIFT_Y, SPRING_UP, WALK, boss_of, explore, numbers
 
 HERE = Path(__file__).resolve().parent
 FRAMELINE = 251  # below the picture
@@ -25,6 +25,8 @@ PALETTES = {
 FOES = ("walker", "jumper", "flyer", "spiky")
 FOE_COLORS = (8, 5, 4, 2)
 LIFT_COLOR = 15
+BOSS_COLOR = 2
+BOSS_PACE = 96
 SKIN = 1
 PACE = (110, 0, 150, 90)  # how fast each kind moves, in 1/256 of 2 dots a step
 PICTURES = (
@@ -37,6 +39,8 @@ PICTURES = (
     "puff",
     "heroclimb",
     "lift",
+    "boss0",
+    "boss1",
 )
 THINGS = ("spikes", "coin", "key", "door", "spring", "heart", "dooropen", "doortop", "ladder")  # cells 3 to 8, and more
 THING_COLORS = (1, 7, 3, 7, 5, 2, 7, 7, 7)
@@ -63,6 +67,9 @@ def levels(spec: PlatformSpec) -> list[dict[str, Any]]:
                 "time": level.time,
                 "speeds": [within(p * speed, 20, 250) if p else 0 for p in PACE],
                 "rooms": level.rooms,
+                "boss": boss_of(level.rooms[-1]),
+                "boss_hits": level.boss_hits,
+                "boss_speed": within(BOSS_PACE * speed, 40, 180),
                 "longest": level.time * 60 + 1000,
             }
         )
@@ -88,7 +95,7 @@ def disk_files(spec: PlatformSpec) -> list[tuple[str, bytes]]:
 def colors(spec: PlatformSpec) -> dict[str, int]:
     """The palette by name, with the colors a person chose."""
     dark, player, _ = PALETTES[spec.palette]
-    return dict(zip(COLORS, (dark, SKIN, player, *FOE_COLORS, LIFT_COLOR), strict=True)) | spec.colors
+    return dict(zip(COLORS, (dark, SKIN, player, *FOE_COLORS, LIFT_COLOR, BOSS_COLOR), strict=True)) | spec.colors
 
 
 def drawings(spec: PlatformSpec) -> dict[str, Any]:
@@ -96,9 +103,10 @@ def drawings(spec: PlatformSpec) -> dict[str, Any]:
     label = {"hero0": "You", "hero1": "You, step 1", "hero2": "You, step 2", "herojump": "You, jumping", "herodead": "You, hurt"}
     label |= {f"{k}{i}": f"{k.capitalize()}, picture {i + 1}" for k in FOES for i in (0, 1)}
     label |= {"puff": "Cloud", "heroclimb": "You, climbing", "lift": "Moving platform"}
+    label |= {"boss0": "Boss, picture 1", "boss1": "Boss, picture 2"}
     first, paint = assets.read_art(HERE / "art.txt", None), colors(spec)
     now = assets.with_own(HERE / "art.txt", None, spec.sprites)
-    names = ("Shared dark", "Shared light", "You", *(k.capitalize() for k in FOES), "Moving platform")
+    names = ("Shared dark", "Shared light", "You", *(k.capitalize() for k in FOES), "Moving platform", "Boss")
     return {
         "colors": [{"id": i, "label": n, "color": paint[i]} for i, n in zip(COLORS, names, strict=True)],
         "shared": ["dark", "light"],
@@ -191,6 +199,7 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
         ("TREADY", 1, None, 7, "GET READY"),
         ("TPAUSE", 1, None, 7, "PAUSE - FIRE TO GO ON"),
         ("TLATE", 1, None, 7, "THE TIME IS OVER"),
+        ("TBOSS", 1, None, 7, "NOW BEAT THE BOSS!"),
         ("TOPEN", 1, None, 7, "THE DOOR IS OPEN!"),
         ("TCLEAR", 8, None, 13, "LEVEL COMPLETE"),
         ("TTIME", 11, 11, grey, "TIME LEFT"),
@@ -238,6 +247,8 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
         "SPCLIMB": pic["heroclimb"],
         "SPLIFT": pic["lift"],
         "LIFTCOL": paint["lift"],
+        "SPBOSS": pic["boss0"],
+        "BOSSCOL": paint["boss"],
         "LIFTX": LIFT_X,
         "LIFTY": LIFT_Y,
         "SPLEFT": len(PICTURES),
@@ -263,6 +274,7 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
         rows("hsid", score_id(spec.title)),
         rows("bob", BOB),
         rows("hop", HOP),
+        rows("leap", LEAP),
         rows("tileat", [0, 0, 0, *(FIRST_TILE + 4 * i for i in range(len(THINGS)))]),
         rows("tilecol", [0, 0, 0, *(8 + c for c in THING_COLORS)]),
         # ---- effects: step, coin, jump, beaten or spring, key, level done, hurt
@@ -277,6 +289,10 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
         rows("lvtime", [x["time"] for x in lv]),
         rows("lvtheme", [themes.index(x["theme"]) for x in lv]),
         rows("lvspeed", [s for x in lv for s in x["speeds"]]),
+        rows("lvbosshp", [x["boss_hits"] if x["boss"] else 0 for x in lv]),
+        rows("lvbosssp", [x["boss_speed"] for x in lv]),
+        rows("lvbossx", [x["boss"].x >> 8 if x["boss"] else 0 for x in lv]),
+        rows("lvbossy", [x["boss"].y if x["boss"] else 0 for x in lv]),
         rows("lvtens", [48 + (i + 1) // 10 for i in range(len(lv))]),
         rows("lvones", [48 + (i + 1) % 10 for i in range(len(lv))]),
         rows("lvname", [len(title) + len(more) + i for i in range(len(lv))]),
@@ -319,6 +335,8 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
         "".join(f"{'lvdatlo:' if not i else ''}        .byte <ld{i}\n" for i in range(len(lv))),
         "".join(f"{'lvdathi:' if not i else ''}        .byte >ld{i}\n" for i in range(len(lv))),
     ]
+    bosses = any(x["boss"] for x in lv)
+    out.append(source(HERE / "boss.asm") if bosses else "addboss:\nmoveboss:\nmeetboss:\nbosspic:\n        RTS\n")
     for i, x in enumerate(lv):
         cells = [c for room in x["rooms"] for c in numbers(room)[:220]]
         out.append(rows(f"ld{i}", [a << 4 | b for a, b in zip(cells[::2], cells[1::2], strict=True)]))

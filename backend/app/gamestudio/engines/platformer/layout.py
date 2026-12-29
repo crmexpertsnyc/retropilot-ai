@@ -193,6 +193,38 @@ def adorn(rooms: list[list[str]], seed: int, ladders: bool, moving: bool) -> lis
     return out
 
 
+def arena(seed: int, first: bool) -> list[str]:
+    """The screen of a boss: flat ground, two low platforms and the key above them."""
+    r = Random(f"{seed} arena")  # noqa: S311 - a game, not a secret
+    grid = [list(x) for x in PLAIN]
+    a, b = 3 + r.randrange(2), 13 + r.randrange(2)
+    wide = 3 + r.randrange(2)
+    for c in (a, b):
+        for x in range(c, c + wide):
+            grid[7][x] = "="
+            grid[6][x] = "o"
+    middle = 8 + r.randrange(3)
+    for x in range(middle, middle + 3):
+        grid[5][x] = "="
+    grid[4][middle + 1] = "K"
+    grid[8][12], grid[8][COLS - 2] = "B", "E"
+    if first:
+        grid[8][1] = "P"
+    return ["".join(x) for x in grid]
+
+
+def with_boss(rooms: list[list[str]], seed: int, more: bool) -> list[list[str]] | None:
+    """The same level with a boss at its end. ``more``: in a screen of its own behind the others, else instead of the last one."""
+    if any("B" in line for line in rooms[-1]):
+        return rooms
+    if not more:
+        return [*rooms[:-1], arena(seed, len(rooms) == 1)]
+    before = [line.replace("E", ".") for line in rooms[-1]]
+    if len(rooms) >= 5 or explore([before], alone=(len(rooms) == 1, False)):
+        return None
+    return [*rooms[:-1], before, arena(seed, False)]
+
+
 @lru_cache(maxsize=256)
 def make(
     seed: int, level: int, screens: int, hard: float, enemies: int, ladders: bool = False, moving: bool = False

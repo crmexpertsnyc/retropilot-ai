@@ -82,6 +82,13 @@ def cover(spec: PlatformSpec) -> bytes:
                 own = paint["player" if what == "P" else who[what][:-1]]
                 x, y = col * 32 + 16 - 24 - 5, top + (r + 1) * 32 - 42
                 c.sprite(art[who[what]], x, y, 2, {"1": paint["dark"], "2": own, "3": paint["light"]})
+            elif what == "B":
+                shade = {"1": paint["dark"], "2": paint["boss"], "3": paint["light"]}
+                for y, line in enumerate(art["boss0"]):
+                    for x, dot in enumerate(line):
+                        if dot != ".":
+                            a, b = col * 32 - 32 + x * 8 - 5, top + (r + 1) * 32 - 84 + y * 4
+                            c.box(a, b, a + 7, b + 3, shade[dot])
             elif what in "mu":  # twice as wide as the others
                 shade = {"1": paint["dark"], "2": paint["lift"], "3": paint["light"]}
                 for y, line in enumerate(art["lift"]):
@@ -109,6 +116,17 @@ def manual(spec: PlatformSpec) -> str:
         things += "- At a ladder, up and down climb. Fire jumps off it.\n"
     if "m" in cells or "u" in cells:
         things += "- Some platforms move and take you with them. Jump up through them from below or down onto them.\n"
+    if "B" in cells:
+        hits = sorted({x["boss_hits"] for x in levels(spec) if x["boss"]})
+        times = f"{hits[0]} times" if len(hits) == 1 else f"{hits[0]} to {hits[-1]} times"
+        foes += f"""
+## The boss
+
+It guards the door, which stays closed until the boss is beaten and all keys are found. It walks, then stands and blinks,
+then leaps: run away or under it. Jump on it from above {times.replace("1 times", "once")}. After each hit it does nothing for
+a moment, and then it is faster. The hearts at the top show how many hits it still takes. Each hit gives 500 points, the last
+one 2,000 more. Hits count even when you lose a life.
+"""
     return f"""# {spec.title}
 
 {spec.tagline.capitalize().rstrip(".")}.
@@ -145,7 +163,7 @@ def listing(spec: PlatformSpec) -> dict[str, str]:
     kinds = sum(any(k in r for x in lv for room in x["rooms"] for r in room) for k in "wjfs")
     foes = f", {['', 'one kind', 'two kinds', 'three kinds', 'four kinds'][kinds]} of enemies" if kinds else ""
     cells = "".join(r for x in lv for room in x["rooms"] for r in room)
-    more = (("S", "springs"), ("H", "ladders"), ("mu", "moving platforms"))
+    more = (("S", "springs"), ("H", "ladders"), ("mu", "moving platforms"), ("B", "a boss"))
     things = ["keys", "coins", *(name for letters, name in more if any(x in cells for x in letters))]
     return {
         "kind": "platform game",

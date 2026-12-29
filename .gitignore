@@ -2,6 +2,7 @@
 /data/
 backend/data/
 games/
+!frontend/public/games/
 backend/.venv/
 __pycache__/
 backend/*.egg-info/

@@ -51,11 +51,18 @@ const KINDS: Record<string, GameKind> = {
 }
 export const gameKind = (genre: unknown): GameKind => KINDS[String(genre)] ?? KINDS['space-shooter']
 
-export const EXAMPLES: [string, string][] = [
-  ['Space shooter', 'Create a Commodore 64 space shooter with ten levels, joystick support, original SID music, three boss battles, power-ups and a high-score system.'],
-  ['Platform game', 'A platform game with five levels of three screens in an old castle: run, jump, find the keys and reach the door. 4 lives.'],
-  ['Lane game', 'A lane game about running a small business: serve customers at four counters called Sales, Support, Success and Billing, and catch their contracts. Five levels and 3 lives.'],
-]
+/** A text to begin with for each engine. An engine without one is still offered, by its name. */
+export const EXAMPLES: Record<string, string> = {
+  'c64-space-shooter': 'Create a Commodore 64 space shooter with ten levels, joystick support, original SID music, three boss battles, power-ups and a high-score system.',
+  'c64-platformer': 'A platform game with five levels of three screens in an old castle: run, jump, find the keys and reach the door. 4 lives.',
+  'c64-service-lanes': 'A lane game about running a small business: serve customers at four counters called Sales, Support, Success and Billing, and catch their contracts. Five levels and 3 lives.',
+}
+
+/** What to ask before a game is made, when a text does not fit the chosen studio or fits several. Empty: nothing. */
+export function question(found: { engine: string; studio: string }[], studio: string): 'other' | 'several' | '' {
+  if (studio) return found.length && !found.some((m) => m.studio === studio) ? 'other' : ''
+  return new Set(found.map((m) => m.studio)).size > 1 ? 'several' : ''
+}
 
 /** A list with one text changed. Empty texts at the end are left out. */
 export function listWith(list: string[], i: number, text: string): string[] {

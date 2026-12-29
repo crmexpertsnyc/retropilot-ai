@@ -21,17 +21,24 @@ export type TestKind = 'logic' | 'emulator-pal' | 'emulator-ntsc'
 export type Design = Record<string, string | number | boolean | string[] | Record<string, string | number>>
 export interface GameProject {
   id: string; request: string; notes: string[]; version: number; approved: number | null; stage: string; usd: number; limit: number
-  nameChecked: string | null; spec: Design; plan: Level[] | LaneLevel[] | PlatformLevel[]; problems: string[]; builds: GameBuild[]; understood?: boolean; answer?: string[]
+  nameChecked: string | null; engine: EngineInfo; spec: Design; plan: Level[] | LaneLevel[] | PlatformLevel[]; problems: string[]; builds: GameBuild[]; understood?: boolean; answer?: string[]
   versions: { n: number; at: string; why: string; changes: string[]; by: string }[]
   runs: { agent: string; at: string; state: string; seconds: number; tries: number; why?: string }[]
 }
+/** From an engine's engine.json. `editor` and `actions` say which parts of the page a game gets. */
+export interface EngineInfo {
+  id: string; name: string; version: string; license: string; summary: string; limitations: string[]
+  studio: string; editor: 'waves' | 'lanes' | 'blocks' | 'world'; actions: string[]; input: string; ask: string
+}
+export interface Match { engine: string; name: string; studio: string; in: string }
 export interface StudioAgent { id: string; name: string; does: string; seconds: number; tries: number; usd: number; approval: string; ready: boolean; on: boolean; health: string }
 export interface StudioOverview {
   enabled: true; stages: string[]; stopped: boolean; agents: StudioAgent[]
-  projects: { id: string; title: string; stage: string; version: number; updatedAt: string; usd: number }[]
+  studios: { id: string; name: string; summary: string; engines: string[] }[]
+  projects: { id: string; title: string; studio: string; stage: string; version: number; updatedAt: string; usd: number }[]
   numbers: { games: number; builds: number; buildsFailed: number; emulator: number; hardware: number; playtests: number; approved: number; usd: number }
-  examples: { engine: string; title: string }[]
-  engines: { id: string; name: string; version: string; license: string; summary: string; limitations: string[] }[]
+  examples: { engine: string; studio: string; title: string }[]
+  engines: EngineInfo[]
   ai: { configured: boolean; local: boolean; cloudAllowed: boolean; usable: boolean; limit: number }
   emulator: { ok: boolean; why: string | null }; device: { connected: boolean; simulated: boolean }
 }
@@ -41,7 +48,8 @@ const of = (id: string, build: string) => `${at(id)}/builds/${build}`
 
 export const gameStudio = {
   overview: () => get<StudioOverview | { enabled: false }>('/api/gamestudio'),
-  create: (text: string, ai: boolean) => post<GameProject>('/api/gamestudio/games', { text, ai }),
+  create: (text: string, ai: boolean, choice: { studio?: string; engine?: string; sure?: boolean } = {}) => post<GameProject>('/api/gamestudio/games', { text, ai, ...choice }),
+  match: (text: string) => post<{ matches: Match[] }>('/api/gamestudio/match', { text }),
   example: (engine: string) => post<GameProject>(`/api/gamestudio/examples/${engine}`),
   control: (body: { stopped?: boolean; agent?: string; on?: boolean }) => request('PUT', '/api/gamestudio/agents', body),
   game: (id: string) => get<GameProject>(at(id)),
@@ -51,7 +59,7 @@ export const gameStudio = {
   logo: (id: string, version: number) => `${at(id)}/logo.png?v=${version}`,
   drawings: (id: string) => get<Drawings>(`${at(id)}/drawings`),
   tune: (seed: number, mood: string) => get<{ title: Tune; game: Tune }>(`/api/gamestudio/tunes?seed=${seed}&mood=${mood}`),
-  copy: (id: string) => post<GameProject>(`${at(id)}/copy`),
+  copy: (id: string, template = false) => post<GameProject>(`${at(id)}/copy`, { template }),
   setLogo: (id: string, file: Blob, white: boolean) => send<GameProject>(`${at(id)}/logo?white=${white}`, file),
   saveLevels: (id: string, plan: unknown[]) => request<GameProject>('PUT', `${at(id)}/design`, { plan }),
   tryLevel: (id: string, level: number, plan: unknown[]) => post<{ sha256: string; joystickPort: number }>(`${at(id)}/try`, { level, plan }),

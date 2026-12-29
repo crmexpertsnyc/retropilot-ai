@@ -87,6 +87,21 @@ words the studio understands ("add ladders", "add moving platforms to level 2").
   instead. Before that the studio called a lift level impossible that is not.
 - Pitfall: labels and constants in the assembler are the same name whatever their case (`ladder` and `LADDER`).
 
+## A boss in platform games (2026-12-28)
+
+Platformer engine 1.2.0: one boss in the last screen of a level, in the editor, in words ("add a boss", "the boss in level 3 needs 5 hits")
+and at the end of a game made by lot. The test player beat it on PAL and NTSC with 1, 3 and 6 hits, and program and model agree in every step.
+It was beaten in VICE on PAL and NTSC too. **Open:** a person has to play it. Scrolling, asked for at the same time, waits until Adventure Studio is done.
+
+## Super CRM Brothers and templates (2026-12-28)
+
+- The game is one HTML file with its data, rules and pictures apart (`frontend/public/games/FORMAT.md`). It is not a C64 program.
+- Checked by scripts: a way through every level with gaps of at most 4 and climbs of at most 3, no place to get stuck, both secrets of each
+  level, never more than 8 moving things (`frontend/tests/webGame.test.ts`); title to ending with each hero in Chromium at 60 steps and 60
+  pictures a second; keys, touch, gamepad (simulated), forbidden storage, game over and continue.
+- **Open:** a person has to play it (feel, difficulty, sound by ear), other browsers, a real phone and pad, a check of the name.
+- Templates take names, texts and logos out and keep rules, levels, pictures and music. The first maker's pictures of the heroes stay.
+
 ## Not verified
 
 - Anything on a real C64, C64 Ultimate or TeensyROM.
