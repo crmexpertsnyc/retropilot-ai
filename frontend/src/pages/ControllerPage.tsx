@@ -54,7 +54,7 @@ export function ControllerPage() {
         <div className="banner banner-warn">
           Legacy input mode: this firmware has no REST input API. Text is typed through the KERNAL keyboard buffer
           (only while BASIC/the KERNAL editor owns the keyboard). Holding keys, RUN/STOP and RESTORE are not available.
-          {viaBridge ? ' The joystick works through your joystick bridge.' : ' Joystick input needs an ESP32 joystick bridge (Settings → Joystick bridge).'}
+          {viaBridge ? ' The joystick works through your joystick bridge.' : ' Joystick input needs an ESP32 joystick bridge (Settings → My C64).'}
         </div>
       )}
       {mode === 'none' && status?.connected && (
@@ -69,7 +69,7 @@ export function ControllerPage() {
               ports={viaBridge ? status?.input?.bridge?.ports ?? [2] : [1, 2]} />
           ) : (
             <div className="muted">Joystick injection is not supported by this firmware. Add an ESP32 joystick bridge
-              (Settings → Joystick bridge) to control games from here.</div>
+              (Settings → My C64) to control games from here.</div>
           )}
         </Card>
         <Card title="Type text">

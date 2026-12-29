@@ -32,7 +32,7 @@ export function CollectionPage() {
     try {
       const r = await hobbyApi.estimate(it.id)
       if (r.value !== null) toast(`${it.title}: about ${money(r.value, r.currency)} (${r.basis})`, 'ok')
-      else if (!r.configured) { toast('Live prices need eBay keys (Settings → Shop) — opening eBay sold listings instead', 'ok'); window.open(r.soldUrl, '_blank', 'noopener') }
+      else if (!r.configured) { toast('Live prices need eBay keys (Settings → Publishing and shops) — opening eBay sold listings instead', 'ok'); window.open(r.soldUrl, '_blank', 'noopener') }
       else toast('No current listings found — check the sold listings', 'error')
       load()
     } catch (e) { toast(errorMessage(e), 'error') } finally { setBusy(null) }

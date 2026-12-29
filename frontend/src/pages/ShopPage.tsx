@@ -146,7 +146,7 @@ function UsedGear() {
         <div className="chips">{USED_CHIPS.map((c) => <button key={c} className="chip" onClick={() => search(c)}>{c}</button>)}</div>
         {res && (
           <>
-            {!res.configured && <p className="muted small">Live listings need eBay developer keys (Settings → Shop). Meanwhile: <a href={res.searchUrl} target="_blank" rel="noopener noreferrer">search eBay ↗</a> · <a href={res.soldUrl} target="_blank" rel="noopener noreferrer">recently sold ↗</a></p>}
+            {!res.configured && <p className="muted small">Live listings need eBay developer keys (Settings → Publishing and shops). Meanwhile: <a href={res.searchUrl} target="_blank" rel="noopener noreferrer">search eBay ↗</a> · <a href={res.soldUrl} target="_blank" rel="noopener noreferrer">recently sold ↗</a></p>}
             {res.items.length > 0 && (
               <div className="listing-grid">
                 {res.items.map((l) => (

@@ -64,7 +64,7 @@ C64 titles. Other sites open in a new tab: save the file there, then drop it int
 The weekly check notes sites that don't answer, stops linking addresses that have become something else (for example a
 gambling site), starts reading news feeds it finds, and lists new sites from AMID64 and HVSC under **Newly found**.
 Facebook, Reddit and YouTube pages are links only and aren't checked. Change the timetable, or run a check now, in
-Settings → Sources & updates. To add a site, add a line to `backend/app/data/directory.json`.
+Settings → Updates. To add a site, add a line to `backend/app/data/directory.json`.
 
 API: `GET /api/directory`, `GET /api/directory/shelves`, `POST /api/directory/refresh`, `GET /api/news/topics`
 

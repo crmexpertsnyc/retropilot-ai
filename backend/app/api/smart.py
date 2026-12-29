@@ -42,7 +42,7 @@ class EnrichAllBody(BaseModel):
 @router.post("/api/library/details", summary="Fill in details for the whole library (runs in the background)")
 async def fill_all(body: EnrichAllBody | None = None, c: Container = Depends(get_container)):
     if not c.ask.provider.configured:
-        raise HTTPException(409, "This needs an AI model — add your Claude API key under Settings → AI assistant")
+        raise HTTPException(409, "This needs an AI model — add your Claude API key under Settings → AI")
     return c.enrich.start_all(only_missing=body.onlyMissing if body else True)
 
 

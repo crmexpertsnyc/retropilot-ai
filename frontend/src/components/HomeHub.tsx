@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { api, get } from '../services/api'
 import type { Digest, NewsItem } from '../pages/NewsPage'
 import type { RetroEvent } from '../services/eventsApi'
+import { useLook } from '../services/look'
 import { useLive } from '../hooks/useLive'
 import { DailyMoment } from './DailyMoment'
 import { startTour } from './Tour'
@@ -32,6 +33,7 @@ function ago(iso: string | number | null): string {
 export function HomeHub() {
   const navigate = useNavigate()
   const { news } = useLive()
+  const { hide } = useLook()
   const [h, setH] = useState<Home | null>(null)
   const [saves, setSaves] = useState<Save[]>([])
   useEffect(() => { get<Home>('/api/home').then(setH).catch(() => {}) }, [news?.at])
@@ -59,14 +61,14 @@ export function HomeHub() {
         </Card>
       )}
 
-      <DailyMoment />
+      {!hide.includes('moment') && <DailyMoment />}
       {fixes.length > 0 && (
         <Card title="Works now">
           <ul className="home-list">{fixes.map((f) => (
             <li key={f.gameId}><Link to={`/games/${f.gameId}`}>{f.title}</Link> {f.fix} <span className="muted small">({f.from})</span></li>))}</ul>
         </Card>)}
       <div className="home-grid">
-        {!!(tw.digest || tw.releases.length || tw.news.length || tw.videos.length) && <Card title="This week in C64" actions={<Link className="btn btn-ghost btn-sm" to="/news">All →</Link>}>
+        {!hide.includes('week') && !!(tw.digest || tw.releases.length || tw.news.length || tw.videos.length) && <Card title="This week in C64" actions={<Link className="btn btn-ghost btn-sm" to="/news">All →</Link>}>
           {tw.digest && <p className="home-digest"><strong>{tw.digest.headline}</strong> <span className="muted small">{tw.digest.intro}</span></p>}
           {tw.releases.length > 0 && (
             <div className="home-releases">
@@ -85,7 +87,7 @@ export function HomeHub() {
           </ul>
         </Card>}
 
-        <Card title={`Coming up${ev.homeCountry ? ` in the ${ev.homeCountry}` : ''}`} actions={<Link className="btn btn-ghost btn-sm" to="/events">All events →</Link>}>
+        {!hide.includes('events') && <Card title={`Coming up${ev.homeCountry ? ` in the ${ev.homeCountry}` : ''}`} actions={<Link className="btn btn-ghost btn-sm" to="/events">All events →</Link>}>
           {ev.live.map((e) => <p key={`live-${e.id}`} className="small"><span className="ev-live-badge">LIVE</span> <strong>{e.name}</strong> · {[e.city, e.country].filter(Boolean).join(', ')}</p>)}
           {ev.items.length ? (
             <ul className="home-events">
@@ -98,9 +100,9 @@ export function HomeHub() {
               ))}
             </ul>
           ) : <p className="muted small">No upcoming events found yet — they're checked daily.</p>}
-        </Card>
+        </Card>}
 
-        {h.achievements.length > 0 && <Card title="Achievements" actions={<Link className="btn btn-ghost btn-sm" to="/library">Games →</Link>}>
+        {!hide.includes('achievements') && h.achievements.length > 0 && <Card title="Achievements" actions={<Link className="btn btn-ghost btn-sm" to="/library">Games →</Link>}>
             <ul className="home-list">
               {h.achievements.map((a, i) => (
                 <li key={i}><span className="home-ach">{a.icon}</span> <strong>{a.title}</strong> — <Link to={`/games/${a.gameId}`}>{a.game}</Link>
@@ -109,7 +111,7 @@ export function HomeHub() {
             </ul>
         </Card>}
 
-        {h.hardware.deals.length + h.hardware.products.length > 0 && <Card title="New hardware & deals" actions={<Link className="btn btn-ghost btn-sm" to="/shop?tab=arrivals">Hardware →</Link>}>
+        {!hide.includes('hardware') && h.hardware.deals.length + h.hardware.products.length > 0 && <Card title="New hardware & deals" actions={<Link className="btn btn-ghost btn-sm" to="/shop?tab=arrivals">Hardware →</Link>}>
           {h.hardware.deals.length > 0 && (
             <ul className="home-list">{h.hardware.deals.map((d) => <li key={d.id}><a href={d.url} target="_blank" rel="noopener noreferrer sponsored">{d.title}</a></li>)}</ul>
           )}
@@ -123,7 +125,7 @@ export function HomeHub() {
           ) : null}
         </Card>}
       </div>
-      <p className="muted small home-tour">New here, or looking for something? <button className="link" onClick={startTour}>Take the 1-minute tour</button></p>
+      <p className="muted small home-tour"><Link to="/welcome">Introduction</Link> · <button className="link" onClick={startTour}>1-minute tour</button> · <Link to="/settings">Change how this page looks</Link></p>
     </div>
   )
 }

@@ -114,7 +114,7 @@ class RecommendService:
                     log.info("AI recommendations failed, using the library instead: %s", exc)
                     data = self._from_library(profile, note=str(exc))
             else:
-                data = self._from_library(profile, note="Set up an AI model (Settings → AI assistant) for smarter picks.")
+                data = self._from_library(profile, note="Set up an AI model (Settings → AI) for smarter picks.")
             data.update(generatedAt=time.time(), fingerprint=profile["fingerprint"], again=self._again(profile))
             try:
                 self.cache_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")

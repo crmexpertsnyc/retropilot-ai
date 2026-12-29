@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { MAX_PINS, PLAIN_LOOK, readLook } from '../src/services/look.ts'
+import { SECTIONS, sectionOf } from '../src/services/settingsSections.ts'
+
+test('a stored look comes back; anything unknown is put back to how it comes', () => {
+  assert.deepEqual(readLook(null), PLAIN_LOOK)
+  assert.deepEqual(readLook('{broken'), PLAIN_LOOK)
+  assert.deepEqual(readLook('[1]'), PLAIN_LOOK)
+  const mine = { ...PLAIN_LOOK, theme: 'light', color: 'amber', size: 'huge', start: '/library', pins: [], hide: ['events'] }
+  assert.deepEqual(readLook(JSON.stringify(mine)), mine)
+  assert.equal(readLook('{"theme":"pink"}').theme, 'dark')
+  for (const start of ['https://example.com', '//example.com', '/\\example.com', 7]) assert.equal(readLook(JSON.stringify({ start })).start, '/')
+  assert.deepEqual(readLook('{"pins":["/a","/a",3]}').pins, ['/a'])
+  assert.equal(readLook(JSON.stringify({ pins: Array.from({ length: 20 }, (_, i) => `/${i}`) })).pins.length, MAX_PINS)
+})
+
+test('every settings address in the app opens the part that holds it', () => {
+  assert.equal(sectionOf(''), 'look')
+  assert.equal(sectionOf('#nothing'), 'look')
+  for (const [hash, id] of [['streaming', 'online'], ['publish', 'online'], ['password', 'access'], ['mcp', 'ai'], ['updates-app', 'updates'], ['library', 'library']]) assert.equal(sectionOf(`#${hash}`), id)
+  const page = readFileSync(new URL('../src/pages/SettingsPage.tsx', import.meta.url), 'utf8')
+  for (const s of SECTIONS) assert.ok(page.includes(`section === '${s.id}'`), s.id)
+})
+
+const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8')
+const light = (c: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+const contrast = (a: string, b: string) => {
+  const [hi, lo] = [light(a), light(b)].sort((x, y) => y - x)
+  return (hi + 0.05) / (lo + 0.05)
+}
+const vars = (selector: string): Record<string, string> => {
+  const at = css.indexOf(`\n${selector} {`)
+  assert.ok(at >= 0, selector)
+  return Object.fromEntries([...css.slice(at, css.indexOf('}', at)).matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})/g)].map((m) => [m[1], m[2]]))
+}
+
+test('text can be read in light and dark, in every colour (4.5 to 1)', () => {
+  const parts = ':is(.tv, .np, .emu-page, .c64-desktop)'
+  const dark = vars(`:root, ${parts}`)
+  for (const theme of ['dark', 'light']) for (const color of ['blue', 'green', 'amber', 'red']) {
+    const v = { ...dark, ...(theme === 'light' ? vars(':root[data-theme=light]') : {}),
+      ...(color === 'blue' ? {} : vars(`[data-color=${color}], [data-color=${color}] ${parts}`)),
+      ...(theme === 'light' && color !== 'blue' ? vars(`[data-color=${color}][data-theme=light]`) : {}) }
+    const check = (ink: string, on: string) => assert.ok(contrast(ink, on) >= 4.5, `${theme} ${color}: ${ink} on ${on} is ${contrast(ink, on).toFixed(2)}`)
+    for (const ink of ['text', 'muted', 'ok', 'warn', 'bad', 'info', 'accent', 'violet']) for (const on of ['bg', 'bg-2', 'card', 'card-2', 'field']) check(v[ink], v[on])
+    check(v['button-ink'], v.button)
+    check(v['button-ink'], v['button-over'])
+    check('#ffffff', v['accent-2'])
+    check(v['screen-ink'], v.screen)
+  }
+})

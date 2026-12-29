@@ -298,7 +298,7 @@ function PowerButtons({ connected, canOff }: { connected: boolean; canOff: boole
   // a small "how to" next to the power button: the tooltip has the short version, the link opens the full guide
   const guide = plug ? null : (
     <a className="power-help" href="/guides/smart-plug.html" target="_blank" rel="noopener noreferrer"
-      title="Power on needs a smart plug: 1) plug the C64 Ultimate into a Shelly or Tasmota smart plug, 2) leave the C64's own power switch ON, 3) Settings → C64 Ultimate → Smart plug: pick the plug type and enter its IP address. Click for the step-by-step guide.">How to set up power on ↗</a>
+      title="Power on needs a smart plug: 1) plug the C64 Ultimate into a Shelly or Tasmota smart plug, 2) leave the C64's own power switch ON, 3) Settings → My C64 → Smart plug: pick the plug type and enter its IP address. Click for the step-by-step guide.">How to set up power on ↗</a>
   )
   if (connected) {
     return canOff ? <span className="power-group"><button className="btn btn-power" onClick={off} disabled={busy} title="Switch the C64 Ultimate off">⏻ Power off</button>{guide}</span> : null
@@ -306,7 +306,7 @@ function PowerButtons({ connected, canOff }: { connected: boolean; canOff: boole
   return (
     <span className="power-group">
       <button className="btn btn-power-on" onClick={on} disabled={busy || plug === false}
-        title={plug ? 'Switch the C64 Ultimate on through its smart plug' : "Power on needs a smart plug: 1) plug the C64 Ultimate into a Shelly or Tasmota smart plug, 2) leave the C64's own power switch ON, 3) Settings → C64 Ultimate → Smart plug: pick the plug type and enter its IP address."}>
+        title={plug ? 'Switch the C64 Ultimate on through its smart plug' : "Power on needs a smart plug: 1) plug the C64 Ultimate into a Shelly or Tasmota smart plug, 2) leave the C64's own power switch ON, 3) Settings → My C64 → Smart plug: pick the plug type and enter its IP address."}>
         {busy ? '⏻ Starting…' : '⏻ Power on'}</button>{guide}
     </span>
   )

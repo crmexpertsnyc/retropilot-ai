@@ -254,7 +254,7 @@ class AnthropicProvider(AIProvider):
                 if r.status_code != 200:
                     if tools and r.status_code == 400 and re.search(r"web.search", r.text, re.I):
                         raise WebSearchOff("web search is switched off for this Claude account "
-                                           "(Claude Console → Settings → Capabilities)")
+                                           "(Claude Console → Settings → Advanced)")
                     raise AIProviderError(self._problem(r))
                 try:
                     data = r.json()
@@ -284,9 +284,9 @@ class AnthropicProvider(AIProvider):
         if "credit balance" in detail.lower():
             return "your Claude API account has no credit left — add some under Billing at platform.claude.com"
         if r.status_code == 401:
-            return "Claude did not accept the API key — check it under Settings → AI assistant"
+            return "Claude did not accept the API key — check it under Settings → AI"
         if r.status_code == 404:
-            return f"this API key can't use the model {self.model} — pick another under Settings → AI assistant"
+            return f"this API key can't use the model {self.model} — pick another under Settings → AI"
         if r.status_code == 429:
             return "Claude's usage limit was reached — wait a minute and try again"
         if r.status_code >= 500:

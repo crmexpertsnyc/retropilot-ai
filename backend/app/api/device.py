@@ -172,7 +172,7 @@ async def power_on(c: Container = Depends(get_container), source: str = Depends(
     plug = c.power_plug
     if not plug.configured:
         raise HTTPException(409, "The C64 Ultimate can't be switched on over the network. Use its power switch, or set "
-                                 "up a smart plug (Settings → C64 Ultimate → Smart plug) and leave the C64's switch ON.")
+                                 "up a smart plug (Settings → My C64 → Smart plug) and leave the C64's switch ON.")
     if c.device.connected:
         raise HTTPException(409, "the C64 Ultimate is already on")
     try:

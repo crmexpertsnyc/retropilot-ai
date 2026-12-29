@@ -54,7 +54,7 @@ class PowerPlug:
 
     async def _get(self, url: str) -> dict[str, Any]:
         if not self.configured:
-            raise PlugError("no smart plug set up (Settings → C64 Ultimate → Smart plug)")
+            raise PlugError("no smart plug set up (Settings → My C64 → Smart plug)")
         client = self._http or httpx.AsyncClient(timeout=6)
         try:
             r = await client.get(url)

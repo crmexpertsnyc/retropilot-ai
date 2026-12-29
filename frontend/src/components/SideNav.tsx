@@ -3,16 +3,16 @@ import { useEffect, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { PixelIcon } from './PixelIcon'
 import { useDialog } from '../hooks/useDialog'
+import { useLook } from '../services/look'
 
-/** `main`: always in view on top of the menu; the other pages are folded away in their group. */
-interface Item { to: string; label: string; main?: boolean; hint?: string; needsInput?: boolean; browserPlay?: boolean; also?: string[] }
+interface Item { to: string; label: string; hint?: string; needsInput?: boolean; browserPlay?: boolean; also?: string[] }
 interface Group { id: string; label: string; items: Item[] }
 
 const HOME: Item = { to: '/', label: 'Home', hint: "What's playing, your C64 and quick play" }
 const SETTINGS: Item = { to: '/settings', label: 'Settings' }
 const GROUPS: Group[] = [
   { id: 'play', label: 'More games', items: [
-    { to: '/library', label: 'Library', main: true, hint: 'Your games', also: ['/games'] },
+    { to: '/library', label: 'Library', hint: 'Your games', also: ['/games'] },
     { to: '/on-this-pc', label: 'Games on this PC', hint: 'Find folders with C64 games and add the ones you want' },
     { to: '/tidy', label: 'Tidy my games', hint: 'See what is in your folders: copies, versions, gaps' },
     { to: '/catalog', label: 'Find games', hint: 'The online catalog', also: ['/assembly64'] },
@@ -24,7 +24,7 @@ const GROUPS: Group[] = [
     { to: '/gallery', label: 'Gallery', hint: 'Screenshots & recordings' },
   ] },
   { id: 'c64', label: 'My C64 Ultimate', items: [
-    { to: '/stream', label: 'C64 Screen', main: true, hint: 'Live picture + AI assist' },
+    { to: '/stream', label: 'C64 Screen', hint: 'Live picture + AI assist' },
     { to: '/controller', label: 'Controller', needsInput: true },
     { to: '/jukebox', label: 'Jukebox', hint: 'SID music on the real chip' },
     { to: '/menu', label: 'Ultimate Menu', hint: "The C64 Ultimate's own menu" },
@@ -43,7 +43,7 @@ const GROUPS: Group[] = [
   ] },
   { id: 'hobby', label: 'Workshop', items: [
     { to: '/studio', label: 'AI Studio', hint: 'Write BASIC, try it, load it on the C64' },
-    { to: '/game-studio', label: 'Game Studio', main: true, hint: 'Describe a C64 game, build it, test it, pack it' },
+    { to: '/game-studio', label: 'Game Studio', hint: 'Describe a C64 game, build it, test it, pack it' },
     { to: '/collection', label: 'Collection' },
     { to: '/shop', label: 'Hardware' },
     { to: '/repair', label: 'Repair' },
@@ -58,14 +58,15 @@ const matches = (item: Item, path: string) =>
   [item.to, ...(item.also ?? [])].some((p) => p !== '/' && (path === p || path.startsWith(p + '/')))
 
 /**
- * The console's navigation, the pages used most, then four groups: More games · My C64 Ultimate · Discover · Workshop.
+ * The console's navigation: Home, the pages chosen in Settings, Look (`pins`), then four groups: More games · My C64 Ultimate · Discover · Workshop.
  * Desktop: a sidebar; groups start folded (what you open is remembered, and the current page's group is open).
  * Phones: a bottom bar — Home · Play · C64 · Discover · More — each opening its group as a sheet.
  */
 export function SideNav({ online, canInput, fresh }: { online: boolean; canInput: boolean; fresh: number }) {
   const { pathname } = useLocation()
+  const { pins } = useLook()
   const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => (!i.needsInput || canInput) && (BROWSER_PLAY || !i.browserPlay)) }))
-  const here = (all: boolean) => groups.find((g) => g.items.some((i) => (all || !i.main) && matches(i, pathname)))?.id ?? null
+  const here = (all: boolean) => groups.find((g) => g.items.some((i) => (all || !pins.includes(i.to)) && matches(i, pathname)))?.id ?? null
   const current = here(false)
   const [opened, setOpened] = useState<string[]>(() => {
     try { return JSON.parse(localStorage.getItem(KEY) || '[]') } catch { return [] }
@@ -107,13 +108,13 @@ export function SideNav({ online, canInput, fresh }: { online: boolean; canInput
     <>
       <nav className="nav-desktop" aria-label="Main">
         {link(HOME)}
-        {groups.flatMap((g) => g.items.filter((i) => i.main).map((i) => link(i, g.id)))}
-        {groups.map((g) => {
+        {groups.flatMap((g) => g.items.filter((i) => pins.includes(i.to)).map((i) => link(i, g.id)))}
+        {groups.filter((g) => g.items.some((i) => !pins.includes(i.to))).map((g) => {
           const open = g.id === current || opened.includes(g.id)
           return (
             <div key={g.id} className={`nav-section ${open ? 'open' : ''}`}>
               {heading(g, open)}
-              {open && <div className="nav-items">{g.items.filter((i) => !i.main).map((i) => link(i, g.id))}</div>}
+              {open && <div className="nav-items">{g.items.filter((i) => !pins.includes(i.to)).map((i) => link(i, g.id))}</div>}
             </div>
           )
         })}

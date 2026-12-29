@@ -47,7 +47,7 @@ The command bar understands questions as well as commands: "what are the best C6
 **▶ Do** to switch it to **💬 Ask** to force question mode.
 
 * The configured AI model answers (`POST /api/ask`, also reachable as intent `ASK`).
-* **Web search for your questions** (Settings → AI assistant) has three choices:
+* **Web search for your questions** (Settings → AI) has three choices:
   * **Brave Search** (`WEB_SEARCH_ENGINE=brave`, needs `BRAVE_API_KEY`): the app runs one search and Claude answers from
     the result summaries. $5 per 1,000 searches.
   * **Claude search** (`WEB_SEARCH_ENGINE=claude`): Claude searches with the Claude key and reads the pages, at most

@@ -368,7 +368,7 @@ function ManageTab({ data, reload }: { data: BbsList; reload: () => void }) {
   return (
     <div className="bbs-manage">
       <Card title="Directory sources" actions={<button className="btn btn-primary btn-sm" onClick={refresh} disabled={!!busy}>{busy === 'refresh' ? <Spinner /> : null} Refresh now</button>}>
-        <p className="muted small">Refreshed monthly by itself (Settings → Sources & updates). {data.lastImport ? `Last refresh ${ago(data.lastImport.at)}.` : 'Never refreshed yet.'}</p>
+        <p className="muted small">Refreshed monthly by itself (Settings → Updates). {data.lastImport ? `Last refresh ${ago(data.lastImport.at)}.` : 'Never refreshed yet.'}</p>
         <ul className="bbs-sources">
           {data.sources.map((s) => {
             const res = data.lastImport?.results?.[s.name]

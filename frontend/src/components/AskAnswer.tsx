@@ -133,7 +133,7 @@ export function AskAnswer({ result }: { result: AskResult }) {
         {result.fromManuals && !result.model ? `From your manuals and the quick card${result.sure ? '' : ', not certain'}. Nothing was sent.` : <>
         {result.webSearch ? `Web search (${result.searchEngine === 'claude' ? 'Claude' : 'Brave'}) + ` : ''}{result.model ? modelName(result.model) : 'AI'}
         {result.searchNote ? ` · web search skipped: ${result.searchNote}` : ''}
-        {!result.fromManuals && !result.webSearch && !result.searchNote ? ' · from the model’s own knowledge (choose a web search under Settings → AI assistant)' : ''}
+        {!result.fromManuals && !result.webSearch && !result.searchNote ? ' · from the model’s own knowledge (choose a web search under Settings → AI)' : ''}
         {!!result.sent?.length && ` · Sent: ${result.sent.join(', ').toLowerCase()}`}</>}
       </div>
     </div>

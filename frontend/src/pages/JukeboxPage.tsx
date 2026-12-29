@@ -287,7 +287,7 @@ export function JukeboxPage() {
         <div className="jb-banner">This Ultimate's firmware doesn't offer SID playback over its network API, so tunes can't be played from here.</div>
       )}
       {!catalogOk && (
-        <div className="jb-banner">The Assembly64 catalog isn't set up — add it under Settings → Online catalog to search HVSC.</div>
+        <div className="jb-banner">The Assembly64 catalog isn't set up — add it under Settings → Advanced → Assembly64 servers to search HVSC.</div>
       )}
 
       {now && (

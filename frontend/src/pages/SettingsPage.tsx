@@ -5,6 +5,8 @@ import { VaultSettings } from '../components/VaultSettings'
 import { BackupsCard } from '../components/BackupsCard'
 import { UpdatesPanel } from '../components/UpdatesPanel'
 import { FirmwareNotice } from '../components/FirmwareNotice'
+import { LookSettings } from '../components/LookSettings'
+import { SECTIONS, sectionOf } from '../services/settingsSections'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { CapabilityTable } from '../components/CapabilityTable'
 import { Card, Spinner } from '../components/common'
@@ -45,6 +47,7 @@ export function SettingsPage() {
   const [costs, setCosts] = useState<AiCosts | null>(null)
 
   const location = useLocation()
+  const section = sectionOf(location.hash)
 
   useEffect(() => {
     api.settings().then(setS).catch((e) => toast(errorMessage(e), 'error'))
@@ -53,10 +56,12 @@ export function SettingsPage() {
 
   useEffect(() => { api.aiCosts().then(setCosts).catch(() => {}) }, [s])
 
-  // Deep links such as /settings#streaming scroll to that section once the page has loaded.
+  // Deep links such as /settings#streaming open that section and scroll to the card once the page has loaded.
   useEffect(() => {
     if (!s || !location.hash) return
-    document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    const id = location.hash.slice(1)
+    if (SECTIONS.some((x) => x.id === id)) window.scrollTo(0, 0)
+    else document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [s, location.hash])
 
   if (!s) return <div className="center"><Spinner /></div>
@@ -104,153 +109,78 @@ export function SettingsPage() {
       <div className="page-head">
         <h1>Settings</h1>
         <button className="btn btn-ghost" onClick={() => navigate('/setup')}>Run setup wizard</button>
-        <button className="btn btn-primary" disabled={!dirty || saving} onClick={() => save()}>{saving ? 'Saving…' : 'Save changes'}</button>
       </div>
 
+      <div className="settings">
+      <nav className="settings-nav" aria-label="Settings">{SECTIONS.map((x) => (
+        <Link key={x.id} to={`#${x.id}`} replace className={x.id === section ? 'on' : ''} aria-current={x.id === section ? 'page' : undefined}>{x.label}</Link>))}</nav>
+      <div className="settings-body">
+      {section === 'look' && <>
+      <LookSettings />
+      <Card title="Introduction and tour">
+        <p className="small">What RetroPilot can do, on one page, and a one-minute walk through the main places.</p>
+        <div className="row-actions"><Link className="btn btn-sm" to="/welcome">Open the introduction</Link>
+          <button className="btn btn-sm" onClick={startTour}>Take the tour</button></div>
+      </Card>
+      </>}
+      {section === 'c64' && <>
+      <Card title="C64 Ultimate">
+        <FirmwareNotice />
+        <details className="plug-settings">
+          <summary>⏻ Smart plug — power on from the app {v('POWER_PLUG_TYPE') ? `(${v('POWER_PLUG_TYPE')})` : '(not set up)'}</summary>
+          <p className="muted small">The C64 Ultimate can't be woken over the network once it's off. Plug it into a smart plug with a local
+            network API, leave the C64's own power switch ON, and the app's ⏻ Power on / off buttons switch the plug.{' '}
+            <a href="/guides/smart-plug.html" target="_blank" rel="noopener noreferrer">Step-by-step guide ↗</a></p>
+          <div className="form-grid">
+            <label className="field"><span>Plug type</span>
+              <select value={v('POWER_PLUG_TYPE') ?? ''} onChange={(e) => set('POWER_PLUG_TYPE', e.target.value)}>
+                <option value="">None</option>
+                <option value="shelly">Shelly (Gen1: Plug S, 1PM…)</option>
+                <option value="shelly-gen2">Shelly Plus / Gen2–Gen4 (e.g. Shelly Plug US Gen4)</option>
+                <option value="tasmota">Tasmota</option>
+              </select></label>
+            <label className="field"><span>Plug IP or hostname</span>
+              <input value={v('POWER_PLUG_HOST') ?? ''} onChange={(e) => set('POWER_PLUG_HOST', e.target.value.trim())} placeholder="e.g. 192.168.1.50" /></label>
+          </div>
+        </details>
+        <div className="form-grid">
+          <label className="field"><span>Host / IP</span>
+            <input value={v('C64_ULTIMATE_HOST') ?? ''} onChange={(e) => set('C64_ULTIMATE_HOST', e.target.value)} placeholder="192.168.1.64" /></label>
+          <label className="field"><span>Port</span>
+            <input type="number" value={v('C64_ULTIMATE_PORT')} onChange={(e) => set('C64_ULTIMATE_PORT', Number(e.target.value))} /></label>
+          <label className="field"><span>Protocol</span>
+            <select value={v('C64_ULTIMATE_PROTOCOL')} onChange={(e) => set('C64_ULTIMATE_PROTOCOL', e.target.value)}>
+              <option value="http">http</option><option value="https">https</option></select></label>
+          <label className="field"><span>Network password {s.C64_ULTIMATE_PASSWORD_SET ? '(set)' : '(none)'}</span>
+            <input type="password" value={draft.C64_ULTIMATE_PASSWORD ?? ''} placeholder={s.C64_ULTIMATE_PASSWORD_SET ? '•••••• (unchanged)' : ''}
+              onChange={(e) => set('C64_ULTIMATE_PASSWORD', e.target.value)} autoComplete="new-password" /></label>
+          <label className="field"><span>Typing delay (ms per key)</span>
+            <input type="number" value={v('C64_TYPE_DELAY_MS')} onChange={(e) => set('C64_TYPE_DELAY_MS', Number(e.target.value))} /></label>
+          <label className="field"><span>Upload encoding</span>
+            <select value={v('C64_UPLOAD_MODE')} onChange={(e) => set('C64_UPLOAD_MODE', e.target.value)}>
+              <option value="raw">raw body (default)</option><option value="multipart">multipart form</option></select></label>
+          <label className="field field-check"><span>Simulation mode (SIMULATE_C64)</span>
+            <input type="checkbox" checked={!!v('SIMULATE_C64')} onChange={(e) => set('SIMULATE_C64', e.target.checked)} /></label>
+          <label className="field"><span>Simulated firmware</span>
+            <select value={v('SIMULATE_PROFILE')} onChange={(e) => set('SIMULATE_PROFILE', e.target.value)}>
+              <option value="modern">modern (REST input + menu screen)</option>
+              <option value="legacy">legacy (Commodore 1.1.0 / Spiffy)</option></select></label>
+        </div>
+        <div className="row-actions">
+          {s.C64_ULTIMATE_PASSWORD_SET && <button className="btn btn-ghost" onClick={() => save({ CLEAR_C64_ULTIMATE_PASSWORD: true })}>Clear password</button>}
+          <button className="btn" onClick={() => api.reconnect().then(() => toast('Re-probed', 'ok')).catch((e) => toast(errorMessage(e), 'error'))}>Reconnect & re-probe</button>
+        </div>
+      </Card>
+      <JoyBridgeCard />
+      </>}
+      {section === 'access' && <>
       <Card title="Open on your phone, tablet or another computer">
         <div id="access" />
         <ShareAccessPanel />
       </Card>
-
-      <div className="grid-2">
-        <Card title="C64 Ultimate">
-          <FirmwareNotice />
-          <details className="plug-settings">
-            <summary>⏻ Smart plug — power on from the app {v('POWER_PLUG_TYPE') ? `(${v('POWER_PLUG_TYPE')})` : '(not set up)'}</summary>
-            <p className="muted small">The C64 Ultimate can't be woken over the network once it's off. Plug it into a smart plug with a local
-              network API, leave the C64's own power switch ON, and the app's ⏻ Power on / off buttons switch the plug.{' '}
-              <a href="/guides/smart-plug.html" target="_blank" rel="noopener noreferrer">Step-by-step guide ↗</a></p>
-            <div className="form-grid">
-              <label className="field"><span>Plug type</span>
-                <select value={v('POWER_PLUG_TYPE') ?? ''} onChange={(e) => set('POWER_PLUG_TYPE', e.target.value)}>
-                  <option value="">None</option>
-                  <option value="shelly">Shelly (Gen1: Plug S, 1PM…)</option>
-                  <option value="shelly-gen2">Shelly Plus / Gen2–Gen4 (e.g. Shelly Plug US Gen4)</option>
-                  <option value="tasmota">Tasmota</option>
-                </select></label>
-              <label className="field"><span>Plug IP or hostname</span>
-                <input value={v('POWER_PLUG_HOST') ?? ''} onChange={(e) => set('POWER_PLUG_HOST', e.target.value.trim())} placeholder="e.g. 192.168.1.50" /></label>
-            </div>
-          </details>
-          <div className="form-grid">
-            <label className="field"><span>Host / IP</span>
-              <input value={v('C64_ULTIMATE_HOST') ?? ''} onChange={(e) => set('C64_ULTIMATE_HOST', e.target.value)} placeholder="192.168.1.64" /></label>
-            <label className="field"><span>Port</span>
-              <input type="number" value={v('C64_ULTIMATE_PORT')} onChange={(e) => set('C64_ULTIMATE_PORT', Number(e.target.value))} /></label>
-            <label className="field"><span>Protocol</span>
-              <select value={v('C64_ULTIMATE_PROTOCOL')} onChange={(e) => set('C64_ULTIMATE_PROTOCOL', e.target.value)}>
-                <option value="http">http</option><option value="https">https</option></select></label>
-            <label className="field"><span>Network password {s.C64_ULTIMATE_PASSWORD_SET ? '(set)' : '(none)'}</span>
-              <input type="password" value={draft.C64_ULTIMATE_PASSWORD ?? ''} placeholder={s.C64_ULTIMATE_PASSWORD_SET ? '•••••• (unchanged)' : ''}
-                onChange={(e) => set('C64_ULTIMATE_PASSWORD', e.target.value)} autoComplete="new-password" /></label>
-            <label className="field"><span>Typing delay (ms per key)</span>
-              <input type="number" value={v('C64_TYPE_DELAY_MS')} onChange={(e) => set('C64_TYPE_DELAY_MS', Number(e.target.value))} /></label>
-            <label className="field"><span>Upload encoding</span>
-              <select value={v('C64_UPLOAD_MODE')} onChange={(e) => set('C64_UPLOAD_MODE', e.target.value)}>
-                <option value="raw">raw body (default)</option><option value="multipart">multipart form</option></select></label>
-            <label className="field field-check"><span>Simulation mode (SIMULATE_C64)</span>
-              <input type="checkbox" checked={!!v('SIMULATE_C64')} onChange={(e) => set('SIMULATE_C64', e.target.checked)} /></label>
-            <label className="field"><span>Simulated firmware</span>
-              <select value={v('SIMULATE_PROFILE')} onChange={(e) => set('SIMULATE_PROFILE', e.target.value)}>
-                <option value="modern">modern (REST input + menu screen)</option>
-                <option value="legacy">legacy (Commodore 1.1.0 / Spiffy)</option></select></label>
-          </div>
-          <div className="row-actions">
-            {s.C64_ULTIMATE_PASSWORD_SET && <button className="btn btn-ghost" onClick={() => save({ CLEAR_C64_ULTIMATE_PASSWORD: true })}>Clear password</button>}
-            <button className="btn" onClick={() => api.reconnect().then(() => toast('Re-probed', 'ok')).catch((e) => toast(errorMessage(e), 'error'))}>Reconnect & re-probe</button>
-          </div>
-        </Card>
-
-        <Card title="AI assistant (optional)" className="anchor">
-          <div id="ai" />
-          {costs && usesClaude && <AiSpending costs={costs} />}
-          <AiPrivacy />
-          <p className="muted small">Claude answers your questions and runs the app's AI features. It needs a Claude API key:{' '}
-            <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener noreferrer">create one ↗</a>, paste it here and save.
-            Each use is billed to that Claude API account.</p>
-          {!usesClaude && <p className="small error-text">This app is set to “{v('AI_PROVIDER')}” instead of Claude. Saving here switches it to Claude.</p>}
-          <div className="form-grid">
-            <label className="field field-wide"><span>Claude API key {usesClaude && s.AI_API_KEY_SET ? '(set)' : '(none)'}</span>
-              <input type="password" value={draft.AI_API_KEY ?? ''} placeholder={usesClaude && s.AI_API_KEY_SET ? '•••••• (unchanged)' : 'sk-ant-…'}
-                onChange={(e) => set('AI_API_KEY', e.target.value.trim())} autoComplete="new-password" /></label>
-            <label className="field field-wide"><span>Claude model</span>
-              <select value={claudeModel} onChange={(e) => set('AI_MODEL', e.target.value)}>
-                {!(claudeModel in CLAUDE_MODELS) && <option value={claudeModel}>{claudeModel}</option>}
-                {Object.entries(CLAUDE_MODELS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-              </select></label>
-          </div>
-          <WebSearchSettings s={s} draft={draft} set={set} mainModel={claudeModel} costs={costs} />
-          <div className="row-actions">
-            <button className="btn" onClick={async () => {
-              try {
-                const typed = Object.fromEntries(Object.entries(draft).filter(([k, val]) => k.startsWith('AI_') && val !== ''))
-                setAiPing(await api.aiTest(usesClaude ? typed : { ...typed, ...claudeSettings() }))
-              } catch (e) { toast(errorMessage(e), 'error') }
-            }}>Test Claude</button>
-            <button className="btn btn-primary" disabled={!aiDirty || saving} onClick={() => save(usesClaude ? undefined : { ...draft, ...claudeSettings() })}>Save AI settings</button>
-          </div>
-          {aiPing && (
-            <div className={`small ${aiPing.ping?.ok ? '' : 'error-text'}`}>
-              {aiPing.ping?.ok ? `Claude accepted the key (${aiPing.model}). This free check can't see whether the account has credit.` : `Not working: ${aiPing.ping?.detail}`}
-              {aiPing.unsaved && <strong> Tested unsaved values — click “Save AI settings” to keep them.</strong>}
-            </div>
-          )}
-        </Card>
-      </div>
-
-      <Card title="Hardware shop & eBay (optional)">
-        <p className="muted small">The Hardware page uses a built-in catalog that links to the sellers. To publish your own catalog (with your affiliate
-          links) from your website, enter its https address. eBay keys turn on live used-gear listings and price alerts; an eBay Partner Network
-          campaign id tags eBay links as affiliate links.</p>
-        <div className="form-grid">
-          <label className="field field-wide"><span>Catalog URL (JSON from your website)</span>
-            <input value={v('SHOP_CATALOG_URL') ?? ''} onChange={(e) => set('SHOP_CATALOG_URL', e.target.value)} placeholder="https://… — empty = built-in catalog" /></label>
-          <label className="field"><span>eBay app ID (Client ID)</span>
-            <input value={v('EBAY_CLIENT_ID') ?? ''} onChange={(e) => set('EBAY_CLIENT_ID', e.target.value)} autoComplete="off" /></label>
-          <label className="field"><span>eBay Cert ID (Client secret) {s.EBAY_CLIENT_SECRET_SET ? '(set)' : '(none)'}</span>
-            <input type="password" value={draft.EBAY_CLIENT_SECRET ?? ''} placeholder={s.EBAY_CLIENT_SECRET_SET ? '•••••• (unchanged)' : 'from developer.ebay.com'}
-              onChange={(e) => set('EBAY_CLIENT_SECRET', e.target.value)} autoComplete="new-password" /></label>
-          <label className="field"><span>eBay Partner Network campaign id</span>
-            <input value={v('EBAY_CAMPAIGN_ID') ?? ''} onChange={(e) => set('EBAY_CAMPAIGN_ID', e.target.value.replace(/\D/g, ''))} placeholder="10 digits — optional" /></label>
-          <label className="field"><span>eBay site</span>
-            <select value={v('EBAY_MARKETPLACE') ?? 'EBAY_US'} onChange={(e) => set('EBAY_MARKETPLACE', e.target.value)}>
-              {['EBAY_US', 'EBAY_GB', 'EBAY_DE', 'EBAY_FR', 'EBAY_IT', 'EBAY_ES', 'EBAY_CA', 'EBAY_AU'].map((m) => <option key={m} value={m}>{m.replace('EBAY_', 'eBay ')}</option>)}
-            </select></label>
-          <label className="toggle"><input type="checkbox" checked={v('NEWS_MONITOR') !== false}
-            onChange={(e) => set('NEWS_MONITOR', e.target.checked)} /> Check news, releases, events, firmware and price alerts in the background</label>
-        </div>
-      </Card>
-
-      <Card title="Publish games: keys (optional)" className="anchor">
-        <div id="publish" />
-        <p className="muted small">For the buttons “Publish on Vercel” and “Publish on itch.io” in the Game Studio, under “Put it on the web”. The keys stay on
-          the computer RetroPilot runs on, and nothing is published until you confirm it there.</p>
-        <div className="form-grid">
-          {([['ITCH_API_KEY', 'itch.io API key', 'itch.io: Settings, API keys'], ['VERCEL_TOKEN', 'Vercel token', 'vercel.com: Account Settings, Tokens']] as const).map(([k, label, from]) =>
-            <label key={k} className="field"><span>{label} {s[`${k}_SET`] ? '(set)' : '(none)'}</span>
-              <input type="password" value={draft[k] ?? ''} placeholder={s[`${k}_SET`] ? '•••••• (unchanged)' : from} onChange={(e) => set(k, e.target.value.trim())} autoComplete="new-password" /></label>)}
-        </div>
-        <div className="row-actions">
-          <button className="btn btn-primary" disabled={!draft.ITCH_API_KEY && !draft.VERCEL_TOKEN} onClick={() => save()}>Save keys</button>
-          {s.ITCH_API_KEY_SET && <button className="btn btn-ghost" onClick={() => save({ CLEAR_ITCH_API_KEY: true })}>Remove the itch.io key</button>}
-          {s.VERCEL_TOKEN_SET && <button className="btn btn-ghost" onClick={() => save({ CLEAR_VERCEL_TOKEN: true })}>Remove the Vercel token</button>}
-        </div>
-      </Card>
-
-      <Card title="Sources & updates" className="anchor">
-        <div id="updates" />
-        <p className="muted small">The console keeps news, new releases, events, magazines, hardware and firmware news up to date by itself, one source at a time.
-          Change how often each is checked, switch any off, or check one now.</p>
-        <label className="field"><span>Events: highlight and list first</span>
-          <input value={v('EVENTS_HOME_COUNTRY') ?? 'United States'} onChange={(e) => set('EVENTS_HOME_COUNTRY', e.target.value)} placeholder="United States" /></label>
-        <UpdatesPanel />
-      </Card>
-
-      <div id="saves"><VaultSettings /></div>
-
-      <BackupsCard dir={v('BACKUP_DIR') ?? ''} keep={Number(v('BACKUP_KEEP') ?? 14)}
-        onDir={(x) => set('BACKUP_DIR', x)} onKeep={(x) => set('BACKUP_KEEP', x)} />
-
+      <div id="password"><PasswordCard /></div>
+      </>}
+      {section === 'library' && <>
       <Card title="Game library" className="anchor" actions={
         <button className="btn btn-primary" disabled={!paths.length || scan?.running} onClick={rescan}>{scan?.running ? 'Scanning…' : 'Scan now'}</button>
       }>
@@ -277,20 +207,77 @@ export function SettingsPage() {
         <p className="small"><Link to="/on-this-pc">Find folders with C64 games on this PC</Link> · <Link to="/sync">Sync with another RetroPilot</Link></p>
         <FolderPicker onPick={addPath} />
       </Card>
-
-      <div id="password"><PasswordCard /></div>
-
-      <div id="updates-app"><UpdateCard /></div>
-
-      <Card title="Tour">
-        <p className="small">A one-minute walk through the main places of the console.</p>
-        <button className="btn btn-sm" onClick={startTour}>Take the tour</button>
+      </>}
+      {section === 'saves' && <>
+      <div id="saves"><VaultSettings /></div>
+      <BackupsCard dir={v('BACKUP_DIR') ?? ''} keep={Number(v('BACKUP_KEEP') ?? 14)}
+        onDir={(x) => set('BACKUP_DIR', x)} onKeep={(x) => set('BACKUP_KEEP', x)} />
+      </>}
+      {section === 'ai' && <>
+      <Card title="AI assistant (optional)" className="anchor">
+        <div id="ai" />
+        {costs && usesClaude && <AiSpending costs={costs} />}
+        <AiPrivacy />
+        <p className="muted small">Claude answers your questions and runs the app's AI features. It needs a Claude API key:{' '}
+          <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener noreferrer">create one ↗</a>, paste it here and save.
+          Each use is billed to that Claude API account.</p>
+        {!usesClaude && <p className="small error-text">This app is set to “{v('AI_PROVIDER')}” instead of Claude. Saving here switches it to Claude.</p>}
+        <div className="form-grid">
+          <label className="field field-wide"><span>Claude API key {usesClaude && s.AI_API_KEY_SET ? '(set)' : '(none)'}</span>
+            <input type="password" value={draft.AI_API_KEY ?? ''} placeholder={usesClaude && s.AI_API_KEY_SET ? '•••••• (unchanged)' : 'sk-ant-…'}
+              onChange={(e) => set('AI_API_KEY', e.target.value.trim())} autoComplete="new-password" /></label>
+          <label className="field field-wide"><span>Claude model</span>
+            <select value={claudeModel} onChange={(e) => set('AI_MODEL', e.target.value)}>
+              {!(claudeModel in CLAUDE_MODELS) && <option value={claudeModel}>{claudeModel}</option>}
+              {Object.entries(CLAUDE_MODELS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            </select></label>
+        </div>
+        <WebSearchSettings s={s} draft={draft} set={set} mainModel={claudeModel} costs={costs} />
+        <div className="row-actions">
+          <button className="btn" onClick={async () => {
+            try {
+              const typed = Object.fromEntries(Object.entries(draft).filter(([k, val]) => k.startsWith('AI_') && val !== ''))
+              setAiPing(await api.aiTest(usesClaude ? typed : { ...typed, ...claudeSettings() }))
+            } catch (e) { toast(errorMessage(e), 'error') }
+          }}>Test Claude</button>
+          <button className="btn btn-primary" disabled={!aiDirty || saving} onClick={() => save(usesClaude ? undefined : { ...draft, ...claudeSettings() })}>Save AI settings</button>
+        </div>
+        {aiPing && (
+          <div className={`small ${aiPing.ping?.ok ? '' : 'error-text'}`}>
+            {aiPing.ping?.ok ? `Claude accepted the key (${aiPing.model}). This free check can't see whether the account has credit.` : `Not working: ${aiPing.ping?.detail}`}
+            {aiPing.unsaved && <strong> Tested unsaved values — click “Save AI settings” to keep them.</strong>}
+          </div>
+        )}
       </Card>
-
-      <JoyBridgeCard />
-
       <McpConnect />
-
+      </>}
+      {section === 'updates' && <>
+      <div id="updates-app"><UpdateCard /></div>
+      <Card title="Sources & updates" className="anchor">
+        <div id="updates" />
+        <p className="muted small">The console keeps news, new releases, events, magazines, hardware and firmware news up to date by itself, one source at a time.
+          Change how often each is checked, switch any off, or check one now.</p>
+        <label className="field"><span>Events: highlight and list first</span>
+          <input value={v('EVENTS_HOME_COUNTRY') ?? 'United States'} onChange={(e) => set('EVENTS_HOME_COUNTRY', e.target.value)} placeholder="United States" /></label>
+        <UpdatesPanel />
+      </Card>
+      </>}
+      {section === 'online' && <>
+      <Card title="Publish games: keys (optional)" className="anchor">
+        <div id="publish" />
+        <p className="muted small">For the buttons “Publish on Vercel” and “Publish on itch.io” in the Game Studio, under “Put it on the web”. The keys stay on
+          the computer RetroPilot runs on, and nothing is published until you confirm it there.</p>
+        <div className="form-grid">
+          {([['ITCH_API_KEY', 'itch.io API key', 'itch.io: Settings, API keys'], ['VERCEL_TOKEN', 'Vercel token', 'vercel.com: Account Settings, Tokens']] as const).map(([k, label, from]) =>
+            <label key={k} className="field"><span>{label} {s[`${k}_SET`] ? '(set)' : '(none)'}</span>
+              <input type="password" value={draft[k] ?? ''} placeholder={s[`${k}_SET`] ? '•••••• (unchanged)' : from} onChange={(e) => set(k, e.target.value.trim())} autoComplete="new-password" /></label>)}
+        </div>
+        <div className="row-actions">
+          <button className="btn btn-primary" disabled={!draft.ITCH_API_KEY && !draft.VERCEL_TOKEN} onClick={() => save()}>Save keys</button>
+          {s.ITCH_API_KEY_SET && <button className="btn btn-ghost" onClick={() => save({ CLEAR_ITCH_API_KEY: true })}>Remove the itch.io key</button>}
+          {s.VERCEL_TOKEN_SET && <button className="btn btn-ghost" onClick={() => save({ CLEAR_VERCEL_TOKEN: true })}>Remove the Vercel token</button>}
+        </div>
+      </Card>
       <Card title="Streaming & screenshots">
         <div id="streaming" />
         <div className="form-grid">
@@ -322,20 +309,48 @@ export function SettingsPage() {
           <button className="btn btn-primary" disabled={!dirty || saving} onClick={() => save()}>Save</button>
         </div>
       </Card>
-
-      <details className="advanced">
-        <summary>Advanced</summary>
+      <Card title="Hardware shop & eBay (optional)">
+        <p className="muted small">The Hardware page uses a built-in catalog that links to the sellers. To publish your own catalog (with your affiliate
+          links) from your website, enter its https address. eBay keys turn on live used-gear listings and price alerts; an eBay Partner Network
+          campaign id tags eBay links as affiliate links.</p>
+        <div className="form-grid">
+          <label className="field field-wide"><span>Catalog URL (JSON from your website)</span>
+            <input value={v('SHOP_CATALOG_URL') ?? ''} onChange={(e) => set('SHOP_CATALOG_URL', e.target.value)} placeholder="https://… — empty = built-in catalog" /></label>
+          <label className="field"><span>eBay app ID (Client ID)</span>
+            <input value={v('EBAY_CLIENT_ID') ?? ''} onChange={(e) => set('EBAY_CLIENT_ID', e.target.value)} autoComplete="off" /></label>
+          <label className="field"><span>eBay Cert ID (Client secret) {s.EBAY_CLIENT_SECRET_SET ? '(set)' : '(none)'}</span>
+            <input type="password" value={draft.EBAY_CLIENT_SECRET ?? ''} placeholder={s.EBAY_CLIENT_SECRET_SET ? '•••••• (unchanged)' : 'from developer.ebay.com'}
+              onChange={(e) => set('EBAY_CLIENT_SECRET', e.target.value)} autoComplete="new-password" /></label>
+          <label className="field"><span>eBay Partner Network campaign id</span>
+            <input value={v('EBAY_CAMPAIGN_ID') ?? ''} onChange={(e) => set('EBAY_CAMPAIGN_ID', e.target.value.replace(/\D/g, ''))} placeholder="10 digits — optional" /></label>
+          <label className="field"><span>eBay site</span>
+            <select value={v('EBAY_MARKETPLACE') ?? 'EBAY_US'} onChange={(e) => set('EBAY_MARKETPLACE', e.target.value)}>
+              {['EBAY_US', 'EBAY_GB', 'EBAY_DE', 'EBAY_FR', 'EBAY_IT', 'EBAY_ES', 'EBAY_CA', 'EBAY_AU'].map((m) => <option key={m} value={m}>{m.replace('EBAY_', 'eBay ')}</option>)}
+            </select></label>
+          <label className="toggle"><input type="checkbox" checked={v('NEWS_MONITOR') !== false}
+            onChange={(e) => set('NEWS_MONITOR', e.target.checked)} /> Check news, releases, events, firmware and price alerts in the background</label>
+        </div>
+      </Card>
+      </>}
+      {section === 'advanced' && <>
+      <Card title="Logs and servers">
         <div className="row-actions">
           <button className="btn" onClick={() => navigate('/troubleshooting')}>≡ Logs & troubleshooting</button>
           <button className="btn" onClick={() => navigate('/assembly64')}>⇅ Assembly64 servers</button>
           <a className="btn" href="/docs" target="_blank" rel="noreferrer">API docs</a>
         </div>
+      </Card>
         {status?.capabilities && (
           <Card title={`Capabilities — ${status.capabilities.product || 'device'} ${status.capabilities.firmware}`}>
             <CapabilityTable caps={status.capabilities} />
           </Card>
         )}
-      </details>
+      </>}
+      {dirty && <div className="settings-save" role="status"><span>You have changes that are not saved.</span>
+        <button className="btn btn-ghost" onClick={() => setDraft({})} disabled={saving}>Undo</button>
+        <button className="btn btn-primary" onClick={() => save()} disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button></div>}
+      </div>
+      </div>
     </div>
   )
 }

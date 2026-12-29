@@ -5,7 +5,7 @@ Seven features under **Hobby** in the menu. Each one is a self-contained plug-in
 - `app/services/<name>.py` with `attach(container)`
 - `app/api/<name>_api.py`
 
-Background checks follow the `NEWS_MONITOR` setting (Settings → Hardware shop & eBay).
+Background checks follow the `NEWS_MONITOR` setting (Settings → Publishing and shops).
 
 ## 🛒 Hardware (`/shop`): link-out only
 - **Catalog:** 39 verified products from 15 sellers, covering power supplies and over-voltage protection, REU/EasyFlash
@@ -70,7 +70,7 @@ Background checks follow the `NEWS_MONITOR` setting (Settings → Hardware shop 
   - dates: this month, the next 30 days / 3 / 6 / 12 months, or a custom range
   - country (your home country first), then state or province
   - type and keyword
-- **⭐ Home country (US by default):** set in Settings → Sources & updates (`EVENTS_HOME_COUNTRY`). Its events get their
+- **⭐ Home country (US by default):** set in Settings → Updates (`EVENTS_HOME_COUNTRY`). Its events get their
   own section at the top, a blue highlight and the state badge; "⭐ … first" can be switched off.
 - **Places are tidied:** "USA" and "U.S." become United States, and "Las Vegas, NV" or "Portland, Oregon" give the state.
 - **Sources** (all on the scheduler below):

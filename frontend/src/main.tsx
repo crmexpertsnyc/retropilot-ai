@@ -40,6 +40,9 @@ import { YearsPage } from './pages/YearsPage'
 import { GameStudioPage } from './pages/GameStudioPage'
 import { WebGamePage } from './pages/WebGamePage'
 import { StudioPage } from './pages/StudioPage'
+import { WelcomePage } from './pages/WelcomePage'
+import { introDue } from './services/intro'
+import { look } from './services/look'
 import { SettingsPage } from './pages/SettingsPage'
 import { Troubleshooting } from './pages/Troubleshooting'
 import { Assembly64Page } from './pages/Assembly64Page'
@@ -62,8 +65,21 @@ function FirstRunGate({ children }: { children: React.ReactNode }) {
       .catch(() => setState('ready'))
   }, [])
   if (state === 'loading') return null
-  if (state === 'setup' && location.pathname !== '/setup') return <Navigate to="/setup" replace />
+  if (state === 'setup' && !['/setup', '/welcome'].includes(location.pathname)) return <Navigate to={introDue() ? '/welcome' : '/setup'} replace />
   return <>{children}</>
+}
+
+/** Home, or on the first page of a visit: the introduction (once per device) or the page chosen in Settings, Look. */
+function Front() {
+  const [to] = useState(() => {
+    if (introDue()) return '/welcome'
+    try {
+      if (sessionStorage.getItem('c64.started')) return '/'
+      sessionStorage.setItem('c64.started', '1')
+    } catch { return '/' }
+    return look().start
+  })
+  return to === '/' ? <Dashboard /> : <Navigate to={to} replace />
 }
 
 function InputErrors() {
@@ -81,13 +97,14 @@ createRoot(document.getElementById('root')!).render(
         <BrowserRouter>
           <FirstRunGate>
             <Routes>
+              <Route path="/welcome" element={<WelcomePage />} />
               <Route path="/setup" element={<SetupWizard />} />
               <Route path="/stream-view" element={<StreamView />} />
               <Route path="/desktop" element={<DesktopPage />} />
               <Route path="/tv" element={<TvMode />} />
               <Route path="/netplay/:code" element={<NetplayGuest />} />
               <Route element={<Layout />}>
-                <Route index element={<Dashboard />} />
+                <Route index element={<Front />} />
                 <Route path="library" element={<Library />} />
                 <Route path="catalog" element={<CatalogPage />} />
                 <Route path="emulate" element={BROWSER_PLAY ? <EmulatorPicker /> : <Navigate to="/library" replace />} />

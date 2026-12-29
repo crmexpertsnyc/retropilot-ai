@@ -8,13 +8,13 @@
 .mag-answer-text { font-size: 1.02rem; line-height: 1.55; margin: 0 0 .75rem; overflow-wrap: anywhere; }
 .mag-cite {
   display: inline-block; min-width: 1.35em; padding: 0 .3em; margin: 0 .1em; vertical-align: super;
-  font-family: inherit; font-weight: 600; font-size: .7rem; line-height: 1.4; color: #fff; background: var(--accent); border: 0; border-radius: 4px; cursor: pointer;
+  font-family: inherit; font-weight: 600; font-size: .7rem; line-height: 1.4; color: #fff; background: var(--accent-2); border: 0; border-radius: 4px; cursor: pointer;
 }
 .mag-citations { margin: 0; padding-left: 1.5rem; display: grid; gap: .6rem; }
 .mag-citations li::marker { color: var(--accent); font-weight: 700; }
 
 .mag-snippet { overflow-wrap: anywhere; color: var(--muted); }
-.mag-snippet mark, .mag-hits mark { background: rgba(143, 157, 255, .35); color: var(--text); border-radius: 3px; padding: 0 .1em; }
+.mag-snippet mark, .mag-hits mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--text); border-radius: 3px; padding: 0 .1em; }
 .mag-links { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .25rem; }
 .mag-links a.btn { text-decoration: none; }
 

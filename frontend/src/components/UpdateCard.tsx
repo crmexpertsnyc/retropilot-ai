@@ -48,7 +48,7 @@ export function UpdateCard() {
         <button className="btn btn-sm" onClick={check} disabled={!!busy}>{busy === 'check' ? <Spinner /> : null} Check now</button>
       </div>
       {st.newer && !st.canApply && <p className="small">To update, run on the console's computer: <code>{st.command}</code></p>}
-      <p className="muted small">Checked daily (Settings → Sources & updates). Nothing is installed without you pressing Update now.
+      <p className="muted small">Checked daily (Settings → Updates). Nothing is installed without you pressing Update now.
         Your settings, library and saves are kept.</p>
       <details><summary>Where updates come from</summary>
         <label className="field"><span>GitHub project, owner/name{st.git && <span className="muted small"> (optional for git copies)</span>}</span>

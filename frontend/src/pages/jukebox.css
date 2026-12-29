@@ -9,7 +9,7 @@
 .jb-now {
   position: sticky; top: .5rem; z-index: 5;
   display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
-  background: var(--accent-2);
+  background: var(--accent-2); color: #fff;
   border: 1px solid var(--accent); border-radius: var(--radius); padding: .75rem 1rem;
 }
 .jb-now-info { flex: 1 1 240px; min-width: 0; }

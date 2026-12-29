@@ -598,9 +598,9 @@ class EventService:
     async def research(self, queries: list[str] | None = None) -> dict[str, Any]:
         """🤖 Find fairs, expos and meetups worldwide with web search. Raises AskError when no AI / web search."""
         if not self.ask.provider.configured:
-            raise AskError("This needs an AI model — add your Claude API key under Settings → AI assistant")
+            raise AskError("This needs an AI model — add your Claude API key under Settings → AI")
         if not self.ask.web_search_on:
-            raise AskError("Finding events needs web search — add a Brave Search API key under Settings → AI assistant")
+            raise AskError("Finding events needs web search — add a Brave Search API key under Settings → AI")
         if self._research_lock.locked():
             raise AskError("Already looking for events — give it a minute")
         async with self._research_lock:

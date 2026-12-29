@@ -6,6 +6,7 @@ import { useDialog } from '../hooks/useDialog'
 import { useLive } from '../hooks/useLive'
 import { api, errorMessage } from '../services/api'
 import { rank } from '../services/focus'
+import { SECTIONS } from '../services/settingsSections'
 import type { Game } from '../shared/types'
 import { PAGES } from './SideNav'
 import { useToast } from './Toasts'
@@ -77,7 +78,8 @@ export function CommandPalette({ canInput }: { canInput: boolean }) {
     if (status?.connected) add('release', 'Release all keys and joysticks', '', say('release all'))
     const pages: Entry[] = PAGES.filter((p) => (!p.needsInput || canInput) && (BROWSER_PLAY || !p.browserPlay))
       .map((p) => ({ id: p.to, label: p.label, hint: p.hint, kind: 'Page', run: go(p.to) }))
-    const found = [...actions, ...pages].map((e) => ({ e, score: rank(q, e.label, e.hint) })).filter((x) => x.score > 0)
+    const settings: Entry[] = q.trim() ? SECTIONS.map((x) => ({ id: `set-${x.id}`, label: `Settings: ${x.label}`, hint: x.hint, kind: 'Setting', run: go(`/settings#${x.id}`) })) : []
+    const found = [...actions, ...pages, ...settings].map((e) => ({ e, score: rank(q, e.label, e.hint) })).filter((x) => x.score > 0)
       .sort((a, b) => b.score - a.score).map((x) => x.e)
     const mine: Entry[] = games.map((g) => ({ id: `g${g.id}`, label: g.title, hint: [g.publisher, g.year].filter(Boolean).join(', '), kind: 'Game', run: go(`/games/${g.id}`) }))
     const typed: Entry[] = q.trim() ? [{ id: 'say', label: `Do: ${q.trim()}`, hint: 'as a command or a question', kind: 'Say', run: say(q.trim()) }] : []

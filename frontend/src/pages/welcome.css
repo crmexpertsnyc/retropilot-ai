@@ -1,0 +1,32 @@
+.intro { max-width: 1080px; margin: 0 auto; padding: 1.25rem 1.25rem 4rem; }
+.intro-top { display: flex; align-items: center; gap: .9rem; padding-bottom: 1rem; }
+.intro-top .brand-stripes { width: 48px; }
+.intro-top .brand-name { margin-right: auto; font-weight: 400; }
+.intro main { display: grid; gap: 5rem; }
+.intro section > div, .intro section > img { min-width: 0; }
+.intro p { max-width: 34rem; font-size: 1.1rem; }
+.intro h2 { font: 24px/1.25 var(--pixel); }
+.intro-hero { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; align-items: center; padding-top: 2.5rem; }
+.intro-hero h1 { font-size: 32px; line-height: 1.3; }
+.intro-screen { background: var(--screen); border: 28px solid var(--screen-edge); color: var(--screen-ink); aspect-ratio: 4 / 3; padding: 1rem; overflow: hidden; }
+.intro-screen p { font: 16px/1.5 var(--pixel); margin: 0; }
+.intro-cursor { display: inline-block; width: 16px; height: 16px; vertical-align: -2px; background: var(--screen-ink); animation: intro-blink 1s steps(1) infinite; }
+@keyframes intro-blink { 50% { opacity: 0; } }
+.intro-row { display: grid; grid-template-columns: 3fr 2fr; gap: 3rem; align-items: center; }
+.intro-row img { width: 100%; height: auto; display: block; border-radius: 4px; }
+.intro-flip { grid-template-columns: 2fr 3fr; }
+.intro-flip img { order: 1; image-rendering: pixelated; }
+.intro-row a { margin-right: 1.25rem; }
+.intro-more { border-top: 1px solid var(--line); padding-top: 2rem; }
+.intro-more dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.25rem 2rem; }
+.intro-more dt { font-weight: 600; }
+.intro-more dd { margin: .2rem 0 0; color: var(--muted); }
+.intro-more p { font-size: 1rem; }
+@media (max-width: 800px) {
+  .intro main { gap: 3rem; }
+  .intro-hero, .intro-row, .intro-flip { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+  .intro-hero { padding-top: .5rem; }
+  .intro-hero h1 { font-size: 24px; }
+  .intro-screen { border-width: 16px; }
+  .intro-flip img { order: 0; }
+}

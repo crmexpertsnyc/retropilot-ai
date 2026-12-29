@@ -71,7 +71,7 @@ Ultimate's modem emulation.
   - The image is decoded and re-encoded as a PNG of at most 320 px, served from the console with `nosniff`.
   - Each board is retried at most monthly. Admins can remove a wrong picture in the board's details, and "Look now" runs the search on demand.
 
-## Schedules (Settings → Sources & updates)
+## Schedules (Settings → Updates)
 
 - **BBS directory**: weekly (`7d`); can be changed or switched off.
 - **BBS reachability**: daily.

@@ -1,7 +1,7 @@
 .places { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .35rem; }
 .place { display: inline-flex; align-items: center; gap: .35rem; font-size: .8rem; white-space: normal; }
 .place::before { content: ''; width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; flex: none; }
-.place-app { color: #b4bdff; }
+.place-app { color: var(--accent); }
 .place-c64 { color: var(--ok); }
 .place-teensyrom { color: var(--warn); }
 .place-online, .place-nowhere { color: var(--muted); }

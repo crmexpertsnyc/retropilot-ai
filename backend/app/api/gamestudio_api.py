@@ -36,7 +36,7 @@ def owner(request: Request, c: Container = Depends(get_container), s: GameStudio
     if not is_admin(request.scope, c):
         raise HTTPException(
             403,
-            "Approving and publishing need the console password: set one in Settings → Security and sign in, "
+            "Approving and publishing need the console password: set one in Settings → Phones and password, "
             "or use this on the console's own computer.",
         )
     return s
