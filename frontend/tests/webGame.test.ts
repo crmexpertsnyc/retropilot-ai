@@ -2,14 +2,14 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import vm from 'node:vm'
-import { checkLevel, damage, dressed, embedCode, neutral, paint, readGame, webPackage, writeGame, type WebLevel } from '../src/services/webGame.ts'
+import { checkLevel, damage, dressed, embedCode, neutral, moreHeroes, paint, readGame, webPackage, writeGame, type WebLevel } from '../src/services/webGame.ts'
 import { zip } from '../src/services/zip.ts'
 
 const page = readFileSync(new URL('../public/games/super-crm-brothers/index.html', import.meta.url), 'utf8')
 const game = readGame(page)
 
 test('the shipped game: every level can be finished with jumps of at most 4 blocks wide and 3 high, and nobody gets stuck', () => {
-  assert.equal(game.levels.length, 4)
+  assert.equal(game.levels.length, 5)
   for (const l of game.levels) { const c = checkLevel(l); assert.deepEqual([l.id, c.problems, c.warnings], [l.id, [], []]); assert.ok(l.parts.length === 10 && c.crowd <= 5) }
 })
 
@@ -28,10 +28,10 @@ test('a gap of 5 and a climb of 4 are found, and a trap too', () => {
 })
 
 test('an own game keeps the levels and loses the names and brands of the first one', () => {
-  const mine = neutral(game, 'x1'); assert.deepEqual(mine.heroes.map((h) => h.name), ['ALEX', 'BO', 'CLEO']); assert.equal(damage({ ...mine, heroes: mine.heroes.slice(0, 2), banners: undefined }), '')
+  const mine = neutral(game, 'x1'); assert.deepEqual(mine.heroes.map((h) => h.name), ['ALEX', 'BO', 'CLEO', 'DREW', 'EVE', 'FINN', 'GIA', 'HUGO', 'IVY', 'JAY', 'KIT']); assert.equal(damage({ ...mine, heroes: mine.heroes.slice(0, 2), banners: undefined }), '')
   const text = JSON.stringify(mine)
   assert.equal(damage(mine), ''); assert.deepEqual(mine.levels[2].parts, game.levels[2].parts)
-  assert.equal(/crm|elevait|retropilot\.ai|staten|excelius|spreadsheet|"JP"|michal"?,|daria"?,|copilot|outreach|revenue|founder|princess|hubspot/i.test(text.replace(/"sprite":"\w+"/g, '')), false, text.match(/.{20}(crm|elevait|excelius|spreadsheet|founder|princess).{20}/i)?.[0])
+  assert.equal(/crm|elevait|retropilot\.ai|staten|excelius|spreadsheet|"JP"|michal"?,|daria"?,|copilot|outreach|revenue|founder|princess|hubspot|engagepro|linkedin|gwen"?,|nandini"?,|agustin"?,|hesham"?,|fernando"?,|julien"?,|liam"?,/i.test(text.replace(/"sprite":"\w+"/g, '')), false, text.match(/.{20}(crm|elevait|excelius|spreadsheet|founder|princess).{20}/i)?.[0])
 })
 
 test('texts can never become a program', () => {
@@ -50,15 +50,15 @@ test('what exists once is moved when it is drawn again', () => {
   assert.equal(paint(game.levels[0], 10, 5, 5, 'E'), game.levels[0])
 })
 
-const rules = () => vm.runInNewContext(`${/<script id="rules">([\s\S]*?)<\/script>/.exec(page)![1]};({loadLevel,step,retry,newRun,place,startBoss,moving,free,solid,tile,g:()=>G,clear:()=>{sounds.length=0}})`, { document: { getElementById: () => ({ textContent: JSON.stringify(game) }) } })
+const rules = () => vm.runInNewContext(`${/<script id="rules">([\s\S]*?)<\/script>/.exec(page)![1]};({loadLevel,step,retry,newRun,place,startBoss,moving,free,solid,tile,g:()=>G,heard:sounds,clear:()=>{sounds.length=0}})`, { document: { getElementById: () => ({ textContent: JSON.stringify(game) }) } })
 
 test('each level has a secret for each hero, and it opens', () => {
   const R = rules()
-  for (const [n, hero] of [0, 1, 2, 3].flatMap((n) => [[n, 0], [n, 2]])) {
+  for (const [n, hero] of [0, 1, 2, 3, 4].flatMap((n) => [[n, 0], [n, 2]])) {
     R.loadLevel(R.newRun(hero), n); let g = R.g(), T: number[] = []
     for (let x = 0; x < g.w; x++) for (let y = 0; y < 11; y++) if (R.tile(x, y) === 'T') T = [x, y]
     R.place([T[0] - 13, T[1]]); for (let i = 0; i < 90; i++) R.step(i === 30 ? 32 : 0)
-    assert.equal(g.count.secrets, 1, `target ${n}`); assert.ok(g.gate.every(([x, y]: number[]) => R.tile(x, y) === '.'))
+    assert.equal(g.count.secrets, 1, `target ${n}`); assert.ok(R.heard.includes(`card:${game.levels[n].secrets![0][0]}`)); assert.ok(g.gate.every(([x, y]: number[]) => R.tile(x, y) === '.'))
     R.loadLevel(R.newRun(1), n); g = R.g(); R.place(g.doors['3'][0]); R.step(0); R.step(4); assert.equal(g.region, 0)
     for (let i = 0; i < 80; i++) R.step(0)
     R.step(64); R.step(0); R.step(4); assert.equal(g.region, 1, `door ${n}`); R.step(0); for (let i = 0; i < 30; i++) R.step(0); R.step(4); assert.equal(g.region, 0)
@@ -78,7 +78,7 @@ test('the rules: never more than eight things move, and a new life begins on fir
   const R = rules()
   let seed = 11; const dice = () => (seed = seed * 48271 % 2147483647) / 2147483647
   for (let run = 0; run < 160; run++) {
-    R.loadLevel(R.newRun(run % 3), run >> 1 & 3); const g = R.g(); g.run.lives = 99; let held = 0
+    R.loadLevel(R.newRun(run % 11), run % 5); const g = R.g(); g.run.lives = 99; let held = 0
     const spots: number[][] = []; for (let x = 3; x < g.w - 3; x++) for (let y = 1; y < 9; y++) if (R.free(x * 16 + 8, (y + 1) * 16, 6, 20) && R.solid(x, y + 1)) spots.push([x, y])
     const at = spots[Math.floor(dice() * spots.length)]; R.place(at); if (g.arena && at[0] >= 220) R.startBoss()
     for (let i = 0; i < 1500; i++) {
@@ -93,6 +93,7 @@ test('the rules: never more than eight things move, and a new life begins on fir
 
 test('heroes have looks of their own: who is tallest, who is slim, and an older game gets them too', () => {
   const [jp, michal, daria] = game.heroes.map((h) => h.look!)
+  assert.ok(game.heroes.every((h) => h.name === 'MICHAL' || h.look!.tall < michal.tall))
   assert.ok(michal.tall > daria.tall && daria.tall >= jp.tall); assert.deepEqual([jp.build, michal.build, daria.build], ['broad', 'slim', 'slim'])
   assert.match(daria.head.join(''), /7+g+/)
   const old = neutral(game, 'x3'); for (const h of old.heroes) delete h.look
@@ -109,4 +110,20 @@ test('the package for the web is a real zip with the game in it, and the embed c
   const out = execFileSync('python3', ['-c', "import sys,zipfile;z=zipfile.ZipFile(sys.argv[1]);assert z.testzip() is None;print(z.namelist());sys.stdout.write(z.read('index.html').decode())", file], { maxBuffer: 1e7 }).toString()
   assert.ok(out.startsWith("['index.html', 'HOW TO PUT IT ON THE WEB.txt']\n")); assert.equal(out.slice(out.indexOf('\n') + 1), page)
   const code = embedCode('https://a.b/"><script>', '"><script>'); assert.equal(code.includes('<script'), false); assert.match(code, /^<iframe [^<]*><\/iframe>$/)
+})
+
+test('eleven heroes: nobody has the weapon, the special and the speed of somebody else, and one can add and remove', () => {
+  assert.deepEqual(game.heroes.map((h) => h.name), ['JP', 'MICHAL', 'DARIA', 'GWEN', 'PRINCESS', 'NANDINI', 'AGUSTIN', 'HESHAM', 'FERNANDO', 'JULIEN', 'LIAM'])
+  assert.equal(new Set(game.heroes.map((h) => h.weapon + h.special + h.speed)).size, 11); assert.ok(game.heroes.every((h) => h.knows))
+  const more = { ...game, heroes: moreHeroes(game) }; assert.equal(more.heroes.length, 12); assert.equal(damage(more), ''); assert.notEqual(damage({ ...game, heroes: moreHeroes(more) }), '')
+  for (const sprite of ['jp', 'captive', 'switch0', 'constructor']) assert.notEqual(damage({ ...game, heroes: [game.heroes[0], { ...game.heroes[1], sprite }] }), '', sprite)
+})
+
+test('each level teaches one product and asks about it', () => {
+  assert.deepEqual(game.levels.map((l) => l.lesson![0]), ['CRM EXPERTS ONLINE', 'CRMCOPILOT.AI', 'OUTREACHCOPILOT.AI', 'ENGAGEPROCRM.AI', 'REVENUE OS BY ELEVAIT IQ'])
+  assert.ok(game.levels.every((l) => l.quiz!.answers.length === 3)); assert.ok(neutral(game, 'x6').levels.every((l) => !l.lesson && !l.quiz && !l.secrets))
+  const cards = game.levels.flatMap((l) => [l.lesson!, ...l.secrets!]).map((c) => c[0]); assert.equal(new Set(cards).size, 15)
+  assert.match(damage({ ...game, levels: [{ ...game.levels[0], secrets: [['ONE']] }] }), /teaches/)
+  const quiz = (q: object) => damage({ ...game, levels: [{ ...game.levels[0], quiz: { ...game.levels[0].quiz!, ...q } }] })
+  assert.equal(quiz({}), ''); for (const q of [{ right: 3 }, { answers: ['ONE'] }, { answers: ['A', ' '] }, { ask: ['x'.repeat(49)] }]) assert.match(quiz(q), /teaches/)
 })

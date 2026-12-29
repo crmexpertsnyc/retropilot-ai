@@ -1,6 +1,6 @@
 # Platformer engine for the C64
 
-Version 1.4.0, MIT license, original code and art. One player runs and jumps through levels of up to five screens, finds the keys and
+Version 1.5.0, MIT license, original code and art. One player runs and jumps through levels of up to five screens, finds the keys and
 reaches the door. The screens change at the side, or the picture follows the player (`scroll`).
 
 ## Files
@@ -57,8 +57,14 @@ characters, so a game with a skyline has at most 4 looks.
 
 ## Heroes
 
-`heroes` holds up to three names. With two or more the player chooses on the title with left and right (`heroes.asm`). They differ in name,
+`heroes` holds up to twelve names. With two or more the player chooses on the title with left and right (`heroes.asm`). They differ in name,
 pictures (`hero0_2` is `hero0` of the second one) and color (`player_2`), not in what they can do.
+Only the pictures to the right are in the program; those to the left are made from them, one picture after the choice (`heroleft`).
+
+## Lessons
+
+`lesson` of a level holds up to four lines of 38 letters: a heading and what the player learns. They stand below the result when the level is
+done, and that screen then stays twice as long. A game without lessons is the same, byte for byte, as with version 1.4.0.
 
 - The picture moves in steps of 2 dots. The next one is made ahead in a second place ($3400), the colors move ahead of the beam, and an
   interrupt at line 66 keeps the numbers at the top still.

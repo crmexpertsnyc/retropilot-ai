@@ -1,4 +1,4 @@
-; RetroPilot engine: platformer, version 1.4.0. Copyright (c) the RetroPilot authors, MIT license.
+; RetroPilot engine: platformer, version 1.5.0. Copyright (c) the RetroPilot authors, MIT license.
 ; Run and jump through levels of several screens on the Commodore 64: find the keys, reach the door. The screens change when
 ; the player walks out at the side, or the picture follows the player: "; if scroll" and "; if rooms" mark what only one of
 ; the two needs, "scroll.asm" has the rest. "model.py" moves in the same way, step by step: whoever
@@ -165,6 +165,7 @@ bmax    = $6E           ; the hits at the beginning of the level
 ; if heroes
 hero    = $8E           ; who plays
 hcol    = $8F
+herowait = $CD23        ; the pictures to the left are still to come
 ; endif
 ; if scroll
 ; only when the level scrolls. The player counts x from the left edge of the column "cam"
@@ -1073,6 +1074,9 @@ dt4:
 
 ; ---------------------------------------------------------------- the way of a game
 newgame:
+; if heroes
+        JSR heroleft
+; endif
         LDX #5
         LDA #0
 ng1:    STA score,X
@@ -1343,6 +1347,19 @@ gc1:    LDA #5
         LDA lvname,X
         TAX
         JSR printall
+; if lessons
+        LDX level               ; what this level teaches
+        LDA lsat,X
+        TAX
+gl1:    LDY level
+        TXA
+        CMP lsend,Y
+        BEQ gl2
+        JSR printall
+        INX
+        BNE gl1
+gl2:
+; endif
         LDX #TTIME
         JSR print
         LDX #2
@@ -1372,7 +1389,13 @@ doclear:
         BCS cl1
         JSR newfire
         BNE cl2
-cl1:    DEC timer
+cl1:
+; if lessons
+        LDA frame               ; time to read
+        AND #1
+        BNE cl3
+; endif
+        DEC timer
         BNE cl3
 cl2:    INC level
         LDA level

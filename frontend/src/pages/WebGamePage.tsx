@@ -5,7 +5,7 @@ import { Card, Empty } from '../components/common'
 import { useToast } from '../components/Toasts'
 import { errorMessage } from '../services/api'
 import { line } from '../services/sprites'
-import { BANNERS, BANNER_WIDE, GAMES, HIGH, TEXTS, THEMES, TOOLS, WIDE, checkLevel, damage, dressed, neutral, pageOf, paint, readGame, writeGame } from '../services/webGame'
+import { BANNERS, BANNER_WIDE, GAMES, HEROES, HIGH, TEXTS, THEMES, TOOLS, WIDE, checkLevel, damage, dressed, moreHeroes, neutral, pageOf, paint, readGame, writeGame } from '../services/webGame'
 import type { WebGame, WebLevel } from '../services/webGame'
 import { HeroPainter } from './HeroPainter'
 import { ShareWebGame } from './ShareWebGame'
@@ -54,6 +54,29 @@ function Map({ level, screen, letter, put }: { level: WebLevel; screen: number; 
 
 const save = (name: string, text: string, type: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000) }
 const Text = ({ label, value, max, set }: { label: string; value: string; max: number; set: (v: string) => void }) => <label className="field">{label}<input value={value} maxLength={max} onChange={(e) => set(e.target.value)} /></label>
+/** What the player learns after a level, and the question that opens the next one. */
+function Lesson({ level, set }: { level: WebLevel; set: (level: WebLevel) => void }) {
+  const q = level.quiz
+  return <details><summary>What this level teaches{level.lesson ? `: ${level.lesson[0]}` : ''}</summary>
+    {level.lesson && <><Lines key={level.id} label="After the level: a heading, then up to 3 lines" value={level.lesson} many={4} max={44} set={(lesson) => set({ ...level, lesson })} />
+      <button className="btn btn-sm btn-ghost" onClick={() => set({ ...level, lesson: undefined, quiz: undefined })}>Remove the lesson</button></>}
+    {!level.lesson && <button className="btn btn-sm" onClick={() => set({ ...level, lesson: ['WHAT TO KNOW', 'Tell something here'] })}>Add a lesson</button>}
+    {level.lesson && !q && <button className="btn btn-sm" onClick={() => set({ ...level, quiz: { ask: ['What did you learn?'], answers: ['THIS', 'THAT'], right: 0 } })}>Add a question</button>}
+    {q && <>
+      <Lines key={`${level.id} ask`} label="Question; the right answer opens the next level" value={q.ask} many={2} max={48} set={(ask) => set({ ...level, quiz: { ...q, ask } })} />
+      <div className="gs-form">{q.answers.map((a, i) => <Text key={i} label={`Answer ${i + 1}`} value={a} max={36} set={(v) => set({ ...level, quiz: { ...q, answers: q.answers.map((x, k) => k === i ? v : x) } })} />)}
+        <label className="field">Right answer<select value={q.right} onChange={(e) => set({ ...level, quiz: { ...q, right: Number(e.target.value) } })}>{q.answers.map((a, i) => <option key={i} value={i}>{i + 1}: {a}</option>)}</select></label></div>
+      <div className="row-actions">
+        {q.answers.length < 3 && <button className="btn btn-sm" onClick={() => set({ ...level, quiz: { ...q, answers: [...q.answers, 'SOMETHING ELSE'] } })}>Add an answer</button>}
+        <button className="btn btn-sm btn-ghost" onClick={() => set({ ...level, quiz: undefined })}>Remove the question</button></div>
+    </>}
+    {level.secrets
+      ? <>{level.secrets.map((c, i) => <Lines key={`${level.id} ${i}`} label={i ? 'Card behind the secret door' : 'Card for hitting the target'} value={c} many={4} max={44} set={(v) => set({ ...level, secrets: level.secrets!.map((x, k) => k === i ? v : x) })} />)}
+        <button className="btn btn-sm btn-ghost" onClick={() => set({ ...level, secrets: undefined })}>Remove the cards</button></>
+      : <button className="btn btn-sm" onClick={() => set({ ...level, secrets: [['FIRST CARD', 'Tell something here'], ['SECOND CARD', 'And here']] })}>Add cards for the two secrets</button>}
+  </details>
+}
+
 const Lines = ({ label, value, many, max, set }: { label: string; value: string[]; many: number; max: number; set: (v: string[]) => void }) =>
   <label className="field">{label} <span className="muted small">(up to {many} lines of {max} letters)</span><textarea rows={Math.min(8, many)} value={value.join('\n')} onChange={(e) => set(e.target.value.split('\n').slice(0, many).map((s) => s.slice(0, max)))} /></label>
 
@@ -133,11 +156,13 @@ export function WebGamePage() {
       </Card>
       <Card title="Heroes">
         {game.heroes.map((h, i) => { const set = (m: Partial<typeof h>) => put({ heroes: game.heroes.map((x, k) => k === i ? { ...x, ...m } : x) }); return <div key={i}>
-          <div className="gs-form"><Text label={`Hero ${i + 1}`} value={h.name} max={7} set={(name) => set({ name })} /><Text label="Role" value={h.role} max={24} set={(role) => set({ role })} />
+          <div className="gs-form"><Text label={`Hero ${i + 1}`} value={h.name} max={8} set={(name) => set({ name })} /><Text label="Role" value={h.role} max={24} set={(role) => set({ role })} /><Text label="What this hero knows about" value={h.knows ?? ''} max={48} set={(v) => set({ knows: v || undefined })} />
             <label className="field">Weapon<select value={h.weapon} onChange={(e) => set({ weapon: e.target.value })}><option value="blaster">Blaster: straight and far</option><option value="boomerang">Boomerang: comes back with items</option><option value="plane">Paper planes: steer toward the target</option></select></label>
             <label className="field">Special<select value={h.special} onChange={(e) => set({ special: e.target.value })}><option value="slow">Slows everything down</option><option value="reveal">Shows hidden things</option><option value="agents">Helpers bring items</option></select></label></div>
           <Lines label="On the card" value={h.lines} many={4} max={23} set={(lines) => set({ lines })} />
-          {h.look && <HeroPainter name={h.name} look={h.look} set={(look) => set({ look })} />}</div> })}
+          {h.look && <HeroPainter name={h.name} look={h.look} set={(look) => set({ look })} />}
+          <div className="row-actions"><button className="btn btn-sm btn-ghost" disabled={game.heroes.length < 2} aria-label={`Remove ${h.name}`} onClick={() => put({ heroes: game.heroes.filter((_, k) => k !== i) })}>Remove this hero</button></div></div> })}
+        <button className="btn btn-sm" disabled={game.heroes.length >= HEROES} onClick={() => put({ heroes: moreHeroes(game) })}>Add a hero</button>
       </Card>
       <Card title="Levels">
         <div className="gs-tabs" role="group" aria-label="Level">{game.levels.map((l, i) => <button key={i} className={`btn btn-sm ${i === at ? 'btn-primary' : ''}`} aria-pressed={i === at} onClick={() => { setN(i); setScreen(0) }}>{l.id}{checks[i]?.problems.length ? ' ⚠' : ''}</button>)}</div>
@@ -145,6 +170,7 @@ export function WebGamePage() {
           <label className="field">Look<select value={level.theme} onChange={(e) => setLevel({ ...level, theme: e.target.value })}>{THEMES.map(([v, s]) => <option key={v} value={v}>{s}</option>)}</select></label>
           <label className="field">Music<select value={level.music} onChange={(e) => setLevel({ ...level, music: e.target.value })}>{Object.keys(game.music).map((m) => <option key={m}>{m}</option>)}</select></label></div>
         <Lines label="Billboards from left to right; | begins the second line" value={level.signs} many={40} max={29} set={(signs) => setLevel({ ...level, signs })} />
+        <Lesson level={level} set={setLevel} />
         <div className="gs-tabs" role="group" aria-label="Screen">{screens.map((_, i) => <button key={i} className={`btn btn-sm ${i === scr ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={i === scr} onClick={() => setScreen(i)}>{i < level.parts.length ? i + 1 : `Room ${i - level.parts.length + 1}`}</button>)}</div>
         <div className="gs-blocks" role="group" aria-label="What to draw">{TOOLS.map(([l, name]) => <button key={l} className={l === letter ? 'on' : ''} aria-pressed={l === letter} onClick={() => setLetter(l)}><span className="gs-chip" aria-hidden="true" style={{ background: colors(l)[0] || '#15151c', color: colors(l)[1] ?? '#000' }}>{'.#B='.includes(l) ? '' : SHOWN[l] ?? l}</span>{name}</button>)}</div>
         <Map level={level} screen={scr} letter={letter} put={(dots) => setLevel(dots.reduce((l, [x, y]) => paint(l, scr, x, y, letter), level))} />

@@ -29,7 +29,7 @@ something from outside). The state is the one after this phase.
 | Levels of a platform game drawn block by block, and checked that they can be finished | Implemented | `PlatformEditor.tsx`, `engines/platformer/model.py` |
 | Ladders and moving platforms in platform games | Built | Since engine 1.1.0; never tried on a real C64 |
 | Bosses in platform games | Built | Engine 1.2.0; never tried on a real C64 |
-| Browser games: Super CRM Brothers | Built | `frontend/public/games/super-crm-brothers/index.html`, one file; played to the end by a script with all three heroes; a person liked an earlier version |
+| Browser games: Super CRM Brothers | Built | `frontend/public/games/super-crm-brothers/index.html`, one file; a script finished an earlier version with three heroes, and the new level 1-4 with four of the eleven; a person liked an earlier version |
 | Own version of a finished game | Built | Browser game: `/game-studio/web/<id>`, download as one HTML file. C64 games: “Use as template” |
 | Point-and-click adventures: a two-room prototype with verbs, inventory, conversations, rules, hints | Built | `engines/adventure` 0.1.0; no saved games yet; never tried on a real C64 |
 | Visual editor for adventures: map, rooms, own pictures, rules, conversations, story, tests | Built | `pages/AdventureEditor.tsx`; tried in a browser with pointer and keys only, not yet by a person |

@@ -182,6 +182,8 @@ export function PlatformEditor({ art, theme, scroll, ...props }: LevelEditorProp
             <Num label="Enemy speed %" value={level.speed} min={40} max={220} set={(v) => put({ speed: Math.round(v) })} />
             {level.rooms[level.rooms.length - 1].some((r) => r.includes('B')) && <Num label="Hits the boss takes" value={level.boss_hits} min={1} max={6} set={(v) => put({ boss_hits: Math.round(v) })} />}
           </div>
+          <label className="field" key={`lesson ${n}`}>What the player learns, shown when the level is done: a heading, then up to 3 lines of 38 letters
+            <textarea rows={4} defaultValue={(level.lesson ?? []).join('\n')} onBlur={(e) => { const v = e.target.value.split('\n').slice(0, 4).map((s) => s.slice(0, 38)); put({ lesson: v.some((s) => s.trim()) ? v : [] }) }} /></label>
           {art?.tiles ? <Rooms key={`${props.version} ${n}`} art={art} look={look} level={level} put={put} scroll={scroll} /> : <p className="muted">Loading…</p>}
         </>
       }}

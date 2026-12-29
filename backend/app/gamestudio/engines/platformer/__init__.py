@@ -85,7 +85,7 @@ LOOKS = {
     "harbor": (6, 0, 8, (7, 7, 7, 1)),
 }
 FIRST_TILE = 96
-MORE_HEROES = (13, 7)  # their colors, when nobody chose others
+MORE_HEROES = (13, 7, 3, 4, 8, 6, 1, 2, 5, 10, 15)  # their colors, when nobody chose others
 FREE = (64, 68, 72, 76, 88, 92)  # characters no level uses: room for more tiles
 
 
@@ -102,6 +102,7 @@ def levels(spec: PlatformSpec) -> list[dict[str, Any]]:
                 "speeds": [within(p * speed, 20, 250) if p else 0 for p in PACE],
                 "rooms": level.rooms,
                 "signs": level.signs,
+                "lesson": level.lesson,
                 "boss": boss_of(level.rooms[-1]),
                 "boss_hits": level.boss_hits,
                 "boss_speed": within(BOSS_PACE * speed, 40, 180),
@@ -137,7 +138,7 @@ def colors(spec: PlatformSpec) -> dict[str, int]:
 
 
 def hero_pictures(n: int) -> list[str]:
-    """The names of the pictures of a hero, 0 to 2."""
+    """The names of the pictures of a hero, from 0."""
     return [f"{p}_{n + 1}" if n else p for p in HERO_PICTURES]
 
 
@@ -285,6 +286,8 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
     logo, paint = PALETTES[spec.palette][2], colors(spec)
     lv = levels(spec)
     kinds = ["scroll" if spec.scroll else "rooms", *(["heroes"] if len(spec.heroes) > 1 else [])]
+    if any(x["lesson"] for x in lv):
+        kinds.append("lessons")
     grey = 12
     pic = {n: 160 + i for i, n in enumerate(PICTURES)}
     used = [n for n in range(4) if any("wjfs"[n] in r for x in lv for room in x["rooms"] for r in room)]
@@ -327,7 +330,13 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
     ]
     texts = title + [m[1:] for m in more] + [(1, None, 1, x["name"] or " ") for x in lv]
     heroes = spec.heroes if len(spec.heroes) > 1 else []
-    texts += [(14, None, paint[HERO_COLORS[i]], x) for i, x in enumerate(heroes)]
+    first_hero = len(texts)
+    dark = (0, 2, 6, 8, 9, 11)  # hard to read on black
+    texts += [(14, None, 1 if paint[HERO_COLORS[i]] in dark else paint[HERO_COLORS[i]], x) for i, x in enumerate(heroes)]
+    lessons = []  # where the texts of each level begin and end
+    for x in lv:
+        lessons.append((len(texts), len(texts) + len(x["lesson"])))
+        texts += [(16 + i + (i > 0), None, 1 if i else 7, line or " ") for i, line in enumerate(x["lesson"])]
     themes = [t for t in THEMES if any(x["theme"] == t for x in lv)]  # only those of this game
     jump, up = JUMP & 0xFFFF, SPRING_UP & 0xFFFF
     const = {
@@ -375,7 +384,7 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
     if spec.scroll:
         const |= {"backdrop": "$3400", "backdropsize": 1024}  # the second picture, which the game draws itself
     if heroes:
-        const |= {"NHEROES": len(heroes), "THERO": len(texts) - len(heroes)}
+        const |= {"NHEROES": len(heroes), "THERO": first_hero}
     const |= {m[0]: len(title) + i for i, m in enumerate(more)}
     middle = [where.get(i, 0) for i in range(-1, 4)]
     left = [x * 2 + 12 for x in middle]
@@ -470,18 +479,21 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
     no_boss = "addboss:\nmoveboss:\nmeetboss:\nbosspic:\nlocboss:\n        RTS\n"
     out.append(source(HERE / "boss.asm", *kinds) if bosses else no_boss)
     if heroes:
-        art, n = assets.with_own(HERE / "art.txt", None, spec.sprites, COPIES), len(PICTURES)
-        at = [i + n * left for left in (0, 1) for i in (PICTURES.index(p) for p in HERO_PICTURES)]
+        art = assets.with_own(HERE / "art.txt", None, spec.sprites, COPIES)
+        at = [PICTURES.index(p) + len(PICTURES) * left for left in (0, 1) for p in HERO_PICTURES]
         out += [
             source(HERE / "heroes.asm"),
             rows("herocol", [paint[HERO_COLORS[i]] for i in range(len(heroes))]),
-            split("herotolo", "herotohi", [0x2800 + 64 * i for i in reversed(at)]),
+            split("herotolo", "herotohi", [0x2800 + 64 * i for i in at]),
+            split("herosteplo", "herostephi", [63 * i for i in range(len(HERO_PICTURES))]),
+            rows("heroturn", [(b & 3) << 6 | (b & 12) << 2 | (b & 48) >> 2 | b >> 6 for b in range(256)]),
             "".join(f"{'' if i else 'herolo:'} .byte <hero{i}s\n" for i in range(len(heroes))),
             "".join(f"{'' if i else 'herohi:'} .byte >hero{i}s\n" for i in range(len(heroes))),
         ]
         for i in range(len(heroes)):
-            both = [assets.sprite([x[::-1] if left else x for x in art[p]]) for left in (0, 1) for p in hero_pictures(i)]
-            out.append(rows(f"hero{i}s", b"".join(both)))
+            out.append(rows(f"hero{i}s", b"".join(assets.sprite(art[p])[:63] for p in hero_pictures(i))))
+    if "lessons" in kinds:
+        out += [rows("lsat", [a for a, _ in lessons]), rows("lsend", [b for _, b in lessons])]
     if spec.scroll:
         out += [source(HERE / "scroll.asm"), scroll_code(), far_away(spec, themes, lv, places_of)]
     for i, x in enumerate(lv):

@@ -26,7 +26,7 @@ const KINDS: Record<string, GameKind> = {
   },
   'platformer': {
     texts: [...TITLE, ['presents', 'Line above the title', 38]],
-    lists: [['heroes', (i) => i ? `Player ${i + 1} to choose` : 'Name of the player', 3, 12], ['win_lines', (i) => `When you win, line ${i + 1}`, 4, 38]],
+    lists: [['heroes', (i) => i ? `Player ${i + 1} to choose` : 'Name of the player', 12, 12], ['win_lines', (i) => `When you win, line ${i + 1}`, 4, 38]],
     numbers: [
       ['levels', 'Levels', 1, 12], ['screens_per_level', 'Screens in a level', 1, 5], ['lives', 'Lives', 1, 9], ['enemies', 'Enemies %', 0, 200],
       ['enemy_speed', 'Enemy speed %', 40, 250],

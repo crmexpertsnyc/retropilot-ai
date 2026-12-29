@@ -1,7 +1,7 @@
 {
   "id": "c64-platformer",
   "name": "Platformer",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "platforms": ["c64"],
   "genres": ["platformer"],
   "studio": "platform",

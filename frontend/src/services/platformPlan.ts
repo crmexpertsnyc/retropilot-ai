@@ -1,5 +1,5 @@
 /** Levels of a platform game: screens of 20 by 11 blocks, one letter for each. The rules are those of the engine's design.py. */
-export interface PlatformLevel { name: string; theme: string; time: number; speed: number; boss_hits: number; rooms: string[][]; signs?: Sign[] }
+export interface PlatformLevel { name: string; theme: string; time: number; speed: number; boss_hits: number; rooms: string[][]; signs?: Sign[]; lesson?: string[] }
 /** Letters behind a level that scrolls: one or two lines, parted by "|". */
 export interface Sign { screen: number; row: number; col: number; text: string; color: number }
 

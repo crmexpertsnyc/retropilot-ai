@@ -48,9 +48,10 @@ THEMES: tuple[Theme, ...] = ("woods", "cave", "castle", "snow", "works", "city",
 IN_TURN = THEMES[:5]  # what "auto" goes through
 SKYLINES = ("city", "harbor")  # those with something far behind them, when the level scrolls
 MOST_LOOKS = 4  # in one game, when a skyline is among them: there are only 256 characters
-MOST_HEROES, MOST_SIGNS, SIGN_CELLS = 3, 24, 240
+MOST_HEROES, MOST_SIGNS, SIGN_CELLS = 12, 24, 240
+MOST_LESSON, LESSON_WIDE = 4, 38
 HERO_PICTURES = ("hero0", "hero1", "hero2", "herojump", "herodead", "heroclimb")
-COPIES = {f"{p}_{n}": p for n in (2, 3) for p in HERO_PICTURES}  # the second and third hero begin as the first one
+COPIES = {f"{p}_{n}": p for n in range(2, MOST_HEROES + 1) for p in HERO_PICTURES}  # the other heroes begin as the first one
 THEME_WORDS = (
     ("harbor", r"\bharbou?rs?\b|\bferr(?:y|ies)\b|\bdocks?\b|\bpiers?\b|\bstaten island\b"),
     ("city", r"\bcit(?:y|ies)\b|\bnew york\b|\bmanhattan\b|\bskylines?\b|\bskyscrapers?\b|\brooftops?\b"),
@@ -123,6 +124,7 @@ class PlatformLevel(BaseModel):
     speed: int = Field(100, ge=40, le=220, description="percent, on top of the game's enemy speed")
     boss_hits: int = Field(3, ge=1, le=6, description="how often a boss (B) has to be jumped on")
     signs: list[Sign] = Field([], max_length=MOST_SIGNS, description="letters behind the level, in games that scroll")
+    lesson: list[str] = Field([], max_length=MOST_LESSON, description="what the player learns, shown when the level is done")
     rooms: list[list[str]] = Field(
         min_length=1,
         max_length=MAX_WIDE,
@@ -136,6 +138,14 @@ class PlatformLevel(BaseModel):
     @classmethod
     def _letters(cls, v: str) -> str:
         return " ".join(assets.clean(v).split())
+
+    @field_validator("lesson")
+    @classmethod
+    def _told(cls, v: list[str]) -> list[str]:
+        v = [" ".join(assets.clean(x).split()) for x in v]
+        if any(len(x) > LESSON_WIDE for x in v):
+            raise ValueError(f"a line of what the player learns has at most {LESSON_WIDE} letters")
+        return v if any(v) else []
 
     @field_validator("rooms")
     @classmethod
@@ -172,7 +182,7 @@ class PlatformLevel(BaseModel):
 
 ART = Path(__file__).with_name("art.txt")
 COLORS = ("dark", "light", "player", "walker", "jumper", "flyer", "spiky", "lift", "boss")
-HERO_COLORS = ("player", "player_2", "player_3")
+HERO_COLORS = ("player", *(f"player_{n}" for n in range(2, MOST_HEROES + 1)))
 
 
 class PlatformSpec(BaseModel):
@@ -485,6 +495,8 @@ def level_changes(old: PlatformSpec, new: PlatformSpec) -> list[str]:
             more.append(describe(x))
         if before and x.signs != before.signs:
             more.append(_s(len(x.signs), "sign"))
+        if before and x.lesson != before.lesson:
+            more.append("another lesson")
         if x.name and (before is None or x.name != before.name):
             more.append(f"called {x.name}")
         if before and x.theme != before.theme:
@@ -500,8 +512,8 @@ def level_changes(old: PlatformSpec, new: PlatformSpec) -> list[str]:
 
 
 def unnamed(spec: PlatformSpec) -> dict[str, Any]:
-    """For a game that begins as a copy of this one: no names of heroes, no signs."""
-    plan = [{**x.model_dump(), "name": f"LEVEL {n}", "signs": []} for n, x in enumerate(spec.plan, 1)]
+    """For a game that begins as a copy of this one: no names of heroes, no signs, no lessons."""
+    plan = [{**x.model_dump(), "name": f"LEVEL {n}", "signs": [], "lesson": []} for n, x in enumerate(spec.plan, 1)]
     return {"heroes": [f"HERO {n}" for n in range(1, len(spec.heroes) + 1)], "plan": plan}
 
 
