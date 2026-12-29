@@ -42,6 +42,15 @@ def owner(request: Request, c: Container = Depends(get_container), s: GameStudio
     return s
 
 
+async def _picture(request: Request) -> bytes:
+    data = bytearray()
+    async for part in request.stream():
+        data += part
+        if len(data) > MOST_BYTES:
+            raise HTTPException(413, "The file is too large. Use a picture of at most 5 MB.")
+    return bytes(data)
+
+
 async def _run(work) -> Any:  # noqa: ANN001
     try:
         return await work
@@ -166,12 +175,50 @@ async def edit(pid: str, body: dict[str, Any], base: int | None = Query(None, ge
 
 @router.post("/games/{pid}/logo", summary="The maker's logo from an image file (the body of the request); adds a version")
 async def set_logo(pid: str, request: Request, white: bool = False, s: GameStudio = Depends(person)):
-    data = bytearray()
-    async for part in request.stream():
-        data += part
-        if len(data) > MOST_BYTES:
-            raise HTTPException(413, "The file is too large. Use a picture of at most 5 MB.")
-    return await s.set_logo(pid, bytes(data), white)
+    return await s.set_logo(pid, await _picture(request), white)
+
+
+class CoverBody(BaseModel):
+    picture: str = Field(max_length=60)
+    layout: str = Field(max_length=20)
+    line: str = Field("", max_length=48)
+
+
+@router.get("/games/{pid}/covers", summary="Covers made from the game's own pictures, to choose from. No AI")
+def covers(pid: str, s: GameStudio = Depends(studio)):
+    return s.covers(pid)
+
+
+@router.get("/games/{pid}/cover.png", summary="A cover, or the chosen one, for itch.io, the library or a printed box")
+def cover(
+    pid: str,
+    picture: str = Query("", max_length=60),
+    layout: str = Query("classic", max_length=20),
+    line: str = Query("", max_length=48),
+    size: Literal["itch", "library", "box"] = "itch",
+    download: bool = False,
+    s: GameStudio = Depends(studio),
+):
+    data = s.cover(pid, {"picture": picture, "layout": layout, "line": line} if picture else None, size)
+    head = {"Cache-Control": "private, no-cache"}
+    if download:
+        head["Content-Disposition"] = f'attachment; filename="cover-{size}.png"'
+    return Response(data, media_type="image/png", headers=head)
+
+
+@router.put("/games/{pid}/cover", summary="Choose a cover; it goes into the package and to the game in the library")
+async def set_cover(pid: str, body: CoverBody, s: GameStudio = Depends(person)):
+    return await s.set_cover(pid, body.model_dump())
+
+
+@router.delete("/games/{pid}/cover", summary="Back to the cover that is made automatically")
+async def no_cover(pid: str, s: GameStudio = Depends(person)):
+    return await s.set_cover(pid, None)
+
+
+@router.post("/games/{pid}/cover/picture", summary="The maker's own picture for a cover (the body of the request)")
+async def own_cover(pid: str, request: Request, s: GameStudio = Depends(person)):
+    return await s.own_cover(pid, await _picture(request))
 
 
 @router.get("/games/{pid}/drawings", summary="The game's pictures as rows of dots, and its colors, for the editor")

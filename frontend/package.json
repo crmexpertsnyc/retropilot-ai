@@ -1,13 +1,13 @@
 {
   "name": "c64-ai-console-frontend",
   "private": true,
-  "version": "0.26.0",
+  "version": "0.27.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "test": "node --test tests/petscii.test.ts tests/c64Keys.test.ts tests/mouse.test.ts tests/gamepadMap.test.ts tests/store.test.ts tests/directory.test.ts tests/places.test.ts tests/plain.test.ts tests/diskPrompt.test.ts tests/studioText.test.ts tests/focus.test.ts tests/look.test.ts tests/levelPlan.test.ts tests/laneGame.test.ts tests/platformPlan.test.ts tests/startAnalyzer.test.ts tests/sprites.test.ts tests/gameKinds.test.ts tests/webGame.test.ts tests/pointer.test.ts tests/adventure.test.ts tests/arcade.test.ts tests/fun.test.ts tests/scene.test.ts tests/c64Roms.test.mjs",
+    "test": "node --test tests/petscii.test.ts tests/c64Keys.test.ts tests/mouse.test.ts tests/gamepadMap.test.ts tests/store.test.ts tests/directory.test.ts tests/places.test.ts tests/plain.test.ts tests/diskPrompt.test.ts tests/studioText.test.ts tests/focus.test.ts tests/look.test.ts tests/levelPlan.test.ts tests/laneGame.test.ts tests/platformPlan.test.ts tests/startAnalyzer.test.ts tests/sprites.test.ts tests/gameKinds.test.ts tests/webGame.test.ts tests/pointer.test.ts tests/adventure.test.ts tests/arcade.test.ts tests/fun.test.ts tests/scene.test.ts tests/play.test.ts tests/c64Roms.test.mjs",
     "typecheck": "tsc -b --noEmit",
     "preview": "vite preview",
     "predev": "node scripts/copy-emulator.mjs",

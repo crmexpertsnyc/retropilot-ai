@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react'
  */
 export interface Look {
   theme: 'dark' | 'light' | 'auto'
-  color: 'blue' | 'green' | 'amber' | 'red'
+  color: 'blue' | 'green' | 'amber' | 'red' | 'purple' | 'cyan' | 'pink'
   size: 'small' | 'normal' | 'large' | 'huge'
   /** The lettering: src/fonts.css. */
   font: 'retro' | 'c64' | 'arcade' | 'terminal' | 'handheld' | 'typewriter' | 'plain'
@@ -23,6 +23,13 @@ export interface Look {
   scenery: 'moving' | 'still' | 'off'
   /** Dark lines over the picture, like an old monitor. */
   lines: 'off' | 'on'
+  /** The pet in the menu. */
+  pet: 'off' | 'cat' | 'dog' | 'robot'
+  /** A tick for each button. */
+  clicks: 'off' | 'on'
+  /** Minutes without anybody before the screen saver comes. */
+  saver: 'off' | '5' | '10' | '30'
+  saverKind: 'random' | 'stars' | 'bounce' | 'tracks' | 'landscape' | 'clock'
   /** The film while RetroPilot loads. */
   opening: 'random' | 'boot' | 'demo' | 'harbor' | 'tape' | 'disk' | 'tv' | 'flight' | 'level' | 'off'
   openingWhen: 'visit' | 'day' | 'always'
@@ -34,20 +41,39 @@ export interface Look {
 
 export const PLAIN_LOOK: Look = {
   theme: 'dark', color: 'blue', size: 'normal', font: 'retro', reading: 'easy', motion: 'auto', start: '/', pins: ['/library', '/stream', '/game-studio'], hide: [],
-  scenery: 'moving', lines: 'off', opening: 'random', openingWhen: 'visit', openingLength: 'normal', openingSound: false, greeting: '',
+  scenery: 'moving', lines: 'off', pet: 'cat', clicks: 'off', saver: 'off', saverKind: 'random', opening: 'random', openingWhen: 'visit', openingLength: 'normal', openingSound: false, greeting: '',
 }
 export const HOME_PARTS: [string, string][] = [
-  ['keys', 'Row of buttons'], ['fun', 'Picture buttons and question of the day'], ['moment', "Today's C64 moment"], ['week', 'This week in C64'], ['events', 'Coming up'],
+  ['keys', 'Row of buttons'], ['fun', 'Picture buttons, game and question of the day'], ['moment', "Today's C64 moment"], ['week', 'This week in C64'], ['events', 'Coming up'],
   ['foryou', 'For you'], ['yourweek', 'Your week'], ['achievements', 'Achievements'], ['hardware', 'New hardware'], ['machine', 'Machine and drives'],
 ]
 export const MAX_PINS = 8
 
 const KEY = 'c64.look'
 export const CHOICES = {
-  theme: ['dark', 'light', 'auto'], color: ['blue', 'green', 'amber', 'red'], size: ['small', 'normal', 'large', 'huge'],
+  theme: ['dark', 'light', 'auto'], color: ['blue', 'green', 'amber', 'red', 'purple', 'cyan', 'pink'], size: ['small', 'normal', 'large', 'huge'],
   font: ['retro', 'c64', 'arcade', 'terminal', 'handheld', 'typewriter', 'plain'], reading: ['easy', 'same'], motion: ['auto', 'less'],
-  scenery: ['moving', 'still', 'off'], lines: ['off', 'on'], opening: ['random', 'boot', 'demo', 'harbor', 'tape', 'disk', 'tv', 'flight', 'level', 'off'], openingWhen: ['visit', 'day', 'always'], openingLength: ['short', 'normal', 'long'],
+  scenery: ['moving', 'still', 'off'], lines: ['off', 'on'],
+  pet: ['off', 'cat', 'dog', 'robot'], clicks: ['off', 'on'], saver: ['off', '5', '10', '30'], saverKind: ['random', 'stars', 'bounce', 'tracks', 'landscape', 'clock'],
+  opening: ['random', 'boot', 'demo', 'harbor', 'tape', 'disk', 'tv', 'flight', 'level', 'off'], openingWhen: ['visit', 'day', 'always'], openingLength: ['short', 'normal', 'long'],
 }
+export const COLORS: [Look['color'], string][] = [
+  ['blue', 'C64 blue'], ['green', 'Green'], ['amber', 'Amber'], ['red', 'Red'], ['purple', 'Purple'], ['cyan', 'Cyan'], ['pink', 'Pink'],
+]
+/** A whole look with one click. Each one sets the same things, so changing from one to another leaves nothing behind. */
+export type Worn = Pick<Look, 'theme' | 'color' | 'font' | 'reading' | 'scenery' | 'lines'>
+export const THEMES: { id: string; name: string; text: string; set: Worn }[] = [
+  { id: 'breadbin', name: 'Breadbin', text: 'How it comes: dark, C64 blue', set: { theme: 'dark', color: 'blue', font: 'retro', reading: 'easy', scenery: 'moving', lines: 'off' } },
+  { id: 'night', name: 'Night monitor', text: 'Green on black, with monitor lines', set: { theme: 'dark', color: 'green', font: 'terminal', reading: 'same', scenery: 'moving', lines: 'on' } },
+  { id: 'office', name: 'Amber office', text: 'The monitor from work', set: { theme: 'dark', color: 'amber', font: 'c64', reading: 'easy', scenery: 'moving', lines: 'on' } },
+  { id: 'hall', name: 'Arcade hall', text: 'Pink light and arcade letters', set: { theme: 'dark', color: 'pink', font: 'arcade', reading: 'easy', scenery: 'moving', lines: 'on' } },
+  { id: 'sea', name: 'Deep sea', text: 'Cyan and quiet', set: { theme: 'dark', color: 'cyan', font: 'retro', reading: 'easy', scenery: 'moving', lines: 'off' } },
+  { id: 'pocket', name: 'Pocket', text: 'Light and green, for the train', set: { theme: 'light', color: 'green', font: 'handheld', reading: 'easy', scenery: 'moving', lines: 'off' } },
+  { id: 'paper', name: 'Paper', text: 'Light, with a typewriter', set: { theme: 'light', color: 'red', font: 'typewriter', reading: 'same', scenery: 'still', lines: 'off' } },
+  { id: 'calm', name: 'Calm', text: 'Plain letters, nothing moves at the top', set: { theme: 'dark', color: 'purple', font: 'plain', reading: 'easy', scenery: 'off', lines: 'off' } },
+]
+export const wears = (l: Look, set: Worn) => (Object.keys(set) as (keyof Worn)[]).every((k) => l[k] === set[k])
+
 const paths = (v: unknown): string[] | null =>
   Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string'))] : null
 

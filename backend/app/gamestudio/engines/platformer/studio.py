@@ -6,7 +6,7 @@ from typing import Any
 
 from ... import assets
 from ...logic import LEFT, RIGHT
-from ..common.cover import Cover, about_score, start
+from ..common.cover import Cover, Scene, about_score, start
 from . import HERE, LOOKS, PALETTES, THING_COLORS, THINGS, colors, drawings, levels, problems, skylines, tile_set, tiles
 from .design import PlatformLevel, PlatformSpec, auto_plan, change, from_text, level_changes, matches, short, unnamed
 from .pilot import pilot, plan
@@ -77,8 +77,31 @@ def draw_room(c: Cover, room: list[str], theme: str, x: int, y: int, scale: int 
 
 
 def cover(spec: PlatformSpec) -> bytes:
-    logo, paint = PALETTES[spec.palette][2], colors(spec)
-    level = levels(spec)[0]
+    c = scenes(spec)[0].draw()
+    c.logo(spec.title, logo_colors(spec))
+    return c.png()
+
+
+def logo_colors(spec: PlatformSpec) -> tuple[int, ...]:
+    return PALETTES[spec.palette][2]
+
+
+def scenes(spec: PlatformSpec) -> list[Scene]:
+    """The first screen of each level."""
+    return [
+        Scene(
+            f"level{i + 1}",
+            x["name"].title() or f"Level {i + 1}",
+            f"{x['name']} {x['theme']}",
+            lambda x=x: _scene(spec, x),
+            148,
+        )
+        for i, x in enumerate(levels(spec)[:12])
+    ]
+
+
+def _scene(spec: PlatformSpec, level: dict[str, Any]) -> Cover:
+    paint = colors(spec)
     room, theme = level["rooms"][0], level["theme"]
     c, art = Cover((10, 10, 20)), assets.with_own(HERE / "art.txt", None, spec.sprites)
     top = 500 - 11 * 32
@@ -104,8 +127,7 @@ def cover(spec: PlatformSpec) -> bytes:
                         if dot != ".":
                             a, b = col * 32 - 32 + x * 8 - 5, top + r * 32 + y * 2
                             c.box(a, b, a + 7, b + 1, shade[dot])
-    c.logo(spec.title, logo)
-    return c.png()
+    return c
 
 
 def manual(spec: PlatformSpec) -> str:

@@ -6,7 +6,7 @@ from typing import Any
 
 from ... import assets, picture
 from ...logic import DOWN, UP
-from ..common.cover import Cover, about_score, start
+from ..common.cover import Cover, Scene, about_score, start
 from . import HERE, PALETTES, POINTS, THEMES, colors, drawings, effects, levels
 from .design import LaneLevel, LaneSpec, auto_plan, change, from_text, level_changes, matches, short
 from .pilot import pilot
@@ -37,10 +37,23 @@ def emulator_steps() -> list[dict[str, Any]]:
     ]
 
 
-def cover(spec: LaneSpec) -> bytes:
-    logo, paint = PALETTES[spec.palette][4], colors(spec)
+def logo_colors(spec: LaneSpec) -> tuple[int, ...]:
+    return PALETTES[spec.palette][4]
+
+
+def scenes(spec: LaneSpec) -> list[Scene]:
+    """The counters in the colors of each level."""
+    who = " ".join((*spec.guest_names, spec.guest, "counter serve people"))
+    return [
+        Scene(f"level{i + 1}", x["name"].title() or f"Level {i + 1}", f"{x['name']} {who}", lambda i=i: _scene(spec, i))
+        for i, x in enumerate(levels(spec)[: len(THEMES)])
+    ]
+
+
+def _scene(spec: LaneSpec, level: int) -> Cover:
+    paint = colors(spec)
     dark, player, skin = paint["dark"], paint["player"], paint["skin"]
-    counter, front, _, _ = THEMES[0]
+    counter, front, _, _ = THEMES[level]
     c, art = Cover((10, 10, 20)), assets.with_own(HERE / "art.txt", None, spec.sprites)
     for lane, y in enumerate((230, 366)):
         c.box(0, y + 84, c.width, y + 95, counter)
@@ -52,7 +65,12 @@ def cover(spec: LaneSpec) -> bytes:
     c.sprite(art["throw"] + art["playerlegs"], 40, 230, 4, {"1": dark, "2": player, "3": skin})
     c.sprite(art["give"], 180, 226, 4, {"1": dark, "2": paint["give"], "3": skin})
     c.sprite(art["get0"], 130, 366, 4, {"1": dark, "2": paint["get"], "3": skin})
-    c.logo(spec.title, logo)
+    return c
+
+
+def cover(spec: LaneSpec) -> bytes:
+    c = scenes(spec)[0].draw()
+    c.logo(spec.title, logo_colors(spec))
     if spec.logo:
         own = picture.read(spec.logo)
         wide, tall = own.wide * 8, own.tall * 8

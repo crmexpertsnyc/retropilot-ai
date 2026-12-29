@@ -69,6 +69,13 @@ export interface Proposal extends ProposalHead {
   outline?: Outline; design?: Design; ops?: unknown[]; changes?: Change[]; effect?: Effect; answer?: string; question?: string; options?: string[]
 }
 
+/** A cover: which picture of the game, how it is laid out, and one line of text. */
+export interface Cover { picture: string; layout: string; line: string }
+export interface Covers {
+  version: number; suggestions: Cover[]; pictures: { id: string; name: string }[]; layouts: { id: string; name: string }[]
+  sizes: { id: string; name: string; width: number; height: number }[]; lines: string[]; own: string | null; chosen: (Cover & { at: string }) | null; gone: boolean
+}
+
 export interface Published { url: string; note: string; target: string; at: string }
 export type WebPlace = 'itch' | 'vercel'
 export interface WebPlaces { allowed: boolean; itch: boolean; vercel: boolean; games: Record<string, Partial<Record<WebPlace, Published>>> }
@@ -90,6 +97,12 @@ export const gameStudio = {
   tune: (seed: number, mood: string) => get<{ title: Tune; game: Tune }>(`/api/gamestudio/tunes?seed=${seed}&mood=${mood}`),
   copy: (id: string, template = false) => post<GameProject>(`${at(id)}/copy`, { template }),
   setLogo: (id: string, file: Blob, white: boolean) => send<GameProject>(`${at(id)}/logo?white=${white}`, file),
+  covers: (id: string) => get<Covers>(`${at(id)}/covers`),
+  /** ``stamp``: changes when the pictures may have changed, so an old one is never shown. */
+  cover: (id: string, c: Cover, size: string, stamp: string) => `${at(id)}/cover.png?${new URLSearchParams({ picture: c.picture, layout: c.layout, line: c.line, size, v: stamp })}`,
+  setCover: (id: string, c: Cover) => request<Covers>('PUT', `${at(id)}/cover`, c),
+  noCover: (id: string) => request<Covers>('DELETE', `${at(id)}/cover`),
+  ownCover: (id: string, file: Blob) => send<Covers>(`${at(id)}/cover/picture`, file),
   saveLevels: (id: string, plan: unknown[]) => request<GameProject>('PUT', `${at(id)}/design`, { plan }),
   tryLevel: (id: string, level: number, plan: unknown[]) => post<{ sha256: string; joystickPort: number }>(`${at(id)}/try`, { level, plan }),
   /** ``base``: the version the change began with. A newer one is never overwritten. */

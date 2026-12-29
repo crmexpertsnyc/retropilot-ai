@@ -16,6 +16,7 @@ import { CommandPalette } from './CommandPalette'
 import { QuickLook } from './QuickLook'
 import { PAGES, SideNav } from './SideNav'
 import { remember } from '../services/recent'
+import { ScreenSaver } from '../scene/ScreenSaver'
 import { Scenery } from '../scene/Scenery'
 import { areaOf, greetingAt, roomy } from '../scene/scene'
 import { WaitingNotice } from './WaitingNotice'
@@ -150,6 +151,7 @@ export function Layout() {
           <Suspense fallback={<p className="muted page-wait" role="status">Loading…</p>}><Outlet /></Suspense>
         </main>
         <Tour />
+        <ScreenSaver />
         <CommandPalette canInput={canInput} />
       </div>
     </div>

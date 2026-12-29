@@ -216,3 +216,16 @@ tests on the page too: the rules test does not know about the screen, sprites ov
   were also played for a moment; the TAP was only seen on its title. `c1541 -validate` accepts the disks, and the game's own routine
   wrote a new high score to D64, D71 and D81.
 - Not checked: a real C64 Ultimate, real drives, a real tape, a cartridge made of it; TAP of the other games.
+
+## Covers to choose from (0.27.0)
+
+- `gamestudio/covers.py` makes covers from what is in the game: levels, rooms, bosses and enemies, and pictures from the VICE tests of the same
+  design. Each engine lists its pictures in `studio.scenes()`. Words of the description decide which comes first. Four layouts, up to
+  eight suggestions, one line of own text, or the maker's own picture. No AI and no upload.
+- Sizes: 630 x 500 for itch.io, 600 x 800 for the library, 1800 x 2400 at 300 dpi for a printed box. All drawn in whole dots.
+- The choice is kept in `project.json`, the own picture as `cover-own.png` in the project's folder, with everything else in the file removed.
+  The package gets `cover.png`, `cover-tall.png` and `cover-box.png`, and the origin in `PROVENANCE.json` and `LICENSES.md`. Without a choice a
+  package gets the same automatic cover as before; for a space shooter it now shows only bosses and enemies the game really has.
+- The game in the library gets the cover too, unless a person set a screenshot there.
+- If the design changes and the picture is gone, the page says so and asks for another choice.
+- Not checked: a printed box, and a real page on itch.io.

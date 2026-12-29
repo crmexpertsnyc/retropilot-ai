@@ -20,3 +20,9 @@
 .cabinet-pad .pad-fire { width: 6.5rem; height: 6.5rem; border-radius: 50%; background: #b2281c; color: #fff; border-bottom-color: #6e140c; }
 @media (pointer: coarse) { .cabinet-pad { display: flex; } }
 @media (max-width: 700px) { .arcade-big { grid-template-columns: minmax(0, 1fr); } .cabinet-screen { border-width: 8px; } .arcade-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.medal { display: inline-block; width: 12px; height: 12px; vertical-align: -1px; box-shadow: 0 -3px 0 -0px var(--m), 0 3px 0 0 var(--m), -3px 0 0 0 var(--m), 3px 0 0 0 var(--m), inset 3px 3px 0 rgba(255, 255, 255, .45); background: var(--m); margin: 0 .5rem; }
+.medal-bronze { --m: #a1683c; } .medal-silver { --m: #adadad; } .medal-gold { --m: #e0b52e; }
+.arcade-medal { text-align: center; }
+.today { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); gap: 1.1rem; align-items: center; }
+.today canvas { display: block; width: 100%; image-rendering: pixelated; border: 6px solid var(--screen-edge); }
+.today strong { font: var(--label); } .today p { margin: .3rem 0 .7rem; }

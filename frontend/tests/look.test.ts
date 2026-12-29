@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { wasUpdated } from '../src/services/intro.ts'
-import { CHOICES, MAX_PINS, PLAIN_LOOK, readLook } from '../src/services/look.ts'
+import { CHOICES, COLORS, MAX_PINS, PLAIN_LOOK, THEMES, readLook, wears } from '../src/services/look.ts'
 import { readRecent, withPage } from '../src/services/recent.ts'
 import { SECTIONS, sectionOf } from '../src/services/settingsSections.ts'
 
@@ -16,6 +16,20 @@ test('a stored look comes back; anything unknown is put back to how it comes', (
   for (const start of ['https://example.com', '//example.com', '/\\example.com', 7]) assert.equal(readLook(JSON.stringify({ start })).start, '/')
   assert.deepEqual(readLook('{"pins":["/a","/a",3]}').pins, ['/a'])
   assert.equal(readLook(JSON.stringify({ pins: Array.from({ length: 20 }, (_, i) => `/${i}`) })).pins.length, MAX_PINS)
+})
+
+test('a theme sets the same parts as every other, and its values exist', () => {
+  assert.equal(new Set(THEMES.map((t) => t.id)).size, THEMES.length)
+  for (const t of THEMES) {
+    assert.deepEqual(Object.keys(t.set).sort(), Object.keys(THEMES[0].set).sort(), t.id)
+    for (const [k, v] of Object.entries(t.set)) assert.ok((CHOICES as Record<string, string[]>)[k].includes(v), `${t.id} ${k}`)
+    assert.ok(wears(readLook(JSON.stringify({ ...PLAIN_LOOK, ...t.set })), t.set), t.id)
+  }
+  assert.ok(wears(PLAIN_LOOK, THEMES[0].set))
+  assert.deepEqual(COLORS.map(([id]) => id), CHOICES.color)
+  assert.deepEqual([PLAIN_LOOK.saver, PLAIN_LOOK.clicks], ['off', 'off'])
+  const css2 = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8')
+  for (const id of CHOICES.color) assert.ok(css2.includes(`.look-${id} {`), id)
 })
 
 test('the font: retro unless chosen, a plain look from before is kept, every font is there with its licence', () => {
@@ -64,7 +78,7 @@ const vars = (selector: string): Record<string, string> => {
 test('text can be read in light and dark, in every colour (4.5 to 1)', () => {
   const parts = ':is(.tv, .np, .emu-page, .c64-desktop)'
   const dark = vars(`:root, ${parts}`)
-  for (const theme of ['dark', 'light']) for (const color of ['blue', 'green', 'amber', 'red']) {
+  for (const theme of ['dark', 'light']) for (const color of CHOICES.color) {
     const v = { ...dark, ...(theme === 'light' ? vars(':root[data-theme=light]') : {}),
       ...(color === 'blue' ? {} : vars(`[data-color=${color}], [data-color=${color}] ${parts}`)),
       ...(theme === 'light' && color !== 'blue' ? vars(`[data-color=${color}][data-theme=light]`) : {}) }

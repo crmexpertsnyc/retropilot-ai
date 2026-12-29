@@ -15,8 +15,8 @@
 [data-area=discover] { --area: #1f7434; --area-hi: #7be37f; }
 [data-area=hobby] { --area: #8f5200; --area-hi: #ffb347; }
 [data-theme=light] [data-area] { --area-hi: var(--area); }
-/* With a green, amber or red screen everything takes that colour. */
-[data-color=green] [data-area], [data-color=amber] [data-area], [data-color=red] [data-area] { --area: var(--accent-2); --area-hi: var(--accent); }
+/* With any screen but the blue one everything takes its colour. */
+[data-color]:not([data-color=blue]) [data-area] { --area: var(--accent-2); --area-hi: var(--accent); }
 
 ::selection { background: var(--button); color: var(--button-ink); }
 * { scrollbar-color: var(--edge) var(--bg-2); }

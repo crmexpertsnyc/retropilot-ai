@@ -1,16 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { beep } from './beep'
 import { GAMES, H, INK, NO_PAD, W, text } from './games'
 import type { Game, Pad, World } from './games'
+import { keep, kept } from './kept'
+import type { Kept } from './kept'
+import { dailyOf, dayOf, medalOf, nextMedal, played, seeded } from './medals'
+import { MedalSign, Still } from './Still'
+import { TodaysGame, days } from './Today'
 import './arcade.css'
 
-const KEY = 'c64.arcade'
-interface Kept { best: Record<string, number>; quiet: boolean }
-const kept = (): Kept => {
-  try { const k = JSON.parse(localStorage.getItem(KEY) || '{}'); return { best: k.best && typeof k.best === 'object' ? k.best : {}, quiet: !!k.quiet } } catch { return { best: {}, quiet: false } }
-}
-const keep = (k: Kept) => { try { localStorage.setItem(KEY, JSON.stringify(k)) } catch { /* private window */ } }
 const DIRS: Record<string, keyof Pad> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', ' ': 'fire', Enter: 'fire' }
 
 /** One game on its screen: 60 steps a second, whatever the display does. */
@@ -97,25 +96,18 @@ function Cabinet({ game, best, quiet, onOver }: { game: Game; best: number; quie
   )
 }
 
-/** A still of a game for its button, a little way in. */
-function Still({ game }: { game: Game }) {
-  const canvas = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
-    let n = 7
-    const w = game.make(() => { n = (n * 16807) % 2147483647; return n / 2147483647 })
-    for (let i = 0; i < 260 && !w.over; i++) w.step({ ...NO_PAD, hit: i === 0 || i === 61, fire: ['comets', 'skyline', 'landing'].includes(game.id) && i % 40 < 20 })
-    const g = canvas.current?.getContext('2d')
-    if (g) void document.fonts.load('8px unscii8').finally(() => w.draw(g))
-  }, [game])
-  return <canvas ref={canvas} width={W} height={H} aria-hidden />
-}
+const named = (m: string) => m[0].toUpperCase() + m.slice(1)
 
 export function ArcadePage() {
   const [params, setParams] = useSearchParams()
   const [mine, setMine] = useState(kept)
-  const game = GAMES.find((g) => g.id === params.get('game'))
+  const daily = params.has('daily'), [day] = useState(dayOf), today = dailyOf(day)
+  const found = GAMES.find((g) => g.id === (daily ? today.id : params.get('game')))
+  // The same course for everybody today, also when you try again.
+  const game = useMemo(() => (found && daily ? { ...found, make: () => found.make(seeded(today.seed)) } : found), [found, daily, today.seed])
   const save = (k: Kept) => { setMine(k); keep(k) }
-  const over = (score: number) => { if (game && score > (mine.best[game.id] ?? 0)) save({ ...mine, best: { ...mine.best, [game.id]: score } }) }
+  const over = (score: number) => { if (game) save({ ...mine, best: { ...mine.best, [game.id]: Math.max(score, mine.best[game.id] ?? 0) }, daily: daily ? played(mine.daily, day, score) : mine.daily }) }
+  const best = game ? mine.best[game.id] ?? 0 : 0, medal = game && medalOf(game.id, best), next = game && nextMedal(game.id, best), won = mine.daily.won === day
   return (
     <div className="page arcade">
       <div className="page-head">
@@ -124,16 +116,19 @@ export function ArcadePage() {
         {game && <button className="btn" onClick={() => setParams({})}>All games</button>}
       </div>
       {game ? <>
-        <p className="muted">{game.text}{mine.best[game.id] ? ` Your best: ${mine.best[game.id]}.` : ''}</p>
-        <Cabinet key={game.id} game={game} best={mine.best[game.id] ?? 0} quiet={mine.quiet} onOver={over} />
+        {daily ? <p>Game of the day. {won ? `Goal reached: ${mine.daily.best} points${mine.daily.streak > 1 ? `, ${days(mine.daily.streak)}` : ''}.` : `Reach ${today.goal} points. Try as often as you like.`}</p>
+          : <p className="muted">{game.text}{best ? ` Your best: ${best}.` : ''}</p>}
+        <Cabinet key={`${game.id}${daily}`} game={game} best={best} quiet={mine.quiet} onOver={over} />
+        <p className="arcade-medal">{medal && <MedalSign medal={medal} />}{next ? `${named(next.medal)} at ${next.at} points.` : 'Gold. Nothing left to win here.'}</p>
       </> : <>
         <p className="muted">Small games of our own, right here in the browser. No C64 needed. Your best scores stay on this device.</p>
+        <TodaysGame />
         <a className="arcade-big" href="/games/super-crm-brothers/index.html">
           <img src="/intro/ferry.webp" width={960} height={600} alt="" />
           <span><strong>Super CRM Brothers</strong> The big one: eleven heroes, New York, and a story. Opens on its own page.</span></a>
-        <div className="arcade-list">{GAMES.map((g) => (
-          <Link key={g.id} to={`?game=${g.id}`} className="arcade-game"><Still game={g} /><strong>{g.name}</strong>
-            <span className="muted small">{g.text}{mine.best[g.id] ? ` Best: ${mine.best[g.id]}` : ''}</span></Link>))}</div>
+        <div className="arcade-list">{GAMES.map((g) => { const m = medalOf(g.id, mine.best[g.id] ?? 0); return (
+          <Link key={g.id} to={`?game=${g.id}`} className="arcade-game"><Still game={g} /><strong>{g.name}{m && <> <MedalSign medal={m} /></>}</strong>
+            <span className="muted small">{g.text}{mine.best[g.id] ? ` Best: ${mine.best[g.id]}` : ''}</span></Link>) })}</div>
         <p className="muted small">Want to make one? <Link to="/game-studio">Game Studio</Link> builds games for the real C64.</p>
       </>}
     </div>
