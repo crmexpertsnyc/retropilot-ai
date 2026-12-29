@@ -69,6 +69,7 @@ class VersionBody(BaseModel):
 class TryBody(BaseModel):
     level: int = Field(ge=1, le=20)
     plan: list[dict[str, Any]] | None = Field(None, max_length=20)
+    world: dict[str, Any] | None = None  # an adventure's unsaved rooms and story; its "levels" are rooms
 
 
 class TitleBody(BaseModel):
@@ -170,7 +171,7 @@ def logo(pid: str, s: GameStudio = Depends(studio)):
 
 @router.post("/games/{pid}/try", summary="A program that begins at one level, to try it, also before the levels are saved")
 async def try_level(pid: str, body: TryBody, s: GameStudio = Depends(person)):
-    return await _run(s.try_level(pid, body.level, body.plan))
+    return await _run(s.try_level(pid, body.level, body.plan, body.world))
 
 
 @router.api_route("/games/{pid}/try.prg", methods=["GET", "HEAD"], include_in_schema=False)

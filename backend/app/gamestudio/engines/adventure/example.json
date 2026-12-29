@@ -1,0 +1,694 @@
+{
+ "schema_version": 1,
+ "platform": "c64",
+ "genre": "point-and-click-adventure",
+ "title": "NIGHT AT THE ARCHIVE",
+ "tagline": "A SMALL ADVENTURE",
+ "presents": "A STARTER FOR YOUR OWN STORY",
+ "palette": "violet",
+ "mood": "calm",
+ "music_seed": 1911,
+ "world": {
+  "hero": {
+   "hair": "short",
+   "body": "coat",
+   "top": 3,
+   "bottom": 6
+  },
+  "room": "hall",
+  "place": {
+   "at": [
+    4,
+    9
+   ],
+   "face": "right"
+  },
+  "intro": "It is late. The last page of the town's old map is still in the archive, and you need it tonight.",
+  "rooms": [
+   {
+    "id": "hall",
+    "name": "The front hall",
+    "colors": [
+     9,
+     8
+    ],
+    "blocks": [
+     "((((((((((((((((((((",
+     "&&yz&&&&&&&&&&&&&&&&",
+     "&&{|&ÒÓ&&&&&&&&&&&&&",
+     "&&&&&&&&&&&&&&&&&&&&",
+     "))))))))ÙÚÛ)))))))))",
+     "////////////////////",
+     "////////////////////",
+     "////////////////////"
+    ],
+    "decor": [
+     {
+      "art": "lamp",
+      "at": [
+       7,
+       1
+      ]
+     },
+     {
+      "art": "lamp",
+      "at": [
+       17,
+       1
+      ]
+     },
+     {
+      "art": "plant",
+      "at": [
+       18,
+       3
+      ]
+     }
+    ],
+    "floor": [
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "#######.....#####...",
+     "####################",
+     "####################",
+     "####################",
+     "####################",
+     "####################"
+    ],
+    "objects": [
+     {
+      "id": "sign",
+      "name": "Sign",
+      "at": [
+       13,
+       2
+      ],
+      "size": [
+       2,
+       1
+      ],
+      "states": {
+       "normal": "sign"
+      },
+      "stand": {
+       "at": [
+        13,
+        6
+       ],
+       "face": "front"
+      },
+      "look": "ARCHIVE\nVisitors need a pass.\nPlease return the pass to the reader beside the door."
+     },
+     {
+      "id": "door",
+      "name": "Archive door",
+      "at": [
+       15,
+       1
+      ],
+      "size": [
+       2,
+       3
+      ],
+      "states": {
+       "locked": "door",
+       "open": "door open"
+      },
+      "state": "locked",
+      "stand": {
+       "at": [
+        15,
+        6
+       ],
+       "face": "front"
+      },
+      "look": "A heavy door with a card reader.",
+      "to": "archive",
+      "arrive": {
+       "at": [
+        2,
+        8
+       ],
+       "face": "right"
+      },
+      "when": [
+       {
+        "test": "state",
+        "what": "door",
+        "value": "open"
+       }
+      ],
+      "blocked": "The door is locked. The card reader blinks red.",
+      "replies": {
+       "push": "Too heavy to force.",
+       "pull": "Too heavy to force."
+      }
+     },
+     {
+      "id": "desk",
+      "name": "Desk",
+      "at": [
+       8,
+       4
+      ],
+      "size": [
+       3,
+       1
+      ],
+      "stand": {
+       "at": [
+        8,
+        7
+       ],
+       "face": "right"
+      },
+      "look": "The guard's desk. Very tidy, except for the crumbs."
+     },
+     {
+      "id": "window",
+      "name": "Window",
+      "at": [
+       2,
+       1
+      ],
+      "size": [
+       2,
+       2
+      ],
+      "look": "Rain. Nobody else is out at this hour."
+     },
+     {
+      "id": "clock",
+      "name": "Clock",
+      "at": [
+       9,
+       1
+      ],
+      "states": {
+       "normal": "clock"
+      },
+      "look": "Ten past eleven."
+     }
+    ],
+    "enter": [
+     {
+      "when": [
+       {
+        "test": "flag",
+        "what": "been_inside"
+       }
+      ],
+      "then": [
+       {
+        "do": "say",
+        "what": "guard",
+        "text": "Back already?"
+       }
+      ],
+      "once": true
+     }
+    ]
+   },
+   {
+    "id": "archive",
+    "name": "The archive",
+    "colors": [
+     11,
+     12
+    ],
+    "blocks": [
+     "((((((((((((((((((((",
+     "$$$$$$$$$$$$$$$$$$$$",
+     "$$$$$$$$ÜÝÜÝ$$$$$$$$",
+     "$$$$$$$$ÞßÞß$â$$$$$$",
+     "))))))))àáàá)ã))))))",
+     "----------------îï--",
+     "----------------ðñ--",
+     "--------------------"
+    ],
+    "decor": [
+     {
+      "art": "lamp",
+      "at": [
+       5,
+       1
+      ]
+     },
+     {
+      "art": "lamp",
+      "at": [
+       15,
+       1
+      ]
+     }
+    ],
+    "floor": [
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "....................",
+     "################..##",
+     "################..##",
+     "################..##",
+     "####################",
+     "####################",
+     "####################"
+    ],
+    "objects": [
+     {
+      "id": "way_back",
+      "name": "Way out",
+      "at": [
+       0,
+       1
+      ],
+      "size": [
+       2,
+       3
+      ],
+      "states": {
+       "normal": "door open"
+      },
+      "stand": {
+       "at": [
+        1,
+        6
+       ],
+       "face": "left"
+      },
+      "look": "It leads back to the hall.",
+      "to": "hall",
+      "arrive": {
+       "at": [
+        15,
+        7
+       ],
+       "face": "front"
+      }
+     },
+     {
+      "id": "cabinet",
+      "name": "Cabinet",
+      "at": [
+       13,
+       3
+      ],
+      "size": [
+       1,
+       2
+      ],
+      "states": {
+       "closed": "cabinet",
+       "empty": "cabinet"
+      },
+      "state": "closed",
+      "stand": {
+       "at": [
+        13,
+        6
+       ],
+       "face": "front"
+      },
+      "look": "The label says MAPS 1890 TO 1910.",
+      "replies": {
+       "close": "It closes by itself."
+      }
+     },
+     {
+      "id": "shelves",
+      "name": "Shelves",
+      "at": [
+       8,
+       2
+      ],
+      "size": [
+       4,
+       3
+      ],
+      "stand": {
+       "at": [
+        9,
+        6
+       ],
+       "face": "front"
+      },
+      "look": "Tax records. You feel sleepy just reading the labels."
+     },
+     {
+      "id": "crate",
+      "name": "Crate",
+      "at": [
+       16,
+       5
+      ],
+      "size": [
+       2,
+       2
+      ],
+      "stand": {
+       "at": [
+        15,
+        8
+       ],
+       "face": "right"
+      },
+      "look": "FRAGILE. Somebody sat on it anyway.",
+      "replies": {
+       "push": "It does not want to move, and you respect that."
+      }
+     }
+    ],
+    "enter": [
+     {
+      "then": [
+       {
+        "do": "flag",
+        "what": "been_inside"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "items": [
+   {
+    "id": "pass",
+    "name": "Pass",
+    "room": "hall",
+    "at": [
+     10,
+     4
+    ],
+    "art": "card",
+    "stand": {
+     "at": [
+      10,
+      7
+     ],
+     "face": "right"
+    },
+    "look": "A visitor's pass. It says: VALID TONIGHT."
+   },
+   {
+    "id": "page",
+    "name": "Map page",
+    "art": "paper",
+    "look": "The missing page. The old harbor is on it."
+   }
+  ],
+  "actors": [
+   {
+    "id": "guard",
+    "name": "Guard",
+    "room": "hall",
+    "place": {
+     "at": [
+      7,
+      8
+     ],
+     "face": "right"
+    },
+    "hair": "cap",
+    "body": "trousers",
+    "top": 6,
+    "bottom": 11,
+    "talk": "guard_talk",
+    "look": "The night guard. There is a sandwich in this story somewhere."
+   }
+  ],
+  "flags": [
+   "asked",
+   "been_inside"
+  ],
+  "counters": [],
+  "talks": [
+   {
+    "id": "guard_talk",
+    "nodes": [
+     {
+      "id": "hello",
+      "who": "guard",
+      "say": "We are closed. Unless you have a pass.",
+      "choices": [
+       {
+        "say": "Where do I get a pass?",
+        "when": [
+         {
+          "test": "placed",
+          "what": "pass"
+         }
+        ],
+        "then": [
+         {
+          "do": "flag",
+          "what": "asked"
+         }
+        ],
+        "to": "where"
+       },
+       {
+        "say": "I have one here.",
+        "when": [
+         {
+          "test": "has",
+          "what": "pass"
+         }
+        ],
+        "to": "good"
+       },
+       {
+        "say": "I found the page!",
+        "when": [
+         {
+          "test": "has",
+          "what": "page"
+         }
+        ],
+        "to": "found"
+       },
+       {
+        "say": "Good night."
+       }
+      ]
+     },
+     {
+      "id": "where",
+      "who": "guard",
+      "say": "There is one on my desk. Take it. Then I don't have to look after it."
+     },
+     {
+      "id": "good",
+      "who": "guard",
+      "say": "Then hold it to the reader. That is all I know about it."
+     },
+     {
+      "id": "found",
+      "who": "guard",
+      "say": "Then take it home and let me finish my sandwich.",
+      "choices": [
+       {
+        "say": "Thank you. Good night!",
+        "then": [
+         {
+          "do": "end",
+          "what": "home"
+         }
+        ]
+       },
+       {
+        "say": "One moment."
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "rules": [
+   {
+    "verb": "use",
+    "what": "pass",
+    "other": "door",
+    "when": [
+     {
+      "test": "state",
+      "what": "door",
+      "value": "locked"
+     }
+    ],
+    "then": [
+     {
+      "do": "sound",
+      "value": "door"
+     },
+     {
+      "do": "state",
+      "what": "door",
+      "value": "open"
+     },
+     {
+      "do": "lose",
+      "what": "pass"
+     },
+     {
+      "do": "say",
+      "text": "The reader swallows the pass and turns green. The door is open."
+     }
+    ]
+   },
+   {
+    "verb": "use",
+    "what": "pass",
+    "other": "desk",
+    "then": [
+     {
+      "do": "say",
+      "text": "It just came from there. The reader is beside the door."
+     }
+    ]
+   },
+   {
+    "verb": "give",
+    "what": "pass",
+    "other": "guard",
+    "then": [
+     {
+      "do": "say",
+      "what": "guard",
+      "text": "Not me. The reader wants it."
+     }
+    ]
+   },
+   {
+    "verb": "open",
+    "what": "door",
+    "when": [
+     {
+      "test": "state",
+      "what": "door",
+      "value": "locked"
+     }
+    ],
+    "then": [
+     {
+      "do": "sound",
+      "value": "bad"
+     },
+     {
+      "do": "say",
+      "text": "It is locked. The card reader blinks red."
+     }
+    ]
+   },
+   {
+    "verb": "open",
+    "what": "door",
+    "then": [
+     {
+      "do": "say",
+      "text": "It is open already."
+     }
+    ]
+   },
+   {
+    "verb": "open",
+    "what": "cabinet",
+    "when": [
+     {
+      "test": "state",
+      "what": "cabinet",
+      "value": "closed"
+     }
+    ],
+    "then": [
+     {
+      "do": "sound",
+      "value": "good"
+     },
+     {
+      "do": "state",
+      "what": "cabinet",
+      "value": "empty"
+     },
+     {
+      "do": "take",
+      "what": "page"
+     },
+     {
+      "do": "say",
+      "text": "Between two maps lies the missing page. You take it."
+     }
+    ]
+   },
+   {
+    "verb": "open",
+    "what": "cabinet",
+    "then": [
+     {
+      "do": "say",
+      "text": "Only maps of other towns are left."
+     }
+    ]
+   }
+  ],
+  "endings": [
+   {
+    "id": "home",
+    "title": "The map is whole again",
+    "text": "You walk home through the rain with the page under your coat.\n\nTomorrow the harbor will be where it always was."
+   }
+  ],
+  "hints": [
+   {
+    "when": [
+     {
+      "test": "has",
+      "what": "page"
+     }
+    ],
+    "lines": [
+     "You have what you came for. Somebody is waiting to close the house.",
+     "Talk to the guard in the hall."
+    ]
+   },
+   {
+    "when": [
+     {
+      "test": "state",
+      "what": "door",
+      "value": "open"
+     }
+    ],
+    "lines": [
+     "The archive keeps its maps in one place.",
+     "Open the cabinet in the archive."
+    ]
+   },
+   {
+    "when": [
+     {
+      "test": "has",
+      "what": "pass"
+     }
+    ],
+    "lines": [
+     "The sign beside the door says what to do with a pass.",
+     "Use the pass with the archive door."
+    ]
+   },
+   {
+    "lines": [
+     "The guard likes to be asked.",
+     "Something useful lies on the desk.",
+     "Pick up the pass from the desk."
+    ]
+   }
+  ],
+  "lines": {}
+ }
+}

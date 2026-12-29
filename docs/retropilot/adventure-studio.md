@@ -79,3 +79,47 @@ parts. No new app, database, build service or AI gateway. No change of saved des
 - Checked: `test_gamestudio.py` (56 pass, with an engine that exists only in the test), `gameKinds.test.ts`, and Chromium at 1200 and 390 px: all
   three examples open with their own parts, copy, deep link, the question. Star Patrol and CRM: THE GAME are the same bytes as before. The
   platform games differ from the baseline by the boss (engine 1.2.0), which was committed before this phase; their levels are the same.
+
+## Phase 2: two rooms on a C64 (done, 2026-12-29)
+
+Engine `c64-adventure` 0.1.0 with the example "NIGHT AT THE ARCHIVE". What it can do, its memory map and its limits: `engines/adventure/README.md`.
+
+- **Standalone:** the PRG holds everything. It needs no network, no AI and no second file. The D64 holds the same PRG.
+- **Size:** 21,493 bytes, `$0801` to `$5BF5`. Free: about 1 KB of program space below `$2000`, about 11 KB for tables up to `$8800`.
+  The rooms use 30 and 21 of 40 blocks, and 17 variables. The source has 3,858 rows; the assembler now takes 12,000 instead of 5,000.
+- **Time (99 % of pictures):** 11,708 of 17,056 cycles on PAL, 10,257 of 14,495 on NTSC.
+- **VICE core, PAL and NTSC:** every check passes, 50 to 52 and 60 pictures a second, worst line counts 146 and 152. The test player used only a
+  joystick. Pictures of title, menu, play and ending were looked at; the studio keeps them with each build.
+- **Trace from VICE, the same on PAL and NTSC.** The state after each move, compared with the rules in Python. One more move, the last answer,
+  leads to the ending:
+
+| | Last move | Room | Variables | Against the rules |
+|---|---|---|---|---|
+| 0 | The beginning | hall | 2 0 1 1 1 1 1 1 1 1 1 1 0 0 1 0 0 | same |
+| 1 | Walk to Archive door | hall | 2 0 1 1 1 1 1 1 1 1 1 1 0 0 1 0 0 | same |
+| 2 | Pull Pass | hall | 2 0 1 1 1 1 1 1 1 1 1 1 0 0 1 0 0 | same |
+| 3 | Pick up Pass | hall | 1 0 1 1 1 1 1 1 1 1 1 1 0 0 1 0 0 | same |
+| 4 | Use Pass with Archive door | hall | 0 0 1 2 1 1 1 1 1 1 1 1 0 0 1 0 0 | same |
+| 5 | Walk to Archive door | archive | 0 0 1 2 1 1 1 1 1 1 1 1 0 1 1 1 0 | same |
+| 6 | Open Cabinet | archive | 0 1 1 2 1 1 1 1 2 1 1 1 0 1 1 1 0 | same |
+| 7 | Walk to Way out | hall | 0 1 1 2 1 1 1 1 2 1 1 1 0 1 1 1 1 | same |
+| 8 | Talk to Guard | hall | 0 1 1 2 1 1 1 1 2 1 1 1 0 1 1 1 1 | same |
+| 9 | Answer 3 | hall | 0 1 1 2 1 1 1 1 2 1 1 1 0 1 1 1 1 | same |
+
+- **Browser Play, a build from the library:** mouse at 1200 x 900 and 1900 x 700, bars at the sides or above; touch on an emulated phone, upright
+  and sideways; verbs by key, Space and arrow keys. Closed door, pass, open door, second room, cabinet: read from the C64's memory.
+- **Unsaved preview, tested apart from that:** `POST /try` with a changed world and room 2 begins in room 2; the saved design stays as it was.
+- **D64:** boots in Browser Play and plays. That needs the owner's own `dos1541.bin`; without it the page says so, as for every disk.
+- **Clicks at bad moments** (`test_gamestudio_adventure.py`): a new choice while walking, double clicks, clicks while the room changes, USE taken
+  back, a thing out of reach, more things than the list shows.
+- **Other engines:** their programs are the same bytes as in 0.15.0. Shooter (PAL), lanes (NTSC) and platformer (PAL) pass in VICE.
+- **Suites:** backend in four parts, 1,241 passed and 3 failed; the 3 (a missing README, a stand-in without the new argument, no picture editor for
+  adventures) were repaired and those files run again: all pass. Frontend 73 of 73; ruff, eslint, `tsc` clean.
+
+Found and fixed on the way: a game that this version can't read hid the whole list of games; it is now left out and named in the answer
+(`unreadable`). The on-screen joystick covered the room on phones; adventures hide it, because a tap does everything.
+
+Open: no real C64 and no person has played it. The remarks of a new adventure already speak of the editor (phase 4) and of AI (phase 5), and
+"Use as template" keeps the texts of the story until phase 4. So this is not ready for a release yet.
+
+**Next:** phase 3, limits with counts before assembly, and fixtures for stories that can't be finished.

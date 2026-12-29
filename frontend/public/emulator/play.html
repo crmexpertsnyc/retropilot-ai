@@ -22,6 +22,7 @@
     <div><span class="btn">▶ Tap to start</span><small>Your browser waits for a tap or key press before a game can play sound.</small></div>
   </div>
   <script src="gamepad-map.js"></script>
+  <script src="pointer.js"></script>
   <script>
     // Runs one library title in EmulatorJS (VICE x64sc). ?id=<game id>&file=<index of the file to boot>
     // Sound: browsers start every page's audio "suspended" until the user interacts with that page. Keep
@@ -543,6 +544,7 @@
 
       if (trial) { joyArrows = joySpace = true; window.__allowUnload = true } // nobody else chooses the keys here, and nothing can be lost
       const remoteState = { u: 0, d: 0, l: 0, r: 0, f: 0 }
+      if (trial || info.inputProfile?.joystickOnly) window.C64Pointer.attach(() => window.EJS_emulator) // mouse and touch, where the game reads them
       window.c64 = {
         typing(on) { joyArrows = joySpace = !on; spaceBoth = false },
         // Finer control for Auto: arrows and Space each as joystick or keyboard.

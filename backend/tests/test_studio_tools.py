@@ -73,7 +73,7 @@ def test_assembler_known_bytes_and_errors():
     assert "not defined" in rows("\nLDA nope")[0][1] and rows("\nLDA nope")[0][0] == 2
     assert "too far" in rows("BNE $2000")[0][1] and "twice" in rows("a1: NOP\na1: NOP")[0][1]
     assert "twice" in rows("*=$C000\nNOP\n*=$C000\nNOP")[0][1] and "empty" in rows("; nothing")[0][1]
-    assert rows(".fill 40000") and rows("NOP\n" * 5001) and "too far apart" in rows("*=$1000\nNOP\n*=$F000\nNOP")[0][1]
+    assert rows(".fill 40000") and rows("NOP\n" * 12001) and "too far apart" in rows("*=$1000\nNOP\n*=$F000\nNOP")[0][1]
     assert rows('.incbin "/etc/passwd"') and rows("LDA (1+2") and rows("x = 1/0\nLDA x")  # no files, no crash
     assert len(asm6502.BY_CODE) == 151
 

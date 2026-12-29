@@ -2913,7 +2913,7 @@
 @ sign | sign | ÌÍ
 @ poster | sign | Î Ï
 @ notice | sign | Ð
-@ clock | sign | Ñ
+@ clock | hanging | Ñ
 @ map | sign | ÒÓ
 @ bench | furniture | ÔÕÖ
 @ counter | furniture | ××× ØØØ
@@ -2921,10 +2921,10 @@
 @ shelf | furniture | ÜÝ Þß àá
 @ cabinet | furniture | â ã
 @ workbench | furniture | äåæç èéêë
-@ chair | furniture | ì í
+@ chair | hanging | ì í
 @ crate | furniture | îï ðñ
 @ barrel | furniture | ò ó
-@ plant | furniture | ô õ
+@ plant | hanging | ô õ
 @ terminal | machine | ö÷ øù
 @ terminal dark | machine | úû øù
 @ fuse box | machine | ü ý
@@ -2932,8 +2932,8 @@
 @ switch on | machine | ÿ
 @ pipes | machine | Ā
 @ gears | machine | āĂ ăĄ
-@ panel lights | machine | ą
-@ lamp | machine | Ć
+@ panel lights | hanging | ą
+@ lamp | hanging | Ć
 @ paper | thing | ć
 @ card | thing | Ĉ
 @ key | thing | ĉ

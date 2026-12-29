@@ -275,11 +275,11 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
               <label key={`${k}${i}`} className="field">{label(i)}<input value={(s[k] as string[])[i] ?? ''} maxLength={max} onChange={(e) => setForm({ ...s, [k]: listWith(s[k] as string[], i, e.target.value) })} /></label>)))}
             {kind.numbers.map(([k, label, min, max]) => (
               <label key={k} className="field">{own && k === 'enemies_per_level' ? 'Enemies (changes all waves)' : own && k === 'customers_per_level' ? 'People (changes all levels)' : own && k === 'screens_per_level' ? 'Screens in a level (new ones only)' : label}<input type="number" min={min} max={max} value={String(s[k])} onChange={(e) => setForm({ ...s, [k]: e.target.value === '' ? '' : Number(e.target.value) })} /></label>))}
-            {CHOICES.map(([k, label, options]) => (
+            {CHOICES.filter(([k]) => k in s).map(([k, label, options]) => (
               <label key={k} className="field">{label}<select value={String(s[k])} onChange={(e) => setForm({ ...s, [k]: e.target.value })}>{options.map((o) => <option key={o}>{o}</option>)}</select></label>))}
             <label className="field">Joystick port<select value={String(s.joystick_port)} onChange={(e) => setForm({ ...s, joystick_port: Number(e.target.value) })}><option>1</option><option>2</option></select></label>
           </div>
-          {([['music', 'Music'], ['sound_effects', 'Sound effects'], ['extra_life', kind.extraLife], ...(lanes ? [['boosts', 'Power-ups to catch'], ['hazards', 'Things that go wrong'], ['bonus', 'Bonus rounds between levels'], ['boss', 'A boss in the last level']] as const : [])] as const).map(([k, label]) => (
+          {([['music', 'Music'], ['sound_effects', 'Sound effects'], ['extra_life', kind.extraLife], ...(lanes ? [['boosts', 'Power-ups to catch'], ['hazards', 'Things that go wrong'], ['bonus', 'Bonus rounds between levels'], ['boss', 'A boss in the last level']] as const : [])] as const).filter(([k]) => k in s).map(([k, label]) => (
             <label key={k} className="gs-check"><input type="checkbox" checked={!!s[k]} onChange={(e) => setForm({ ...s, [k]: e.target.checked })} />{label}</label>))}
           <div className="row-actions">
             <button className="btn" disabled={!!busy || !form} onClick={() => act('edit', async () => { const r = await gameStudio.edit(id, Object.fromEntries(Object.entries(form!).filter(([k, v]) => v !== g.spec[k]))); setForm(null); return r })}>Save fields</button>
@@ -300,24 +300,24 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
           </div>
           {(form || drawing) && <p className="muted small">Save your other changes first.</p>}
         </details>}
-        <details onToggle={(e) => setArtOpen(e.currentTarget.open)}>
+        {actions.includes('pictures') && <details onToggle={(e) => setArtOpen(e.currentTarget.open)}>
           <summary>Pictures and colors</summary>
           <p className="muted small">Draw the people and things of your game yourself, and choose their colors. Draw only what is yours or may be used.</p>
           {art && <SpriteEditor key={art.version} from={art.data} busy={!!busy || !!form || drawn === g.version} onDirty={(dirty) => setPainted(dirty ? g.version : null)}
             save={(sprites, colors) => act('pictures', async () => { const r = await gameStudio.edit(id, { sprites, colors: { ...(g.spec.colors as Record<string, number>), ...colors } }); setPainted(null); return r })} />}
           {Object.keys(g.spec.colors ?? {}).length > 0 && <button className="btn btn-ghost" disabled={!!busy || !!form || drawing} onClick={() => act('colors', () => gameStudio.edit(id, { colors: {} }))}>Use the colors of the palette again</button>}
           {(form || drawn === g.version) && <p className="muted small">Save your other changes first.</p>}
-        </details>
+        </details>}
         <details>
           <summary>Music</summary>
           <TunePicker mood={String(g.spec.mood)} seed={Number(g.spec.music_seed)} busy={!!busy || !!form || drawing}
             choose={(mood, seed) => act('tune', () => gameStudio.edit(id, { mood, music_seed: seed, music: true }))} />
           {(form || drawing) && <p className="muted small">Save your other changes first.</p>}
         </details>
-        {g.problems.length > 0 && <div role="alert"><p>This game can't be finished yet. Change the drawing of these levels:</p><ul>{g.problems.map((p) => <li key={p}>{p}</li>)}</ul></div>}
+        {g.problems.length > 0 && <div role="alert"><p>{editor === 'world' ? 'This game can’t be built yet:' : 'This game can\'t be finished yet. Change the drawing of these levels:'}</p><ul>{g.problems.map((p) => <li key={p}>{p}</li>)}</ul></div>}
         <details onToggle={(e) => setLevelsOpen(e.currentTarget.open)}>
           <summary>{kind.levels}</summary>
-          {editor === 'blocks' ? <PlatformEditor {...levelProps<PlatformLevel>()} art={art?.version === g.version ? art.data : null} theme={String(g.spec.theme)} />
+          {editor === 'world' ? <ol>{g.levels.map((r) => <li key={String(r.id)}>{String(r.name)}</li>)}</ol> : editor === 'blocks' ? <PlatformEditor {...levelProps<PlatformLevel>()} art={art?.version === g.version ? art.data : null} theme={String(g.spec.theme)} />
             : lanes ? <LaneEditor {...levelProps<LaneLevel>()} guests={g.spec.guest_names as string[]} hazards={g.spec.hazard_names as string[]} /> : <LevelEditor {...levelProps<Level>()} />}
         </details>
         <details>

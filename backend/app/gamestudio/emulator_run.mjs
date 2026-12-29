@@ -103,7 +103,13 @@ try {
       while (ram === undefined && Date.now() < until) {
         const first = await page.evaluate(() => findRam().map((b) => [b, heap()[b + 0x346]]))
         await page.waitForTimeout(150)
-        const alive = await page.evaluate((list) => list.filter(([b, f]) => heap()[b + 0x346] !== f).map(([b]) => b), first)
+        // the picture counter goes on, a little at a time and twice; a buffer that is only being overwritten does not do that
+        const alive = await page.evaluate(async (list) => {
+          const on = (b, f) => { const h = heap(), d = (h[b + 0x346] - f + 256) & 255; return d > 0 && d < 60 && h[b + 0x345] < 9 && h[b + 0x350] < 2 && h[b + 0x340] === 0x52 }
+          const once = list.filter(([b, f]) => on(b, f)).map(([b]) => [b, heap()[b + 0x346]])
+          await new Promise((ok) => setTimeout(ok, 150))
+          return once.filter(([b, f]) => on(b, f)).map(([b]) => b)
+        }, first)
         if (alive.length) ram = alive[0]
       }
       if (ram === undefined) throw new Error('The game did not start: its mark never appeared in the memory of the C64.')
@@ -166,7 +172,8 @@ try {
       const until = Math.min(stop, Date.now() + s.ms)
       const loop = (on) => page.evaluate((v) => window.EJS_emulator.gameManager.functions.toggleMainLoop(v), on)
       let t = await read()
-      while (Date.now() < until && t && t.state === 2 && !(s.least && Object.entries(s.least).every(([k, v]) => t[k] >= v))) {
+      const there = (t) => (s.least || s.is) && Object.entries(s.least || {}).every(([k, v]) => t[k] >= v) && Object.entries(s.is || {}).every(([k, v]) => t[k] === v)
+      while (Date.now() < until && t && t.state === 2 && !there(t)) {
         await loop(0)
         const memory = await page.evaluate(() => {
           let out = ''
