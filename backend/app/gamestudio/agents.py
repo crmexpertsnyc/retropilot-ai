@@ -169,6 +169,10 @@ class Runner:
         if not agent.ready:
             raise AgentStopped(f"The agent “{agent.name}” is not built yet.")
 
+    def check(self, ident: str) -> None:
+        """Refuses early, before anything is prepared for a step that may not run."""
+        self._allowed(AGENTS[ident])
+
     def describe(self) -> dict[str, Any]:
         d = self.control()
         return {

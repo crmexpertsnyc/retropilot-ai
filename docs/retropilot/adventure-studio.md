@@ -193,3 +193,31 @@ picture is now tested). Undo took the focus away, and with it the keys for undo 
 Open: no person has used the editor yet. It is long on a phone. Several tabs that try the same game at once can show each other's test program.
 
 **Next:** phase 5, making and changing adventures with AI, with a stand-in for the provider in all tests.
+
+## Phase 5: writing with AI (done with a stand-in, 2026-12-29)
+
+**No real model was asked.** Every result below comes from a stand-in with fixed answers. How well a real model writes is not known.
+
+- **Order of work:** a text becomes an outline that a person can change; the outline becomes a story, in batches. Or both in one go. The model
+  never places a block: rooms, floors, ways and rules are built by the studio from the outline, and checked before anyone sees them.
+- **Changes** are named operations (set, add, remove at a path). They are shown one by one with old and new, what they need, and what they do to
+  the endings, the story check and the memory. Any of them can be left out. Accepting adds one version.
+- **Questions** are answered without any change, even when the answer brings changes along. A wish that can mean two things comes back as a question.
+- **Protection:** at most two repairs of an unusable answer, none after a timeout; the spending limit is checked before each question and the
+  money is counted also when a job ends badly; one job at a time for a game; a stop button; a proposal for an older version is refused and can be
+  fitted to the newer one, where work done by hand wins. Author, publisher and own pictures are never sent. Text in a game is marked as data.
+- **Without a model** the starter comes as before, and now says what was understood from the text and what was not.
+
+Files: `engines/adventure/outline.py`, `arrange.py`, `changes.py`, `writer.py`; `services/gamestudio_ai.py` (jobs, `ai/<id>.json` beside the
+project); `/games/{id}/ai` in the API; `frontend/src/pages/AdventureAi.tsx`.
+
+**Evidence:**
+
+- `tests/test_gamestudio_adventure_ai.py`, 53 tests: good answers, no JSON, cut JSON, unknown operations, invented names, too long texts, conflicting
+  edits, a timeout, the spending limit in the middle of a story, stopping, orders hidden in a game's text.
+- **Gate, in Chromium** with a local server that speaks the protocol of a real provider: brief, outline changed by hand, story, played as a preview,
+  accepted (version 2), a question, one change accepted (version 3) and taken back to the same data, a stopped job and a rejected change with
+  the saved game unchanged each time. 390 dots wide, nothing sticks out.
+- **Suites:** the whole backend in four parts, 1,331 passed and 4 skipped; ruff, eslint and `tsc` clean.
+
+**Next:** phase 6, the sample game.

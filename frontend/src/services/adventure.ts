@@ -506,3 +506,17 @@ export function step(h: History, now: World, mark = ''): History {
 }
 export const undo = (h: History): History => h.past.length ? { past: h.past.slice(0, -1), now: h.past[h.past.length - 1], future: [h.now, ...h.future], mark: '' } : h
 export const redo = (h: History): History => h.future.length ? { past: [...h.past, h.now], now: h.future[0], future: h.future.slice(1), mark: '' } : h
+
+// ------------------------------------------------------------------ choosing among suggested changes
+/** Turning one change on takes along what it needs; turning it off drops what needs it. */
+export function toggled(changes: { n: number; needs: number[] }[], on: number[], n: number): number[] {
+  const out = new Set(on)
+  if (out.has(n)) {
+    out.delete(n)
+    for (let more = true; more;) { more = false; for (const c of changes) if (out.has(c.n) && c.needs.some((k) => !out.has(k))) { out.delete(c.n); more = true } }
+  } else {
+    const add = (k: number) => { if (!out.has(k)) { out.add(k); changes.find((c) => c.n === k)?.needs.forEach(add) } }
+    add(n)
+  }
+  return [...out].sort((a, b) => a - b)
+}

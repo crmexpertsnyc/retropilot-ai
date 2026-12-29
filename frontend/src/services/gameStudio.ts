@@ -21,6 +21,7 @@ export interface GameBuild {
 export type TestKind = 'logic' | 'emulator-pal' | 'emulator-ntsc'
 export type Design = Record<string, string | number | boolean | string[] | Record<string, string | number> | World>
 export interface GameProject {
+  proposal?: string // a job of the model that just began
   id: string; request: string; notes: string[]; version: number; approved: number | null; stage: string; usd: number; limit: number
   nameChecked: string | null; engine: EngineInfo; spec: Design; plan: Level[] | LaneLevel[] | PlatformLevel[]; problems: string[]; levels: Record<string, unknown>[]; builds: GameBuild[]; understood?: boolean; answer?: string[]
   versions: { n: number; at: string; why: string; changes: string[]; by: string }[]
@@ -47,6 +48,25 @@ export interface StudioOverview {
 const at = (id: string) => `/api/gamestudio/games/${id}`
 const of = (id: string, build: string) => `${at(id)}/builds/${build}`
 
+/** What a model suggests for a game. The game changes only when a person accepts it. */
+export type ProposalState = 'working' | 'outlined' | 'question' | 'answered' | 'ready' | 'failed' | 'stopped' | 'accepted' | 'rejected'
+export interface Change { n: number; do: 'set' | 'add' | 'remove'; path: string; title: string; lines: { field: string; from: string; to: string }[]; needs: number[]; why: string }
+export interface Effect {
+  faults: { where: string; message: string; fix: string }[]; warnings: string[]; bytes: { before: number | null; after: number; most: number } | null
+  verdict?: { before: string | null; after: string }; endings: { title: string; change: string }[]
+}
+interface Planned { id: string; name: string; about: string }
+export interface Outline {
+  title: string; tagline: string; premise: string; tone: string; audience: string; rooms: (Planned & { scene: string })[]; people: (Planned & { room: string })[]; things: (Planned & { room: string })[]
+  items: (Planned & { room: string })[]; steps: { id: string; about: string; how: string; on: string; item: string; after: string[]; gives: string; ends: string }[]
+  endings: { id: string; title: string; about: string; good: boolean }[]; assumed: string[]; smaller: string[]
+}
+export interface ProposalHead { id: string; at: string; kind: string; state: ProposalState; text: string; base: number; usd: number }
+export interface Proposal extends ProposalHead {
+  stale: boolean; by: { provider: string; model: string; local: boolean }; steps: { what: string; state: string }[]; notes: string[]; why: string
+  outline?: Outline; design?: Design; ops?: unknown[]; changes?: Change[]; effect?: Effect; answer?: string; question?: string; options?: string[]
+}
+
 export const gameStudio = {
   overview: () => get<StudioOverview | { enabled: false }>('/api/gamestudio'),
   create: (text: string, ai: boolean, choice: { studio?: string; engine?: string; sure?: boolean; blank?: boolean } = {}) => post<GameProject>('/api/gamestudio/games', { text, ai, ...choice }),
@@ -70,6 +90,12 @@ export const gameStudio = {
   tryWorld: (id: string, world: World, level: number, given?: Record<string, number>) => post<{ sha256: string; joystickPort: number }>(`${at(id)}/try`, { level, world, given }),
   review: (id: string, world: World) => post<Review>(`${at(id)}/review`, { world }),
   step: (id: string, world: World, state: StoryState | null, move?: (string | number)[]) => post<StoryStep>(`${at(id)}/step`, { world, state, move }),
+  proposals: (id: string) => get<ProposalHead[]>(`${at(id)}/ai`),
+  proposal: (id: string, p: string) => get<Proposal>(`${at(id)}/ai/${p}`),
+  propose: (id: string, body: { text: string; kind?: string; outline?: Outline; after?: string }) => post<Proposal>(`${at(id)}/ai`, body),
+  lookAt: (id: string, p: string, changes: number[] | null) => post<{ effect: Effect; design: Design }>(`${at(id)}/ai/${p}/look`, { changes }),
+  accept: (id: string, p: string, changes: number[] | null) => post<GameProject>(`${at(id)}/ai/${p}/accept`, { changes }),
+  decide: (id: string, p: string, what: 'stop' | 'reject' | 'fit') => post<Proposal>(`${at(id)}/ai/${p}/${what}`),
   revert: (id: string, version: number) => post<GameProject>(`${at(id)}/revert`, { version }),
   approveDesign: (id: string, version: number) => post<GameProject>(`${at(id)}/approve-design`, { version }),
   nameChecked: (id: string, title: string) => post<GameProject>(`${at(id)}/name-checked`, { title }),

@@ -34,6 +34,10 @@ something from outside). The state is the one after this phase.
 | Point-and-click adventures: a two-room prototype with verbs, inventory, conversations, rules, hints | Built | `engines/adventure` 0.1.0; no saved games yet; never tried on a real C64 |
 | Visual editor for adventures: map, rooms, own pictures, rules, conversations, story, tests | Built | `pages/AdventureEditor.tsx`; tried in a browser with pointer and keys only, not yet by a person |
 | Mouse and touch in Browser Play for adventures | Built | `public/emulator/pointer.js`; other games are never touched |
+| Drawing the heroes of a browser game | Built | Head and body by hand, build, height and colors; the movements follow |
+| Browser game as a package for a website | Built | Zip, embed code, steps for WordPress, itch.io and others; nothing is uploaded. Not tried on a real website |
+| Super CRM Brothers for the C64 | New | Asked for on 2026-12-29. Needs scrolling in the platform engine first |
+| Writing adventures with AI | Built, **no real model tried** | 53 tests and a browser run with a stand-in |
 | Scrolling in platform games | New | The screens change at the side |
 | Puzzle, adventure, racing engines | New | One at a time |
 | Build: PRG, D64 | Implemented | Own assembler, compared with 64tass |

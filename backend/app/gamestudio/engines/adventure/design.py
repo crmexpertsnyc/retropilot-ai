@@ -202,25 +202,34 @@ def from_text(text: str) -> tuple[AdventureSpec, list[str]]:
         "The studio's own rules can't invent a story, so the game begins with a small starter: two rooms, a guard, a pass and a "
         "locked door. Change everything in the editor, or describe the story to an AI model if one is set up."
     ]
+    known: list[str] = []
     title, full = title_of(text)
     if title:
         v["title"] = title
+        known.append(f"title {title}")
         if title != full:
             notes.append(f"A title has at most 21 letters, so “{full}” became “{title}”.")
     if m := re.search(r"(?mi)\b(?:tagline|slogan|subtitle)\s*(?:is|:)\s*[\"“]?([^\"”\n]+)", text):
         v["tagline"] = fits(m[1], 32)
+        known.append(f"line below the title “{v['tagline']}”")
     if m := re.search(r"(?:joystick )?port (1|2|one|two)\b", low):
         v["joystick_port"] = _number(m[1])
+        known.append(f"joystick port {v['joystick_port']}")
     if re.search(r"\b(no|without)( any)? (music|soundtrack)", low):
         v["music"] = False
+        known.append("no music")
     if re.search(r"\b(no|without)( any)? (sound|sfx|effects)", low):
         v["sound_effects"] = False
+        known.append("no sound effects")
     if x := _by_word(low, PALETTE_WORDS):
         v["palette"] = x
+        known.append(f"colors “{x}”")
     if x := _by_word(low, MOOD_WORDS):
         v["mood"] = x
+        known.append(f"{x} music")
     if re.search(r"\b(for sale|sell (it|the game))\b", low):
         v["use"] = "commercial"
+        known.append("to be sold")
     if (m := re.search(rf"\b{_NUM}[ -]+(?:\w+ )?(?:rooms?|scenes?|locations?)\b", low)) and _number(m[1]) != len(
         v["world"].rooms
     ):
@@ -230,6 +239,8 @@ def from_text(text: str) -> tuple[AdventureSpec, list[str]]:
         )
     if missing := [what for p, what in NOT_YET if re.search(p, low)]:
         notes.append(f"This engine can't do these yet, so they are not in the game: {'; '.join(missing)}.")
+    if known:
+        notes.insert(0, f"Understood from your text: {', '.join(known)}.")
     return AdventureSpec(**v), notes
 
 

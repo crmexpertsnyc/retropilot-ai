@@ -14,6 +14,8 @@ import type { Level } from '../services/levelPlan'
 import type { PlatformLevel } from '../services/platformPlan'
 import type { Drawings } from '../services/sprites'
 import type { Design, GameBuild, GameProject, Match, StudioOverview, TestKind } from '../services/gameStudio'
+import { ShareWebGame } from './ShareWebGame'
+import { AdventureAi } from './AdventureAi'
 import { AdventureEditor } from './AdventureEditor'
 import { LaneEditor, LevelEditor } from './LevelEditor'
 import { PlatformEditor } from './PlatformEditor'
@@ -66,10 +68,10 @@ export function GameStudioPage() {
     )
   }
   if (id) return <Game key={id} id={id} studio={all} back={() => { setParams({}); void load() }} />
-  return <Overview all={all} reload={load} open={(game) => setParams({ game })} />
+  return <Overview all={all} reload={load} open={(game, ai) => setParams(ai ? { game, ai: '1' } : { game })} />
 }
 
-function Overview({ all, reload, open }: { all: StudioOverview; reload: () => Promise<void>; open: (id: string) => void }) {
+function Overview({ all, reload, open }: { all: StudioOverview; reload: () => Promise<void>; open: (id: string, ai?: boolean) => void }) {
   const [params, setParams] = useSearchParams()
   const wanted = params.get('studio') ?? ''
   const studio = all.studios.find((x) => x.id === wanted)
@@ -84,7 +86,7 @@ function Overview({ all, reload, open }: { all: StudioOverview; reload: () => Pr
   const projects = all.projects.filter((p) => !studio || p.studio === studio.id)
   const examples = [...all.examples].reverse().filter((x) => !studio || x.studio === studio.id)
   const choose = (id: string) => { setAsked(null); setParams(id ? { studio: id } : {}) }
-  const make = (choice: { studio?: string; engine?: string; sure?: boolean; blank?: boolean }) => run('new', async () => { const g = await gameStudio.create(choice.blank ? 'Two empty rooms' : text, ai && !choice.blank, choice); await reload(); open(g.id) })
+  const make = (choice: { studio?: string; engine?: string; sure?: boolean; blank?: boolean }) => run('new', async () => { const g = await gameStudio.create(choice.blank ? 'Two empty rooms' : text, ai && !choice.blank, choice); await reload(); open(g.id, !!g.proposal) })
   /** Words never change what a person chose. When both disagree, or words fit several studios, the person says which. */
   const begin = async () => {
     const found = (await gameStudio.match(text).catch(() => ({ matches: [] as Match[] }))).matches
@@ -134,6 +136,7 @@ function Overview({ all, reload, open }: { all: StudioOverview; reload: () => Pr
             <a className="btn btn-primary" href={pageOf(x.id)} target="_blank" rel="noreferrer">Play {x.title}</a>
             <Link className="btn" to={`/game-studio/web/${x.id}`}>Make your own from it</Link>
           </div>
+          <ShareWebGame title={x.title} file={x.id} page={async () => { const r = await fetch(pageOf(x.id)); if (!r.ok) throw new Error(); return r.text() }} />
         </div>)}
       </Card>}
 
@@ -228,6 +231,7 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
   const [painted, setPainted] = useState<number | null>(null)
   const [trial, setTrial] = useState<{ level: number; src: string; title?: string; note?: string } | null>(null)
   const { busy, run } = useJob()
+  const [params] = useSearchParams(), aiFirst = params.get('ai') === '1'
   const version = g?.version
   const needArt = artOpen || levelsOpen && ['blocks', 'world'].includes(g?.engine.editor ?? '')
   useEffect(() => { if (needArt && version) gameStudio.drawings(id).then((data) => setArt({ version, data }), (e) => setProblem(errorMessage(e))) }, [needArt, id, version])
@@ -269,7 +273,7 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
         <form onSubmit={(e) => { e.preventDefault(); void act('wish', async () => { const r = await gameStudio.change(id, wish, ai); if (r.understood) { setWish(''); setForm(null) } return r }) }}>
           <label className="field">What should change?
             <input value={wish} maxLength={1000} placeholder={kind.wish} onChange={(e) => setWish(e.target.value)} /></label>
-          <AiChoice studio={studio} ai={ai} setAi={setAi} />
+          {editor !== 'world' && <AiChoice studio={studio} ai={ai} setAi={setAi} />}
           <div className="row-actions"><button className="btn" disabled={!!busy || wish.trim().length < 3}>{busy === 'wish' ? 'Changing…' : 'Change'}</button></div>
         </form>
         {g.understood !== undefined && <div role="status">
@@ -324,6 +328,11 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
           {(form || drawing) && <p className="muted small">Save your other changes first.</p>}
         </details>
         {g.problems.length > 0 && <div role="alert"><p>{editor === 'world' ? 'This game can’t be built yet:' : 'This game can\'t be finished yet. Change the drawing of these levels:'}</p><ul>{g.problems.map((p) => <li key={p}>{p}</li>)}</ul></div>}
+        {editor === 'world' && <details open={aiFirst || undefined}>
+          <summary>Write with AI</summary>
+          <AdventureAi id={id} version={g.version} ai={studio.ai} blocked={!!form || drawing} busy={!!busy} play={BROWSER_PLAY ? playWorld : undefined}
+            accept={(proposal, changes) => new Promise<void>((done, failed) => { void act('ai', async () => { try { const r = await gameStudio.accept(id, proposal, changes); done(); return r } catch (e) { failed(e); throw e } }) })} />
+        </details>}
         <details onToggle={(e) => setLevelsOpen(e.currentTarget.open)}>
           <summary>{kind.levels}</summary>
           {editor === 'world' ? art?.data.kit ? <AdventureEditor id={id} world={g.spec.world as World} version={g.version} art={art.data} busy={!!busy || !!form} onDirty={setDrawn} play={BROWSER_PLAY ? playWorld : undefined}

@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from ...logic import FIRE, LEFT, RIGHT, Crash, Machine
 from ..common.cover import Cover, start
-from . import DARK, PALETTES, SKIN, art
+from . import DARK, PALETTES, SKIN, art, writer
 from .design import AdventureSpec, blank, change, from_text, level_changes, matches, short, unnamed
 from .model import Rulebook, explore
 from .pilot import Player, mistakes, route, run
@@ -236,4 +236,5 @@ __all__ = [
     "short",
     "step",
     "unnamed",
+    "writer",
 ]
