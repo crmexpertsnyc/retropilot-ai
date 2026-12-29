@@ -1,13 +1,14 @@
 # Platformer engine for the C64
 
-Version 1.1.0, MIT license, original code and art. One player runs and jumps through levels of up to five screens, finds the keys and
-reaches the door. The screens change at the side; nothing scrolls.
+Version 1.3.0, MIT license, original code and art. One player runs and jumps through levels of up to five screens, finds the keys and
+reaches the door. The screens change at the side, or the picture follows the player (`scroll`).
 
 ## Files
 
 | File | What it is |
 |---|---|
 | `engine.asm` | The fixed engine. `; include name` takes a part from `../common/` |
+| `scroll.asm`, `scroll.py` | What only a game that scrolls gets: the camera, two pictures, the copying loops |
 | `__init__.py` | Turns a design into constants, tables, texts, pictures and tunes, and puts them behind the engine |
 | `design.py` | The design (`PlatformSpec`, `PlatformLevel`) and the words the studio understands |
 | `model.py` | The same movement in Python, and a search for a way through a screen |
@@ -42,6 +43,17 @@ enemies out, so a level that passes can still be unfair.
 
 `ladders` and `moving_platforms` only matter for levels made by lot. They are off in a design that does not name them, so a design from
 before version 1.1.0 keeps its levels (a test holds their checksum). A game made from a sentence has both, unless the sentence says no.
+
+## Scrolling
+
+`"scroll": true` in a design joins the screens of a level, up to 8 of them. Lines between `; if scroll`, `; else` and `; endif` in the
+source are for one of the two kinds; a game without scrolling is the same, byte for byte, as with version 1.2.0.
+
+- The picture moves in steps of 2 dots. The next one is made ahead in a second place ($3400), the colors move ahead of the beam, and an
+  interrupt at line 66 keeps the numbers at the top still.
+- All enemies of a level always move, and none leaves its screen of 20 blocks. Two neighboring screens have at most 6 together.
+- After losing a life the player goes on where they first stood in the screen they had reached.
+- `explore_wide` in `model.py` looks for a way through the whole level.
 
 ## Rules
 

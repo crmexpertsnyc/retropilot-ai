@@ -1,7 +1,7 @@
 {
   "id": "c64-platformer",
   "name": "Platformer",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "platforms": ["c64"],
   "genres": ["platformer"],
   "studio": "platform",
@@ -12,12 +12,12 @@
   "license": "MIT",
   "source": "original, written for RetroPilot",
   "summary": "One-player platform game: run and jump through levels of up to five screens, find the keys and reach the door.",
-  "features": ["levels of up to five screens", "a level editor", "levels made by lot and tested by the studio", "five looks in four colors",
+  "features": ["levels of up to five screens", "levels that scroll, up to eight screens", "a level editor", "levels made by lot and tested by the studio", "five looks in four colors",
     "platforms to jump through", "ladders", "platforms that move sideways", "lifts", "a boss", "spikes", "springs", "coins", "keys and a door", "four kinds of enemies", "a time limit", "scoring", "lives",
     "extra lives", "sound effects", "music", "pause", "high score, saved on the game's disk", "PAL and NTSC"],
   "parameters": ["title", "tagline", "presents", "author", "difficulty", "levels", "screens_per_level", "lives", "enemies", "enemy_speed",
-    "theme", "ladders", "moving_platforms", "boss", "extra_life", "palette", "joystick_port", "music", "sound_effects", "mood", "music_seed", "layout_seed", "win_lines",
+    "theme", "ladders", "moving_platforms", "scroll", "boss", "extra_life", "palette", "joystick_port", "music", "sound_effects", "mood", "music_seed", "layout_seed", "win_lines",
     "sprites", "colors", "plan"],
-  "limitations": ["The screens change at the side, nothing scrolls", "The high score is saved only when the game was started from its own disk",
+  "limitations": ["When a level scrolls, two neighboring screens have at most 6 enemies and moving platforms", "The high score is saved only when the game was started from its own disk",
     "One player", "At most 12 levels", "At most 6 enemies and moving platforms together in a screen", "No weapons yet","One boss in a level, in its last screen", "One SID chip"]
 }

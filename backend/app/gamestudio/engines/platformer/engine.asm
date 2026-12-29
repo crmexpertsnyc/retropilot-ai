@@ -1,6 +1,7 @@
-; RetroPilot engine: platformer, version 1.2.0. Copyright (c) the RetroPilot authors, MIT license.
-; Run and jump through levels of up to five screens on the Commodore 64: find the keys, reach the door. The screens change when
-; the player walks out at the side; nothing scrolls. No interrupts. "model.py" moves in the same way, step by step: whoever
+; RetroPilot engine: platformer, version 1.3.0. Copyright (c) the RetroPilot authors, MIT license.
+; Run and jump through levels of several screens on the Commodore 64: find the keys, reach the door. The screens change when
+; the player walks out at the side, or the picture follows the player: "; if scroll" and "; if rooms" mark what only one of
+; the two needs, "scroll.asm" has the rest. "model.py" moves in the same way, step by step: whoever
 ; changes the way things move here changes it there too.
 ; The part below "GENERATED" (settings, levels, art, music, texts) is written for each game from its design.
 ; Written for the assembler in app/library/asm6502.py; 64tass makes the same bytes from it.
@@ -21,6 +22,29 @@ HSLEN   = 13
 
 ; enemies and moving platforms: six in a screen. x counts in steps of 2 dots, y is the line of the feet. Of a moving platform
 ; y is its upper edge; it is 24 steps wide, and exf of a lift belongs to y
+; if scroll
+; When the level scrolls, all enemies of the level are here and always move: x counts from the left edge of their screen
+est     = $C900
+ek      = $C920
+exf     = $C940
+ex      = $C960
+ey      = $C980
+eyb     = $C9A0
+edir    = $C9C0
+eat     = $C9E0
+erm     = $CA00         ; their screen
+elx     = $CA20         ; x as the player has it
+evis    = $CA40         ; not 0: near enough for that
+colchr  = $CA60         ; a column of the picture: characters and colors
+colcol  = $CA80
+; those in the picture, for the sprites
+sst     = $C000
+sk      = $C008
+sxf     = $C010
+sx      = $C018
+sy      = $C020
+sdir    = $C030
+; else
 est     = $C000         ; 0 none, 1 there, 2 and more: beaten, and how long that is still shown
 ek      = $C008         ; 0 walker, 1 jumper, 2 flyer, 3 spiky, 4 a platform moving sideways, 5 a lift
 exf     = $C010
@@ -29,6 +53,15 @@ ey      = $C020
 eyb     = $C028         ; where a jumper stands and a flyer flies
 edir    = $C030         ; 0 right, 1 left
 eat     = $C038         ; its cell
+elx     = ex            ; these names only differ in games that scroll
+sst     = est
+sk      = ek
+sxf     = exf
+sx      = ex
+sy      = ey
+sdir    = edir
+fcell   = cell
+; endif
 ; what the sprites show
 shx     = $C040
 shhi    = $C048
@@ -129,6 +162,37 @@ bt      = $6B           ; 0 to 111 it walks, to 143 it warns, to 191 it leaps
 bstun   = $6C           ; it was hit: for a moment nothing happens
 bspeed  = $6D
 bmax    = $6E           ; the hits at the beginning of the level
+; if scroll
+; only when the level scrolls. The player counts x from the left edge of the column "cam"
+cam     = $70           ; the first column of blocks in the picture
+camf    = $71           ; and how far that has gone out of it, 0 to 7 steps
+camax   = $72
+endx    = $73           ; how far the player can go
+bufsel  = $74           ; the picture shown: 0 at $0400, 1 at $3400
+prep    = $75           ; parts of the next picture that are ready: 2 is all of it
+pdir    = $76           ; the side it is for: 0 right, 1 left
+commit  = $77           ; 1, 2: show it now, it goes to the right, to the left
+busy    = $78
+fptr    = $79           ; the screen of an enemy
+dptr    = $7B           ; the column that is drawn
+half    = $7D
+prow    = $7E
+slot    = $7F
+steps   = $80
+moved   = $81
+sp16    = $82           ; for the part below the numbers
+sp18    = $83
+split   = $84
+cpc     = $85           ; where the player goes on: column
+cprm    = $86           ; and screen
+blx     = $87
+bvx     = $88
+bvis    = $89
+colno   = $8A
+; else
+blx     = bx
+bvx     = bx
+; endif
 
 WALL    = 1
 THIN    = 2
@@ -253,6 +317,9 @@ mark:   LDA mark1,X
 ; ---------------------------------------------------------------- main loop
 main:   JSR waitframe
         JSR putsprites
+; if scroll
+        JSR scrolled
+; endif
         JSR music
         JSR sfxrun
         INC frame
@@ -291,6 +358,9 @@ ps1:    LDA shx,X
         ROL msb
         LDA shp,X
         STA sprptr,X
+; if scroll
+        STA sprptr+$3000,X
+; endif
         LDA shc,X
         STA $D027,X
         DEY
@@ -393,7 +463,11 @@ tl3:    LDA score,X
 ; ---------------------------------------------------------------- screen
 ; include row
 
-clear:  LDA #$18                ; characters at $2000, one color each
+clear:
+; if scroll
+        JSR splitoff
+; endif
+        LDA #$18                ; characters at $2000, one color each
         STA $D018
         LDA #$08
         STA $D016
@@ -468,6 +542,18 @@ cell:   LSR A
         LSR A
         LSR A
         LSR A
+; if scroll
+        CMP #11
+        BCS ce9
+        LDY tmp
+        ADC col11,Y
+        TAY
+        LDA (mptr),Y
+        RTS
+ce9:    LDY #255
+        LDA #0
+        RTS
+; else
         TAY
         LDA row20,Y
         CLC
@@ -475,6 +561,7 @@ cell:   LSR A
         TAY
         LDA (mptr),Y
         RTS
+; endif
 
 ; takes the screens of the level apart: two cells in a byte
 unpack: LDX level
@@ -492,11 +579,14 @@ unpack: LDX level
         STA tmp3
         LDA #>rooms
         STA ptr+1
-un1:    LDY #0
+un1:
+; if rooms
+        LDY #0
         LDA #0
 un2:    STA (ptr),Y
         INY
         BNE un2
+; endif
         LDX #0                  ; X: byte
 un3:    STX tmp2
         TXA
@@ -521,7 +611,18 @@ un3:    STX tmp2
         STA tptr
         BCC un4
         INC tptr+1
-un4:    INC ptr+1
+un4:
+; if scroll
+        LDA ptr                 ; one screen right behind the other, column by column
+        CLC
+        ADC #220
+        STA ptr
+        BCC un5
+        INC ptr+1
+un5:
+; else
+        INC ptr+1
+; endif
         INC tmp3
         LDA lastrm
         CMP tmp3
@@ -550,6 +651,7 @@ uc2:    CMP #COIN
         INC coins
 uc3:    RTS
 
+; if rooms
 ; shows the screen rm, and its enemies begin at their places
 drawroom:
         LDA #1
@@ -621,6 +723,7 @@ dr6:    INX
         BNE dr4
         RTS
 
+; endif
 ; A: kind and 10, cellno: where
 addfoe: SEC
         SBC #FOES
@@ -629,7 +732,7 @@ addfoe: SEC
 af1:    LDA est,X
         BEQ af2
         INX
-        CPX #6
+        CPX #NFOE
         BNE af1
         RTS
 af2:    INC est,X
@@ -670,6 +773,7 @@ af5:    STA ey,X
 af6:    STA edir,X
         RTS
 
+; if rooms
 ; Y: a cell of this screen. Draws its four characters
 drawcell:
         STY cellno
@@ -800,6 +904,7 @@ dqpair: LDA tile
         STA (cptr),Y
         RTS
 
+; endif
 ; ---------------------------------------------------------------- the line with the numbers
 hudtext:
         LDX #THUD
@@ -1003,6 +1108,9 @@ goready:
         LDA #0
         STA allgot
         JSR fromstart
+; if scroll
+        JSR spliton
+; endif
         JSR hudtext
         JSR hud
         LDX #1
@@ -1024,13 +1132,31 @@ fromstart:
         STA late
         STA rm
         STA enface
+; if scroll
+        STA cprm
+        LDA lvstartx,X
+        PHA
+        LSR A
+        LSR A
+        LSR A
+        STA cpc
+        PLA
+        AND #7
+        STA enx
+; else
         LDA lvstartx,X
         STA enx
+; endif
         LDA lvstarty,X
         STA eny
 ; to the place where the player came into this screen
-again:  LDA enx
+again:
+; if scroll
+        JSR setcam
+; else
+        LDA enx
         STA px
+; endif
         LDA eny
         STA py
         LDA enface
@@ -1092,6 +1218,9 @@ dp1:    JSR clock
 dp5:    JSR updown
 dp6:    JSR movefoes
         JSR moveboss
+; if scroll
+        JSR locate
+; endif
         JSR touch
         LDA state
         CMP #SPLAY
@@ -1102,6 +1231,9 @@ dp6:    JSR movefoes
         BEQ dp3
         DEC safe
 dp3:    JSR hud
+; if scroll
+        JSR camera
+; endif
         JMP setsprites
 dp4:    RTS
 
@@ -1449,6 +1581,10 @@ sw1:    INC walk
         LDA px
         ADC #0
         STA nx
+; if scroll
+        CMP endx
+        BCS sw9
+; else
         CMP #158
         BCC sw2
         LDA rm
@@ -1457,6 +1593,7 @@ sw1:    INC walk
         INC rm                  ; out at the right side
         LDA #3
         JMP enter
+; endif
 sw2:    ADC #2
         JSR wallat
         BCS sw9
@@ -1476,16 +1613,21 @@ swleft: LDA #1
         STA nx
         CMP #3
         BCS sw4
+; if scroll
+        RTS
+; else
         LDA rm
         BEQ sw9
         DEC rm
         LDA #157
         JMP enter
+; endif
 sw4:    SBC #3
         JSR wallat
         BCC sw3
         RTS
 
+; if rooms
 ; A: where the player comes into the screen rm
 enter:  STA px
         STA enx
@@ -1510,6 +1652,7 @@ en2:    LDA py
         STA eny
         RTS
 
+; endif
 ; A: x. Carry: there is ground anywhere beside the body
 wallat: STA probe
         LDY py
@@ -1575,11 +1718,18 @@ floor:  LDY py
         BCC su3
         CMP #LADDER
         BNE su1
+; if scroll
+        LDA py
+        CMP #16
+        BCC su3
+        DEY
+; else
         CPY #20
         BCC su3
         TYA
         SBC #20
         TAY
+; endif
         LDA (mptr),Y
         CMP #LADDER
         BEQ su1
@@ -1591,7 +1741,7 @@ su1:    CLC
 ; carry clear: the player is above or below the moving platform X
 over:   LDA px
         SEC
-        SBC ex,X
+        SBC elx,X
         BCS ov1
         EOR #$FF
         ADC #1
@@ -1710,12 +1860,16 @@ fa2:    STA py
         STA vyf
         STA jumping
         RTS
-fa3:    LDX #5                  ; or on a moving platform
+fa3:    LDX #NFOE-1                  ; or on a moving platform
 fa4:    LDA est,X
         BEQ fa5
         LDA ek,X
         CMP #LIFTS
         BCC fa5
+; if scroll
+        LDA evis,X
+        BEQ fa5
+; endif
         LDA ey,X                ; its edge is between the old line and the new one
         CMP oldy
         BCC fa5
@@ -1841,7 +1995,11 @@ od0:    LDX #1
         JSR wipeall
         LDX #TOPEN
         JSR print
+; if scroll
+        LDY #230
+; else
         LDY #219
+; endif
 od1:    LDA (mptr),Y
         CMP #DOOR
         BNE od2
@@ -1861,7 +2019,7 @@ om1:    RTS
 
 ; ---------------------------------------------------------------- enemies
 movefoes:
-        LDX #5
+        LDX #NFOE-1
 mf1:    LDA est,X
         BEQ mf0
         CMP #1
@@ -1872,7 +2030,11 @@ mf1:    LDA est,X
         BNE mf0
         DEC est,X
 mf0:    JMP mf8
-mf2:    LDY ek,X
+mf2:
+; if scroll
+        JSR foeroom
+; endif
+        LDY ek,X
         CPY #1
         BNE mf6
         JMP mfjump
@@ -1915,7 +2077,7 @@ mf3:    LDA exf,X
 mf4:    STA probe
         LDY eyb,X
         DEY
-        JSR cell
+        JSR fcell
         CMP #WALL
         BEQ mfturn
         LDA ek,X
@@ -1923,7 +2085,7 @@ mf4:    STA probe
         BEQ mf5
         LDY eyb,X               ; the others stay on their ground
         LDA probe
-        JSR cell
+        JSR fcell
         BEQ mfturn
         CMP #THIN+1
         BCC mf5
@@ -1968,7 +2130,11 @@ mflift: BNE mfvert
         LDA px
         ADC #0
         STA nx
+; if scroll
+        CMP endx
+; else
         CMP #158
+; endif
         BCS ml3
         ADC #2
         BNE ml2
@@ -2082,7 +2248,7 @@ solid3: STA probe
         ADC #11
 ; A: x, probe: line
 solid:  LDY probe
-        JSR cell
+        JSR fcell
         BEQ so1
         CMP #THIN+1
         BCC so2
@@ -2094,16 +2260,20 @@ so2:    SEC
 so9:    RTS
 
 ; does the player meet one?
-meet:   LDX #5
+meet:   LDX #NFOE-1
 me1:    LDA est,X
         CMP #1
         BNE me8
         LDA ek,X
         CMP #LIFTS
         BCS me8
+; if scroll
+        LDA evis,X
+        BEQ me8
+; endif
         LDA px
         SEC
-        SBC ex,X
+        SBC elx,X
         BCS me2
         EOR #$FF
         ADC #1
@@ -2131,9 +2301,16 @@ me3:    CMP #14
         LDA #20
         STA est,X
         INC beaten
+; if scroll
+        JSR foeroom
+        LDY eat,X
+        LDA #0
+        STA (fptr),Y
+; else
         LDY eat,X
         LDA #0
         STA (mptr),Y
+; endif
         LDA #2                  ; 200 points, and up again
         LDY #3
         JSR points
@@ -2179,6 +2356,12 @@ pt4:    LDX tmp3
 ; ---------------------------------------------------------------- what the sprites show
 setsprites:
         LDA px
+; if scroll
+        CLC
+        ADC #16
+        SEC
+        SBC camf
+; endif
         LDY pxf
         LDX #0
         JSR sprx
@@ -2228,26 +2411,26 @@ ss6:    STA shp
         LDA #0
         STA wide
         LDX #6
-sf1b:   LDA est-1,X
+sf1b:   LDA sst-1,X
         BNE sf2b
         STA shon,X
         BEQ sf7b
-sf2b:   LDA ek-1,X
+sf2b:   LDA sk-1,X
         CMP #LIFTS
         BCS sflift
-        LDA ex-1,X
-        LDY exf-1,X
+        LDA sx-1,X
+        LDY sxf-1,X
         JSR sprx
-        LDA ey-1,X
+        LDA sy-1,X
         CLC
         ADC #45
         STA shy,X
-        LDY ek-1,X
+        LDY sk-1,X
         LDA foecol,Y
         STA shc,X
         LDA #1
         STA shon,X
-        LDA est-1,X
+        LDA sst-1,X
         CMP #1
         BEQ sf3b
         LDA #SPPUFF
@@ -2259,7 +2442,7 @@ sf3b:   LDA rtime
         AND #1
         CLC
         ADC foepic,Y
-        LDY edir-1,X
+        LDY sdir-1,X
         BEQ sf6b
         CLC
         ADC #SPLEFT
@@ -2268,10 +2451,19 @@ sf7b:   DEX
         BNE sf1b
         JMP bosspic
 sflift: BNE sl1                 ; a platform of double width; exf of a lift is not for x
-        LDY exf-1,X
+        LDY sxf-1,X
         JMP sl2
 sl1:    LDY #0
-sl2:    LDA ex-1,X
+sl2:    LDA sx-1,X
+; if scroll
+        SEC
+        SBC #6
+        BCS sl3a
+        LDA #0                  ; out at the left
+        STA shon,X
+        JMP sf7b
+sl3a:   JSR sprx
+; else
         JSR sprx
         LDA shx,X
         SEC
@@ -2279,7 +2471,8 @@ sl2:    LDA ex-1,X
         STA shx,X
         BCS sl3
         DEC shhi,X
-sl3:    LDA ey-1,X
+; endif
+sl3:    LDA sy-1,X
         CLC
         ADC #66
         STA shy,X
@@ -2294,6 +2487,7 @@ sl3:    LDA ey-1,X
         STA wide
         BNE sf7b
 
+; if rooms
 ; A, Y: x in steps and its fraction. X: sprite. The left edge is 6 steps before the middle
 sprx:   STA tmp
         TYA
@@ -2312,6 +2506,7 @@ sprx:   STA tmp
         INC shhi,X
 sx1:    RTS
 
+; endif
 walkpic:
         .byte 1,0,2,0
 toucx:  .byte $FE,1,$FE,1

@@ -327,7 +327,7 @@ class Machine:
                 n, v, z, c = p >> 7, p >> 6 & 1, p >> 1 & 1, p & 1
             elif name == "TXS":
                 sp = x
-            elif name not in ("SEI", "CLD", "NOP"):
+            elif name not in ("SEI", "CLI", "CLD", "NOP"):
                 raise Crash(f"{name} at ${pc:04X} is not known to this check.")
             if r >= 0:
                 z, n = int(r == 0), r >> 7
