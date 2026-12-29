@@ -8,7 +8,10 @@ export interface Look {
   theme: 'dark' | 'light' | 'auto'
   color: 'blue' | 'green' | 'amber' | 'red'
   size: 'small' | 'normal' | 'large' | 'huge'
-  titles: 'c64' | 'plain'
+  /** The lettering: src/fonts.css. */
+  font: 'retro' | 'c64' | 'arcade' | 'terminal' | 'handheld' | 'typewriter' | 'plain'
+  /** Longer text: letters made for reading, or the font above. */
+  reading: 'easy' | 'same'
   motion: 'auto' | 'less'
   /** The page RetroPilot opens on. */
   start: string
@@ -30,7 +33,7 @@ export interface Look {
 }
 
 export const PLAIN_LOOK: Look = {
-  theme: 'dark', color: 'blue', size: 'normal', titles: 'c64', motion: 'auto', start: '/', pins: ['/library', '/stream', '/game-studio'], hide: [],
+  theme: 'dark', color: 'blue', size: 'normal', font: 'retro', reading: 'easy', motion: 'auto', start: '/', pins: ['/library', '/stream', '/game-studio'], hide: [],
   scenery: 'moving', lines: 'off', opening: 'random', openingWhen: 'visit', openingLength: 'normal', openingSound: false, greeting: '',
 }
 export const HOME_PARTS: [string, string][] = [
@@ -42,7 +45,7 @@ export const MAX_PINS = 8
 const KEY = 'c64.look'
 export const CHOICES = {
   theme: ['dark', 'light', 'auto'], color: ['blue', 'green', 'amber', 'red'], size: ['small', 'normal', 'large', 'huge'],
-  titles: ['c64', 'plain'], motion: ['auto', 'less'],
+  font: ['retro', 'c64', 'arcade', 'terminal', 'handheld', 'typewriter', 'plain'], reading: ['easy', 'same'], motion: ['auto', 'less'],
   scenery: ['moving', 'still', 'off'], lines: ['off', 'on'], opening: ['random', 'boot', 'demo', 'harbor', 'tape', 'disk', 'tv', 'flight', 'level', 'off'], openingWhen: ['visit', 'day', 'always'], openingLength: ['short', 'normal', 'long'],
 }
 const paths = (v: unknown): string[] | null =>
@@ -54,6 +57,8 @@ export function readLook(text: string | null): Look {
   try { const got = JSON.parse(text || '{}'); if (got && typeof got === 'object') raw = got } catch { /* broken: start over */ }
   const look = { ...PLAIN_LOOK } as Look & Record<string, unknown>
   for (const [k, allowed] of Object.entries(CHOICES)) if (allowed.includes(raw[k] as string)) look[k] = raw[k]
+  // Before 0.25 there was only a switch for plain titles.
+  if (raw.font === undefined && raw.titles === 'plain') look.font = 'plain'
   // One slash first: a page of this app, never another address.
   if (typeof raw.start === 'string' && /^\/(?![/\\])/.test(raw.start)) look.start = raw.start
   look.pins = paths(raw.pins)?.slice(0, MAX_PINS) ?? PLAIN_LOOK.pins

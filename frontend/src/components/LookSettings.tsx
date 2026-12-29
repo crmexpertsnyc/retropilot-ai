@@ -8,7 +8,7 @@ import { OpeningStill, playOpening } from '../opening/Opening'
 import { Card } from './common'
 import { PAGES } from './SideNav'
 
-function Choice<K extends 'theme' | 'color' | 'size' | 'titles' | 'motion' | 'scenery' | 'lines' | 'openingWhen' | 'openingLength'>({ name, title, note, options }: {
+function Choice<K extends 'theme' | 'color' | 'size' | 'reading' | 'motion' | 'scenery' | 'lines' | 'openingWhen' | 'openingLength'>({ name, title, note, options }: {
   name: K; title: string; note?: ReactNode; options: [Look[K], string][]
 }) {
   const look = useLook()
@@ -23,6 +23,10 @@ function Choice<K extends 'theme' | 'color' | 'size' | 'titles' | 'motion' | 'sc
     </fieldset>
   )
 }
+
+const FONTS: [Look['font'], string][] = [
+  ['retro', 'Retro (default)'], ['c64', 'C64'], ['arcade', 'Arcade'], ['terminal', 'Terminal'], ['handheld', 'Handheld'], ['typewriter', 'Typewriter'], ['plain', 'Plain'],
+]
 
 function OpeningSettings() {
   const look = useLook()
@@ -67,7 +71,14 @@ export function LookSettings() {
           note="The TV page and the emulator stay dark." />
         <Choice name="color" title="Screen colour" options={[['blue', 'C64 blue'], ['green', 'Green monitor'], ['amber', 'Amber monitor'], ['red', 'Red']]} />
         <Choice name="size" title="Text size" options={[['small', 'Small'], ['normal', 'Normal'], ['large', 'Large'], ['huge', 'Very large']]} />
-        <Choice name="titles" title="Titles" options={[['c64', 'C64 letters'], ['plain', 'Plain letters']]} />
+        <fieldset className="look-row">
+          <legend>Font</legend>
+          <div className="font-list">{FONTS.map(([id, name]) => (
+            <label key={id} data-font={id} className={look.font === id ? 'on' : ''}>
+              <b>Press play</b><small>Ready for game 64</small>
+              <span><input type="radio" name="look-font" checked={look.font === id} onChange={() => setLook({ font: id })} /> {name}</span></label>))}</div>
+        </fieldset>
+        {look.font !== 'plain' && <Choice name="reading" title="Longer text" options={[['easy', 'Easy to read'], ['same', 'In the same font']]} />}
         <Choice name="scenery" title="Landscape at the top of pages" options={[['moving', 'Moving'], ['still', 'Still'], ['off', 'None']]} />
         <Choice name="lines" title="Monitor lines" options={[['off', 'Off'], ['on', 'On']]} />
         <Choice name="motion" title="Movement" options={[['auto', 'Same as this device'], ['less', 'As little as possible']]} />

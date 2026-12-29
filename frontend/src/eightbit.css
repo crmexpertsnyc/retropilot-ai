@@ -1,15 +1,12 @@
 /* The hard 8-bit surface: square dots, stepped corners, flat shades, buttons that go down when pressed.
    One dot is 3px. Corners are cut with --notch; frames are four hard shadows, so nothing is rounded or blurred. */
 :root {
-  --label: 400 1.25rem/1.1 'Jersey 10', var(--sans);   /* crisp at 20px */
-  --head: 400 1.875rem/1.05 'Jersey 10', var(--sans);  /* and at 30px */
   --notch: polygon(0 3px, 3px 3px, 3px 0, calc(100% - 3px) 0, calc(100% - 3px) 3px, 100% 3px, 100% calc(100% - 3px), calc(100% - 3px) calc(100% - 3px), calc(100% - 3px) 100%, 3px 100%, 3px calc(100% - 3px), 0 calc(100% - 3px));
   --edge: #43436b;
   --low: rgba(0, 0, 0, .38);
   --high: rgba(255, 255, 255, .16);
 }
 :root[data-theme=light] { --edge: #17150f; --low: rgba(0, 0, 0, .24); --high: rgba(255, 255, 255, .5); }
-:root[data-titles=plain] { --label: 600 .95rem/1.25 var(--sans); --head: 600 1.3rem/1.2 var(--sans); }
 
 /* Each part of the menu has its colour: --area for surfaces with white on them, --area-hi for marks. */
 [data-area=home] { --area: #4a45d8; --area-hi: #9aa6ff; }
@@ -27,7 +24,6 @@
 
 /* ---------- letters ---------- */
 h1 { font-size: 32px; line-height: 1.25; text-shadow: 3px 3px 0 var(--area, var(--accent-2)); }
-[data-titles=plain] h1 { text-shadow: none; }
 [data-theme=light] h1 { text-shadow: 3px 3px 0 color-mix(in srgb, var(--area, var(--accent-2)) 45%, transparent); }
 h2 { font: var(--head); letter-spacing: .01em; }
 h3 { font: var(--label); }
@@ -54,8 +50,7 @@ h3 { font: var(--label); }
 .btn { padding: .55rem 1rem .65rem; box-shadow: inset 0 -4px 0 var(--low), inset 0 3px 0 var(--high); transition: none; }
 .btn:hover:not(:disabled) { border-color: transparent; background: var(--key-over); }
 .btn:active:not(:disabled) { transform: translateY(3px); box-shadow: inset 0 3px 0 var(--low); }
-.btn-sm { font-size: 1.25rem; padding: .3rem .7rem .4rem; }
-[data-titles=plain] .btn-sm { font-size: .85rem; }
+.btn-sm { padding: .3rem .7rem .4rem; }
 .btn-lg, .btn-update { font: var(--head); padding: .6rem 1.4rem .8rem; }
 .btn-primary { background: var(--button); color: var(--button-ink); box-shadow: inset 0 -4px 0 var(--button-edge), inset 0 3px 0 var(--high); }
 .btn-primary:hover:not(:disabled) { background: var(--button-over); }
@@ -86,7 +81,7 @@ input[type=range]::-moz-range-thumb { width: 12px; height: 24px; border: 0; bord
 .look-choice { border: 0; background: var(--card-2); font: var(--label); padding: .5rem .9rem .6rem; }
 .look-choice.on { background: var(--accent-2); color: #fff; box-shadow: none; }
 .look-choice.on input { border-color: #fff; background: linear-gradient(#fff 0 0) center / 6px 6px no-repeat transparent; }
-.badge, .tag { border: 0; font: var(--label); font-size: 1.1rem; padding: .1rem .55rem .15rem; }
+.badge, .tag { border: 0; font: var(--label); font-size: var(--small); padding: .1rem .55rem .15rem; }
 .badge { background: color-mix(in srgb, currentColor 16%, transparent); }
 .spinner { border: 0; background: conic-gradient(currentColor 25%, transparent 0 50%, currentColor 0 75%, transparent 0); animation: spin .8s steps(4) infinite; }
 kbd { font: var(--label); }
@@ -95,7 +90,7 @@ kbd { font: var(--label); }
 .shell { grid-template-columns: 15.5rem 1fr; }
 .sidebar { border-right: 3px solid var(--edge); padding: 1.1rem .7rem; }
 .brand { padding: 0 .4rem 1.1rem; }
-.brand-name { font: 400 2.5rem/.95 'Jersey 10', var(--sans); text-shadow: 3px 3px 0 var(--accent-2); }
+.brand-name { font: var(--brand); text-shadow: 3px 3px 0 var(--accent-2); }
 [data-theme=light] .brand-name { text-shadow: 3px 3px 0 #b9b6ef; }
 .brand-sub { font: var(--label); }
 .brand-stripes i { height: 6px; }
@@ -195,7 +190,7 @@ kbd { font: var(--label); }
   .shell { grid-template-columns: minmax(0, 1fr); }
   .sidebar { padding: 0; border-right: 0; border-top: 3px solid var(--edge); }
   .topbar { padding: .4rem .9rem; }
-  .nav-tab { font: var(--label); }
+  .nav-tab { font: var(--label); font-size: var(--tab); }
   .nav-tab.active { background: var(--area); }
   .settings-nav a { border: 0; background: var(--card-2); }
   .nav-sheet { box-shadow: 0 -3px 0 var(--edge); }
@@ -204,7 +199,9 @@ kbd { font: var(--label); }
   .hero + .content .commandbar { margin-top: -12px; }
   h1 { font-size: 24px; }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem; }
-  .tile strong { font-size: 1.5rem; } .tile-big strong { font-size: 16px; }
+  .tile strong { font: var(--label); } .tile-big strong { font-size: 16px; }
   .intro .intro-hero { padding-top: 7rem; } .intro .intro-hero h1 { font-size: 24px; } .intro h2 { font-size: 24px; }
 }
 @media (prefers-reduced-motion: reduce) { .dot-ok, .nav-dot.on, .main > .content { animation: none; } }
+/* Wide fonts: a button breaks its text rather than reach into its neighbour. */
+.game-card .btn { white-space: normal; min-width: 0; }

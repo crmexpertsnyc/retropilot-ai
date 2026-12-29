@@ -14,6 +14,10 @@ the following, each under its own license.
 | [xterm.js](https://xtermjs.org/) (`@xterm/xterm`) | BBS ANSI terminal | MIT |
 | [IBM Plex Sans](https://github.com/IBM/plex) font (`frontend/public/fonts/ibm-plex-sans-*.woff2`, from `@fontsource-variable/ibm-plex-sans` 6.0.1) | text of the web UI | OFL-1.1, see `ibm-plex-sans-LICENSE.txt` beside it |
 | [Jersey 10](https://github.com/scfried/soft-type-jersey) font (`frontend/public/fonts/jersey-10-*.woff2`, from `@fontsource/jersey-10`) | buttons, menu and card titles | OFL-1.1, see `jersey-10-LICENSE.txt` beside it |
+| [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) font (`frontend/public/fonts/press-start-2p-*.woff2`, from `@fontsource/press-start-2p` 6.0.0) | a font to choose in Settings, Look | OFL-1.1, see `press-start-2p-LICENSE.txt` beside it |
+| [VT323](https://fonts.google.com/specimen/VT323) font (`frontend/public/fonts/vt323-*.woff2`, from `@fontsource/vt323` 6.0.1) | a font to choose in Settings, Look | OFL-1.1, see `vt323-LICENSE.txt` beside it |
+| [Silkscreen](https://github.com/googlefonts/silkscreen) font (`frontend/public/fonts/silkscreen-*.woff2`, from `@fontsource/silkscreen` 6.0.0) | a font to choose in Settings, Look | OFL-1.1, see `silkscreen-LICENSE.txt` beside it |
+| [Courier Prime](https://github.com/quoteunquoteapps/CourierPrime) font (`frontend/public/fonts/courier-prime-*.woff2`, from `@fontsource/courier-prime` 6.0.0) | a font to choose in Settings, Look | OFL-1.1, see `courier-prime-LICENSE.txt` beside it |
 | [Unscii](http://viznut.fi/unscii/) 8×8 font (`frontend/public/fonts/unscii-8.woff`) | titles, the command screen, BBS PETSCII terminal | Public domain (viznut) |
 | React, React Router, Vite and other npm packages | web UI | see `frontend/package.json` (MIT and similar) |
 | FastAPI, SQLAlchemy, httpx, Pillow and other Python packages | backend | see `backend/pyproject.toml` (MIT, BSD, Apache-2.0, HPND) |

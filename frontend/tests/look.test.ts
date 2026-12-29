@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { wasUpdated } from '../src/services/intro.ts'
-import { MAX_PINS, PLAIN_LOOK, readLook } from '../src/services/look.ts'
+import { CHOICES, MAX_PINS, PLAIN_LOOK, readLook } from '../src/services/look.ts'
 import { SECTIONS, sectionOf } from '../src/services/settingsSections.ts'
 
 test('a stored look comes back; anything unknown is put back to how it comes', () => {
@@ -15,6 +15,17 @@ test('a stored look comes back; anything unknown is put back to how it comes', (
   for (const start of ['https://example.com', '//example.com', '/\\example.com', 7]) assert.equal(readLook(JSON.stringify({ start })).start, '/')
   assert.deepEqual(readLook('{"pins":["/a","/a",3]}').pins, ['/a'])
   assert.equal(readLook(JSON.stringify({ pins: Array.from({ length: 20 }, (_, i) => `/${i}`) })).pins.length, MAX_PINS)
+})
+
+test('the font: retro unless chosen, a plain look from before is kept, every font is there with its licence', () => {
+  assert.equal(readLook('{}').font, 'retro')
+  assert.equal(readLook('{"font":"wingdings"}').font, 'retro')
+  assert.equal(readLook('{"titles":"plain"}').font, 'plain')
+  assert.equal(readLook('{"titles":"plain","font":"arcade"}').font, 'arcade')
+  const fonts = readFileSync(new URL('../src/fonts.css', import.meta.url), 'utf8')
+  for (const id of CHOICES.font) assert.ok(fonts.includes(`\n[data-font=${id}] { --pixel: `), id)
+  for (const [, file] of fonts.matchAll(/url\('\/fonts\/([^']+)'\)/g)) assert.ok(existsSync(new URL(`../public/fonts/${file}`, import.meta.url)), file)
+  for (const f of ['jersey-10', 'press-start-2p', 'vt323', 'silkscreen', 'courier-prime']) assert.match(readFileSync(new URL(`../public/fonts/${f}-LICENSE.txt`, import.meta.url), 'utf8'), /SIL Open Font License/i)
 })
 
 test('every settings address in the app opens the part that holds it', () => {
