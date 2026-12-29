@@ -34,6 +34,10 @@ const KINDS: Record<string, GameKind> = {
     extraLife: 'An extra life every 10,000 points', wish: 'Level 2 should be an ice cave',
     hint: '“add 2 levels”, “fewer enemies”, “make level 3 look like snow”, “new layout for level 2” or “call level 1 The Old Mine”', levels: 'Levels',
   },
+  'point-and-click-adventure': {
+    texts: [...TITLE, ['presents', 'Line above the title', 38]], lists: [], numbers: [], extraLife: '',
+    wish: 'Call it The Lost Page', hint: '“call it The Lost Page”, “other colors” or “a new tune”', levels: 'Rooms and story',
+  },
   'service-lanes': {
     texts: [...TITLE, ['presents', 'Line above the title', 38], ['guest', 'One of the people is a…', 10], ['gives', 'You send a…', 10], ['gets', 'You catch a…', 10], ['level_word', 'A level is called', 8], ['logo_line', 'Line under the logo', 38], ['boss_name', 'The boss is called', 18]],
     lists: [
@@ -54,6 +58,7 @@ export const gameKind = (genre: unknown): GameKind => KINDS[String(genre)] ?? KI
 /** A text to begin with for each engine. An engine without one is still offered, by its name. */
 export const EXAMPLES: Record<string, string> = {
   'c64-space-shooter': 'Create a Commodore 64 space shooter with ten levels, joystick support, original SID music, three boss battles, power-ups and a high-score system.',
+  'c64-adventure': 'A point-and-click adventure called "The Lost Page": a quiet night in an old archive, with calm music.',
   'c64-platformer': 'A platform game with five levels of three screens in an old castle: run, jump, find the keys and reach the door. 4 lives.',
   'c64-service-lanes': 'A lane game about running a small business: serve customers at four counters called Sales, Support, Success and Billing, and catch their contracts. Five levels and 3 lives.',
 }

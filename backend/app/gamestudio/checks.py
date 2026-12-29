@@ -18,6 +18,10 @@ def check(ident: str, label: str, ok: bool, seen: str) -> dict[str, Any]:
 def logic_test(build: Build, spec: GameSpec) -> dict[str, Any]:
     """The game's rules on both television standards: starts, controls, a full level by a simple pilot, the end of a game."""
     out, facts, kind = [], {}, studio(spec)
+    if own := getattr(kind, "logic_checks", None):  # a kind of game without levels, lives and points
+        began = time.perf_counter()
+        out, facts = own(build, spec)
+        return _report(out, facts, began)
     longest = [min(30000, max(4000, x["longest"] * 5 // 4 + 500)) for x in kind.levels(spec)]
     began = time.perf_counter()
     for pal in (True, False):
@@ -95,6 +99,10 @@ def logic_test(build: Build, spec: GameSpec) -> dict[str, Any]:
             out.append(check(f"over-{tv}", f"A game without lives is over ({tv})", t.state == "over", t.state))
         except logic.Crash as exc:
             out.append(check(f"crash-{tv}", f"Runs without a crash ({tv})", False, str(exc)))
+    return _report(out, facts, began)
+
+
+def _report(out: list[dict[str, Any]], facts: dict[str, Any], began: float) -> dict[str, Any]:
     return {
         "kind": "logic",
         "ok": all(c["ok"] for c in out),

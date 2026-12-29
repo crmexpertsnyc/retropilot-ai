@@ -132,18 +132,28 @@ class GameStudio:
         state = {g["id"]: g["ok"] for g in release.gates(self._spec(d), b, d)}
         return "APPROVAL" if state["playtest"] and state["defects"] else "HUMAN PLAYTEST"
 
-    def _all(self) -> list[dict[str, Any]]:
+    def _all(self, unreadable: list[dict[str, str]] | None = None) -> list[dict[str, Any]]:
+        """Every game this version can read. One it can't read stays on the disk as it is, and does not hide the others."""
         out = []
         for f in self.root.glob("*/project.json") if self.root.is_dir() else []:
             try:
-                out.append(self._load(f.parent.name))
+                d = self._load(f.parent.name)
             except StorageError:
                 continue
+            try:
+                self._spec(d)
+            except (ValueError, LookupError, TypeError, StorageError):
+                if unreadable is not None:
+                    title = (d["versions"][-1].get("spec") or {}).get("title") if d.get("versions") else None
+                    unreadable.append({"id": f.parent.name, "title": str(title or f.parent.name)[:40]})
+                continue
+            out.append(d)
         return sorted(out, key=lambda d: d["updatedAt"], reverse=True)
 
     def overview(self) -> dict[str, Any]:
         """Real counts only. There are no sales or downloads here, because nothing reports them yet."""
-        docs = self._all()
+        unreadable: list[dict[str, str]] = []
+        docs = self._all(unreadable)
         builds = [b for d in docs for b in d["builds"]]
         good = [b for b in builds if b["ok"]]
         s = self.c.settings
@@ -162,6 +172,7 @@ class GameStudio:
                 }
                 for d in docs
             ],
+            "unreadable": unreadable,
             "numbers": {
                 "games": len(docs),
                 "builds": len(builds),
@@ -206,7 +217,7 @@ class GameStudio:
             **d,
             "spec": spec.model_dump(),
             "levels": studio(spec).levels(spec),
-            "plan": [x.model_dump() for x in spec.plan or studio(spec).auto_plan(spec)],
+            "plan": [x.model_dump() for x in getattr(spec, "plan", None) or studio(spec).auto_plan(spec)],
             "problems": getattr(studio(spec), "problems", lambda spec: [])(spec),
             "engine": choose(spec.platform, spec.genre).info,
             "stage": self._stage(d),
@@ -256,6 +267,8 @@ class GameStudio:
         s, about = self.c.settings, self.c.ask.provider.describe()
         base = before or start or from_text(text)[0]
         kind = studio(base)
+        if "world" in kind.Spec.model_fields:
+            raise StorageError("AI can't write adventures yet. Go on without AI, and change the rooms and the story yourself.")
         if not about["configured"]:
             raise StorageError("No AI model is set up. The studio's own rules work without one.")
         fields = {
@@ -392,9 +405,17 @@ class GameStudio:
         return [{"engine": e["id"], "name": e["name"], "studio": e["studio"], "in": STUDIOS[e["studio"]][0]} for e in found]
 
     async def create(
-        self, text: str, ai: bool = False, studio: str = "", engine: str = "", sure: bool = False
+        self, text: str, ai: bool = False, studio: str = "", engine: str = "", sure: bool = False, blank: bool = False
     ) -> dict[str, Any]:
         d = self._new(text)
+        if blank:
+            empty = getattr(ENGINES[engine].studio, "blank", None) if engine in ENGINES else None
+            if empty is None:
+                raise StorageError("This kind of game has no empty beginning.")
+            self._add(d, empty(), text, [], "person")
+            self._store(d)
+            await self._tell("project.created", d)
+            return self.get(d["id"])
 
         async def work() -> tuple[GameSpec, list[str]]:
             spec, notes = from_text(text, studio, engine, sure)  # also says early what can't be made
@@ -434,9 +455,15 @@ class GameStudio:
             e = exc.errors()[0]
             raise StorageError(f"{_place(e['loc'])}: {e['msg'].removeprefix('Value error, ')}") from None
 
-    async def edit(self, pid: str, fields: dict[str, Any]) -> dict[str, Any]:
+    async def edit(self, pid: str, fields: dict[str, Any], base: int | None = None) -> dict[str, Any]:
+        """``base``: the version the change was made from. When there is a newer one, nothing is overwritten."""
         async with self._locks[pid]:
             d = self._load(pid)
+            if base is not None and base != d["version"]:
+                raise StorageError(
+                    f"The design was changed somewhere else: it is version {d['version']} now, and your changes began with "
+                    f"version {base}. Nothing was overwritten."
+                )
             old = self._spec(d)
             new = self._with(old, fields)
             if new != old:
@@ -503,18 +530,31 @@ class GameStudio:
             raise StorageError("This game has no logo.")
         return picture.read(text).png()
 
-    async def try_level(self, pid: str, level: int, plan: list[dict[str, Any]] | None) -> dict[str, Any]:
-        """A program that begins at one level, also with levels that are not saved yet. Not a build: it can't be released."""
+    async def try_level(
+        self,
+        pid: str,
+        level: int,
+        plan: list[dict[str, Any]] | None,
+        world: dict[str, Any] | None = None,
+        given: dict[str, int] | None = None,
+    ) -> dict[str, Any]:
+        """A program that begins at one level, also with levels that are not saved yet. Not a build: it can't be released.
+
+        ``given``: an adventure begins in that room with these things changed. It is only in this program, never in the design."""
         async with self._locks[pid]:
             d = self._load(pid)
             spec = self._spec(d)
-            if plan is not None:
-                spec = self._with(spec, {"plan": plan})
+            if unsaved := {k: v for k, v in (("plan", plan), ("world", world)) if v is not None}:
+                if not unsaved.keys() <= type(spec).model_fields.keys():
+                    raise StorageError("This kind of game has no such part.")
+                spec = self._with(spec, unsaved)
+            if given is not None and "world" not in type(spec).model_fields:
+                raise StorageError("This kind of game has no such part.")
             if level > spec.levels:
                 raise StorageError("There is no such level.")
 
             async def work() -> bytes:
-                return await asyncio.to_thread(trial, spec, level)
+                return await asyncio.to_thread(trial, spec, level, **({} if given is None else {"given": given}))
 
             try:
                 prg = await self.agents.run("build", work, lambda _: None)
@@ -522,6 +562,29 @@ class GameStudio:
                 raise StorageError(f"The level can't be built: {exc.problems[0]['message']}") from None
             (self._folder(pid) / "try.prg").write_bytes(prg)
             return {"sha256": sha256(prg), "joystickPort": spec.joystick_port}
+
+    async def review(self, pid: str, world: dict[str, Any] | None) -> dict[str, Any]:
+        """What is wrong with an adventure, what it needs and whether its story works, also unsaved. Changes nothing."""
+        spec = self._spec(self._load(pid))
+        if (look := getattr(studio(spec), "review", None)) is None:
+            raise StorageError("This kind of game has no such part.")
+        if world is not None:
+            spec = self._with(spec, {"world": world})
+        return await asyncio.to_thread(look, spec)
+
+    async def step(
+        self, pid: str, world: dict[str, Any] | None, state: dict[str, Any] | None, move: list[Any] | None
+    ) -> dict[str, Any]:
+        """One step through the story of an adventure, from any state. Nothing is stored."""
+        spec = self._spec(self._load(pid))
+        if (go := getattr(studio(spec), "step", None)) is None:
+            raise StorageError("This kind of game has no such part.")
+        if world is not None:
+            spec = self._with(spec, {"world": world})
+        try:
+            return await asyncio.to_thread(go, spec, state, move)
+        except (ValueError, TypeError) as exc:
+            raise StorageError(str(exc)[:300]) from None
 
     def tried(self, pid: str) -> Path:
         self._load(pid)
@@ -617,7 +680,11 @@ class GameStudio:
                 if kind == "logic":
                     return await asyncio.to_thread(checks.logic_test, files, spec)
                 return await emulator.run(
-                    files, self._folder(pid) / "builds" / bid / kind, pal=kind.endswith("-pal"), port=spec.joystick_port
+                    files,
+                    self._folder(pid) / "builds" / bid / kind,
+                    pal=kind.endswith("-pal"),
+                    port=spec.joystick_port,
+                    spec=spec,
                 )
 
             got = await self._step(d, "qa" if kind == "logic" else "emulator", work)
@@ -781,6 +848,8 @@ def _without_names(spec: GameSpec) -> GameSpec:
     if plan := getattr(spec, "plan", None):
         named = [x.model_dump() for x in plan]
         fresh["plan"] = [{**x, "name": f"LEVEL {n}"} if "name" in x else x for n, x in enumerate(named, 1)]
+    if own := getattr(studio(spec), "unnamed", None):
+        fresh |= own(spec)
     return spec.changed(fresh | {"title": "MY GAME"})
 
 
@@ -793,7 +862,7 @@ def _differences(old: GameSpec, new: GameSpec) -> list[str]:
     out = [
         f"{k.replace('_', ' ').capitalize()}: {words(a[k])} to {words(b[k])}"
         for k in a
-        if k not in ("plan", "logo", "sprites", "colors") and a[k] != b[k]
+        if k not in ("plan", "world", "logo", "sprites", "colors") and a[k] != b[k]
     ]
     if a.get("logo") != b.get("logo"):
         out.append("A new logo" if b.get("logo") else "The logo was taken out")
@@ -801,8 +870,8 @@ def _differences(old: GameSpec, new: GameSpec) -> list[str]:
         if a[k] != b[k]:
             names = sorted(n for n in a[k].keys() | b[k].keys() if a[k].get(n) != b[k].get(n))
             out.append(f"{what} changed: {', '.join(names)}")
-    if a["plan"] != b["plan"]:
-        if not new.plan:
+    if a.get("plan") != b.get("plan") or a.get("world") != b.get("world"):
+        if "plan" in b and not new.plan:
             out.append("Levels are made from the numbers again")
         else:
             out += studio(new).level_changes(old, new) or ["Levels are kept as they are now"]

@@ -141,6 +141,10 @@ It was beaten in VICE on PAL and NTSC too. **Open:** a person has to play it. Sc
    scrolling, a boss, or the puzzle engine (see [implementation-roadmap.md](implementation-roadmap.md)). Ladders and moving
    platforms are built, see above.
 
+7. Adventure Studio, phases 5 to 8 (see [adventure-studio.md](adventure-studio.md)), then scrolling in platform games.
+8. Asked for on 2026-12-29: more file formats, copying to the C64 Ultimate, cover art, publishing on itch.io. See "Getting a finished game
+   out" in [implementation-roadmap.md](implementation-roadmap.md).
+
 ## How to go on
 
 ```bash

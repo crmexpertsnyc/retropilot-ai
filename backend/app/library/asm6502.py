@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-MAX_ROWS, MAX_BYTES, MAX_STEPS = 5000, 0x8000, 200_000
+MAX_ROWS, MAX_BYTES, MAX_STEPS = 12000, 0x8000, 200_000
 
 # mnemonic: {mode: opcode}
 _T = """ADC im69 zp65 zx75 ab6D ax7D ay79 ix61 iy71|AND im29 zp25 zx35 ab2D ax3D ay39 ix21 iy31|ASL ac0A zp06 zx16 ab0E ax1E

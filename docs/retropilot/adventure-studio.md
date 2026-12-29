@@ -79,3 +79,117 @@ parts. No new app, database, build service or AI gateway. No change of saved des
 - Checked: `test_gamestudio.py` (56 pass, with an engine that exists only in the test), `gameKinds.test.ts`, and Chromium at 1200 and 390 px: all
   three examples open with their own parts, copy, deep link, the question. Star Patrol and CRM: THE GAME are the same bytes as before. The
   platform games differ from the baseline by the boss (engine 1.2.0), which was committed before this phase; their levels are the same.
+
+## Phase 2: two rooms on a C64 (done, 2026-12-29)
+
+Engine `c64-adventure` 0.1.0 with the example "NIGHT AT THE ARCHIVE". What it can do, its memory map and its limits: `engines/adventure/README.md`.
+
+- **Standalone:** the PRG holds everything. It needs no network, no AI and no second file. The D64 holds the same PRG.
+- **Size:** 21,493 bytes, `$0801` to `$5BF5`. Free: about 1 KB of program space below `$2000`, about 11 KB for tables up to `$8800`.
+  The rooms use 30 and 21 of 40 blocks, and 17 variables. The source has 3,858 rows; the assembler now takes 12,000 instead of 5,000.
+- **Time (99 % of pictures):** 11,708 of 17,056 cycles on PAL, 10,257 of 14,495 on NTSC.
+- **VICE core, PAL and NTSC:** every check passes, 50 to 52 and 60 pictures a second, worst line counts 146 and 152. The test player used only a
+  joystick. Pictures of title, menu, play and ending were looked at; the studio keeps them with each build.
+- **Trace from VICE, the same on PAL and NTSC.** The state after each move, compared with the rules in Python. One more move, the last answer,
+  leads to the ending:
+
+| | Last move | Room | Variables | Against the rules |
+|---|---|---|---|---|
+| 0 | The beginning | hall | 2 0 1 1 1 1 1 1 1 1 1 1 0 0 1 0 0 | same |
+| 1 | Walk to Archive door | hall | 2 0 1 1 1 1 1 1 1 1 1 1 0 0 1 0 0 | same |
+| 2 | Pull Pass | hall | 2 0 1 1 1 1 1 1 1 1 1 1 0 0 1 0 0 | same |
+| 3 | Pick up Pass | hall | 1 0 1 1 1 1 1 1 1 1 1 1 0 0 1 0 0 | same |
+| 4 | Use Pass with Archive door | hall | 0 0 1 2 1 1 1 1 1 1 1 1 0 0 1 0 0 | same |
+| 5 | Walk to Archive door | archive | 0 0 1 2 1 1 1 1 1 1 1 1 0 1 1 1 0 | same |
+| 6 | Open Cabinet | archive | 0 1 1 2 1 1 1 1 2 1 1 1 0 1 1 1 0 | same |
+| 7 | Walk to Way out | hall | 0 1 1 2 1 1 1 1 2 1 1 1 0 1 1 1 1 | same |
+| 8 | Talk to Guard | hall | 0 1 1 2 1 1 1 1 2 1 1 1 0 1 1 1 1 | same |
+| 9 | Answer 3 | hall | 0 1 1 2 1 1 1 1 2 1 1 1 0 1 1 1 1 | same |
+
+- **Browser Play, a build from the library:** mouse at 1200 x 900 and 1900 x 700, bars at the sides or above; touch on an emulated phone, upright
+  and sideways; verbs by key, Space and arrow keys. Closed door, pass, open door, second room, cabinet: read from the C64's memory.
+- **Unsaved preview, tested apart from that:** `POST /try` with a changed world and room 2 begins in room 2; the saved design stays as it was.
+- **D64:** boots in Browser Play and plays. That needs the owner's own `dos1541.bin`; without it the page says so, as for every disk.
+- **Clicks at bad moments** (`test_gamestudio_adventure.py`): a new choice while walking, double clicks, clicks while the room changes, USE taken
+  back, a thing out of reach, more things than the list shows.
+- **Other engines:** their programs are the same bytes as in 0.15.0. Shooter (PAL), lanes (NTSC) and platformer (PAL) pass in VICE.
+- **Suites:** backend in four parts, 1,241 passed and 3 failed; the 3 (a missing README, a stand-in without the new argument, no picture editor for
+  adventures) were repaired and those files run again: all pass. Frontend 73 of 73; ruff, eslint, `tsc` clean.
+
+Found and fixed on the way: a game that this version can't read hid the whole list of games; it is now left out and named in the answer
+(`unreadable`). The on-screen joystick covered the room on phones; adventures hide it, because a tap does everything.
+
+Open: no real C64 and no person has played it. The remarks of a new adventure already speak of the editor (phase 4) and of AI (phase 5), and
+"Use as template" keeps the texts of the story until phase 4. So this is not ready for a release yet.
+
+**Next:** phase 3, limits with counts before assembly, and fixtures for stories that can't be finished.
+
+## Phase 3: rules, limits and whether a story works (done, 2026-12-29)
+
+- **One model:** `world.py` is what an editor, a person, a proposal of an AI and the C64 program share. `review.py` looks it over without building:
+  faults (place, message, repair), sizes, and the story. `POST /games/{id}/review` does it for unsaved rooms too and changes nothing.
+- **Order of rules:** the first rule that fits, from top to bottom; its deeds in order, all of them. Written rules come before what follows from the
+  things themselves. Chains can't run forever: coming in can't send on, and a conversation can't start another one.
+- **Limits, counted before assembly:** 40 blocks in a room, 255 in a game, 250 variables, 18,432 bytes of data with the largest part named, 254
+  bytes for a rule. The counted bytes are exactly those of the assembled program (a test compares them for two games).
+- **The story:** every state a player can bring about, wrong choices too, up to 40,000. Flags that no rule asks for make no new state. The verdict is
+  `solvable`, `broken` or `inconclusive`; one good way is never taken as proof. It keeps the shortest way to each ending in words, the way
+  to the nearest dead end, rules that never happen and rooms nobody can enter. A bad ending that is meant is no dead end.
+- **Broken fixtures** (`test_gamestudio_adventure_rules.py`): a key behind its own lock, a needed thing given away, a conversation without a way out, a
+  floor cut in two, a name that does not exist, two things with one name, a start inside a wall, a covered thing, too many blocks, too much text.
+- **Against the C64:** a second story with every kind of test and deed, two people and two endings. Four random games of up to 60 moves on the
+  quick check, and one of 22 moves to the ending in the VICE core on PAL and NTSC: every state the same, both traces identical.
+- The VICE test now gets more time for a longer story (4 seconds a move, at most 3 minutes more). Other games keep their time.
+- **Tests:** all Game Studio files pass, in parts; ruff clean.
+
+| Limit | C64 | Used by the example |
+|---|---|---|
+| Data | 18,432 bytes | 7,158 |
+| Blocks in a room | 40 | 30 and 21 |
+| Variables | 250 | 17 |
+| Rooms, things to carry, people | 12, 24, 8 | 2, 2, 1 |
+
+Open: a person covering a thing on the floor is not reported. A big story may be inconclusive; then it says so.
+
+**Next:** phase 4, the editor.
+
+## Phase 4: the visual editor (done, 2026-12-29)
+
+A person makes a small adventure without code. The editor is in "Rooms and story" of an adventure and works on the same data as everything else.
+
+- **Start:** two empty rooms, the example, a copy or a template of any game (a template now loses its story texts too), or a text.
+- **Map:** rooms and ways between them; new, copy with ids of its own, connect both ways or one way, start, one-way and broken ways, delete.
+- **Rooms:** paint walls and ground, floor in front of and behind scenery, decoration, things, things to carry, people; areas, places to stand,
+  states with their pictures, a walking preview, and the count of blocks out of 40.
+- **Own pictures:** drawn dot by dot, begun from a picture of the studio, or read from a file in the browser. Up to 40, kept in the design.
+- **What happens:** rules as plain sentences, conditions, effects in order, the line for everything else, things that happen on coming in.
+- **Conversations:** parts and answers, a plain list, and a test from there. **Story:** beginning, endings with why nobody reaches them, what depends
+  on what, hints, events, counters, usual lines.
+- **Test:** faults that lead to their place, the verdict, solutions only when asked for, the story step by step with why something did not happen,
+  one room on the C64 with other values, and the whole game from the beginning. Changed values are marked, and only in the test program.
+- **Protection:** undo and redo, also after saving; unsaved work is kept in the browser; saving over a newer version is refused, and the own work
+  stays one click away; deleting says what needs the part and offers another one in its place.
+
+Files: `frontend/src/services/adventure.ts` and `roomPicture.ts` (no page in them, 11 tests), `pages/Adventure*.tsx`, `pages/RoomCanvas.tsx`;
+server: own pictures, `blank`, `given`, `step`, `PUT /design?base=N`.
+
+**Evidence, in Chromium against a test server:**
+
+- **Pointer:** new game, third room added and linked, a person with a conversation that gives a key, the key opens a gate and ends the game; 23 steps
+  undone and done again to the same data; reloaded unsaved, saved, reloaded, solvable. The ten other projects are the same bytes as before.
+- **Keyboard only:** the same kind of game with Tab, arrows, letters, Space and Enter (637 Tab presses), then its story played to the end.
+- **That game in the VICE core:** played to its ending on PAL and NTSC, all states as the rules say. Whole game, one room, and one room with changed
+  values also begin in the page's emulator, and the project stays the same.
+- **Picture:** the archive looks the same in the editor and in the emulator (compared by eye).
+- **Layouts:** 1280 and 390 dots wide, nothing sticks out sideways.
+- **A change from elsewhere:** a changed title keeps the unsaved work; a changed story shows the newer one and offers the own work back.
+
+Found and fixed on the way: "Night sky" and "Gate open" used a block that did not exist, so a game with them could not be built (since phase 1; every
+picture is now tested). Undo took the focus away, and with it the keys for undo and save.
+
+- **Suites:** the whole backend in six parts, 1,278 passed and 4 skipped; frontend 84 of 84; ruff, eslint, `tsc` clean. The programs of the older
+  engines are still the same bytes as in 0.15.0.
+
+Open: no person has used the editor yet. It is long on a phone. Several tabs that try the same game at once can show each other's test program.
+
+**Next:** phase 5, making and changing adventures with AI, with a stand-in for the provider in all tests.

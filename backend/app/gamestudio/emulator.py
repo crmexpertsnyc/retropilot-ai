@@ -17,6 +17,7 @@ from typing import Any
 from .build import Build
 from .checks import check
 from .engines import ENGINES
+from .spec import GameSpec
 
 HERE = Path(__file__).resolve().parent
 PLAYER = HERE.parents[2] / "frontend" / "public" / "emulator" / "data"
@@ -44,9 +45,15 @@ def _steps(kind: ModuleType) -> list[dict[str, Any]]:
     ]
 
 
-async def run(build: Build, out: Path, *, pal: bool = True, port: int = 2, player: Path = PLAYER) -> dict[str, Any]:
+async def run(
+    build: Build, out: Path, *, pal: bool = True, port: int = 2, player: Path = PLAYER, spec: GameSpec | None = None
+) -> dict[str, Any]:
     out.mkdir(parents=True, exist_ok=True)
     kind = ENGINES[build.provenance["engine"]["id"]].studio
+    # a studio whose test player has to know the design makes one for each run; the others only look at the memory
+    mind = kind.player(spec, build.symbols, pal) if spec is not None and hasattr(kind, "player") else None
+    more = min(getattr(mind, "more", 0), 180)  # a longer story needs longer than the usual test
+    steps = [s | ({"ms": s["ms"] + more * 1000} if s.get("id") == "played" and "ms" in s else {}) for s in _steps(kind)]
     with tempfile.TemporaryDirectory() as tmp:
         prg = Path(tmp) / "game.prg"
         prg.write_bytes(build.prg)
@@ -56,9 +63,9 @@ async def run(build: Build, out: Path, *, pal: bool = True, port: int = 2, playe
             "out": str(out),
             "pal": pal,
             "port": port,
-            "steps": _steps(kind),
+            "steps": steps,
             "symbols": build.symbols,
-            "seconds": SECONDS - 15,
+            "seconds": SECONDS - 15 + more,
             "fixed": [build.symbols["start"], build.symbols["sfxsave"]],
             "chrome": os.environ.get("GAME_STUDIO_CHROME", ""),
         }
@@ -91,7 +98,7 @@ async def run(build: Build, out: Path, *, pal: bool = True, port: int = 2, playe
             limit=1 << 20,
         )
         try:
-            err = await asyncio.wait_for(_talk(proc, build, kind), SECONDS + 15)
+            err = await asyncio.wait_for(_talk(proc, build, mind or kind), SECONDS + 15 + more)
         except (TimeoutError, asyncio.CancelledError) as exc:
             proc.kill()
             await proc.wait()
@@ -102,10 +109,10 @@ async def run(build: Build, out: Path, *, pal: bool = True, port: int = 2, playe
         report = json.loads((out / "report.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return _failed(f"The emulator could not be started: {err.decode(errors='replace').strip()[-300:] or 'no message'}")
-    return judge(report, pal, kind)
+    return judge(report, pal, kind, mind)
 
 
-async def _talk(proc: asyncio.subprocess.Process, build: Build, kind: ModuleType) -> bytes:
+async def _talk(proc: asyncio.subprocess.Process, build: Build, kind: Any) -> bytes:
     """Answers the script's questions until it ends: what a test player would do with this memory of the C64."""
     errors = asyncio.create_task(proc.stderr.read())
     while line := await proc.stdout.readline():
@@ -131,7 +138,9 @@ def _failed(why: str) -> dict[str, Any]:
     }
 
 
-def judge(report: dict[str, Any], pal: bool, kind: ModuleType = ENGINES["c64-space-shooter"].studio) -> dict[str, Any]:
+def judge(
+    report: dict[str, Any], pal: bool, kind: ModuleType = ENGINES["c64-space-shooter"].studio, mind: Any = None
+) -> dict[str, Any]:
     """The pass marks, apart from the run, so they can be tested without a browser."""
     steps = report.get("steps", [])
     by_id = {s.get("id") or s["do"]: s for s in steps}
@@ -165,11 +174,17 @@ def judge(report: dict[str, Any], pal: bool, kind: ModuleType = ENGINES["c64-spa
             seen("pause").get("state") == 6 and seen("resume").get("state") == 2,
             f"{seen('pause').get('state')}, {seen('resume').get('state')}",
         ),
-        check(
-            "score",
-            kind.WINS[0],
-            played.get("kills", 0) >= 1 and played.get("score", 0) > 0,
-            f"{played.get('kills')} {kind.WINS[1]}, {played.get('score')} points",
+        *(
+            mind.checks()
+            if mind
+            else [
+                check(
+                    "score",
+                    kind.WINS[0],
+                    played.get("kills", 0) >= 1 and played.get("score", 0) > 0,
+                    f"{played.get('kills')} {kind.WINS[1]}, {played.get('score')} points",
+                )
+            ]
         ),
         check("speed", f"About {want} pictures a second", abs(fps - want) <= want * 0.15, f"{fps}"),
     ]
@@ -185,5 +200,6 @@ def judge(report: dict[str, Any], pal: bool, kind: ModuleType = ENGINES["c64-spa
             "pal": pal,
             "worst_raster_lines": played.get("worst"),
             "fps": fps,
+            **({"trace": mind.trace} if mind else {}),
         },
     }

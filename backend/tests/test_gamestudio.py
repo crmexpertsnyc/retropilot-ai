@@ -423,7 +423,7 @@ def test_from_a_sentence_to_a_package(studio, monkeypatch):
     monkeypatch.setattr("app.api.bbs_api.is_local", lambda scope: True)
     assert "Still open" in c.post(f"{to}/approve").json()["detail"]
 
-    async def fake(files, out, *, pal=True, port=2):
+    async def fake(files, out, *, pal=True, port=2, spec=None):
         out.mkdir(parents=True, exist_ok=True)
         (out / "title.png").write_bytes(b"\x89PNG")
         return {

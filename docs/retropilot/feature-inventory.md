@@ -31,10 +31,15 @@ something from outside). The state is the one after this phase.
 | Bosses in platform games | Built | Engine 1.2.0; never tried on a real C64 |
 | Browser games: Super CRM Brothers | Built | `frontend/public/games/super-crm-brothers/index.html`, one file; played to the end by a script with all three heroes; a person liked an earlier version |
 | Own version of a finished game | Built | Browser game: `/game-studio/web/<id>`, download as one HTML file. C64 games: “Use as template” |
+| Point-and-click adventures: a two-room prototype with verbs, inventory, conversations, rules, hints | Built | `engines/adventure` 0.1.0; no saved games yet; never tried on a real C64 |
+| Visual editor for adventures: map, rooms, own pictures, rules, conversations, story, tests | Built | `pages/AdventureEditor.tsx`; tried in a browser with pointer and keys only, not yet by a person |
+| Mouse and touch in Browser Play for adventures | Built | `public/emulator/pointer.js`; other games are never touched |
 | Scrolling in platform games | New | The screens change at the side |
 | Puzzle, adventure, racing engines | New | One at a time |
 | Build: PRG, D64 | Implemented | Own assembler, compared with 64tass |
-| CRT, TAP, D71, D81 | New | Not offered anywhere in the app |
+| CRT, TAP, T64, D71, D81 | New | On the roadmap (A). Not offered anywhere in the app |
+| Copy a build to the C64 Ultimate with one button | New | On the roadmap (B). By hand it works from the game's page in the library |
+| Cover suggestions from the description and the game | New | On the roadmap (C). Today one cover is drawn by rules |
 | Test in VICE, pictures | Implemented | Needs Node.js and Playwright on the server |
 | Test on a C64 | Partial | Built, not proven on real hardware |
 | Picture, level and SID editors | Partial | AI Studio draws sprites and characters; the engine takes text files; the Game Studio has a level editor for each kind of game, a picture editor and a tune picker |
@@ -54,7 +59,7 @@ something from outside). The state is the one after this phase.
 | First game (free demo) | Partial | Playable; needs a human playtest and a checked name |
 | Second and third game | New | |
 | itch.io page text, cover, package | Implemented | Draft only |
-| Upload with butler | Blocked | Needs an account and an API key |
+| Publish on itch.io with butler | New | On the roadmap (D). Needs an account and an API key |
 
 ## Marketplace, collectors, business
 

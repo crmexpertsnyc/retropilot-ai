@@ -1,3 +1,4 @@
+import type { Review, StoryState, StoryStep, World } from './adventure'
 import { get, post, request, send } from './api'
 import type { LaneLevel } from './lanePlan'
 import type { PlatformLevel } from './platformPlan'
@@ -18,10 +19,10 @@ export interface GameBuild {
   gates: Gate[]; compatibility: { id: string; name: string; state: string; at: string }[]
 }
 export type TestKind = 'logic' | 'emulator-pal' | 'emulator-ntsc'
-export type Design = Record<string, string | number | boolean | string[] | Record<string, string | number>>
+export type Design = Record<string, string | number | boolean | string[] | Record<string, string | number> | World>
 export interface GameProject {
   id: string; request: string; notes: string[]; version: number; approved: number | null; stage: string; usd: number; limit: number
-  nameChecked: string | null; engine: EngineInfo; spec: Design; plan: Level[] | LaneLevel[] | PlatformLevel[]; problems: string[]; builds: GameBuild[]; understood?: boolean; answer?: string[]
+  nameChecked: string | null; engine: EngineInfo; spec: Design; plan: Level[] | LaneLevel[] | PlatformLevel[]; problems: string[]; levels: Record<string, unknown>[]; builds: GameBuild[]; understood?: boolean; answer?: string[]
   versions: { n: number; at: string; why: string; changes: string[]; by: string }[]
   runs: { agent: string; at: string; state: string; seconds: number; tries: number; why?: string }[]
 }
@@ -48,7 +49,7 @@ const of = (id: string, build: string) => `${at(id)}/builds/${build}`
 
 export const gameStudio = {
   overview: () => get<StudioOverview | { enabled: false }>('/api/gamestudio'),
-  create: (text: string, ai: boolean, choice: { studio?: string; engine?: string; sure?: boolean } = {}) => post<GameProject>('/api/gamestudio/games', { text, ai, ...choice }),
+  create: (text: string, ai: boolean, choice: { studio?: string; engine?: string; sure?: boolean; blank?: boolean } = {}) => post<GameProject>('/api/gamestudio/games', { text, ai, ...choice }),
   match: (text: string) => post<{ matches: Match[] }>('/api/gamestudio/match', { text }),
   example: (engine: string) => post<GameProject>(`/api/gamestudio/examples/${engine}`),
   control: (body: { stopped?: boolean; agent?: string; on?: boolean }) => request('PUT', '/api/gamestudio/agents', body),
@@ -63,6 +64,12 @@ export const gameStudio = {
   setLogo: (id: string, file: Blob, white: boolean) => send<GameProject>(`${at(id)}/logo?white=${white}`, file),
   saveLevels: (id: string, plan: unknown[]) => request<GameProject>('PUT', `${at(id)}/design`, { plan }),
   tryLevel: (id: string, level: number, plan: unknown[]) => post<{ sha256: string; joystickPort: number }>(`${at(id)}/try`, { level, plan }),
+  /** ``base``: the version the change began with. A newer one is never overwritten. */
+  saveWorld: (id: string, world: World, base: number) => request<GameProject>('PUT', `${at(id)}/design?base=${base}`, { world }),
+  /** ``given``: a room to try, with things changed for this test. Without it, the whole game from the beginning. */
+  tryWorld: (id: string, world: World, level: number, given?: Record<string, number>) => post<{ sha256: string; joystickPort: number }>(`${at(id)}/try`, { level, world, given }),
+  review: (id: string, world: World) => post<Review>(`${at(id)}/review`, { world }),
+  step: (id: string, world: World, state: StoryState | null, move?: (string | number)[]) => post<StoryStep>(`${at(id)}/step`, { world, state, move }),
   revert: (id: string, version: number) => post<GameProject>(`${at(id)}/revert`, { version }),
   approveDesign: (id: string, version: number) => post<GameProject>(`${at(id)}/approve-design`, { version }),
   nameChecked: (id: string, title: string) => post<GameProject>(`${at(id)}/name-checked`, { title }),
