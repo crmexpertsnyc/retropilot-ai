@@ -10,7 +10,8 @@ from . import DARK, PALETTES, SKIN, art
 from .design import AdventureSpec, change, from_text, level_changes, matches, short
 from .model import Rulebook, explore
 from .pilot import Player, mistakes, route, run
-from .world import Room, World, faults
+from .review import review, wrong
+from .world import Room, World
 
 if TYPE_CHECKING:
     from ...build import Build
@@ -40,8 +41,7 @@ def drawings(spec: AdventureSpec) -> dict[str, Any]:
 
 def problems(spec: AdventureSpec) -> list[str]:
     """What has to be put right before it can be built."""
-    blocks, stamps = art.starter()
-    return [f"{f['where']}: {f['message']}. {f['fix']}" for f in faults(spec.world, stamps, set(blocks))]
+    return [f"{f['where']}: {f['message']}. {f['fix']}" for f in wrong(spec)]
 
 
 def player(spec: AdventureSpec, symbols: dict[str, int], pal: bool = True) -> Player:
@@ -81,7 +81,7 @@ def logic_checks(build: Build, spec: AdventureSpec) -> tuple[list[dict[str, Any]
         out.append({"id": ident, "label": label, "ok": bool(ok), "seen": seen})
 
     found = explore(book := Rulebook(spec.world))
-    wrong = mistakes(book)
+    slips = mistakes(book)
     for pal in (True, False):
         tv = "PAL" if pal else "NTSC"
         used: list[int] = []
@@ -96,7 +96,7 @@ def logic_checks(build: Build, spec: AdventureSpec) -> tuple[list[dict[str, Any]
                     t = m.frame(stick)
                 if not n:
                     check(f"fire-{tv}", f"Fire starts a game ({tv})", t.state == "play", t.state)
-                who = Player(spec, build.symbols, [*(wrong if not n else []), *way])
+                who = Player(spec, build.symbols, [*(slips if not n else []), *way])
                 since = len(m.used)
                 run(m, who)
                 used += m.used[since:]
@@ -115,7 +115,19 @@ def logic_checks(build: Build, spec: AdventureSpec) -> tuple[list[dict[str, Any]
             seen = f"{usual:,} of {m.budget - 2600:,} cycles"
             check(f"time-{tv}", f"The work fits into one picture ({tv})", usual + 2600 < m.budget, seen)
     if not found["endings"]:
-        check("endings", "An ending can be reached", False, "none")
+        check("endings", "An ending can be reached", False, "none" if found["complete"] else "inconclusive")
+    # a way that was found proves that way only; whether one can get stuck is another question
+    looked = f"{found['states']:,} states"
+    if found["complete"]:
+        good = any(e.good for e in spec.world.endings if e.id in found["endings"])
+        check(
+            "stuck",
+            "A good ending can be reached from everywhere",
+            good and not found["dead"],
+            f"{found['dead']} of {looked} are dead ends",
+        )
+    else:
+        check("stuck", "No dead end was seen (inconclusive: too many states to look at all)", bool(found["endings"]), looked)
     return out, facts
 
 
@@ -210,4 +222,4 @@ def listing(spec: AdventureSpec) -> dict[str, str]:
     }
 
 
-__all__ = ["Level", "Spec", "auto_plan", "change", "from_text", "level_changes", "matches", "short"]
+__all__ = ["Level", "Spec", "auto_plan", "change", "from_text", "level_changes", "matches", "review", "short"]

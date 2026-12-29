@@ -10,6 +10,7 @@ with answers, rules, hints and several endings. Everything is one program in mem
 | `engine.asm` | The fixed engine. `; include name` takes a part from `../common/` |
 | `world.py` | The world as data: rooms, things, people, conversations, rules, endings. `faults` finds what does not fit together |
 | `model.py` | The same rules in Python, and `explore`, which looks at every state a player can bring about |
+| `review.py` | Faults, sizes and whether the story works, without building it |
 | `design.py` | The design (`AdventureSpec`) and the words the studio understands |
 | `__init__.py` | Turns a design into constants, tables, texts, pictures and tunes, and puts them behind the engine |
 | `pilot.py` | The test player: it points and clicks through a list of moves and compares the C64 with `model.py` after each |

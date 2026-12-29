@@ -123,3 +123,32 @@ Open: no real C64 and no person has played it. The remarks of a new adventure al
 "Use as template" keeps the texts of the story until phase 4. So this is not ready for a release yet.
 
 **Next:** phase 3, limits with counts before assembly, and fixtures for stories that can't be finished.
+
+## Phase 3: rules, limits and whether a story works (done, 2026-12-29)
+
+- **One model:** `world.py` is what an editor, a person, a proposal of an AI and the C64 program share. `review.py` looks it over without building:
+  faults (place, message, repair), sizes, and the story. `POST /games/{id}/review` does it for unsaved rooms too and changes nothing.
+- **Order of rules:** the first rule that fits, from top to bottom; its deeds in order, all of them. Written rules come before what follows from the
+  things themselves. Chains can't run forever: coming in can't send on, and a conversation can't start another one.
+- **Limits, counted before assembly:** 40 blocks in a room, 255 in a game, 250 variables, 18,432 bytes of data with the largest part named, 254
+  bytes for a rule. The counted bytes are exactly those of the assembled program (a test compares them for two games).
+- **The story:** every state a player can bring about, wrong choices too, up to 40,000. Flags that no rule asks for make no new state. The verdict is
+  `solvable`, `broken` or `inconclusive`; one good way is never taken as proof. It keeps the shortest way to each ending in words, the way
+  to the nearest dead end, rules that never happen and rooms nobody can enter. A bad ending that is meant is no dead end.
+- **Broken fixtures** (`test_gamestudio_adventure_rules.py`): a key behind its own lock, a needed thing given away, a conversation without a way out, a
+  floor cut in two, a name that does not exist, two things with one name, a start inside a wall, a covered thing, too many blocks, too much text.
+- **Against the C64:** a second story with every kind of test and deed, two people and two endings. Four random games of up to 60 moves on the
+  quick check, and one of 22 moves to the ending in the VICE core on PAL and NTSC: every state the same, both traces identical.
+- The VICE test now gets more time for a longer story (4 seconds a move, at most 3 minutes more). Other games keep their time.
+- **Tests:** all Game Studio files pass, in parts; ruff clean.
+
+| Limit | C64 | Used by the example |
+|---|---|---|
+| Data | 18,432 bytes | 7,158 |
+| Blocks in a room | 40 | 30 and 21 |
+| Variables | 250 | 17 |
+| Rooms, things to carry, people | 12, 24, 8 | 2, 2, 1 |
+
+Open: a person covering a thing on the floor is not reported. A big story may be inconclusive; then it says so.
+
+**Next:** phase 4, the editor.

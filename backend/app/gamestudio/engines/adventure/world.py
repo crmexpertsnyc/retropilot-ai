@@ -307,7 +307,7 @@ def faults(w: World, stamps: dict[str, Any], letters: set[str]) -> list[dict[str
             else:
                 known(at, t.what, actors, "person")
 
-    def deeds(where: str, then: list[Deed], entering: bool = False, talking: bool = False) -> None:
+    def deeds(where: str, then: list[Deed], entering: bool = False, talking: bool = False, room: Room | None = None) -> None:
         for n, d in enumerate(then):
             at = f"{where}.then.{n}"
             last = n == len(then) - 1
@@ -344,6 +344,8 @@ def faults(w: World, stamps: dict[str, Any], letters: set[str]) -> list[dict[str
             elif d.do == "walk":
                 if d.at is None:
                     out.append(fault(at, "The place to walk to is missing", "Choose a step on the floor"))
+                else:
+                    floor(at, Place(at=d.at), room)
             elif d.do == "wait":
                 if not (isinstance(d.value, int) and 1 <= d.value <= 50):
                     out.append(fault(at, "A wait lasts 1 to 50 tenths of a second", "Write a number"))
@@ -393,12 +395,19 @@ def faults(w: World, stamps: dict[str, Any], letters: set[str]) -> list[dict[str
                     out.append(fault(f"{at}.blocked", "Nobody says why the way is closed", "Write what the player reads"))
         for n, rule in enumerate(r.enter):
             tests(f"{here}.enter.{n}", rule.when)
-            deeds(f"{here}.enter.{n}", rule.then, entering=True)
-        boxes = [(o.id, o.at, o.size) for o in r.objects] + [(i.id, i.at, (1, 1)) for i in w.items if i.room == r.id]
-        for n, (a, p, s) in enumerate(boxes):
-            for b, q, t in boxes[n + 1 :]:
-                if p == q and s == t and a in objects:
-                    out.append(fault(f"{here}.objects.{a}", f"{a} and {b} cover exactly the same place", "Move one of them"))
+            deeds(f"{here}.enter.{n}", rule.then, entering=True, room=r)
+        # the C64 looks at things to pick up first, then at the smallest object
+        taken: set[tuple[int, int]] = set()
+        for o in sorted(r.objects, key=lambda o: o.size[0] * o.size[1]):
+            own = {(o.at[0] + a, o.at[1] + b) for a in range(o.size[0]) for b in range(o.size[1])}
+            if own <= taken:
+                out.append(
+                    fault(f"{here}.objects.{o.id}", f"{o.id} is covered by other things: nobody can point at it", "Move it")
+                )
+            taken |= own if o.state != HIDDEN else set()
+        for i in w.items:
+            if i.room == r.id and (o := next((o for o in r.objects if o.at == i.at and o.size == (1, 1)), None)):
+                out.append(fault(f"{here}.objects.{o.id}", f"{i.id} lies exactly on {o.id} and covers it", "Move one of them"))
     for i in w.items:
         if i.room and known(f"items.{i.id}.room", i.room, rooms, "room"):
             if not (0 <= i.at[0] < BLOCKS and 0 <= i.at[1] < BLOCK_ROWS):
@@ -422,7 +431,12 @@ def faults(w: World, stamps: dict[str, Any], letters: set[str]) -> list[dict[str
             if rule.verb not in TWO:
                 out.append(fault(f"{here}.other", f"“{rule.verb}” takes one thing", "Use USE or GIVE for two things"))
         tests(here, rule.when)
-        deeds(here, rule.then)
+        home = [
+            rooms.get(actors[x].room) if x in actors else objects[x][1]
+            for x in (rule.what, rule.other)
+            if x in actors or x in objects
+        ]
+        deeds(here, rule.then, room=home[0] if home else None)
     for t in w.talks:
         ids = [n.id for n in t.nodes]
         if len(set(ids)) != len(ids):

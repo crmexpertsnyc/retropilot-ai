@@ -83,7 +83,7 @@ AGENTS = {
             "PRG",
             "test report, pictures",
             ("VICE core",),
-            100,
+            280,  # a long adventure is played to its end; other games take about a minute
             2,
         ),
         Agent(

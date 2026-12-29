@@ -540,6 +540,15 @@ class GameStudio:
             (self._folder(pid) / "try.prg").write_bytes(prg)
             return {"sha256": sha256(prg), "joystickPort": spec.joystick_port}
 
+    async def review(self, pid: str, world: dict[str, Any] | None) -> dict[str, Any]:
+        """What is wrong with an adventure, what it needs and whether its story works, also unsaved. Changes nothing."""
+        spec = self._spec(self._load(pid))
+        if (look := getattr(studio(spec), "review", None)) is None:
+            raise StorageError("This kind of game has no such part.")
+        if world is not None:
+            spec = self._with(spec, {"world": world})
+        return await asyncio.to_thread(look, spec)
+
     def tried(self, pid: str) -> Path:
         self._load(pid)
         path = self._folder(pid) / "try.prg"

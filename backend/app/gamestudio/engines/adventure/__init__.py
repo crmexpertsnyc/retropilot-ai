@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import textwrap
 from pathlib import Path
 from typing import Any
@@ -11,7 +12,7 @@ from ..common import rows, source, split
 from . import art
 from .design import AdventureSpec
 from .model import Entry, Game, Rulebook
-from .world import CARRIED, PLACED, SOUNDS, STEPS, VERB_NAMES, VERBS, Place
+from .world import CARRIED, PLACED, SOUNDS, STEPS, VERB_NAMES, VERBS, Place, fault
 
 HERE = Path(__file__).resolve().parent
 FRAMELINE = 251
@@ -136,16 +137,60 @@ def rooms_of(spec: AdventureSpec) -> list[dict[str, Any]]:
     return out
 
 
+def limits(spec: AdventureSpec) -> list[dict[str, str]]:
+    """What is too much for the C64, with counts, before anything is assembled."""
+    book, rooms, out = Rulebook(spec.world), rooms_of(spec), []
+    for r in rooms:
+        if (n := len(r["pictures"])) > MOST_TILES:
+            fix = f"Take out {n - MOST_TILES}, or use blocks again that the room has already"
+            out.append(fault(f"rooms.{r['room'].id}.blocks", f"{n} different blocks, at most {MOST_TILES} fit into a room", fix))
+    if (n := len({p for r in rooms for p in r["pictures"]})) > 255:
+        out.append(fault("rooms", f"{n} different blocks in all rooms, at most 255 fit", f"Use {n - 255} fewer"))
+    if (n := len(book.names)) > MOST_VARS:
+        fix = f"Remove {n - MOST_VARS} things, flags or rules that work only once"
+        out.append(fault("flags", f"The game has to remember {n} things, at most {MOST_VARS} fit", fix))
+    if out:
+        return out
+    try:
+        use = sizes(spec)
+    except ValueError as exc:  # a rule that is too long
+        return [fault("rules", str(exc).rstrip("."), "Make two rules of it")]
+    if (over := use["bytes"] - use["most_bytes"]) > 0:
+        big = max(use["parts"], key=lambda k: use["parts"][k])
+        said = f"The game needs {use['bytes']:,} bytes for its data, {use['most_bytes']:,} are free"
+        out.append(fault("rooms", said, f"Save {over:,} bytes. The most goes into {big}: {use['parts'][big]:,}"))
+    return out
+
+
+PARTS = (
+    (r"tile\d|tl", "pictures"),
+    (r"r\d+|rm", "rooms"),
+    (r"s\d+$", "texts"),
+    (r"c\d+$|n\d+|df|hint|start|far|noh", "rules"),
+    (r"so[12]|song|f(pal|nts)", "music"),
+)
+
+
 def sizes(spec: AdventureSpec) -> dict[str, Any]:
-    """What this game needs and what there is, before anything is assembled."""
+    """What this game needs and what there is. The bytes are counted in its source, so they are those of the program."""
     book, rooms = Rulebook(spec.world), rooms_of(spec)
+    data = generate(spec).split(f"* = ${DATA_FROM:04X}\n", 1)[1]
+    parts, label = dict.fromkeys(("pictures", "rooms", "texts", "rules", "music", "tables"), 0), ""
+    for line in data.splitlines():
+        name, _, rest = line.partition(".byte")
+        if m := re.match(r"(\w+):", name):
+            label = m[1]
+        if rest:
+            parts[next((k for p, k in PARTS if re.match(p, label)), "tables")] += rest.count(",") + 1
     return {
         "rooms": [{"id": r["room"].id, "blocks": len(r["pictures"]), "most": MOST_TILES} for r in rooms],
         "variables": len(book.names),
         "most_variables": MOST_VARS,
         "things": len(book.things),
         "most_things": 128,
-        "text": sum(len(t) for t in Tables(spec).texts),
+        "bytes": sum(parts.values()),
+        "most_bytes": DATA_TO - DATA_FROM,
+        "parts": parts,
     }
 
 
@@ -352,4 +397,4 @@ def _beside(w: Any, a: Any) -> Place:
     return Place(at=(x, y), face="left" if x > a.place.at[0] else "right")
 
 
-__all__ = ["CARRIED", "Game", "generate", "pages", "sizes"]
+__all__ = ["CARRIED", "Game", "generate", "limits", "pages", "sizes"]

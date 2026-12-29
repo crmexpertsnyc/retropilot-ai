@@ -52,6 +52,8 @@ async def run(
     kind = ENGINES[build.provenance["engine"]["id"]].studio
     # a studio whose test player has to know the design makes one for each run; the others only look at the memory
     mind = kind.player(spec, build.symbols, pal) if spec is not None and hasattr(kind, "player") else None
+    more = min(getattr(mind, "more", 0), 180)  # a longer story needs longer than the usual test
+    steps = [s | ({"ms": s["ms"] + more * 1000} if s.get("id") == "played" and "ms" in s else {}) for s in _steps(kind)]
     with tempfile.TemporaryDirectory() as tmp:
         prg = Path(tmp) / "game.prg"
         prg.write_bytes(build.prg)
@@ -61,9 +63,9 @@ async def run(
             "out": str(out),
             "pal": pal,
             "port": port,
-            "steps": _steps(kind),
+            "steps": steps,
             "symbols": build.symbols,
-            "seconds": SECONDS - 15,
+            "seconds": SECONDS - 15 + more,
             "fixed": [build.symbols["start"], build.symbols["sfxsave"]],
             "chrome": os.environ.get("GAME_STUDIO_CHROME", ""),
         }
@@ -96,7 +98,7 @@ async def run(
             limit=1 << 20,
         )
         try:
-            err = await asyncio.wait_for(_talk(proc, build, mind or kind), SECONDS + 15)
+            err = await asyncio.wait_for(_talk(proc, build, mind or kind), SECONDS + 15 + more)
         except (TimeoutError, asyncio.CancelledError) as exc:
             proc.kill()
             await proc.wait()

@@ -63,6 +63,11 @@ class Player:
         self.wrong: list[str] = []
 
     @property
+    def more(self) -> int:
+        """Seconds the test on the emulator needs beside the usual ones."""
+        return max(0, len(self.moves) - 10) * 4
+
+    @property
     def done(self) -> bool:
         return self.at >= len(self.moves)
 

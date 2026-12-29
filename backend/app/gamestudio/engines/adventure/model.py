@@ -66,6 +66,9 @@ class Rulebook:
             for key, n in self.talks.items()
         }
         self.hints = [(self._tests(h.when), h.lines) for h in w.hints]
+        every = [*(e for c in (*self.chains.values(), *self.enter.values(), *self.answers.values()) for e in c)]
+        asked = {n for e in every for _, n, _ in e.when} | {self.var(t) for t in self.things}
+        self.matters = sorted(asked)
         self.lines = {v: w.lines.get(v) or LINES[v] for v in VERBS}
 
     def _var(self, name: str, value: int) -> int:
@@ -179,7 +182,8 @@ class Game:
 
     @property
     def key(self) -> tuple[Any, ...]:
-        return tuple(self.vars), self.room, self.node, self.ended
+        """What the future depends on. A flag that no rule asks for makes no new state."""
+        return tuple([self.vars[n] for n in self.book.matters]), self.room, self.node, self.ended
 
     def _go(self, room: str) -> None:
         self.room = room
