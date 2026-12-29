@@ -127,6 +127,13 @@ UI edits are stored in `DATA_DIR/settings.json` (created with owner‑only permi
   the Ultimate menu side panel, and **Go live** (Twitch/YouTube RTMP) / **⏺ Record** (MP4).
 * **Library sync** — two copies of RetroPilot at home (say, the Windows app and the browser version) share games, favorites and
   ratings, both ways, without an account. Nothing is deleted, and nothing leaves your network.
+* **Look** — a hard 8-bit surface: pixel frames, an icon and a colour for every part of the menu, and moving pixel landscapes at the top
+  of the pages. Settings → Look has light and dark, monitor lines, a still landscape or none, and plain letters.
+* **Opening** — a short film while the app loads: eight to choose from, a different one each time, or none. Settings → Look also sets
+  how often and how long it plays, music, and your own line in it. Any key or a tap skips it.
+* **Arcade** — eight small games made for RetroPilot that run in the browser, on a keyboard or a phone, with your best scores.
+* **Toy box** — a tune maker (saves a WAV), a PETSCII drawing pad and a title maker (save a PNG), and the one-line maze.
+* **C64 handbook** — BASIC commands, useful POKEs, keys, file types, colours, history, and a quiz.
 * **Gallery** — screenshots and recordings: view, share, download, use a screenshot as cover art.
 * **Cover art** — real box art and title screens from the libretro thumbnails collection (~2,800 C64
   titles), CSDB screenshots that pass a quality check, and otherwise the best in‑game frame captured while

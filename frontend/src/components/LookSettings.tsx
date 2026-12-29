@@ -1,11 +1,14 @@
+import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { BROWSER_PLAY } from '../edition'
+import { APP_NAME, BROWSER_PLAY } from '../edition'
 import { HOME_PARTS, MAX_PINS, PLAIN_LOOK, setLook, useLook } from '../services/look'
 import type { Look } from '../services/look'
+import { OPENINGS } from '../opening/draw'
+import { OpeningStill, playOpening } from '../opening/Opening'
 import { Card } from './common'
 import { PAGES } from './SideNav'
 
-function Choice<K extends 'theme' | 'color' | 'size' | 'titles' | 'motion'>({ name, title, note, options }: {
+function Choice<K extends 'theme' | 'color' | 'size' | 'titles' | 'motion' | 'scenery' | 'lines' | 'openingWhen' | 'openingLength'>({ name, title, note, options }: {
   name: K; title: string; note?: ReactNode; options: [Look[K], string][]
 }) {
   const look = useLook()
@@ -18,6 +21,35 @@ function Choice<K extends 'theme' | 'color' | 'size' | 'titles' | 'motion'>({ na
           {name === 'color' && <i className={`look-swatch look-${value}`} aria-hidden />}{label}</label>))}</div>
       {note && <p className="muted small">{note}</p>}
     </fieldset>
+  )
+}
+
+function OpeningSettings() {
+  const look = useLook()
+  const [over, setOver] = useState<string | null>(null)
+  return (
+    <Card title="Opening" actions={look.opening !== 'off' && <button className="btn btn-sm" onClick={() => playOpening(look.opening as 'random')}>Play it now</button>}>
+      <p className="muted small">A short film while {APP_NAME} loads. Any key or a tap skips it.</p>
+      <fieldset className="look-row">
+        <legend>Which one</legend>
+        <div className="look-films">{OPENINGS.map((o) => (
+          <label key={o.id} className={`look-film ${look.opening === o.id ? 'on' : ''}`} onMouseEnter={() => setOver(o.id)} onMouseLeave={() => setOver(null)}>
+            <OpeningStill id={o.id} live={over === o.id || look.opening === o.id} greeting={look.greeting} />
+            <span><input type="radio" name="look-opening" checked={look.opening === o.id} onChange={() => setLook({ opening: o.id })} /> <strong>{o.name}</strong></span>
+            <span className="muted small">{o.text}</span></label>))}</div>
+        <div className="look-choices">{([['random', 'A different one each time'], ['off', 'No opening']] as const).map(([value, label]) => (
+          <label key={value} className={`look-choice ${look.opening === value ? 'on' : ''}`}>
+            <input type="radio" name="look-opening" checked={look.opening === value} onChange={() => setLook({ opening: value })} />{label}</label>))}</div>
+      </fieldset>
+      {look.opening !== 'off' && <>
+        <Choice name="openingWhen" title="When" options={[['visit', 'When I open the browser tab'], ['day', 'Once a day'], ['always', 'Every time the page loads']]} />
+        <Choice name="openingLength" title="How long" options={[['short', 'Short'], ['normal', 'Normal'], ['long', 'Long']]} />
+        <label className="field look-start look-row"><span>Your own line in it</span>
+          <input value={look.greeting} maxLength={28} placeholder="PRESS PLAY" onChange={(e) => setLook({ greeting: e.target.value })} /></label>
+        <label className="toggle look-row"><input type="checkbox" checked={look.openingSound} onChange={(e) => setLook({ openingSound: e.target.checked })} /> Music</label>
+        {look.openingSound && <p className="muted small">Most browsers keep a page silent until you have clicked on it, so the music may only play with “Play it now”.</p>}
+      </>}
+    </Card>
   )
 }
 
@@ -36,8 +68,11 @@ export function LookSettings() {
         <Choice name="color" title="Screen colour" options={[['blue', 'C64 blue'], ['green', 'Green monitor'], ['amber', 'Amber monitor'], ['red', 'Red']]} />
         <Choice name="size" title="Text size" options={[['small', 'Small'], ['normal', 'Normal'], ['large', 'Large'], ['huge', 'Very large']]} />
         <Choice name="titles" title="Titles" options={[['c64', 'C64 letters'], ['plain', 'Plain letters']]} />
+        <Choice name="scenery" title="Landscape at the top of pages" options={[['moving', 'Moving'], ['still', 'Still'], ['off', 'None']]} />
+        <Choice name="lines" title="Monitor lines" options={[['off', 'Off'], ['on', 'On']]} />
         <Choice name="motion" title="Movement" options={[['auto', 'Same as this device'], ['less', 'As little as possible']]} />
       </Card>
+      <OpeningSettings />
       <Card title="Home and menu">
         <label className="field look-start"><span>Open RetroPilot on</span>
           <select value={look.start} onChange={(e) => setLook({ start: e.target.value })}>

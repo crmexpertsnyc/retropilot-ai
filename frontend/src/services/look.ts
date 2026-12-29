@@ -16,21 +16,34 @@ export interface Look {
   pins: string[]
   /** Parts of Home that are switched off. */
   hide: string[]
+  /** The landscape at the top of the pages. */
+  scenery: 'moving' | 'still' | 'off'
+  /** Dark lines over the picture, like an old monitor. */
+  lines: 'off' | 'on'
+  /** The film while RetroPilot loads. */
+  opening: 'random' | 'boot' | 'demo' | 'harbor' | 'tape' | 'disk' | 'tv' | 'flight' | 'level' | 'off'
+  openingWhen: 'visit' | 'day' | 'always'
+  openingLength: 'short' | 'normal' | 'long'
+  openingSound: boolean
+  /** Your own line in it. */
+  greeting: string
 }
 
 export const PLAIN_LOOK: Look = {
   theme: 'dark', color: 'blue', size: 'normal', titles: 'c64', motion: 'auto', start: '/', pins: ['/library', '/stream', '/game-studio'], hide: [],
+  scenery: 'moving', lines: 'off', opening: 'random', openingWhen: 'visit', openingLength: 'normal', openingSound: false, greeting: '',
 }
 export const HOME_PARTS: [string, string][] = [
-  ['keys', 'Row of buttons'], ['moment', "Today's C64 moment"], ['week', 'This week in C64'], ['events', 'Coming up'],
+  ['keys', 'Row of buttons'], ['fun', 'Picture buttons and question of the day'], ['moment', "Today's C64 moment"], ['week', 'This week in C64'], ['events', 'Coming up'],
   ['foryou', 'For you'], ['yourweek', 'Your week'], ['achievements', 'Achievements'], ['hardware', 'New hardware'], ['machine', 'Machine and drives'],
 ]
 export const MAX_PINS = 8
 
 const KEY = 'c64.look'
-const CHOICES = {
+export const CHOICES = {
   theme: ['dark', 'light', 'auto'], color: ['blue', 'green', 'amber', 'red'], size: ['small', 'normal', 'large', 'huge'],
   titles: ['c64', 'plain'], motion: ['auto', 'less'],
+  scenery: ['moving', 'still', 'off'], lines: ['off', 'on'], opening: ['random', 'boot', 'demo', 'harbor', 'tape', 'disk', 'tv', 'flight', 'level', 'off'], openingWhen: ['visit', 'day', 'always'], openingLength: ['short', 'normal', 'long'],
 }
 const paths = (v: unknown): string[] | null =>
   Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string'))] : null
@@ -45,6 +58,8 @@ export function readLook(text: string | null): Look {
   if (typeof raw.start === 'string' && /^\/(?![/\\])/.test(raw.start)) look.start = raw.start
   look.pins = paths(raw.pins)?.slice(0, MAX_PINS) ?? PLAIN_LOOK.pins
   look.hide = paths(raw.hide) ?? []
+  look.openingSound = raw.openingSound === true
+  look.greeting = typeof raw.greeting === 'string' ? raw.greeting.slice(0, 28) : ''
   return look
 }
 

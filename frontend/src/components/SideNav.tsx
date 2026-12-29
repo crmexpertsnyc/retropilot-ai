@@ -2,10 +2,47 @@ import { BROWSER_PLAY } from '../edition'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { PixelIcon } from './PixelIcon'
+import type { PixelName } from './PixelIcon'
 import { useDialog } from '../hooks/useDialog'
 import { useAppUpdate } from '../services/appUpdate'
 import { useLook } from '../services/look'
 
+const ICONS: Record<string, PixelName> = {
+  '/': 'home',
+  '/settings': 'sliders',
+  '/library': 'books',
+  '/arcade': 'cabinet',
+  '/on-this-pc': 'folder',
+  '/tidy': 'tidy',
+  '/catalog': 'lens',
+  '/downloads': 'down',
+  '/sync': 'sync',
+  '/emulate': 'play',
+  '/playlists': 'list',
+  '/compatibility': 'check',
+  '/gallery': 'picture',
+  '/stream': 'screen',
+  '/controller': 'joystick',
+  '/jukebox': 'note',
+  '/menu': 'more',
+  '/stick': 'stick',
+  '/files': 'disk',
+  '/devices': 'keyboard',
+  '/troubleshooting': 'question',
+  '/news': 'star',
+  '/handbook': 'book',
+  '/store': 'bag',
+  '/directory': 'world',
+  '/events': 'calendar',
+  '/magazines': 'page',
+  '/bbs': 'phone',
+  '/studio': 'code',
+  '/game-studio': 'brush',
+  '/toys': 'blocks',
+  '/collection': 'trophy',
+  '/shop': 'parts',
+  '/repair': 'wrench',
+}
 interface Item { to: string; label: string; hint?: string; needsInput?: boolean; browserPlay?: boolean; also?: string[] }
 interface Group { id: string; label: string; items: Item[] }
 
@@ -14,6 +51,7 @@ const SETTINGS: Item = { to: '/settings', label: 'Settings' }
 const GROUPS: Group[] = [
   { id: 'play', label: 'More games', items: [
     { to: '/library', label: 'Library', hint: 'Your games', also: ['/games'] },
+    { to: '/arcade', label: 'Arcade', hint: 'Small games to play right here' },
     { to: '/on-this-pc', label: 'Games on this PC', hint: 'Find folders with C64 games and add the ones you want' },
     { to: '/tidy', label: 'Tidy my games', hint: 'See what is in your folders: copies, versions, gaps' },
     { to: '/catalog', label: 'Find games', hint: 'The online catalog', also: ['/assembly64'] },
@@ -36,6 +74,7 @@ const GROUPS: Group[] = [
   ] },
   { id: 'discover', label: 'Discover', items: [
     { to: '/news', label: "What's new", hint: 'News, releases, videos, new hardware' },
+    { to: '/handbook', label: 'C64 handbook', hint: 'BASIC commands, keys, colours, history, quiz' },
     { to: '/store', label: 'Game Store', hint: 'Buy new C64 games from publishers worldwide' },
     { to: '/directory', label: 'Web directory', hint: 'Sites, communities and archives; load popular titles' },
     { to: '/events', label: 'Events' },
@@ -45,6 +84,7 @@ const GROUPS: Group[] = [
   { id: 'hobby', label: 'Workshop', items: [
     { to: '/studio', label: 'AI Studio', hint: 'Write BASIC, try it, load it on the C64' },
     { to: '/game-studio', label: 'Game Studio', hint: 'Describe a C64 game, build it, test it, pack it' },
+    { to: '/toys', label: 'Toy box', hint: 'Tune maker, PETSCII drawing, titles, maze' },
     { to: '/collection', label: 'Collection' },
     { to: '/shop', label: 'Hardware' },
     { to: '/repair', label: 'Repair' },
@@ -80,9 +120,9 @@ export function SideNav({ online, canInput, fresh }: { online: boolean; canInput
   const toggle = (id: string) => setOpened((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]))
   const badge = (n: number) => n > 0 && <span className="nav-badge" aria-label={`${n} new`}>{n > 99 ? '99+' : n}</span>
   const link = (i: Item, groupId?: string) => (
-    <NavLink key={i.to} to={i.to} end={i.to === '/'} title={groupId === 'c64' && !online ? `${i.hint ?? i.label} — your C64 is offline` : i.hint}
+    <NavLink key={i.to} to={i.to} data-area={groupId ?? (i.to === '/settings' ? 'c64' : 'home')} end={i.to === '/'} title={groupId === 'c64' && !online ? `${i.hint ?? i.label} — your C64 is offline` : i.hint}
       className={({ isActive }) => `nav-link ${isActive || matches(i, pathname) ? 'active' : ''} ${groupId === 'c64' && !online ? 'nav-dim' : ''}`}>
-      <span className="nav-label">{i.label}</span>
+      <PixelIcon name={ICONS[i.to] ?? 'star'} size={18} /><span className="nav-label">{i.label}</span>
       {i.to === '/news' && badge(fresh)}
     </NavLink>
   )
@@ -114,7 +154,7 @@ export function SideNav({ online, canInput, fresh }: { online: boolean; canInput
         {groups.filter((g) => g.items.some((i) => !pins.includes(i.to))).map((g) => {
           const open = g.id === current || opened.includes(g.id)
           return (
-            <div key={g.id} className={`nav-section ${open ? 'open' : ''}`}>
+            <div key={g.id} data-area={g.id} className={`nav-section ${open ? 'open' : ''}`}>
               {heading(g, open)}
               {open && <div className="nav-items">{g.items.filter((i) => !pins.includes(i.to)).map((i) => link(i, g.id))}</div>}
             </div>
