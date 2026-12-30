@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 import zlib
-from itertools import product
+from functools import cache
 from math import ceil
 from pathlib import Path
 from typing import Any, Literal
@@ -44,11 +44,12 @@ BASE, MORE = KINDS[:4], KINDS[4:]  # who comes in every game, and who comes only
 WORDS = r"\blanes?\b|\bcounters?\b|\bserv(?:e|es|ed|ing|ice)\b|\bcustomers?\b|\bguests?\b|\bwaiters?\b|\bbartenders?\b|\bcafe\b"
 WORDS += r"|\bbar\b|\bdiner\b|\brestaurant\b|\bbakery\b|\bpizzeria\b|\bshop\b|\bpatrons?\b"
 LANES, MIX, MAX_LEVELS = 4, 8, 12
-Hazard = Literal["stop", "slow", "hurry", "crowd"]
+Hazard = Literal["stop", "slow", "hurry", "crowd", "lure", "creep", "hold", "return"]
 Bonus = Literal["none", "catch", "hit", "find", "order"]
 BONUSES: tuple[Bonus, ...] = ("none", "catch", "hit", "find", "order")
 Scene = Literal["auto", "garage", "shop", "kitchen", "agency", "tower", "cloud", "factory", "brain", "storm"]
-HAZARDS: tuple[Hazard, ...] = ("stop", "slow", "hurry", "crowd")
+HAZARDS: tuple[Hazard, ...] = ("stop", "slow", "hurry", "crowd", "lure", "creep", "hold", "return")
+MORE_HAZARDS = HAZARDS[4:]  # only when they are asked for
 
 
 class LaneLevel(BaseModel):
@@ -68,7 +69,8 @@ class LaneLevel(BaseModel):
     hazards: list[Hazard] = Field(
         [],
         max_length=4,
-        description="drawn by lot, one at a time: a counter stands still; slow things; people hurry; two more people",
+        description="drawn by lot, one at a time: a counter stands still; slow things; people hurry; two more people; lure: one "
+        "is taken away; creep: all want one thing more; hold: nothing comes back; return: who leaves comes back",
     )
     boss: bool = Field(False, description="a big machine that goes from lane to lane and has to be hit")
 
@@ -157,6 +159,14 @@ class LaneSpec(BaseModel):
         ["POWER CUT", "WET FLOOR", "RUSH HOUR", "TOUR BUS"],
         "hazards: a counter stands still; what the player sends is slow; everybody hurries; two more people come",
     )
+    more_hazards: bool = Field(False, description="four more things that go wrong")
+    extra_hazards: list[str] = _texts(
+        20,
+        4,
+        ["SHOP NEXT DOOR", "BIG APPETITE", "LONG QUEUE", "SECOND THOUGHTS"],
+        "more hazards: one of the people is taken away; all want one thing more; nothing comes back for a while; "
+        "whoever leaves comes back",
+    )
     bonus: bool = Field(True, description="bonus rounds between levels, with nothing to lose")
     endless: bool = Field(False, description="after the last level is won, play can go on and on, faster every round")
     demo: bool = Field(True, description="the game plays by itself between the title pages")
@@ -190,10 +200,14 @@ class LaneSpec(BaseModel):
             raise ValueError("this needs letters or digits")
         return v
 
-    @field_validator("lane_names", "guest_names", "extra_names", "ranks", "win_lines", "end_lines", "boost_names", "hazard_names")
+    @field_validator(
+        *("lane_names", "guest_names", "extra_names", "ranks", "win_lines", "end_lines"),
+        *("boost_names", "hazard_names", "extra_hazards"),
+    )
     @classmethod
     def _list(cls, v: list[str], info: Any) -> list[str]:
         size = {"lane_names": 12, "guest_names": 10, "extra_names": 10, "ranks": 18, "boost_names": 18, "hazard_names": 20}
+        size["extra_hazards"] = 20
         most = size.get(info.field_name, 38)
         v = [" ".join(assets.clean(x).split()) for x in v]
         if any(len(x) > most for x in v):
@@ -219,6 +233,7 @@ class LaneSpec(BaseModel):
         if self.plan:
             self.levels = len(self.plan)
             self.hazards = any(x.hazards for x in self.plan)
+            self.more_hazards = any(h in MORE_HAZARDS for x in self.plan for h in x.hazards)
             self.boss = any(x.boss for x in self.plan)
             self.more_guests = any(k in MORE for x in self.plan for k in x.who)
             self.bonus = any(x.bonus != "none" for x in self.plan[:-1])
@@ -241,6 +256,10 @@ class LaneSpec(BaseModel):
                 x["hazards"] = list(y.hazards) if v["hazards"] else []
             if v["hazards"] and not any(x["hazards"] for x in plan):
                 plan[-1]["hazards"] = ["slow"]
+        elif v["hazards"] and v["more_hazards"] != self.more_hazards:
+            more = auto_plan(LaneSpec(**{**v, "plan": [], "levels": len(plan)}))
+            for x, y in zip(plan, more, strict=True):
+                x["hazards"] = list(y.hazards) if v["more_hazards"] else [h for h in x["hazards"] if h not in MORE_HAZARDS]
         if v["bonus"] != self.bonus:
             for i, x in enumerate(plan):
                 on = v["bonus"] and (i % 2 or len(plan) < 3) and i < len(plan) - 1
@@ -308,6 +327,7 @@ def auto_plan(spec: LaneSpec) -> list[LaneLevel]:
         [e, h, d, h, e, h, d, v],
         [h, d, h, d, e, h, d, v],
     ]
+    pool, most = (HAZARDS, 4) if spec.more_hazards else (HAZARDS[:4], 3)
     out = []
     for i in range(spec.levels):
         t = i / max(spec.levels - 1, 1)
@@ -318,7 +338,7 @@ def auto_plan(spec: LaneSpec) -> list[LaneLevel]:
                 customers=BOSS_HITS if boss else min(60, spec.customers_per_level + 2 * i),
                 gap=max(90, round(125 - 63 * t)) if boss else round(125 - 63 * t),
                 who=with_more(mixes[ceil(t * 5)], i, spec.levels) if spec.more_guests else mixes[ceil(t * 5)],
-                hazards=HAZARDS[: ceil(t * 4)][-3:] if spec.hazards else [],
+                hazards=pool[: ceil(t * len(pool))][-most:] if spec.hazards else [],
                 boss=boss,
                 **dict(zip(("bonus", "bonus_name"), ROUNDS[i // 2 % 2], strict=True))
                 if spec.bonus and i % 2 and i < spec.levels - 1
@@ -440,6 +460,10 @@ HAZARD_WORDS = (
     r"\bcorrupt|\bpackages?\b|\bslow",
     r"\bimpatien|\bhurr|\bfaster",
     r"\bduplicate|\badditional customers|\bextra|\bmore (?:customers|guests|people)",
+    r"\bcompetit|\blures?\b|\brivals?\b|\bsteals?\b",
+    r"\bscope\b|\bwants? (?:one )?more\b|\brequirements?\b|\bdemands? (?:one )?more\b",
+    r"\bapi\b|\bno answers?\b|\bdelay|\btime-?outs?\b|\bnothing comes back\b",
+    r"\bchurn|\bzombies?\b|\bcomes? back\b",
 )
 
 
@@ -458,9 +482,16 @@ def _names(
         found.append((head, name, [len(re.findall(p, f"{head} {body}", re.I)) if name else 0 for p in tests]))
     # the way to give them out that fits best for all together
     found = found[:8]
-    some = [*range(len(found)), *[-1] * len(tests)]
-    ways = {w for w in product(set(some), repeat=len(tests)) if len({n for n in w if n >= 0}) == sum(n >= 0 for n in w)}
-    best = max(ways, key=lambda way: (sum(found[n][2][i] for i, n in enumerate(way) if n >= 0), way))
+
+    @cache
+    def give(i: int, taken: frozenset[int]) -> tuple[int, tuple[int, ...]]:
+        if i == len(tests):
+            return 0, ()
+        ways = [(-1, 0, taken), *((n, f[2][i], taken | {n}) for n, f in enumerate(found) if n not in taken)]
+        after = [(n, score, give(i + 1, then)) for n, score, then in ways]
+        return max((score + rest[0], (n, *rest[1])) for n, score, rest in after)
+
+    best = give(0, frozenset())[1]
     names = {i: found[n][1] for i, n in enumerate(best) if n >= 0 and found[n][2][i]}
     return names, [head for head, name, _ in found if name not in names.values()]
 
@@ -571,10 +602,15 @@ def from_text(text: str) -> tuple[LaneSpec, list[str]]:
     if hazards:
         base = LaneSpec.model_fields["hazard_names"].default
         v["hazard_names"] = [hazards.get(i, base[i]) for i in range(4)]
-        does = ("a counter stops", "slow things", "all hurry", "two more people")
+        named, does = v["hazard_names"], ["a counter stops", "slow things", "all hurry", "two more people"]
+        if any(i > 3 for i in hazards):
+            base = LaneSpec.model_fields["extra_hazards"].default
+            v["extra_hazards"], v["more_hazards"] = [hazards.get(i + 4, base[i]) for i in range(4)], True
+            named = named + v["extra_hazards"]
+            does += ["one is taken away", "all want one more", "nothing comes back", "who leaves comes back"]
         notes.append(
-            "There are four hazards with fixed effects: "
-            + "; ".join(f"{n} ({d})" for n, d in zip(v["hazard_names"], does, strict=True))
+            f"There are {'eight' if len(does) > 4 else 'four'} hazards with fixed effects: "
+            + "; ".join(f"{n} ({d})" for n, d in zip(named, does, strict=True))
             + (f". Left out: {', '.join(more)}." if more else ".")
         )
     if re.search(r"\bboss(es)?\b", low) and not re.search(r"\b(no|without)( an?y?)? boss(es)?\b", low):
@@ -591,6 +627,8 @@ def from_text(text: str) -> tuple[LaneSpec, list[str]]:
         v["bonus"] = False
     if re.search(rf"\bmore kinds of {_PEOPLE}\b|\b(?:nine|9) kinds of", low):
         v["more_guests"] = True
+    if re.search(r"\b(?:more kinds of|eight|8) hazards\b", low):
+        v["more_hazards"] = True
     if re.search(ENDLESS, low) and not re.search(rf"\b(?:no|without)(?: an?y?)? (?:{ENDLESS})", low):
         v["endless"] = True
     if re.search(r"\b(no|without)( an?y?)? (demo|demonstration|attract mode)\b", low):
@@ -655,7 +693,7 @@ def level_changes(old: LaneSpec, new: LaneSpec) -> list[str]:
         if before is None or x.name != before.name:
             more += [f"called {x.name}"] if x.name else []
         if before and x.hazards != before.hazards:
-            named = [new.hazard_names[HAZARDS.index(h)].lower() for h in dict.fromkeys(x.hazards)]
+            named = [(new.hazard_names + new.extra_hazards)[HAZARDS.index(h)].lower() for h in dict.fromkeys(x.hazards)]
             more.append(f"hazards: {', '.join(named) or 'none'}")
         if before and (x.bonus, x.bonus_name) != (before.bonus, before.bonus_name):
             named = f" called {x.bonus_name}" if x.bonus_name else ""
@@ -799,12 +837,16 @@ def change(spec: LaneSpec, text: str) -> tuple[LaneSpec, list[str]]:
         text = low = ""
         w.low = low
     elif m := re.search(
-        r"(?i)\b(?:rename |call )(?:the )?(?:boss|hazard ([1-4]|one|two|three|four))(?: to| is)? [\"“']?(.+?)[\"”']?$", text
+        r"(?i)\b(?:rename |call )(?:the )?(?:boss|hazard ([1-8]|one|two|three|four|five|six|seven|eight))"
+        r"(?: to| is)? [\"“']?(.+?)[\"”']?$",
+        text,
     ):
         if m[1] and (name := fits(m[2], 20)):
-            names = list(v["hazard_names"])
-            names[_number(m[1].lower()) - 1] = name
-            w.put("hazard_names", "Hazards", names)
+            at = _number(m[1].lower()) - 1
+            field = "extra_hazards" if at > 3 else "hazard_names"
+            names = list(v[field])
+            names[at % 4] = name
+            w.put(field, "Hazards", names)
         elif not m[1] and (name := fits(m[2], 18)):
             w.put("boss_name", "Boss", name)
         text = low = ""
@@ -819,12 +861,15 @@ def change(spec: LaneSpec, text: str) -> tuple[LaneSpec, list[str]]:
         ("boss", "Boss in the last level", "boss"),
         ("endless", "Endless play after the last level", "endless(?: play| mode)?"),
         ("demo", "Demonstration between the title pages", "(?:demo(?:nstration)?|attract mode)"),
+        ("more_hazards", "More kinds of hazards", "(?:more|other|extra) (?:kinds of )?hazards"),
         ("more_guests", "More kinds of people", f"(?:more|other|extra) kinds of {_PEOPLE}"),
     ):
         if re.search(rf"\b(no|without|remove|delete|turn off|switch off)( the| all)? {word}\b", low):
             w.put(field, label, False)
         elif re.search(rf"\b(add|with|turn on|switch on|want|bring back)( the| some| an?)?( final)? {word}\b", low):
             w.put(field, label, True)
+            if field == "more_hazards" and not v["hazards"]:
+                w.put("hazards", "Hazards", True)
     if re.search(r"\b(remove|no|without|delete)( the| my| our)? logo\b", low) and v["logo"]:
         v["logo"] = ""
         w.done.append("The logo was taken out")

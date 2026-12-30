@@ -159,7 +159,7 @@ FULL = {
     "title": "W" * 21, "tagline": "W" * 32, "presents": "W" * 38, "author": "W" * 28, "guest": "W" * 10, "gives": "W" * 10,
     "gets": "W" * 10, "level_word": "W" * 8, "lane_names": ["W" * 12] * 4, "guest_names": ["W" * 10] * 4, "ranks": ["W" * 18] * 6,
     "win_lines": ["W" * 38] * 4, "end_lines": ["W" * 38] * 2, "boost_names": ["W" * 18] * 5,
-    "hazard_names": ["W" * 20] * 4, "boss_name": "W" * 18, "logo_line": "W" * 38,
+    "hazard_names": ["W" * 20] * 4, "extra_hazards": ["W" * 20] * 4, "boss_name": "W" * 18, "logo_line": "W" * 38,
     "logo": picture.convert(noise()).text(),
     "plan": [{"name": "W" * 24, "who": ["easy", "hurried", "demanding", "vip"],
               "hazards": ["stop", "slow", "hurry", "crowd"], "boss": True,
@@ -476,6 +476,107 @@ def test_hazards_do_what_their_page_says(small):
         m.memory[y["botm"]] = 250
         m.frame()
     assert m.memory[y["left"]] == before[0] + 2 and m.memory[y["tospawn"]] >= before[1] + 1
+
+
+def test_people_in_a_hurry_bring_half_the_cash(small):
+    got = []
+    for which in (0, 3):
+        m, y = quiet(small)
+        if which:
+            strike(m, y, which)
+        before = [m.memory[y["cash"] + i] for i in range(4)]
+        put(m, y, 4 * m.memory[y["lane"]], at=60, kind=2)
+        m.frame()
+        t = m.frame(logic.FIRE)
+        score = t.score
+        while t.kills == 0:
+            t = m.frame()
+        cash = [m.memory[y["cash"] + i] for i in range(4)]
+        assert cash[:3] == before[:3]
+        got.append((cash[3] - before[3], t.score - score))
+    assert got[0][0] == 8 and got[1][0] == 4 and got[0][1] == got[1][1] > 0
+
+
+def test_the_four_other_hazards_do_what_their_page_says(small):
+    mem = lambda m, y, name, i=0: m.memory[y[name] + i]  # noqa: E731
+    # one is taken away: the farthest of those nothing flies to, and no life is lost
+    m, y = quiet(small)
+    for i, at in ((4, 90), (8, 130), (12, 150)):
+        put(m, y, i, at=at)
+    m.memory[y["ist"] + 9], m.memory[y["ix"] + 9] = 1, 40
+    left = mem(m, y, "left")
+    strike(m, y, 5)
+    assert [mem(m, y, "cst", i) for i in (4, 8, 12)] == [1, 2, 1] and mem(m, y, "left") == left - 1
+    for _ in range(200):
+        t = m.frame()
+        if not mem(m, y, "cst", 8):
+            break
+    assert not mem(m, y, "cst", 8) and t.lives == 3 and mem(m, y, "left") == left - 1
+
+    # all who are still far away want one thing more, but never more than three
+    m, y = quiet(small)
+    for i, at, need in ((4, 150, 1), (8, 150, 3), (12, 60, 1)):
+        put(m, y, i, at=at, need=need)
+    strike(m, y, 6)
+    assert [mem(m, y, "cneed", i) for i in (4, 8, 12)] == [2, 3, 1]
+
+    # what comes back stands still, and then goes on
+    m, y = quiet(small)
+    m.memory[y["ist"] + 3], m.memory[y["ix"] + 3] = 2, 150
+    strike(m, y, 7)
+    at = mem(m, y, "ix", 3)
+    for _ in range(40):
+        m.frame()
+    assert mem(m, y, "ix", 3) == at
+    while mem(m, y, "hz"):
+        m.frame()
+    for _ in range(5):
+        t = m.frame()
+    assert mem(m, y, "ix", 3) < at and t.lives == 3
+
+    # who reaches the door on the way out comes in again, and has to be served again
+    for which, again in ((0, False), (8, True)):
+        m, y = quiet(small)
+        if which:
+            strike(m, y, which)
+        put(m, y, 4, at=160, state=2)
+        left = mem(m, y, "left")
+        for _ in range(40):
+            m.frame()
+        assert (mem(m, y, "cst", 4) == 1) == again and mem(m, y, "left") == left + again
+
+
+def test_words_and_levels_know_the_other_hazards():
+    old = LaneSpec(levels=8)
+    assert not {h for x in auto_plan(old) for h in x.hazards} & {"lure", "creep", "hold", "return"}
+    new, done = change(old, "add more hazards")
+    assert done and new.more_hazards and "return" in auto_plan(new)[-1].hazards
+    assert change(LaneSpec(hazards=False), "add more hazards")[0].hazards
+    assert change(new, "rename hazard 8 to Back Again")[0].extra_hazards[3] == "BACK AGAIN"
+    assert "Second Thoughts" in release.manual(new) and "Second Thoughts" not in release.manual(old)
+    drawn = LaneSpec(plan=[x.model_dump() for x in auto_plan(old)])  # levels made by hand
+    more = drawn.changed({"more_hazards": True})
+    assert more.more_hazards and any("lure" in x.hazards for x in more.plan)
+    less = more.changed({"more_hazards": False})
+    assert less.hazards and not less.more_hazards
+    text = """# THE LONG DESK
+Customers come in four lanes.
+## Hazards
+### Blackout
+Disables a counter.
+### Shop Next Door
+A competitor steals a customer.
+### Wish List
+Scope grows: they want one more.
+### Dead Line
+The API gives no answer.
+### Back Again
+A zombie: whoever left comes back.
+"""
+    spec, notes = from_text(text)
+    assert spec.hazard_names[0] == "BLACKOUT" and spec.more_hazards
+    assert spec.extra_hazards == ["SHOP NEXT DOOR", "WISH LIST", "DEAD LINE", "BACK AGAIN"]
+    assert any("eight hazards" in n for n in notes)
 
 
 def test_hazards_come_by_themselves_with_a_warning_or_never():

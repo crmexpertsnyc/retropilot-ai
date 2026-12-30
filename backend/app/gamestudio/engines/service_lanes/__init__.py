@@ -227,7 +227,8 @@ def _icons(chars: bytearray, spec: LaneSpec) -> None:
 
 def hazards(spec: LaneSpec) -> list[str]:
     """What each hazard does, in the row above the lanes."""
-    return ["COUNTER STOPS", f"SLOW {spec.gives}S", "ALL IN A HURRY", "TWO MORE COME"]
+    base = ["COUNTER STOPS", f"SLOW {spec.gives}S", "ALL IN A HURRY", "TWO MORE COME"]
+    return [*base, "ONE IS LURED AWAY", "ALL WANT ONE MORE", f"{spec.gets}S WAIT", "LEAVERS RETURN"]
 
 
 def packed(data: list[int]) -> list[int]:
@@ -286,7 +287,7 @@ def generate(spec: LaneSpec, first: int = 0) -> str:
     gives, gets, guest, word = spec.gives, spec.gets, spec.guest, spec.level_word
     grey = 12
     win_rows = (1, 2, 4, 5) if len(spec.win_lines) > 3 else (1, 3, 5)
-    haz = list(zip(spec.hazard_names, hazards(spec), strict=True))
+    haz = list(zip([*spec.hazard_names, *spec.extra_hazards], hazards(spec), strict=True))
     # ---- texts: row, column (None: in the middle), color, text
     here = in_use(spec)
     used, others = here[:4], [k for k in here if k >= len(BASE)]  # only who comes in this game stands on the title screen
@@ -354,7 +355,7 @@ def generate(spec: LaneSpec, first: int = 0) -> str:
         *((f"THELPI{i}", 4 + 4 * (i // 2) + i % 2, 4, BOOST_COLORS[i // 2], ICONS[i]) for i in range(10)),
         ("THELPF", 24, None, grey, f"PRESS FIRE IN PORT {spec.joystick_port}"),
         *((f"TBOOST{i or ''}", 2, None, BOOST_COLORS[i], f"{n}: {does[i][1]}") for i, n in enumerate(spec.boost_names)),
-        *((f"TWARN{i or ''}", 2, None, 10, f"WARNING: {n}") for i, n in enumerate(spec.hazard_names)),
+        *((f"TWARN{i or ''}", 2, None, 10, f"WARNING: {n}") for i, (n, _) in enumerate(haz)),
         *((f"THAZ{i or ''}", 2, None, 10, f"{n}: {d}") for i, (n, d) in enumerate(haz)),
         ("TBOSS", 2, None, 7, f"SEND {gives}S TO {spec.boss_name}"),
         ("TBOSSWIN", 2, None, 13, f"{spec.boss_name} IS BEATEN!"),

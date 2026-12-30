@@ -339,3 +339,14 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
   manual, which now explains the bonus rounds. New games made from a sentence still begin with the two older kinds.
 - Checked: VICE x64sc with pictures (find on PAL, order on NTSC); the test player gets all points in each round; a wrong hit or counter ends only that turn; doing nothing costs nothing.
 - **Open:** whether the order is too hard to remember, or the time too short, has to be said by a person.
+
+## Four more hazards (0.32.0)
+
+- `lure`, `creep`, `hold`, `return`: one is taken away, all want one thing more, nothing comes back for a moment, who leaves comes in again. In
+  CRM: THE GAME they are Competitor, Scope Creep, API Failure and Churn Zombie. Of the first four only
+  `hurry` changed: who is served then brings half the cash. Points stay.
+- The four come only when a level names them or `more_hazards` is on. Up to four of the eight in one level. In the
+  level editor, the settings, wishes ("add more hazards", "rename hazard 8 to ..."), long descriptions and the manual.
+- Checked: a test of each effect; VICE x64sc with pictures (lure and hold on PAL, creep and return on NTSC); one whole level each by the test
+  player: 0 to 2 lives lost, 3 with the older "two more people".
+- **Open:** whether they are fun and fair has to be said by a person.

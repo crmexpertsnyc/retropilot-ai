@@ -78,8 +78,14 @@ for the last two guests. `hz` is the hazard, `hzw` counts while it is announced 
 |---|---|---|---|
 | 1 | `stop` | One lane stands still: guests, things and throwing. It is dark; the others go on | 6 s |
 | 2 | `slow` | What the player sends flies at half speed | 8 s |
-| 3 | `hurry` | Guests walk 1.5 times as fast | 6 s |
+| 3 | `hurry` | Guests walk 1.5 times as fast and bring half the cash, rounded up; points stay | 6 s |
 | 4 | `crowd` | Two more guests come | at once |
+| 5 | `lure` | The guest farthest away leaves, if nothing flies in that lane. No life is lost | at once |
+| 6 | `creep` | Guests at `cx` 80 or more want one thing more, up to three | at once |
+| 7 | `hold` | What comes back stands still, then goes on | 4 s |
+| 8 | `return` | Who reaches the door on the way out comes in again (not `loyal` and `dodger`) | 8 s |
+
+The last four come when a level names them, or with `more_hazards` in levels made from numbers. Their names are `extra_hazards`.
 
 A mistake ends the hazard. Names are `hazard_names`, up to 20 letters.
 

@@ -32,7 +32,28 @@ gone:   LDA isboss
         BEQ gn0
         LDA left                ; the boss is beaten: all go home
         BEQ gn8
-gn0:    LDA cty,X
+gn0:    LDA hz                  ; those who leave come back: hazard 8
+        CMP #8
+        BNE gn5
+        LDA hzw
+        BNE gn5
+        LDA cty,X
+        CMP #LOYAL
+        BEQ gn5
+        CMP #DODGER
+        BEQ gn5
+        LDA left                ; the level is won
+        BEQ gn8
+        LDA isboss
+        BNE gn4
+        INC left
+gn4:    LDA #1
+        STA cst,X
+        STA cneed,X
+        LDA #0
+        STA cxf,X
+        BEQ gn1
+gn5:    LDA cty,X
         CMP #LOYAL
         BNE gn2
         LDA #RENEWAL            ; round again, for more
@@ -135,6 +156,98 @@ gp3:    LDA pplen,X
         STA shen,X
         DEX
         BPL gp3
+        RTS
+
+; ---------------------------------------------------------------- what goes wrong
+; X: the hazard that begins now. Those that last need nothing here
+hzbegin:
+        CPX #4
+        BNE hzb2
+        LDA isboss
+        BNE hzb1
+        INC left                ; two more people
+        INC left
+hzb1:    INC tospawn
+        INC tospawn
+        LDA #1
+        STA spawntm
+        RTS
+hzb2:    CPX #5
+        BEQ lure
+        CPX #6
+        BNE hzb9
+        LDX #15                 ; who is still far away wants one more thing
+hzb3:    LDA cst,X
+        CMP #1
+        BNE hzb4
+        LDA cx,X
+        CMP #80
+        BCC hzb4
+        LDA cneed,X
+        CMP #3
+        BCS hzb4
+        INC cneed,X
+hzb4:    DEX
+        BPL hzb3
+hzb9:    RTS
+
+; A: thousands. Half of it, rounded up, while everybody hurries. Keeps X and Y
+lean:   PHA
+        LDA hz
+        CMP #3
+        BNE le1
+        LDA hzw
+        BNE le1
+        PLA
+        LSR
+        ADC #0
+        RTS
+le1:    PLA
+        RTS
+
+; the one farthest away goes to somebody else, if nothing flies in that lane. That costs no life
+lure:   LDA #0
+        STA tmp
+        LDA #$FF
+        STA tmp2
+        LDX #15
+lu1:    LDA cst,X
+        CMP #1
+        BNE lu2
+        LDA cty,X
+        CMP #DODGER
+        BEQ lu2
+        LDY cslane,X
+        LDA itemat,Y
+        TAY
+        LDA ist,Y
+        CMP #1
+        BEQ lu2
+        LDA ist+1,Y
+        CMP #1
+        BEQ lu2
+        LDA ist+2,Y
+        CMP #1
+        BEQ lu2
+        LDA cx,X
+        CMP tmp
+        BCC lu2
+        STA tmp
+        STX tmp2
+lu2:    DEX
+        BPL lu1
+        LDX tmp2
+        BMI hzb9
+        LDA #2
+        STA cst,X
+        LDA cty,X
+        CMP #LOYAL              ; will come again anyway
+        BEQ hzb9
+        LDA isboss
+        BNE hzb9
+        LDA left
+        BEQ hzb9
+        DEC left
         RTS
 
 ; ---------------------------------------------------------------- endless play

@@ -88,8 +88,12 @@ def _many(word: str) -> str:
 HAZARD_TEXT = (
     "one lane stands still, and nothing can be sent there",
     "the things you send are slow",
-    "everybody walks faster",
+    "everybody walks faster and pays half the cash; the points stay the same",
     "two more people come",
+    "the one farthest away goes elsewhere; that costs no life",
+    "everybody who is still far away wants one thing more",
+    "nothing comes back for a moment, and then all of it",
+    "whoever leaves comes in again",
 )
 
 
@@ -122,7 +126,8 @@ def manual(spec: LaneSpec) -> str:
     gives, gets, guest = spec.gives.lower(), spec.gets.lower(), spec.guest.lower()
     boosts = "\n".join(f"- **{n.title()}**: {d[0].lower()}." for n, d in zip(spec.boost_names, effects(spec), strict=True))
     boosts = f"\n## Power-ups\n\nNow and then one comes down a lane. Catch it in its lane; missing one is free.\n\n{boosts}\n"
-    hazards = "\n".join(f"- **{n.title()}**: {what}." for n, what in zip(spec.hazard_names, HAZARD_TEXT, strict=True))
+    called = [*spec.hazard_names, *(spec.extra_hazards if spec.more_hazards else [])]
+    hazards = "\n".join(f"- **{n.title()}**: {what}." for n, what in zip(called, HAZARD_TEXT, strict=False))
     hazards = (
         "\n## What can go wrong\n\nFrom time to time something goes wrong for a few seconds. "
         "A warning tells you a moment before.\n\n"

@@ -18,7 +18,7 @@ A stage starts when a person has played the one before it and found it fun.
 | Stage | Content | State |
 |---|---|---|
 | 1 | Four lanes; New Lead, Angry and VIP; contracts, combos, lives, satisfaction; three levels; report; ranks; title screen; logo | **Built**, waits for a playtest |
-| 2 | More customers, hazards, power-ups, eight levels with their own backgrounds, extra life rules | Eight levels, the Enterprise customer (wants two things), the five customers below, five power-ups, four hazards and a backdrop for each level are **built** |
+| 2 | More customers, hazards, power-ups, eight levels with their own backgrounds, extra life rules | Eight levels, the Enterprise customer (wants two things), the five customers below, five power-ups, eight hazards and a backdrop for each level are **built** |
 | 3 | Boss "The Broken CRM", bonus rounds, endless mode, demonstration on the title screen, instructions | **Built** (0.32.0), waits for a playtest |
 | 4 | Web edition: touch, share card made on the device, installable | **Built** (0.32.0) for every C64 game of the studio; waits for a try on a real phone |
 | 5 | Online scores and challenges; store pages; marketing | Planned; needs accounts, costs and approval |
@@ -45,9 +45,12 @@ Each one is announced with its name and a sound 3.6 seconds before it strikes. O
 |---|---|---|
 | Cloud Crash | One counter goes dark and stands still for 6 seconds | Built |
 | Data Goblin | Packages fly at half speed for 8 seconds | Built |
-| Economic Recession | Everybody hurries for 6 seconds | Built. Less revenue is planned |
+| Economic Recession | Everybody hurries for 6 seconds and brings half the cash | Built |
 | Spreadsheet Monster | Two more customers come | Built |
-| Churn Zombie, Competitor, Scope Creep, API Failure | | Planned |
+| Competitor | The customer farthest away goes elsewhere, if nothing flies to that counter. Costs no life | Built |
+| Scope Creep | Every customer still far away wants one package more, up to three | Built |
+| API Failure | Contracts stand still for 4 seconds, then all go on | Built |
+| Churn Zombie | For 8 seconds, who leaves comes in again and has to be served again | Built |
 
 ## The boss: The Broken CRM (built)
 
@@ -69,7 +72,7 @@ own drawings, not the logos of the products.
 | ElevAIT IQ, AI Agent Deployment | An agent helps | Contracts in other lanes are caught for 12 seconds |
 | Offline Founder, Business Continuity | Protection | The next mistake is free, for 20 seconds |
 
-Planned: removing duplicate records.
+Removing duplicate records is a bonus round: Duplicate Data Cleanup.
 
 ## Brand
 

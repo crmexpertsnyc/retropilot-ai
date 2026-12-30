@@ -110,7 +110,7 @@ bonext  = $61
 botm    = $62           ; until the next one comes
 page    = $63           ; before a game: 0 title, 1 the power-ups, 2 the logo, 3 more people
 paget   = $64
-hz      = $65           ; what goes wrong now, 1 to 4
+hz      = $65           ; what goes wrong now, 1 to 8
 hzw     = $66           ; how long it is announced, in steps of 4 pictures
 hzleft  = $67           ; how long it lasts
 hztm    = $68           ; until the next one
@@ -1521,17 +1521,8 @@ hz3:    LDA hzw
         LDX hz                  ; now it begins
         LDA hzticks-1,X
         STA hzleft
-        CPX #4
-        BNE hz5
-        LDA isboss
-        BNE hz4
-        INC left                ; two more people
-        INC left
-hz4:    INC tospawn
-        INC tospawn
-        LDA #1
-        STA spawntm
-hz5:    LDX #2
+        JSR hzbegin
+        LDX #2
         JSR wipeall
         LDA hz
         CLC
@@ -2015,7 +2006,12 @@ mihit:  STX ii
         JSR serve
         LDX ii
         JMP mi9
-miback: LDY level
+miback: LDA hz                  ; nothing comes back now
+        CMP #7
+        BNE mib1
+        LDA hzw
+        BEQ mi9
+mib1:   LDY level
         LDA ixf,X
         SEC
         SBC lvgtlo,Y
@@ -2103,6 +2099,7 @@ sv1:    LDA #2
         LDX kind                ; money
         LDY #3
         LDA tycash,X
+        JSR lean
 sv2:    CLC
         ADC cash,Y
         CMP #10
@@ -2360,7 +2357,7 @@ lanerow: .byte 6,11,16,21
 closed: .byte 32,3,12,15,19,5,4,32,32,32,32,32
 bocol:  .byte 7,3,14,13,10
 boticks: .byte 125,125,35,150,250
-hzticks: .byte 75,100,75,30
+hzticks: .byte 75,100,75,30,30,30,50,100
 mark1:  .byte $52,$50,$47,$53,1
 
 ; ---------------------------------------------------------------- sound
