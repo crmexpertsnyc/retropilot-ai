@@ -169,6 +169,7 @@ class LaneSpec(BaseModel):
     )
     bonus: bool = Field(True, description="bonus rounds between levels, with nothing to lose")
     endless: bool = Field(False, description="after the last level is won, play can go on and on, faster every round")
+    two_players: bool = Field(True, description="on the title, one can choose two players who take turns with one joystick")
     demo: bool = Field(True, description="the game plays by itself between the title pages")
     boss: bool = Field(False, description="the last level is against a big machine")
     boss_name: str = Field("THE BROKEN MACHINE", min_length=1, max_length=18)
@@ -402,7 +403,7 @@ NOT_YET = (
         r"browser (edition|version)|\bpwa\b|web version|phaser",
         "a separate web version (the C64 game itself plays in the browser)",
     ),
-    (r"two.?player|2.?player|co-?op\b|multiplayer", "two players"),
+    (r"co-?op\b|multiplayer|split.?screen|at the same time", "two players at the same time (they take turns)"),
 )
 
 
@@ -633,6 +634,8 @@ def from_text(text: str) -> tuple[LaneSpec, list[str]]:
         v["endless"] = True
     if re.search(r"\b(no|without)( an?y?)? (demo|demonstration|attract mode)\b", low):
         v["demo"] = False
+    if re.search(r"\b(no|without)( an?y?)? (two|2)[- ]player|\b(single|one|1)[- ]player only\b|\bonly (one|1) player\b", low):
+        v["two_players"] = False
     spec = LaneSpec(**v)
     rounds = _rounds(sections_of(text))
     if names or (rounds and spec.levels > 1):
@@ -861,6 +864,7 @@ def change(spec: LaneSpec, text: str) -> tuple[LaneSpec, list[str]]:
         ("boss", "Boss in the last level", "boss"),
         ("endless", "Endless play after the last level", "endless(?: play| mode)?"),
         ("demo", "Demonstration between the title pages", "(?:demo(?:nstration)?|attract mode)"),
+        ("two_players", "Two players who take turns", "(?:two|2|second)[- ]players?(?: mode| game)?"),
         ("more_hazards", "More kinds of hazards", "(?:more|other|extra) (?:kinds of )?hazards"),
         ("more_guests", "More kinds of people", f"(?:more|other|extra) kinds of {_PEOPLE}"),
     ):

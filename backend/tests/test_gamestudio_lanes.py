@@ -119,7 +119,7 @@ def test_a_long_description_is_read_by_its_headings():
     assert spec.guest_names == ["STROLLER", "RUNNER", "COLLECTOR", "STAR"]
     assert [x.name for x in spec.plan] == ["OPENING DAY", "HOLIDAY SALE"]
     told = " ".join(notes)
-    assert "Dreamer" in told and "yet, so they are not in the game: two players" in told and "at most 21 letters" in told
+    assert "Dreamer" in told and "two players" not in told and spec.two_players and "at most 21 letters" in told
     assert spec.boss_name == "THE BIG TILL" and spec.plan[-1].boss
 
 

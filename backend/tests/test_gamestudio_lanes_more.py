@@ -333,3 +333,83 @@ Collect the coins.
     spec, notes = from_text(text)
     assert [x.bonus for x in spec.plan if x.bonus != "none"] == ["find", "order", "catch"]
     assert any("COPY SHOP (who is not like the others)" in n for n in notes)
+
+
+# ------------------------------------------------------------------ two players
+def row(m, r):
+    at = 0x400 + 40 * r
+    return "".join(chr(c + 64) if 0 < c < 27 else chr(c) if 32 <= c < 64 else "?" for c in m.memory[at : at + 40])
+
+
+def two(spec):
+    """A game for two that has just begun."""
+    b = build(spec)
+    m = logic.Machine(b.prg, b.symbols)
+    for _ in range(5):
+        m.frame()
+    assert "1 PLAYER" in row(m, 23)
+    m.frame(logic.RIGHT)
+    m.frame(logic.RIGHT)  # held: counts once
+    m.frame()
+    assert "2 PLAYERS" in row(m, 23) and m.memory[b.symbols["twop"]] == 1
+    m.frame(logic.FIRE)
+    return m, b.symbols
+
+
+def test_two_players_take_turns_until_both_are_out():
+    m, y = two(LaneSpec(levels=2, customers_per_level=5, lives=2))
+    who = lambda: m.memory[y["who"]]  # noqa: E731
+    turns = []
+    for turn in range(4):
+        until(m, lambda t: t.state == "play")
+        turns.append((who(), m.memory[y["lives"]], m.memory[y["left"]]))
+        assert row(m, 0).startswith(f"PLR {who() + 1}")
+        m.memory[y["score"] + 2] = 3 + 4 * who()  # 3000 and 7000 points
+        m.memory[y["left"]] = 4  # one was served
+        m.memory[y["why"]] = 1
+        t = until(m, lambda t: t.state != "play")
+        if turn > 1:
+            assert t.state == "over" and "PLAYER 1 003000" in row(m, 0) and "PLAYER 2 007000" in row(m, 0)
+            assert ("PLAYER 2 GOES ON" if turn == 2 else "PLAYER 2 WINS") in row(m, 19)
+            for _ in range(1200 if turn == 2 else 70):  # nobody waits in vain: the page stays until fire
+                t = m.frame()
+            assert t.state == "over"
+            m.frame(logic.FIRE)
+    assert turns == [(0, 2, 5), (1, 2, 5), (0, 1, 4), (1, 1, 4)]
+    assert m.frame().state == "title" and "2 PLAYERS" in row(m, 23)  # the choice is kept
+
+
+@pytest.mark.parametrize("endless", [False, True])
+def test_two_players_each_have_their_own_levels(endless):
+    m, y = two(LaneSpec(levels=2, customers_per_level=5, bonus=False, endless=endless))
+    seen = []
+    for _ in range(4):
+        t = until(m, lambda t: t.state == "play")
+        seen.append((m.memory[y["who"]], t.level))
+        m.memory[y["left"]] = m.memory[y["tospawn"]] = 0
+        for i in range(16):
+            m.memory[y["cst"] + i] = 0
+        until(m, lambda t: t.state == "clear")
+        for _ in range(80):
+            t = m.frame()
+        t = m.frame(logic.FIRE)
+        if t.state == "win":
+            for _ in range(80):
+                m.frame()
+            m.frame(logic.FIRE)
+    assert seen == [(0, 1), (1, 1), (0, 2), (1, 2)]
+    if endless:
+        t = until(m, lambda t: t.state == "play")
+        assert (m.memory[y["who"]], m.memory[y["tour"]], t.level) == (0, 1, 3)
+    else:
+        assert m.frame().state == "title"
+
+
+def test_one_player_games_and_trials_say_nothing_about_two():
+    spec, _ = from_text("A lane game in a shop, single player only")
+    assert not spec.two_players and "Two players" not in release.manual(spec) and "Two players" in release.manual(LaneSpec())
+    assert change(spec, "add a two player mode")[0].two_players
+    assert "TWOON     = 0" in generate(spec) and "TWOON     = 0" in generate(LaneSpec(), first=1)
+    m, y = machine(LaneSpec(), build(LaneSpec()))
+    assert not m.memory[y["twop"]] and row(m, 0).startswith("SCORE")
+    assert any("same time" in n for n in from_text("A lane game in a shop where two people play at the same time")[1])

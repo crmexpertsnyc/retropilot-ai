@@ -49,6 +49,12 @@ Names are `extra_names`, up to 10 letters.
 With `endless`, fire on the page of the win goes on with level 1 (`tour` counts the rounds). `setspeed` copies the speeds of a level to
 `spdlo`, `spdhi` and `spgap` and makes them an eighth faster for each round, up to the sixth. `lvnum` is the number shown, at most 99.
 
+## Two players
+
+With `two_players` (on, unless a design says no) left and right on the title page choose one or two. They take turns with one joystick: after a lost
+life and after each level. `turnat` lists what belongs to a player; `swap` exchanges it with `other`, `resume` says how many guests were left in
+a level that goes on. `waiting` is not 0 while the other one still has lives. The demonstration and a trial of one level have one player.
+
 ## The demonstration
 
 With `demo` the program plays by itself for 30 seconds after the last page (`demoplay` writes `joy`): it goes where something is about to be

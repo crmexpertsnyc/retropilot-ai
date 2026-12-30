@@ -150,7 +150,13 @@ def manual(spec: LaneSpec) -> str:
     )
     demo = "\nLeave the title alone for a while and the game shows how it is played. Fire starts a real game at any time.\n"
     parts = ((boosts, spec.boosts), (hazards, spec.hazards), (bonus, rounds), (boss, spec.boss))
-    parts += ((endless, spec.endless), (demo, spec.demo))
+    two = (
+        "\n## Two players\n\nOn the title page, push the joystick left or right to choose two players. You take turns with "
+        "the same joystick: after a lost life and after each level it is the other one's turn. Everybody has lives, a level "
+        "and points of their own, and a level goes on with those who were not served yet. When one is out, the other plays "
+        "on alone.\n"
+    )
+    parts += ((endless, spec.endless), (two, spec.two_players), (demo, spec.demo))
     more = "".join(text for text, there in parts if there)
     return f"""# {spec.title}
 

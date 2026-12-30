@@ -167,17 +167,17 @@ hzbegin:
         BNE hzb1
         INC left                ; two more people
         INC left
-hzb1:    INC tospawn
+hzb1:   INC tospawn
         INC tospawn
         LDA #1
         STA spawntm
         RTS
-hzb2:    CPX #5
+hzb2:   CPX #5
         BEQ lure
         CPX #6
         BNE hzb9
         LDX #15                 ; who is still far away wants one more thing
-hzb3:    LDA cst,X
+hzb3:   LDA cst,X
         CMP #1
         BNE hzb4
         LDA cx,X
@@ -187,9 +187,9 @@ hzb3:    LDA cst,X
         CMP #3
         BCS hzb4
         INC cneed,X
-hzb4:    DEX
+hzb4:   DEX
         BPL hzb3
-hzb9:    RTS
+hzb9:   RTS
 
 ; A: thousands. Half of it, rounded up, while everybody hurries. Keeps X and Y
 lean:   PHA
@@ -336,7 +336,7 @@ ld1:    CMP #99
         INC tour
 ld2:    LDA #0
         STA level
-        JMP goready
+        JMP nextturn
 
 ; fire on the page after a game
 afterend:
@@ -348,8 +348,14 @@ afterend:
         INC tour
         LDA #0
         STA level
+        JMP nextturn
+ae1:    JSR waiting
+        BEQ ae2
+        LDA #0                  ; this player is done, the other one is not
+        STA lives
+        JSR swap
         JMP goready
-ae1:    JMP gotitle
+ae2:    JMP gotitle
 
 ; what a level says at its start
 readytext:
@@ -357,7 +363,15 @@ readytext:
         BEQ rt1
         LDX #TDEMO
         JSR print
-rt1:    LDX #TREADY
+        JMP rt3
+rt1:    LDA twop
+        BEQ rt3
+        LDX #TPLAY1
+        LDA who
+        BEQ rt4
+        LDX #TPLAY2
+rt4:    JMP print
+rt3:    LDX #TREADY
         LDA tour
         BEQ rt2
         LDX #TROUND
@@ -372,6 +386,169 @@ rt1:    LDX #TREADY
         STA screen+2*40+ROUNDAT+1
         RTS
 rt2:    JMP print
+
+; ---------------------------------------------------------------- two players
+; They take turns with one joystick: after a lost life, and after each level. Each has a level, lives, points and figures of
+; his own. What belongs to the one who waits stands in "other".
+turnat: .byte level,lives,resume,combo,best,mult,sat,served,caught,lost,hiflag,tour
+        .byte score,score+1,score+2,score+3,score+4,score+5,cash,cash+1,cash+2,cash+3
+NTURN   = 22
+plcol:  .byte PCOL,PCOL2
+
+; Z clear: the other player still has lives
+waiting:
+        LDA demo
+        BNE wtg1
+        LDA twop
+        BEQ wtg2
+        LDA other+1
+        RTS
+wtg1:   LDA #0
+wtg2:   RTS
+
+swap:   LDX #NTURN-1
+swp1:   LDY turnat,X
+        LDA $0000,Y
+        PHA
+        LDA other,X
+        STA $0000,Y
+        PLA
+        STA other,X
+        DEX
+        BPL swp1
+        LDA who
+        EOR #1
+        STA who
+        RTS
+
+; a new game: both begin alike
+second: LDX #NTURN-1
+sec1:   LDY turnat,X
+        LDA $0000,Y
+        STA other,X
+        DEX
+        BPL sec1
+        RTS
+
+; a life is lost: this level goes on later with those who are left
+passon: LDA left
+        CLC
+        ADC #1
+        STA resume
+        JSR swap
+        JMP goready
+
+; a level is done
+nextturn:
+        JSR waiting
+        BEQ nxt1
+        JSR swap
+nxt1:   JMP goready
+
+; the level goes on where this player left it
+goeson: LDA resume
+        BEQ gso1
+        SEC
+        SBC #1
+        STA left
+        STA tospawn
+        LDA #0
+        STA resume
+        STA perfect
+gso1:   RTS
+
+; the first five letters of the screen say whose turn it is
+whose:  LDA demo
+        BNE whs9
+        LDA twop
+        BEQ whs9
+        LDX #THUDP1
+        LDA who
+        BEQ whs1
+        LDX #THUDP2
+whs1:   JMP printall
+whs9:   RTS
+
+; the title: left and right choose
+choose: LDA #TWOON
+        BEQ whs9
+        LDA page
+        BNE whs9
+        LDA joyold
+        EOR #$FF
+        AND joy
+        AND #12
+        BEQ whs9
+        LDA twop
+        EOR #1
+        STA twop
+        LDA #150                ; the page stays for a while
+        STA paget
+        LDA #0
+        JSR sfx
+howmany:
+        LDA #TWOON
+        BEQ whs9
+        LDX #TONE
+        LDA twop
+        BEQ hmy1
+        LDX #TTWO
+hmy1:   JMP print
+
+; the page after a game: both scores, and what comes now
+bothends:
+        LDA twop
+        BEQ whs9
+        LDX #TBOTH
+        JSR printall
+        LDX #TBOTH2
+        JSR printall
+        LDX #5
+bth1:   LDA who
+        BNE bth2
+        LDA score,X
+        LDY other+12,X
+        JMP bth3
+bth2:   LDA other+12,X
+        LDY score,X
+bth3:   ORA #48
+        STA screen+13,X
+        TYA
+        ORA #48
+        STA screen+32,X
+        DEX
+        BPL bth1
+        JSR waiting
+        BEQ bth4
+        LDX #TNEXT2             ; the other one goes on
+        LDA who
+        BEQ bth5
+        LDX #TNEXT1
+bth5:   JMP print
+bth4:   LDA state
+        CMP #SWIN
+        BNE bth6
+        LDA #ENDLESSON
+        BNE bth9                 ; this one goes on
+bth6:   LDX #0
+bth7:   LDA score,X
+        CMP other+12,X
+        BNE bth8
+        INX
+        CPX #6
+        BNE bth7
+        LDX #TDRAW
+        JMP print
+bth8:   LDA #0
+        ROL A                   ; 1: the one who just played has more
+        EOR who
+        TAY
+        LDX #TWON2
+        CPY #0
+        BEQ bth10
+        LDX #TWON1
+bth10:  JMP print
+bth9:   RTS
 
 ; ---------------------------------------------------------------- the demonstration
 ; Between the pages before a game the C64 plays for half a minute. Fire starts a real game at once. No high score is kept.

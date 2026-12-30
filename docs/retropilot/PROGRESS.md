@@ -350,3 +350,11 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
 - Checked: a test of each effect; VICE x64sc with pictures (lure and hold on PAL, creep and return on NTSC); one whole level each by the test
   player: 0 to 2 lives lost, 3 with the older "two more people".
 - **Open:** whether they are fun and fair has to be said by a person.
+
+## Two players take turns (0.32.0)
+
+- Lane games: left or right on the title page chooses two players. One joystick, handed over after a lost life and after each level. Each has
+  a level, lives, points, cash and satisfaction of his own and a color; the page after a game shows both scores and who won.
+- A setting ("Two players can take turns"), on also in older lane games when they are built again. Who does not touch it plays alone as before.
+- Playing at the same time is not possible; a description that asks for it is told so.
+- **Open:** whether handing over after each level feels right has to be said by people.
