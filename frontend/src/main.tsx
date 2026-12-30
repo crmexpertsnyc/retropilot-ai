@@ -3,8 +3,6 @@ import type { ComponentType } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import './styles.css'
-import './eightbit.css'
-import './fonts.css'
 import { Opening } from './opening/Opening'
 import { Layout } from './components/Layout'
 import { ToastProvider, useToast } from './components/Toasts'
@@ -13,6 +11,7 @@ import { LiveProvider } from './hooks/useLive'
 import { Dashboard } from './pages/Dashboard'
 import { introDue } from './services/intro'
 import { look } from './services/look'
+import { startSurface } from './services/surface'
 import { AuthGate } from './components/SignIn'
 import { BROWSER_PLAY } from './edition'
 import { api } from './services/api'
@@ -110,7 +109,7 @@ function InputErrors() {
   return null
 }
 
-createRoot(document.getElementById('root')!).render(
+void startSurface().then(() => createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Opening />
     <ToastProvider>
@@ -180,7 +179,7 @@ createRoot(document.getElementById('root')!).render(
       </AuthGate>
     </ToastProvider>
   </StrictMode>,
-)
+))
 
 startClicks()
 

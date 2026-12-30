@@ -6,7 +6,7 @@ import { useDialog } from '../hooks/useDialog'
 import { useLive } from '../hooks/useLive'
 import { api, errorMessage } from '../services/api'
 import { rank } from '../services/focus'
-import { COLORS, THEMES, setLook } from '../services/look'
+import { COLORS, THEMES, look, setLook } from '../services/look'
 import type { Look } from '../services/look'
 import { GAMES } from '../arcade/games'
 import { startSaver } from '../scene/ScreenSaver'
@@ -56,7 +56,7 @@ export function CommandPalette({ canInput }: { canInput: boolean }) {
 
   const entries = useMemo<Entry[]>(() => {
     const go = (to: string) => () => { setOpen(false); navigate(to) }
-    const wear = (change: Partial<Look>) => () => { setOpen(false); setLook(change) }
+    const wear = (change: Partial<Look>) => () => { setOpen(false); setLook({ ui: 'new', ...change }) }
     // After this dialog has closed, so that the next one gets the keyboard.
     const show = (which: string) => () => { setOpen(false); window.setTimeout(() => window.dispatchEvent(new CustomEvent('open-look', { detail: which }))) }
     const say = (text: string) => async () => {
@@ -88,13 +88,15 @@ export function CommandPalette({ canInput }: { canInput: boolean }) {
     add('lucky', 'Surprise me', 'a random arcade game', go(`/arcade?game=${GAMES[Math.floor(Math.random() * GAMES.length)].id}`))
     add('look', 'Change the look', 'font, light or dark, colour, text size', show('look'))
     add('daily', 'Game of the day', 'arcade', go('/arcade?daily=1'))
-    add('saver', 'Start the screen saver', 'any key ends it', () => { setOpen(false); window.setTimeout(startSaver) })
+    if (look().ui !== 'legacy') add('saver', 'Start the screen saver', 'any key ends it', () => { setOpen(false); window.setTimeout(startSaver) })
     add('keys', 'Keyboard shortcuts', '', show('keys'))
     const pages: Entry[] = PAGES.filter((p) => (!p.needsInput || canInput) && (BROWSER_PLAY || !p.browserPlay))
       .map((p) => ({ id: p.to, label: p.label, hint: p.hint, kind: 'Page', run: go(p.to) }))
     const settings: Entry[] = q.trim() ? SECTIONS.map((x) => ({ id: `set-${x.id}`, label: `Settings: ${x.label}`, hint: x.hint, kind: 'Setting', run: go(`/settings#${x.id}`) })) : []
     // Only when something is typed: these would crowd the short list.
     const more: Entry[] = !q.trim() ? [] : [
+      { id: 'ui-legacy', label: 'Legacy interface: the old version', hint: 'old look, before 0.22, classic', kind: 'Look', run: wear({ ui: 'legacy' }) },
+      { id: 'ui-new', label: 'New interface: 8-bit', hint: 'look', kind: 'Look', run: wear({ ui: 'new' }) },
       ...FONTS.map(([id, name]) => ({ id: `font-${id}`, label: `Font: ${name.replace(' (default)', '')}`, hint: 'letters of the whole app', kind: 'Look', run: wear({ font: id }) })),
       ...(['dark', 'light', 'auto'] as const).map((theme) => ({ id: `theme-${theme}`, label: { dark: 'Dark mode', light: 'Light mode', auto: 'Light or dark like this device' }[theme], hint: 'look', kind: 'Look', run: wear({ theme }) })),
       ...THEMES.map((t) => ({ id: `wear-${t.id}`, label: `Theme: ${t.name}`, hint: t.text, kind: 'Look', run: wear(t.set) })),

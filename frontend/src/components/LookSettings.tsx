@@ -11,7 +11,7 @@ import { startSaver } from '../scene/ScreenSaver'
 import { Card } from './common'
 import { PAGES } from './SideNav'
 
-export function Choice<K extends 'theme' | 'color' | 'size' | 'reading' | 'motion' | 'scenery' | 'lines' | 'pet' | 'clicks' | 'saver' | 'saverKind' | 'openingWhen' | 'openingLength'>({ name, title, note, options }: {
+export function Choice<K extends 'ui' | 'theme' | 'color' | 'size' | 'reading' | 'motion' | 'scenery' | 'lines' | 'pet' | 'clicks' | 'saver' | 'saverKind' | 'openingWhen' | 'openingLength'>({ name, title, note, options }: {
   name: K; title: string; note?: ReactNode; options: [Look[K], string][]
 }) {
   const look = useLook()
@@ -26,6 +26,10 @@ export function Choice<K extends 'theme' | 'color' | 'size' | 'reading' | 'motio
     </fieldset>
   )
 }
+
+/** The new interface or the one from before 0.22. */
+export const Interface = () => <Choice name="ui" title="Interface" options={[['new', 'New: 8-bit'], ['legacy', 'Legacy: the old version']]}
+  note="Legacy is how RetroPilot looked up to version 0.21. Every page and everything you made stays the same." />
 
 /** Whole looks. The one that is worn is marked until something in it is changed. */
 export function Themes() {
@@ -73,7 +77,7 @@ function OpeningSettings() {
 
 /** Settings, Look: every change shows at once and is kept on this device. */
 export function LookSettings() {
-  const look = useLook()
+  const look = useLook(), legacy = look.ui === 'legacy'
   const pages = PAGES.filter((p) => BROWSER_PLAY || !p.browserPlay)
   const flip = (list: string[], x: string) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x])
   const full = look.pins.length >= MAX_PINS
@@ -81,12 +85,13 @@ export function LookSettings() {
     <>
       <Card title="Look" actions={<button className="btn btn-ghost btn-sm" onClick={() => setLook(PLAIN_LOOK)}>Put everything back</button>}>
         <p className="muted small">Changes show at once and are kept on this device. Your phone and your PC can look different.</p>
-        <Themes />
-        <Choice name="theme" title="Light or dark" options={[['dark', 'Dark'], ['light', 'Light'], ['auto', 'Same as this device']]}
-          note="The TV page and the emulator stay dark." />
-        <Choice name="color" title="Screen colour" options={COLORS} />
+        <Interface />
+        {!legacy && <Themes />}
+        {!legacy && <Choice name="theme" title="Light or dark" options={[['dark', 'Dark'], ['light', 'Light'], ['auto', 'Same as this device']]}
+          note="The TV page and the emulator stay dark." />}
+        {!legacy && <Choice name="color" title="Screen colour" options={COLORS} />}
         <Choice name="size" title="Text size" options={[['small', 'Small'], ['normal', 'Normal'], ['large', 'Large'], ['huge', 'Very large']]} />
-        <fieldset className="look-row">
+        {!legacy && <><fieldset className="look-row">
           <legend>Font</legend>
           <div className="font-list">{FONTS.map(([id, name]) => (
             <label key={id} data-font={id} className={look.font === id ? 'on' : ''}>
@@ -97,15 +102,15 @@ export function LookSettings() {
         <Choice name="scenery" title="Landscape at the top of pages" options={[['moving', 'Moving'], ['still', 'Still'], ['off', 'None']]} />
         <Choice name="lines" title="Monitor lines" options={[['off', 'Off'], ['on', 'On']]} />
         <Choice name="pet" title="Pet in the menu" options={[['off', 'None'], ...PETS]} note="It walks above Settings on a large screen, and sleeps at night. Click it." />
-        <Choice name="clicks" title="Button sounds" options={[['off', 'Off'], ['on', 'On']]} />
+        <Choice name="clicks" title="Button sounds" options={[['off', 'Off'], ['on', 'On']]} /></>}
         <Choice name="motion" title="Movement" options={[['auto', 'Same as this device'], ['less', 'As little as possible']]} />
       </Card>
-      <Card title="Screen saver" actions={<button className="btn btn-sm" onClick={startSaver}>Start it now</button>}>
+      {!legacy && <><Card title="Screen saver" actions={<button className="btn btn-sm" onClick={startSaver}>Start it now</button>}>
         <p className="muted small">Any key, a click or the mouse ends it. It does not start while a video plays or a game runs.</p>
         <Choice name="saver" title="When nobody does anything for" options={[['off', 'Never'], ['5', '5 minutes'], ['10', '10 minutes'], ['30', '30 minutes']]} />
         <Choice name="saverKind" title="Which one" options={[['random', 'A different one each time'], ...SAVERS]} />
       </Card>
-      <OpeningSettings />
+      <OpeningSettings /></>}
       <Card title="Home and menu">
         <label className="field look-start"><span>Open RetroPilot on</span>
           <select value={look.start} onChange={(e) => setLook({ start: e.target.value })}>
@@ -114,18 +119,18 @@ export function LookSettings() {
           </select></label>
         <fieldset className="look-row">
           <legend>Show on Home</legend>
-          <div className="look-checks">{HOME_PARTS.map(([id, label]) => (
+          <div className="look-checks">{HOME_PARTS.filter(([id]) => !legacy || id !== 'fun').map(([id, label]) => (
             <label key={id} className="toggle"><input type="checkbox" checked={!look.hide.includes(id)} onChange={() => setLook({ hide: flip(look.hide, id) })} /> {label}</label>))}</div>
           <p className="muted small">Parts with nothing to show stay hidden anyway.</p>
         </fieldset>
-        <fieldset className="look-row">
+        {!legacy && <fieldset className="look-row">
           <legend>Always in view in the menu</legend>
           <div className="look-checks">{pages.filter((p) => p.to !== '/' && p.to !== '/settings').map((p) => {
             const on = look.pins.includes(p.to)
             return <label key={p.to} className="toggle"><input type="checkbox" checked={on} disabled={full && !on} onChange={() => setLook({ pins: flip(look.pins, p.to) })} /> {p.label}</label>
           })}</div>
           <p className="muted small">Up to {MAX_PINS}. The other pages stay in their groups. On a phone every page is in the bar at the bottom.</p>
-        </fieldset>
+        </fieldset>}
       </Card>
     </>
   )

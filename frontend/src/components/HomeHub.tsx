@@ -1,3 +1,4 @@
+import { OldSign } from './OldSign'
 import { PixelIcon } from './PixelIcon'
 import { BROWSER_PLAY } from '../edition'
 import { useEffect, useState } from 'react'
@@ -48,7 +49,7 @@ export function HomeHub() {
   return (
     <div className="home-hub">
       {BROWSER_PLAY && saves.length > 0 && (
-        <Card title="Continue playing" className="home-continue" actions={<Link className="btn btn-ghost btn-sm" to="/emulate">Browser Play →</Link>}>
+        <Card title={<><OldSign s="▶" />Continue playing</>} className="home-continue" actions={<Link className="btn btn-ghost btn-sm" to="/emulate">Browser Play →</Link>}>
           <div className="home-saves">
             {saves.map((s) => (
               <button key={s.gameId} className="home-save" onClick={() => navigate(`/emulate/${s.gameId}`)} title={`Resume ${s.title} where you left off`}>
@@ -68,7 +69,7 @@ export function HomeHub() {
             <li key={f.gameId}><Link to={`/games/${f.gameId}`}>{f.title}</Link> {f.fix} <span className="muted small">({f.from})</span></li>))}</ul>
         </Card>)}
       <div className="home-grid">
-        {!hide.includes('week') && !!(tw.digest || tw.releases.length || tw.news.length || tw.videos.length) && <Card title="This week in C64" actions={<Link className="btn btn-ghost btn-sm" to="/news">All →</Link>}>
+        {!hide.includes('week') && !!(tw.digest || tw.releases.length || tw.news.length || tw.videos.length) && <Card title={<><OldSign s="🆕" />This week in C64</>} actions={<Link className="btn btn-ghost btn-sm" to="/news">All →</Link>}>
           {tw.digest && <p className="home-digest"><strong>{tw.digest.headline}</strong> <span className="muted small">{tw.digest.intro}</span></p>}
           {tw.releases.length > 0 && (
             <div className="home-releases">
@@ -87,7 +88,7 @@ export function HomeHub() {
           </ul>
         </Card>}
 
-        {!hide.includes('events') && <Card title={`Coming up${ev.homeCountry ? ` in the ${ev.homeCountry}` : ''}`} actions={<Link className="btn btn-ghost btn-sm" to="/events">All events →</Link>}>
+        {!hide.includes('events') && <Card title={<><OldSign s="📅" />Coming up{ev.homeCountry && ` in the ${ev.homeCountry}`}</>} actions={<Link className="btn btn-ghost btn-sm" to="/events">All events →</Link>}>
           {ev.live.map((e) => <p key={`live-${e.id}`} className="small"><span className="ev-live-badge">LIVE</span> <strong>{e.name}</strong> · {[e.city, e.country].filter(Boolean).join(', ')}</p>)}
           {ev.items.length ? (
             <ul className="home-events">
@@ -102,7 +103,7 @@ export function HomeHub() {
           ) : <p className="muted small">No upcoming events found yet — they're checked daily.</p>}
         </Card>}
 
-        {!hide.includes('achievements') && h.achievements.length > 0 && <Card title="Achievements" actions={<Link className="btn btn-ghost btn-sm" to="/library">Games →</Link>}>
+        {!hide.includes('achievements') && h.achievements.length > 0 && <Card title={<><OldSign s="🏆" />Achievements</>} actions={<Link className="btn btn-ghost btn-sm" to="/library">Games →</Link>}>
             <ul className="home-list">
               {h.achievements.map((a, i) => (
                 <li key={i}><span className="home-ach">{a.icon}</span> <strong>{a.title}</strong> — <Link to={`/games/${a.gameId}`}>{a.game}</Link>
@@ -111,7 +112,7 @@ export function HomeHub() {
             </ul>
         </Card>}
 
-        {!hide.includes('hardware') && h.hardware.deals.length + h.hardware.products.length > 0 && <Card title="New hardware & deals" actions={<Link className="btn btn-ghost btn-sm" to="/shop?tab=arrivals">Hardware →</Link>}>
+        {!hide.includes('hardware') && h.hardware.deals.length + h.hardware.products.length > 0 && <Card title={<><OldSign s="🛒" />New hardware & deals</>} actions={<Link className="btn btn-ghost btn-sm" to="/shop?tab=arrivals">Hardware →</Link>}>
           {h.hardware.deals.length > 0 && (
             <ul className="home-list">{h.hardware.deals.map((d) => <li key={d.id}><a href={d.url} target="_blank" rel="noopener noreferrer sponsored">{d.title}</a></li>)}</ul>
           )}

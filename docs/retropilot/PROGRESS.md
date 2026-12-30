@@ -278,3 +278,18 @@ tests on the page too: the rules test does not know about the screen, sprites ov
 - Limits: a link a person clicks opens in the browser; a local AI program may go online by itself; a request already under way may still end; a
   proxy in the environment is used for home addresses as before.
 - Not checked: Windows, and the network traffic measured from outside the app.
+
+## Legacy interface (0.31.0)
+
+- Settings, Look, Interface: "New: 8-bit" or "Legacy: the old version". Also behind the Look button on every page and in Search (Ctrl+K). It is
+  kept on the device, like the rest of the look, and what was chosen for the new look comes back with it.
+- `src/classic.css` is the stylesheet of 0.21.0 as it was, and after it what newer parts need. `src/services/surface.ts` puts it on the page in
+  place of `eightbit.css` and `fonts.css`; it is loaded only by those who chose it.
+- The menu has its groups open with the old signs, Home has the old order with Machine, Now playing and Drives in view. There is no landscape,
+  pet, opening film or screen saver, because there was none. The settings for those are hidden while Legacy is on.
+- Differences from 0.21 that stay: pages made or changed since then keep their newer contents (Library filters, Settings in sections, Arcade,
+  Handbook), the update button stays at the top, and a few words are the newer ones.
+- Compared with a build of 0.21.0 side by side: Home, Settings and Game Studio, on a large screen and a phone. Clicked through in Chromium in the
+  old look: 33 pages, no script error, nothing wider than a phone's screen.
+- Found on the way: a long folder name on Tidy my games was wider than a phone, in the new look too. Now it breaks.
+- Not checked: other browsers, Windows.

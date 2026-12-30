@@ -15,6 +15,8 @@ import { newsSeenAt } from '../services/newsSeen'
 import { CommandPalette } from './CommandPalette'
 import { QuickLook } from './QuickLook'
 import { PAGES, SideNav } from './SideNav'
+import { OldSign } from './OldSign'
+import { useLegacy } from '../services/look'
 import { setOffline, useOffline } from '../services/offline'
 import { remember } from '../services/recent'
 import { ScreenSaver } from '../scene/ScreenSaver'
@@ -46,6 +48,7 @@ export function Layout() {
   const stale = useRef(false)
   const loadedOffline = useRef<boolean | null>(null)
   const offline = useOffline()
+  const legacy = useLegacy()
   const area = areaOf(location.pathname)
   useEffect(() => { if (PAGES.some((p) => p.to === location.pathname)) remember(location.pathname) }, [location.pathname])
 
@@ -118,9 +121,10 @@ export function Layout() {
             <Dot tone={tone} />
             <span className="conn-host" title={status?.info?.firmwareVersion ? `Firmware ${status.info.firmwareVersion}` : undefined}>{label}</span>
             {offline && <Link className="badge badge-unverified offline-badge" to="/settings#internet" title="RetroPilot stays off the internet. Click to change.">offline mode</Link>}
-            {status?.simulated && <span className="muted">simulated, {status.simulatorProfile}</span>}
-            {status?.connected && status.inputMode !== 'rest' && (
-              <span className={`badge ${status.inputMode === 'legacy' ? 'badge-unverified' : 'badge-unsupported'}`} title="Keyboard/joystick input method">
+            {status?.simulated && <span className={legacy ? 'badge badge-unverified' : 'muted'}>simulated{legacy ? ' · ' : ', '}{status.simulatorProfile}</span>}
+            {legacy && status?.connected && status.info?.firmwareVersion && <span className="muted hide-sm">fw {status.info.firmwareVersion}</span>}
+            {status?.connected && (legacy || status.inputMode !== 'rest') && (
+              <span className={`badge ${status.inputMode === 'rest' ? 'badge-supported' : status.inputMode === 'legacy' ? 'badge-unverified' : 'badge-unsupported'}`} title="Keyboard/joystick input method">
                 input: {status.inputMode}
               </span>
             )}
@@ -138,7 +142,7 @@ export function Layout() {
           <button className="btn btn-ghost btn-sm" onClick={() => window.dispatchEvent(new Event('open-palette'))} title="Go to a page, find a game or do something (Ctrl+K)">
             Search<kbd className="hide-sm">Ctrl K</kbd></button>
           <QuickLook />
-          <a className="btn btn-ghost btn-sm hide-sm" href="/tv" title="TV / couch mode: full screen, gamepad or remote">TV</a>
+          <a className="btn btn-ghost btn-sm hide-sm" href="/tv" title="TV / couch mode: full screen, gamepad or remote"><OldSign s="📺" />TV</a>
           <ProfileSwitcher />
           <ShareButton />
           {canInput && <button className="btn btn-emergency" onClick={releaseAll} title="Release every held key and joystick input">
@@ -146,7 +150,7 @@ export function Layout() {
           </button>}
           </div>
         </header>
-        {roomy(location.pathname) && (area === 'home'
+        {!legacy && roomy(location.pathname) && (area === 'home'
           ? <div className="hero"><Scenery area="home" lines={76} /><p><span>{greetingAt(new Date().getHours())}</span></p></div>
           : <Scenery area={area} lines={26} />)}
         <main className="content">

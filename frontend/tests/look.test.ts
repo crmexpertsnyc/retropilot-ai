@@ -98,3 +98,26 @@ test('"RetroPilot was updated" shows after an update, never on a new device', ()
   assert.equal(wasUpdated('new', '0.23.1', true), false)
   assert.equal(wasUpdated(null, '0.23.1', false), false)
 })
+
+test('the old version: chosen in the look, and it has every colour and size that the pages ask for', () => {
+  assert.equal(PLAIN_LOOK.ui, 'new')
+  assert.equal(readLook('{"ui":"legacy"}').ui, 'legacy')
+  assert.equal(readLook('{"ui":"older"}').ui, 'new')
+  const here = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')
+  // The script in index.html, on a page of its own: the old version is dark and blue whatever was chosen for the new one.
+  const code = here('index.html').match(/<script>([\s\S]*?)<\/script>/)![1]
+  const worn = (l: object) => {
+    const dataset: Record<string, string> = {}, w: Record<string, (x: object) => void> = {}
+    new Function('window', 'document', 'localStorage', 'matchMedia', code)(w, { documentElement: { dataset }, querySelector: () => null }, { getItem: () => null }, () => ({ matches: true }))
+    w.applyLook(l)
+    return dataset
+  }
+  const mine = { theme: 'light', color: 'pink', font: 'arcade', lines: 'on', size: 'large' }
+  assert.deepEqual([worn(mine).ui, worn(mine).theme, worn(mine).color], ['new', 'light', 'pink'])
+  const old = worn({ ...mine, ui: 'legacy' })
+  assert.deepEqual([old.ui, old.theme, old.color, old.lines, old.size], ['legacy', 'dark', 'blue', 'off', 'large'])
+  // eightbit.css and fonts.css are off the page then: what they define has to be in classic.css.
+  const names = (css: string) => new Set([...css.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]))
+  const classic = names(here('src/classic.css'))
+  for (const n of names(here('src/eightbit.css') + here('src/fonts.css') + here('src/styles.css').split('/* Light:')[0])) assert.ok(classic.has(n), n)
+})

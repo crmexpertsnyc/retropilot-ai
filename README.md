@@ -132,6 +132,8 @@ UI edits are stored in `DATA_DIR/settings.json` (created with owner‑only permi
   of the pages. Settings → Look has eight themes for one click, light and dark, seven colours, monitor lines, a still landscape or none,
   seven fonts, a pet in the menu, button sounds and a screen saver. The **Look** button at the top of every page has the most used of these, and keeps the page
   you are on at the top of the menu if you like.
+* **Legacy interface** — prefer the old one? The Look button, or Settings → Look → Interface, brings back how RetroPilot looked up to
+  version 0.21: rounded cards, the menu with all groups open, the old Home. Every newer page works in it, and one click brings the new look back.
 * **Quick to reach** — Search (Ctrl+K) finds pages, games, settings, arcade games and fonts, and starts with the pages you opened last;
   Home shows those too. Chrome and Edge can install RetroPilot as an app with its own icon (Settings → Phones and password).
 * **Small in memory** — pages load when they are opened, the MCP server loads when a program first uses it, and unused memory is given

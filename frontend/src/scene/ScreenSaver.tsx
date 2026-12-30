@@ -28,7 +28,7 @@ export function ScreenSaver() {
     window.addEventListener(EVENT, now)
     const t = window.setInterval(() => {
       if (busy()) { alive(); return }
-      if (saverDue(Number(look().saver) || 0, performance.now() - last.current, !roomy(pathname))) setId((was) => was ?? pick())
+      if (look().ui !== 'legacy' && saverDue(Number(look().saver) || 0, performance.now() - last.current, !roomy(pathname))) setId((was) => was ?? pick())
     }, 5000)
     return () => { for (const e of events) window.removeEventListener(e, alive, { capture: true }); window.removeEventListener(EVENT, now); window.clearInterval(t) }
   }, [pathname])

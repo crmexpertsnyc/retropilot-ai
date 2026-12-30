@@ -3,7 +3,7 @@ import { BROWSER_PLAY } from '../edition'
 import { useEffect, useState } from 'react'
 import { JumpBack } from '../components/JumpBack'
 import { GettingStarted } from '../components/GettingStarted'
-import { useLook } from '../services/look'
+import { useLegacy, useLook } from '../services/look'
 import { SomethingToDo } from '../handbook/Quiz'
 import { Tiles } from '../scene/Tiles'
 import { HomeHub } from '../components/HomeHub'
@@ -24,6 +24,7 @@ export function Dashboard() {
   const { status, audit, job, session } = useLive()
   const toast = useToast()
   const { hide } = useLook()
+  const legacy = useLegacy()
   const navigate = useNavigate()
   const [ai, setAi] = useState<{ provider: string; model: string; configured: boolean; local: boolean } | null>(null)
   const [recent, setRecent] = useState<Game[]>([])
@@ -57,6 +58,61 @@ export function Dashboard() {
   const caps = status?.capabilities
   const connected = !!status?.connected
 
+  const sign = (s: string) => legacy && <span className="cbtn-icon" aria-hidden>{s}</span>
+  const playing = (cur?.title || job || legacy) && <Card title="Now playing" className="home-now">
+          {cur?.title && (
+            <div className="now">
+              <div className="now-title">{cur.title}</div>
+              <div className="muted">{cur.format?.toUpperCase()}{cur.diskCount > 1 ? ` · disk ${cur.currentDisk} of ${cur.diskCount}` : ''}</div>
+              <DiskBar />
+              {cur.gameId && <button className="btn btn-ghost" onClick={() => navigate(`/games/${cur.gameId}`)}>Details →</button>}
+            </div>
+          )}
+          {!cur?.title && !job && <div className="muted">Nothing launched yet. Try “Play Bruce Lee”.</div>}
+          <LaunchProgress job={job} />
+        </Card>
+  const played = (recent.length > 0 || legacy) && <Card title="Recently played" actions={<button className="btn btn-ghost" onClick={() => navigate('/library')}>Library →</button>}>
+          {!recent.length && <div className="muted">No games played yet.</div>}
+          <div className="shelf">
+            {recent.map((g) => (
+              <button key={g.id} className="shelf-item" onClick={() => navigate(`/games/${g.id}`)}>
+                <CoverArt game={g} />
+                <span>{g.title}{g.year && <span className="muted"> {g.year}</span>}</span>
+              </button>
+            ))}
+          </div>
+      </Card>
+  const machine = <Card title="Machine">
+          <div className="stats">
+            <Stat label="Status" value={connected ? 'Connected' : status?.configured ? 'Offline' : 'Not set up'} />
+            <Stat label="Hostname" value={status?.info?.hostname || status?.host} />
+            <Stat label="Product" value={status?.info?.product} />
+            <Stat label="Firmware" value={status?.info?.firmwareVersion} hint={status?.apiVersion ? `REST API ${status.apiVersion}` : undefined} />
+            <Stat label="FPGA / Core" value={[status?.info?.fpgaVersion, status?.info?.coreVersion].filter(Boolean).join(' / ') || undefined} />
+            <Stat label="AI model" value={ai?.configured ? ai.model : 'None (rules only)'} hint={ai?.configured ? `${ai.provider}${ai.local ? ' · local' : ''}` : undefined} />
+          </div>
+        </Card>
+  const drivesAndInput = <Card title="Drives & input">
+          <ul className="drive-list">
+            {drives.map((d) => (
+              <li key={d.id}>
+                <span className={`drive-led ${d.enabled ? (d.mounted ? 'on' : 'idle') : 'off'}`} />
+                <strong>Drive {d.id.toUpperCase()}</strong> <span className="muted">#{d.busId} · {d.type}</span>
+                <div className="drive-image">{d.enabled ? (d.imageFile || 'empty') : 'off'}</div>
+              </li>
+            ))}
+            {!drives.length && <li className="muted">No drive information.</li>}
+          </ul>
+          <div className="stats">
+            <Stat label="Input mode" value={status?.inputMode} hint={status?.inputMode === 'legacy' ? (status?.input?.joystickVia === 'bridge' ? 'keyboard buffer · joystick via bridge' : 'keyboard buffer only · no joystick') : undefined} />
+            <Stat label="Joystick port" value={status?.input?.joystickPort} hint={status?.input?.joystickVia === 'bridge' ? 'joystick bridge' : status?.input?.joystickSupported ? 'REST joystick' : 'not available'} />
+            <Stat label="Held inputs" value={status?.input?.held.length ?? 0} />
+          </div>
+        </Card>
+  const actions = <Card title="Recent actions" actions={<button className="btn btn-ghost" onClick={() => navigate('/troubleshooting')}>All →</button>}>
+          <ActivityFeed entries={audit} />
+        </Card>
+
   return (
     <div className="page dashboard">
       <FirmwareNotice />
@@ -76,96 +132,51 @@ export function Dashboard() {
 
       {!hide.includes('keys') && <div className="console-buttons">
         <button className="cbtn cbtn-play" onClick={() => setModal('play')} disabled={!connected}>
-          Play
+          {sign('▶')}Play
         </button>
         <button className="cbtn cbtn-reset" onClick={() => act('C64 reset', api.reset)} disabled={!connected}>
-          Reset
+          {sign('⟲')}Reset
         </button>
         <button className="cbtn cbtn-menu" onClick={toggleMenu} disabled={!connected}>
-          Menu
+          {sign('☰')}Menu
         </button>
         <button className="cbtn cbtn-disk" onClick={() => setModal('disk')} disabled={!connected}>
-          Disk
+          {sign('◉')}Disk
         </button>
         {(status?.inputMode === 'rest' || !!status?.input?.joystickSupported) && <button className="cbtn cbtn-joy" onClick={() => navigate('/controller')} disabled={!connected}>
-          Joystick
+          {sign('✥')}Joystick
         </button>}
         {status?.inputMode === 'rest' && <button className="cbtn cbtn-kbd" onClick={() => navigate('/controller#keyboard')} disabled={!connected}>
-          Keyboard
+          {sign('⌨')}Keyboard
         </button>}
         <button className="cbtn cbtn-display" onClick={() => navigate('/stream')} disabled={!connected}>
-          Screen
+          {sign('▣')}Screen
         </button>
         <button className="cbtn cbtn-power" onClick={() => setModal('power')} disabled={!connected || !caps?.usable.machinePowerOff}>
-          Power
+          {sign('⏻')}Power
         </button>
       </div>}
-      {!hide.includes('fun') && <Tiles />}
-      <JumpBack />
-      <GettingStarted played={recent.length > 0} />
+      {!legacy && <>
+        {!hide.includes('fun') && <Tiles />}
+        <JumpBack />
+        <GettingStarted played={recent.length > 0} />
+        {playing}
+        {played}
+        {!hide.includes('fun') && <SomethingToDo />}
+      </>}
 
-      {(cur?.title || job) && <Card title="Now playing" className="home-now">
-          {cur?.title && (
-            <div className="now">
-              <div className="now-title">{cur.title}</div>
-              <div className="muted">{cur.format?.toUpperCase()}{cur.diskCount > 1 ? ` · disk ${cur.currentDisk} of ${cur.diskCount}` : ''}</div>
-              <DiskBar />
-              {cur.gameId && <button className="btn btn-ghost" onClick={() => navigate(`/games/${cur.gameId}`)}>Details →</button>}
-            </div>
-          )}
-          <LaunchProgress job={job} />
-        </Card>}
-      {recent.length > 0 && <Card title="Recently played" actions={<button className="btn btn-ghost" onClick={() => navigate('/library')}>Library →</button>}>
-          <div className="shelf">
-            {recent.map((g) => (
-              <button key={g.id} className="shelf-item" onClick={() => navigate(`/games/${g.id}`)}>
-                <CoverArt game={g} />
-                <span>{g.title}{g.year && <span className="muted"> {g.year}</span>}</span>
-              </button>
-            ))}
-          </div>
-      </Card>}
-      {!hide.includes('fun') && <SomethingToDo />}
       <HomeHub />
       {!hide.includes('foryou') && <ForYou />}
       {!hide.includes('yourweek') && <YourWeek />}
 
-      {!hide.includes('machine') && <details className="home-machine">
+      {!hide.includes('machine') && (legacy ? <>
+        <div className="grid-3">{machine}{playing}{drivesAndInput}</div>
+        <div className="grid-2">{played}{actions}</div>
+      </> : <details className="home-machine">
         <summary>Machine, drives and recent actions</summary>
-      <div className="grid-2">
-        <Card title="Machine">
-          <div className="stats">
-            <Stat label="Status" value={connected ? 'Connected' : status?.configured ? 'Offline' : 'Not set up'} />
-            <Stat label="Hostname" value={status?.info?.hostname || status?.host} />
-            <Stat label="Product" value={status?.info?.product} />
-            <Stat label="Firmware" value={status?.info?.firmwareVersion} hint={status?.apiVersion ? `REST API ${status.apiVersion}` : undefined} />
-            <Stat label="FPGA / Core" value={[status?.info?.fpgaVersion, status?.info?.coreVersion].filter(Boolean).join(' / ') || undefined} />
-            <Stat label="AI model" value={ai?.configured ? ai.model : 'None (rules only)'} hint={ai?.configured ? `${ai.provider}${ai.local ? ' · local' : ''}` : undefined} />
-          </div>
-        </Card>
-        <Card title="Drives & input">
-          <ul className="drive-list">
-            {drives.map((d) => (
-              <li key={d.id}>
-                <span className={`drive-led ${d.enabled ? (d.mounted ? 'on' : 'idle') : 'off'}`} />
-                <strong>Drive {d.id.toUpperCase()}</strong> <span className="muted">#{d.busId} · {d.type}</span>
-                <div className="drive-image">{d.enabled ? (d.imageFile || 'empty') : 'off'}</div>
-              </li>
-            ))}
-            {!drives.length && <li className="muted">No drive information.</li>}
-          </ul>
-          <div className="stats">
-            <Stat label="Input mode" value={status?.inputMode} hint={status?.inputMode === 'legacy' ? (status?.input?.joystickVia === 'bridge' ? 'keyboard buffer · joystick via bridge' : 'keyboard buffer only · no joystick') : undefined} />
-            <Stat label="Joystick port" value={status?.input?.joystickPort} hint={status?.input?.joystickVia === 'bridge' ? 'joystick bridge' : status?.input?.joystickSupported ? 'REST joystick' : 'not available'} />
-            <Stat label="Held inputs" value={status?.input?.held.length ?? 0} />
-          </div>
-        </Card>
-      </div>
-
-        <Card title="Recent actions" actions={<button className="btn btn-ghost" onClick={() => navigate('/troubleshooting')}>All →</button>}>
-          <ActivityFeed entries={audit} />
-        </Card>
-      </details>}
+        <div className="grid-2">{machine}{drivesAndInput}</div>
+        {actions}
+      </details>)}
 
       <Modal open={modal === 'power'} title="Power off the C64 Ultimate?" onClose={() => setModal(null)} footer={
         <>

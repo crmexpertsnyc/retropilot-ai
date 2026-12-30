@@ -25,7 +25,7 @@ function first(): OpeningId | null {
   const l = look()
   const today = new Date().toDateString()
   try {
-    const due = shouldOpen({ opening: l.opening, when: l.openingWhen, path: window.location.pathname, today,
+    const due = shouldOpen({ opening: l.ui === 'legacy' ? 'off' : l.opening, when: l.openingWhen, path: window.location.pathname, today,
       seenThisVisit: !!sessionStorage.getItem('c64.opening.seen'), lastDay: localStorage.getItem('c64.opening.day') })
     if (!due) return null
     sessionStorage.setItem('c64.opening.seen', '1')

@@ -1113,7 +1113,7 @@ a:focus-visible, summary:focus-visible, button:focus-visible, [role="button"]:fo
   .commandbar:not(.commandbar-compact) .commandbar-form { flex-wrap: wrap; }
   .commandbar:not(.commandbar-compact) .commandbar-form input { order: -1; flex: 1 1 100%; }
   .commandbar-form .btn-primary { margin-left: auto; }
-  .btn { max-width: 100%; white-space: normal; }
+  .btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
   .conn .muted { display: none; } .topbar { gap: .5rem; } .topbar-actions { gap: .1rem; }
 }
 @media (max-width: 800px) { .commandbar { border-width: 8px; padding: .8rem; } .cbtn { flex-basis: 22%; } .dashboard, .home-hub { gap: 1.5rem; } }
