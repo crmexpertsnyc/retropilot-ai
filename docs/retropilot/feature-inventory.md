@@ -11,7 +11,7 @@ something from outside). The state is the one after this phase.
 | Files, disks, sync, transfers | Implemented | `docs/unified-platform` |
 | TeensyROM | Partial | Never tried on a real cartridge |
 | Library, browser emulator, saves | Implemented | |
-| BASIC and 6502 projects | Implemented | AI Studio, `/studio` |
+| BASIC and 6502 projects | Implemented | Byte School, `/studio` |
 | Local AI models, cost records | Implemented | `app/ai` |
 | One switch that stops all internet use | Needs work | The Game Studio works offline; other features each have their own setting |
 
@@ -48,7 +48,7 @@ something from outside). The state is the one after this phase.
 | Cover suggestions from the description and the game | New | On the roadmap (C). Today one cover is drawn by rules |
 | Test in VICE, pictures | Implemented | Needs Node.js and Playwright on the server |
 | Test on a C64 | Partial | Built, not proven on real hardware |
-| Picture, level and SID editors | Partial | AI Studio draws sprites and characters; the engine takes text files; the Game Studio has a level editor for each kind of game, a picture editor and a tune picker |
+| Picture, level and SID editors | Partial | Byte School draws sprites and characters; the engine takes text files; the Game Studio has a level editor for each kind of game, a picture editor and a tune picker |
 | Draw a game's pictures again and choose its colors | Implemented | `sprites` and `colors` in a design, `SpriteEditor.tsx` |
 | Listen to tunes and pick one | Implemented | `GET /api/gamestudio/tunes`; the browser plays the notes, it does not imitate the SID chip |
 | Copy a game to start a new one | Implemented | `POST /api/gamestudio/games/{id}/copy` |

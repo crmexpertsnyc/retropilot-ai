@@ -23,7 +23,7 @@ function Diff({ before, after }: { before: string; after: string }) {
   return <pre className="code-sample diff">{rows.map((r, i) => <span key={i} className={`d-${r.kind}`}>{r.kind === 'old' ? '- ' : r.kind === 'new' ? '+ ' : '  '}{r.text}{'\n'}</span>)}</pre>
 }
 
-/** AI Studio: write BASIC or 6502 assembly, check and test it, try it in the browser, load it into the C64. */
+/** Byte School: write BASIC or 6502 assembly, check and test it, try it in the browser, load it into the C64. */
 export function StudioPage() {
   const toast = useToast()
   const navigate = useNavigate()
@@ -84,11 +84,12 @@ export function StudioPage() {
   const tab = (t: string) => { if (t === 'course' ? leave() : true) setParams(t ? { tab: t } : {}); if (t === 'course') setP(null) }
   return (
     <div className="page">
-      <div className="page-head"><h1>AI Studio</h1>
+      <div className="page-head"><h1>Byte School</h1>
         <div className="seg" role="tablist"><button role="tab" aria-selected={!course} className={`seg-btn ${course ? '' : 'on'}`} onClick={() => tab('')}>Projects</button>
           <button role="tab" aria-selected={course} className={`seg-btn ${course ? 'on' : ''}`} onClick={() => tab('course')}>30-day course</button></div>
         {!course && <><button className="btn" onClick={() => { if (leave()) setAsk('new') }}>New project</button>
           <label className="btn btn-ghost">Import<input type="file" accept=".json,.prg,.p00,.bas,.txt,.asm,.s,.a65" hidden onChange={(e) => { importFile(e.target.files?.[0]); e.target.value = '' }} /></label></>}</div>
+      <p className="muted">Learn to program the C64 in BASIC and 6502 assembly: 30 short lessons, and a place for your own programs.</p>
       {course ? <StudioCourse onProject={(name, source, lang) => { setParams({}); create(name, lang, source) }} /> : (
       <div className="studio">
         <div>

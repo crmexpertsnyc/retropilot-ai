@@ -21,7 +21,7 @@ from any screen (PC, tablet, phone, TV). Copying games to the C64, blank disks a
 | Newest games first | The library opens with the games you added last on top, with the date; Title and Year are one click away |
 | Get it on itch.io | Opens the game's page; the download you make there is unpacked, added to the library and copied to the C64's stick by itself (only in a browser on the PC the app runs on; works with a real itch.io download) |
 | Devices | Machines, drives, capability report, read-only hardware settings, input inspector |
-| Create | AI Studio: write, check and load Commodore BASIC |
+| Create | Byte School: write, check and load Commodore BASIC |
 
 ## Business track (suggested order)
 

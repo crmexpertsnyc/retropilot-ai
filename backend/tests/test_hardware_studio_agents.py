@@ -1,4 +1,4 @@
-"""Capability report, hardware settings, AI Studio, agent requests, NFC cards."""
+"""Capability report, hardware settings, Byte School, agent requests, NFC cards."""
 
 import json
 import sqlite3

@@ -83,7 +83,7 @@ const GROUPS: Group[] = [
     { to: '/bbs', label: 'BBS', hint: 'Bulletin boards over telnet' },
   ] },
   { id: 'hobby', label: 'Workshop', items: [
-    { to: '/studio', label: 'AI Studio', hint: 'Write BASIC, try it, load it on the C64' },
+    { to: '/studio', label: 'Byte School', hint: 'Learn BASIC and assembly in 30 days, write your own programs (was AI Studio)' },
     { to: '/game-studio', label: 'Game Studio', hint: 'Describe a C64 game, build it, test it, pack it' },
     { to: '/toys', label: 'Toy box', hint: 'Tune maker, PETSCII drawing, titles, maze' },
     { to: '/collection', label: 'Collection' },

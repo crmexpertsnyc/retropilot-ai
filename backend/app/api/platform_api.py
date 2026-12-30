@@ -1,4 +1,4 @@
-"""Devices, Files, blank disks, sync, hardware settings, AI Studio, agent requests and NFC cards."""
+"""Devices, Files, blank disks, sync, hardware settings, Byte School, agent requests and NFC cards."""
 
 from __future__ import annotations
 
@@ -374,7 +374,7 @@ class AssistBody(BaseModel):
     question: str = Field(..., min_length=1, max_length=500)
 
 
-@router.get("/api/projects", summary="AI Studio: BASIC projects on this PC")
+@router.get("/api/projects", summary="Byte School: BASIC projects on this PC")
 async def projects(c: Container = Depends(get_container)):
     return {"projects": c.studio.list()}
 

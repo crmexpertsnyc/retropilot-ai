@@ -421,7 +421,7 @@ function BuildCard({ g, b, studio, busy, act, run }: {
           <button className="btn" disabled={!!busy || !studio.device.connected} title={studio.device.connected ? undefined : 'The C64 is not connected'} onClick={() => setAsk(true)}>{busy === 'c64' ? 'Starting…' : studio.device.simulated ? 'Start on the simulated C64' : 'Start on my C64'}</button>
           <a className="btn" href={gameStudio.file(g.id, b.id, 'game.prg')} download>PRG</a>
           {Array.isArray(g.spec.formats) && g.spec.formats.includes('d64') && <a className="btn" href={gameStudio.file(g.id, b.id, 'game.d64')} download>D64</a>}
-          <button className="btn btn-ghost" disabled={!!busy} onClick={() => run('editor', async () => { await gameStudio.editor(g.id, b.id); navigate('/studio') })}>Copy the source to AI Studio</button>
+          <button className="btn btn-ghost" disabled={!!busy} onClick={() => run('editor', async () => { await gameStudio.editor(g.id, b.id); navigate('/studio') })}>Copy the source to Byte School</button>
         </div>
         <BuildFiles game={g.id} build={b.id} title={title} />
         {b.hardware.length > 0 && <p role="status">{(() => {

@@ -39,7 +39,7 @@ export function DiskCard({ game }: { game: Game }) {
             {f.basic && <button className="btn btn-sm btn-ghost" onClick={() => preserveApi.listing(look.mediaId, f.index).then(setText).catch((e) => toast(errorMessage(e), 'error'))}>Show as text</button>}</li>))}</ul>}
         <DiskNotes key={`${look.mediaId}-${look.note?.id ?? 0}`} mediaId={look.mediaId} note={look.note} onSaved={() => load(look.mediaId)} /></>}
       <Modal open={!!text} title={text?.name ?? ''} onClose={() => setText(null)} footer={<><button className="btn" onClick={() => setText(null)}>Close</button>
-        <button className="btn btn-primary" onClick={async () => { try { await platformApi.createProject(text!.name, 'basic-v2', text!.source); navigate('/studio'); toast('It is in your projects. The disk is not changed.', 'ok') } catch (e) { toast(errorMessage(e), 'error') } }}>Open in AI Studio</button></>}>
+        <button className="btn btn-primary" onClick={async () => { try { await platformApi.createProject(text!.name, 'basic-v2', text!.source); navigate('/studio'); toast('It is in your projects. The disk is not changed.', 'ok') } catch (e) { toast(errorMessage(e), 'error') } }}>Open in Byte School</button></>}>
         {text && <>{text.machineCode > 0 && <p className="small muted">After these lines the file holds {text.machineCode} bytes of machine code, which is not shown.</p>}
           {!text.exact && !text.machineCode && <p className="small muted">This text comes close, but does not give exactly the same file.</p>}
           <pre className="code-sample">{text.source}</pre></>}</Modal>
