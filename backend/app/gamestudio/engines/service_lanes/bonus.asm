@@ -1,6 +1,13 @@
 
 ; ---------------------------------------------------------------- bonus rounds
-; Between two levels, with nothing to lose: 20 things come. bonus 1: catch them, 2: hit them. 500 points for each.
+; Between two levels, with nothing to lose. bonus 1: catch 20 things, 2: hit 20 targets, 3: ten times hit the one of four who is
+; not like the others, 4: watch the counters light up and do the same, 2 to 6 in a row. 500 points for each, 1000 in round 3.
+bseq    = ctm           ; round 4 needs no people, so their clocks are free: the order,
+bphase  = ctm+6         ; 0 a rest, 1 it is shown, 2 it is done by the player
+bidx    = ctm+7
+blen    = ctm+8
+btime   = ctm+9
+blit    = ctm+10        ; how long the light still shines
 ; This part stands behind the pictures, where there is more room.
 gobonus:
         STA bonus
@@ -21,11 +28,18 @@ gobonus:
         JSR noboost
         LDA #4
         STA nlanes
-        LDA #BNCOUNT
+        STA blit                ; not 0: put out by itself
+        LDA #0
+        STA bphase
+        LDA #2
+        STA blen
+        LDX bonus
+        LDA bntotal-1,X
         STA bncnt
         STA left
         LDA #1
         STA bntm
+        STA btime
         LDA #HOME
         STA px
         LDA level
@@ -60,13 +74,17 @@ bn1:    JSR newstop
         JMP print
 bn2:    JSR moveplayer
         LDA bonus
-        CMP #2
-        BNE bn3
+        CMP #1
+        BEQ bn3
+        CMP #4
+        BEQ bn7
         JSR throw
 bn3:    LDA frame
         AND #3
         BNE bn4
         JSR bntick
+        JMP bn4
+bn7:    JSR bnorder
 bn4:    JSR movethings
         LDA #0                  ; nothing here is a mistake
         STA why
@@ -103,7 +121,11 @@ bk2:    DEX
         BNE bk9
         LDA #1                  ; if there is no place now, look again soon
         STA bntm
-        JSR random
+        LDA bonus
+        CMP #3
+        BNE bk7
+        JMP bnfour
+bk7:    JSR random
         AND #3
         TAY
         CPY bnlane              ; not twice in the same lane
@@ -148,7 +170,12 @@ bk6:    STY bnlane
 bk9:    RTS
 
 ; ii: the package, ci: what it hit
-bnhit:  LDX ci
+bnhit:  LDA bonus
+        CMP #3
+        BNE bnh1
+        JMP bnodd
+bnh1:
+        LDX ci
         LDA #0
         STA cst,X
         LDX ii
@@ -173,8 +200,9 @@ bnover: LDA #SBNOVER
         LDA #11
         JSR sfx
         LDX #TBNALL
+        LDY bonus
         LDA bngot
-        CMP #BNCOUNT
+        CMP bntotal-1,Y
         BEQ bv1
         LDX #TBNGOT
         JSR print
@@ -186,7 +214,12 @@ bnover: LDA #SBNOVER
         LDA num+2
         ORA #48
         STA screen+2*40+21
-        RTS
+        LDA bonus
+        CMP #3
+        BNE bv5
+        LDA #49                 ; of 10
+        STA screen+2*40+26
+bv5:    RTS
 bv1:    JMP print
 
 dobnover:
@@ -203,3 +236,194 @@ bv3:    LDA #0
         STA bonus
         JMP nextlevel
 bv4:    RTS
+
+bntotal: .byte BNCOUNT,BNCOUNT,10,BNCOUNT
+
+; four people, three of a kind. The next four come when nobody is there any more
+bnfour: LDX #15
+bf1:    LDA cst,X
+        BNE bf9
+        DEX
+        BPL bf1
+        JSR random
+        EOR frame
+        AND #3
+        STA bnlane              ; where the other one stands
+        JSR random
+        AND #3
+        STA tmp                 ; what the three are
+        JSR random
+        AND #1
+        CLC
+        ADC #1
+        ADC tmp
+        AND #3
+        STA kind                ; and the other one
+        DEC bncnt
+        LDY #3
+bf2:    LDX custat,Y
+        LDA tmp
+        CPY bnlane
+        BNE bf3
+        LDA kind
+bf3:    STA cty,X
+        LDA #1
+        STA cst,X
+        LDA #110
+        STA cx,X
+        LDA bncnt               ; less time every turn
+        ASL A
+        ADC #34
+        STA ctm,X
+        DEY
+        BPL bf2
+        LDA #6
+        STA bntm
+bf9:    RTS
+
+; somebody was hit: right or not, the turn is over
+bnodd:  LDX ci
+        LDA cslane,X
+        STA tmp
+        JSR empty
+        LDA #8
+        STA bntm
+        LDA tmp
+        CMP bnlane
+        BEQ bq0
+        LDA #2
+        JMP sfx
+bq0:    INC bngot
+        LDA #13
+        JSR sfx
+        LDA #1
+        LDY #2
+        JMP points
+
+; ---------------------------------------------------------------- the order of the lights, once in every picture
+bnorder:
+        LDA throwt
+        BEQ bq1
+        DEC throwt
+bq1:    LDA blit
+        BEQ bq2
+        DEC blit
+        BNE bq2
+        JSR bodark
+bq2:    LDA bncnt
+        BEQ bq9
+        LDX bphase
+        BEQ borest
+        DEX
+        BNE bq4
+        JMP boshow
+bq4:
+        JSR newfire
+        BEQ bq5
+        LDA #8
+        STA throwt
+        LDX bidx
+        LDA bseq,X
+        CMP lane
+        BNE bowrong
+        JSR bolight
+        INC bngot
+        DEC bncnt
+        LDA #5
+        JSR sfx
+        LDA #5
+        LDY #3
+        JSR points
+        INC bidx
+        LDA bidx
+        CMP blen
+        BEQ bonx
+        LDA #250
+        STA btime
+bq9:    RTS
+bq5:    DEC btime
+        BNE bq9
+bowrong:
+        LDA #2
+        JSR sfx
+        LDA bncnt               ; the rest of this order is lost
+        SEC
+        SBC blen
+        CLC
+        ADC bidx
+        STA bncnt
+bonx:   INC blen
+        LDA #0
+        STA bphase
+        LDA #50
+        STA btime
+        RTS
+borest: DEC btime
+        BNE bq9
+        LDX blen
+bq6:    JSR random
+        JSR random
+        AND #3
+        CMP bseq,X              ; never the same counter twice in a row
+        BNE bq7
+        CLC
+        ADC #1
+        AND #3
+bq7:    DEX
+        STA bseq,X
+        BNE bq6
+        STX bidx
+        LDA #1
+        STA bphase
+        LDA #40
+        STA btime
+        LDY #TBNWATCH
+        BNE bosay
+boshow: DEC btime
+        BNE bq9
+        LDX bidx
+        CPX blen
+        BEQ bq8
+        LDA bseq,X
+        JSR bolight
+        INC bidx
+        LDA #11
+        JSR sfx
+        LDA #34
+        STA btime
+        RTS
+bq8:    LDA #0
+        STA bidx
+        LDA #2
+        STA bphase
+        LDA #250
+        STA btime
+        LDY #TBNTURN
+bosay:  TYA
+        PHA
+        LDX #2
+        JSR wipeall
+        PLA
+        TAX
+        JMP print
+
+; A: the lane whose light shines for a moment
+bolight:
+        PHA
+        JSR bodark
+        PLA
+        TAY
+        LDX custat,Y
+        LDA #5
+        STA cst,X
+        LDA #100
+        STA cx,X
+        LDA #22
+        STA blit
+        RTS
+bodark: LDA #0
+        LDX #15
+bd1:    STA cst,X
+        DEX
+        BPL bd1
+        RTS

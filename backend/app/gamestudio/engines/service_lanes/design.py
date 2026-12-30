@@ -45,8 +45,8 @@ WORDS = r"\blanes?\b|\bcounters?\b|\bserv(?:e|es|ed|ing|ice)\b|\bcustomers?\b|\b
 WORDS += r"|\bbar\b|\bdiner\b|\brestaurant\b|\bbakery\b|\bpizzeria\b|\bshop\b|\bpatrons?\b"
 LANES, MIX, MAX_LEVELS = 4, 8, 12
 Hazard = Literal["stop", "slow", "hurry", "crowd"]
-Bonus = Literal["none", "catch", "hit"]
-BONUSES: tuple[Bonus, ...] = ("none", "catch", "hit")
+Bonus = Literal["none", "catch", "hit", "find", "order"]
+BONUSES: tuple[Bonus, ...] = ("none", "catch", "hit", "find", "order")
 Scene = Literal["auto", "garage", "shop", "kitchen", "agency", "tower", "cloud", "factory", "brain", "storm"]
 HAZARDS: tuple[Hazard, ...] = ("stop", "slow", "hurry", "crowd")
 
@@ -73,7 +73,8 @@ class LaneLevel(BaseModel):
     boss: bool = Field(False, description="a big machine that goes from lane to lane and has to be hit")
 
     scene: Scene = Field("auto", description="the backdrop; auto: one that fits the name")
-    bonus: Bonus = Field("none", description="a bonus round after this level: catch 20 things, or hit 20 targets")
+    bonus: Bonus = Field("none", description="a bonus round after this level: catch 20 things; hit 20 targets; "
+        "find: hit the one of four who is not like the others; order: remember which counters lit up")
     bonus_name: str = Field("", max_length=24)
 
     @field_validator("name", "bonus_name")
@@ -479,7 +480,7 @@ def _lanes(text: str) -> list[str]:
 
 
 def _rounds(sections: list[tuple[int, str, str]]) -> list[dict[str, str]]:
-    """Bonus rounds from a part of the text about them: a name, and which of the two kinds comes closest."""
+    """Bonus rounds from a part of the text about them: a name, and which of the four kinds comes closest."""
     at = next((i for i, s in enumerate(sections) if re.search(r"\bbonus (rounds?|games?|levels?)\b", s[1], re.I)), None)
     out: list[dict[str, str]] = []
     for depth, head, body in sections[at + 1 :] if at is not None else []:
@@ -489,7 +490,10 @@ def _rounds(sections: list[tuple[int, str, str]]) -> list[dict[str, str]]:
             about = f"{head} {body}"
             hit = re.search(r"\b(identify|duplicate|clean|remove|repair|rescue|fix|serve|shoot|hit|deploy)", about, re.I)
             catch = re.search(r"\b(catch|collect|gather)", about, re.I)
-            out.append({"bonus": "hit" if hit and not catch else "catch", "bonus_name": name})
+            find = re.search(r"\b(duplicates?|odd|different|identify|spot|which one|impostor|fake)\b", about, re.I)
+            order = re.search(r"\b(remember|memory|repeat|same order|sequence|in order|right (?:counter|lane)s?)\b", about, re.I)
+            kind = "order" if order else "find" if find and not catch else "hit" if hit and not catch else "catch"
+            out.append({"bonus": kind, "bonus_name": name})
     return out
 
 
@@ -602,9 +606,10 @@ def from_text(text: str) -> tuple[LaneSpec, list[str]]:
                 x["bonus"], x["bonus_name"] = "none", ""
             for i, x in enumerate(rounds[: len(plan) - 1]):  # spread over the game, the last one before the last level
                 plan[round((i + 1) * (len(plan) - 1) / min(len(rounds), len(plan) - 1)) - 1] |= x
-            kinds = ("things to catch", "targets to hit")
-            told = "; ".join(f"{x['bonus_name']} ({kinds[x['bonus'] == 'hit']})" for x in rounds[: len(plan) - 1])
-            notes.append(f"There are two kinds of bonus rounds; yours became: {told}.")
+            kinds = {"catch": "things to catch", "hit": "targets to hit", "find": "who is not like the others"}
+            kinds["order"] = "remember the order"
+            told = "; ".join(f"{x['bonus_name']} ({kinds[x['bonus']]})" for x in rounds[: len(plan) - 1])
+            notes.append(f"There are four kinds of bonus rounds; yours became: {told}.")
         spec = spec.changed({"plan": plan})
     if not long:
         for part in _clauses(text):

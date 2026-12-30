@@ -5,7 +5,7 @@ from test_gamestudio_lanes import EXAMPLE, machine, put
 
 from app.gamestudio import logic, release
 from app.gamestudio.build import build
-from app.gamestudio.engines import from_text, service_lanes
+from app.gamestudio.engines import from_text, service_lanes, studio
 from app.gamestudio.engines.service_lanes import generate, levels
 from app.gamestudio.engines.service_lanes.design import BASE, KINDS, MORE, LaneSpec, auto_plan, change
 
@@ -266,3 +266,70 @@ def test_the_finished_game_has_them_all():
     assert spec.endless and spec.demo and set(KINDS) == {k for x in spec.plan for k in x.who}
     y = build(spec).symbols
     assert y["pics2"] == 0x3800 and y["logochars"] == 0x3000
+
+
+# ------------------------------------------------------------------ bonus rounds with rules of their own
+def _round(kind):
+    spec = LaneSpec(boosts=False, plan=[{"customers": 3, "bonus": kind}, {}])
+    m = logic.Machine(*(lambda b: (b.prg, b.symbols))(build(spec)))
+    play = studio(spec).pilot
+    m.frame(logic.FIRE)
+    while m.frame(play(m)).state != "bonus":
+        assert m.frames < 9000
+    return m, m.symbols
+
+
+def _lines(m, row=2):
+    return bytes(m.memory[0x400 + 40 * row : 0x428 + 40 * row]).decode("latin1").strip()
+
+
+def test_the_wrong_one_of_four_ends_the_turn_and_gives_nothing():
+    m, y = _round("find")
+    mem, turns = m.memory, []
+    for _ in range(4000):
+        there = [i for i in range(16) if mem[y["cst"] + i]]
+        if there and mem[y["bncnt"]] not in turns:
+            turns.append(mem[y["bncnt"]])
+            kinds = [mem[y["cty"] + i] for i in there]
+            assert len(there) == 4 and sorted(map(kinds.count, kinds)) == [1, 3, 3, 3]
+            assert kinds.count(kinds[mem[y["bnlane"]]]) == 1
+        wrong = (mem[y["bnlane"]] + 1) % 4
+        free = there and not any(mem[y["ist"] + i] for i in range(12))
+        stick = 0 if not free else (logic.DOWN if mem[y["lane"]] != wrong else 0 if m.joystick & 16 else logic.FIRE)
+        if m.frame(stick).state != "bonus":
+            break
+    assert turns == [9, 8, 7, 6, 5, 4, 3, 2, 1, 0] and mem[y["bngot"]] == 0
+    assert _lines(m).endswith("00 \x0f\x06 10")  # screen codes: OF
+
+
+def test_a_wrong_counter_ends_only_this_order():
+    m, y = _round("order")
+    mem, left = m.memory, []
+    while m.report().state == "bonus":
+        phase, goal = mem[y["bphase"]], mem[y["bseq"] + mem[y["bidx"]]]
+        order = bytes(mem[y["bseq"] : y["bseq"] + mem[y["blen"]]])
+        assert phase == 0 or all(a != b and a < 4 for a, b in zip(order, order[1:], strict=False))
+        if left[-1:] != [mem[y["bncnt"]]]:
+            left.append(mem[y["bncnt"]])
+        if phase == 2 and mem[y["blen"]] == 3:  # the second order: right once, then wrong
+            goal = goal if mem[y["bidx"]] == 0 else (goal + 1) % 4
+        to = logic.DOWN if mem[y["lane"]] != goal else 0 if m.joystick & 16 else logic.FIRE
+        m.frame(to if phase == 2 else 0)
+    assert left == [20, 19, 18, 17, *range(15, -1, -1)] and mem[y["bngot"]] == 18 and m.report().lives == 3
+
+
+def test_words_find_the_new_rounds():
+    text = """# THE LONG DAY
+Customers wait in four lanes. 6 levels.
+# BONUS ROUNDS
+## Copy Shop
+Identify the duplicate among them.
+## Switch Board
+Remember the order of the lights.
+## Coin Rain
+Collect the coins.
+"""
+    text += "\nMore words about the shop and its lanes. " * 12
+    spec, notes = from_text(text)
+    assert [x.bonus for x in spec.plan if x.bonus != "none"] == ["find", "order", "catch"]
+    assert any("COPY SHOP (who is not like the others)" in n for n in notes)

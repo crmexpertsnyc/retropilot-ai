@@ -85,17 +85,17 @@ Internet Apocalypse. Then endless play. The names and rising difficulty and haza
 
 ## Bonus rounds (built)
 
-About 25 seconds each, 20 things, 500 points for each, nothing to lose. There are two kinds of play; the five names of the plan use them.
+About 25 seconds each, 20 things, 500 points for each, nothing to lose. There are four kinds of play; the five names of the plan use them.
 
 | Round | After | In the game |
 |---|---|---|
-| Duplicate Data Cleanup | Small Business 1990 | Hit 20 targets that stand there for three seconds |
+| Duplicate Data Cleanup | Small Business 1990 | Four stand there, one is not like the others: hit that one, ten times, 1,000 points each |
 | Invoice Collection | Growing Agency 1995 | Catch 20 contracts in all four lanes |
-| Server Rescue | Cloud Revolution 2010 | Hit 20 targets |
+| Server Rescue | Cloud Revolution 2010 | Watch the counters light up, then go to them in the same order: 2 to 6 in a row |
 | Pipeline Panic | Automation Era 2020 | Catch 20 contracts |
 | AI Automation Challenge | AI Revolution 2027 | Hit 20 targets |
 
-Rules of their own for each round (finding the right duplicate, sending an agent to the right counter) are planned.
+Every kind can stand after every level (level editor, or by words).
 
 ## Points
 

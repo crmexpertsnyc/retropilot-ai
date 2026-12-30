@@ -93,6 +93,14 @@ HAZARD_TEXT = (
 )
 
 
+ROUND_TEXT = {
+    "catch": "catch 20 things in all lanes, 500 points for each",
+    "hit": "hit 20 targets before they are gone, 500 points for each",
+    "find": "four stand there and one is not like the others. Hit that one, ten times, 1,000 points for each",
+    "order": "watch the counters light up, then go to them in the same order and press fire. It begins with two "
+    "and ends with six; 500 points for each right one",
+}
+
 GUEST_TEXT = (
     "slow",
     "fast",
@@ -120,6 +128,12 @@ def manual(spec: LaneSpec) -> str:
         "A warning tells you a moment before.\n\n"
         f"{hazards.replace('things you send', gives + 's')}\n"
     )
+    rounds = "\n".join(
+        f"- **{(x.bonus_name or 'Bonus round').title()}**: {ROUND_TEXT[x.bonus]}."
+        for x in (spec.plan or auto_plan(spec))[:-1]
+        if x.bonus != "none"
+    ).replace("things", gets + "s")
+    bonus = f"\n## Bonus rounds\n\nBetween some levels, with nothing to lose.\n\n{rounds}\n"
     boss = (
         f"\n## {spec.boss_name.title()}\n\nIt waits in the last level and goes from lane to lane. Send {gives}s to it, "
         "and look after the others who come.\n"
@@ -130,7 +144,8 @@ def manual(spec: LaneSpec) -> str:
         "The highest score is 999,999.\n"
     )
     demo = "\nLeave the title alone for a while and the game shows how it is played. Fire starts a real game at any time.\n"
-    parts = ((boosts, spec.boosts), (hazards, spec.hazards), (boss, spec.boss), (endless, spec.endless), (demo, spec.demo))
+    parts = ((boosts, spec.boosts), (hazards, spec.hazards), (bonus, rounds), (boss, spec.boss))
+    parts += ((endless, spec.endless), (demo, spec.demo))
     more = "".join(text for text, there in parts if there)
     return f"""# {spec.title}
 

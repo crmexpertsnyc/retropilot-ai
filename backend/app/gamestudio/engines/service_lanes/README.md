@@ -91,6 +91,10 @@ while something flies to it. The power-up for a fresh start hits it too. When it
 
 ## Bonus rounds
 
+`find` shows ten times four guests, three of a kind and one other: hit that one for 1,000 points, a wrong hit ends the turn. `order` lights up two
+to six counters one after the other; the player goes to them in the same order and presses fire (500 each, five seconds for each step). A wrong
+counter ends that order only. The two older kinds:
+
 `plan[].bonus` puts one after a level (not after the last): `catch` sends 20 things down the lanes, `hit` shows 20 targets for three seconds each. 500 points
 for each, so at most 10,000; combos do not count and nothing can be lost. The code is in `bonus.asm` and stands behind the pictures, since the room
 below `$2000` is almost used up. States 7 (round) and 8 (its result).

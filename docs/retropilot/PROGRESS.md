@@ -330,3 +330,12 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
   fingers, score picture, pause, high score kept; the installed copy started with its server switched off.
 - **Open:** no real phone, no Safari, and nobody has heard its sound. The page of RetroPilot itself has no https at home, so installing works only
   from a website.
+
+## Two bonus rounds with rules of their own (0.32.0)
+
+- **Find the odd one out** (`find`): four stand there, three of a kind and one other. Hit the other one; ten turns, 1,000 points for each, a
+  little less time every turn. **Remember the order** (`order`): two to six counters light up; go to them in the same order and press fire.
+- In CRM: THE GAME they are "Duplicate Data Cleanup" and "Server Rescue". In the level editor, from the words of a long description, and in the
+  manual, which now explains the bonus rounds. New games made from a sentence still begin with the two older kinds.
+- Checked: VICE x64sc with pictures (find on PAL, order on NTSC); the test player gets all points in each round; a wrong hit or counter ends only that turn; doing nothing costs nothing.
+- **Open:** whether the order is too hard to remember, or the time too short, has to be said by a person.

@@ -361,11 +361,13 @@ def generate(spec: LaneSpec, first: int = 0) -> str:
         ("THITS", 1, 35 - max(10, len(guest)), grey, "HITS TO GO".rjust(11)),
         ("TBNLEFT", 1, 35 - max(10, len(guest)), grey, "TO COME".rjust(11)),
         ("TBNGOT", 2, 12, 13, "YOU GOT    OF 20"),
-        ("TBNALL", 2, None, 13, "ALL 20! 10000 POINTS!"),
+        ("TBNWATCH", 2, None, 7, "WATCH THE COUNTERS..."),
+        ("TBNTURN", 2, None, 13, "NOW YOU: THE SAME ORDER, WITH FIRE"),
+        ("TBNALL", 2, None, 13, "ALL OF THEM! 10000 POINTS!"),
         ("TLOGO", 22, None, 0 if image and image.ground else 1, spec.logo_line or " "),
     ]
     texts = title + [m[1:] for m in more] + [(1, 0, 15, n) for n in names]
-    todo = (" ", ": CATCH THEM ALL", ": HIT THEM ALL")
+    todo = (" ", ": CATCH THEM ALL", ": HIT THEM ALL", ":HIT THE ODD ONE", ": REMEMBER THIS")
     texts += [(2, None, 7, (x["bonus_name"] or "BONUS ROUND") + todo[x["bonus"]] if x["bonus"] else " ") for x in lv]
     throw = round(2.6 * 256 * spec.throw_speed / 100)
     const = {

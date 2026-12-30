@@ -25,10 +25,10 @@
   "boss_name": "THE BROKEN CRM",
   "plan": [
     {"name": "GARAGE STARTUP 1985", "speed": 80, "customers": 12, "gap": 125, "who": ["easy", "easy", "easy", "hurried"]},
-    {"name": "SMALL BUSINESS 1990", "speed": 95, "customers": 14, "gap": 110, "who": ["easy", "easy", "hurried", "easy", "vip", "loyal", "hurried", "easy"], "hazards": ["slow"], "bonus": "hit", "bonus_name": "DUPLICATE DATA CLEANUP"},
+    {"name": "SMALL BUSINESS 1990", "speed": 95, "customers": 14, "gap": 110, "who": ["easy", "easy", "hurried", "easy", "vip", "loyal", "hurried", "easy"], "hazards": ["slow"], "bonus": "find", "bonus_name": "DUPLICATE DATA CLEANUP"},
     {"name": "GROWING AGENCY 1995", "speed": 105, "customers": 16, "gap": 98, "who": ["easy", "hurried", "easy", "demanding", "vip", "prospect", "loyal", "easy"], "hazards": ["slow", "stop"], "bonus": "catch", "bonus_name": "INVOICE COLLECTION"},
     {"name": "CORPORATE CRM 2000", "speed": 113, "customers": 18, "gap": 92, "who": ["easy", "ghost", "hurried", "demanding", "easy", "hurried", "loyal", "vip"], "hazards": ["stop", "crowd"]},
-    {"name": "CLOUD REVOLUTION 2010", "speed": 121, "customers": 20, "gap": 84, "who": ["easy", "hurried", "demanding", "dodger", "prospect", "ghost", "easy", "vip"], "hazards": ["stop", "slow"], "bonus": "hit", "bonus_name": "SERVER RESCUE"},
+    {"name": "CLOUD REVOLUTION 2010", "speed": 121, "customers": 20, "gap": 84, "who": ["easy", "hurried", "demanding", "dodger", "prospect", "ghost", "easy", "vip"], "hazards": ["stop", "slow"], "bonus": "order", "bonus_name": "SERVER RESCUE"},
     {"name": "AUTOMATION ERA 2020", "speed": 130, "customers": 22, "gap": 76, "who": ["easy", "hurried", "demanding", "creeper", "easy", "hurried", "dodger", "vip"], "hazards": ["crowd", "hurry"], "bonus": "catch", "bonus_name": "PIPELINE PANIC"},
     {"name": "AI REVOLUTION 2027", "speed": 138, "customers": 24, "gap": 70, "who": ["loyal", "hurried", "demanding", "prospect", "ghost", "creeper", "dodger", "vip"], "hazards": ["stop", "slow", "hurry", "crowd"], "bonus": "hit", "bonus_name": "AI AUTOMATION CHALLENGE"},
     {"name": "INTERNET APOCALYPSE", "speed": 120, "customers": 16, "gap": 95, "who": ["easy", "hurried", "easy", "hurried", "demanding", "easy", "hurried", "vip"], "hazards": ["hurry", "slow"], "boss": true}

@@ -149,7 +149,7 @@ export function LaneEditor({ guests, hazards, ...props }: LevelEditorProps<LaneL
         <div className="gs-form">
           <label className="field">Backdrop<select value={level.scene} onChange={(e) => put({ scene: e.target.value })}>{SCENES.map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></label>
           {n < levels.length - 1 && <label className="field">After this level<select value={level.bonus} onChange={(e) => put({ bonus: e.target.value as LaneLevel['bonus'] })}>
-            <option value="none">The next level</option><option value="catch">Bonus round: catch 20 things</option><option value="hit">Bonus round: hit 20 targets</option></select></label>}
+            <option value="none">The next level</option><option value="catch">Bonus round: catch 20 things</option><option value="hit">Bonus round: hit 20 targets</option><option value="find">Bonus round: find the odd one out</option><option value="order">Bonus round: remember the order</option></select></label>}
           {n < levels.length - 1 && level.bonus !== 'none' && <label className="field">Name of the bonus round<input value={level.bonus_name} maxLength={24} onChange={(e) => put({ bonus_name: e.target.value })} /></label>}
         </div>
       </>}

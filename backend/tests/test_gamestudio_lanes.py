@@ -548,7 +548,7 @@ def test_words_for_hazards_and_the_boss():
 
 
 # ------------------------------------------------------------------ bonus rounds and backdrops
-@pytest.mark.parametrize("kind", ["catch", "hit"])
+@pytest.mark.parametrize("kind", ["catch", "hit", "find", "order"])
 def test_a_bonus_round_gives_points_and_takes_nothing(kind):
     spec = LaneSpec(boosts=False, plan=[{"customers": 3, "bonus": kind, "bonus_name": "COIN RAIN"}, {}])
     b = build(spec)
@@ -563,7 +563,8 @@ def test_a_bonus_round_gives_points_and_takes_nothing(kind):
         assert t.state == "bonus end" and m.memory[0xD01D] == 0 and bytes(m.memory[0x400 + 80 : 0x400 + 120]) != row
         assert (t.lives, m.memory[y["combo"]], m.memory[y["lost"]]) == (lives, combo, 0)
         got = m.memory[y["bngot"]]
-        assert t.score - before == 500 * got and (got == 20 if play else got < 12)
+        each, most = (1000, 10) if kind == "find" else (500, 20)
+        assert t.score - before == each * got and (got == most if play else got < 12 and (kind == "catch" or not got))
         while (t := m.frame()).state != "ready":
             pass
         assert t.level == 2 and m.memory[y["bonus"]] == 0
