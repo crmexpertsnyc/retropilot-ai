@@ -103,6 +103,7 @@ EDITABLE_FIELDS = {
     "APP_PASSWORD_HASH",
     "JOYBRIDGE_PORT",
     "PUBLIC_URL",
+    "OFFLINE_MODE",
     "GAME_STUDIO_ENABLED",
     "GAME_STUDIO_CLOUD_AI",
     "GAME_STUDIO_USD_LIMIT",
@@ -132,6 +133,8 @@ class Settings(BaseSettings):
     SIMULATE_PROFILE: Literal["modern", "legacy"] = "modern"
 
     # --- App --------------------------------------------------------------
+    # The whole console stays off the internet; the home network keeps working (app/net.py).
+    OFFLINE_MODE: bool = False
     DATA_DIR: str = "./data"
     DATABASE_URL: str = ""
     WEB_HOST: str = "0.0.0.0"

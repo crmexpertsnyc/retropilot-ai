@@ -22,6 +22,7 @@ from typing import Any
 from PIL import Image
 from pydantic import ValidationError
 
+from app import net
 from app.ai import costs
 from app.gamestudio import checks, covers, emulator, formats, logic, music, picture, release
 from app.gamestudio.agents import AGENTS, Runner
@@ -201,7 +202,8 @@ class GameStudio:
                 "configured": about["configured"],
                 "local": about["local"],
                 "cloudAllowed": s.GAME_STUDIO_CLOUD_AI,
-                "usable": about["configured"] and (about["local"] or s.GAME_STUDIO_CLOUD_AI),
+                "usable": about["configured"] and not about.get("stopped", False) and (about["local"] or s.GAME_STUDIO_CLOUD_AI),
+                "offline": about.get("stopped", False),
                 "limit": s.GAME_STUDIO_USD_LIMIT,
             },
             "emulator": emulator.available(),
@@ -408,6 +410,8 @@ class GameStudio:
         s, about = self.c.settings, self.c.ask.provider.describe()
         if not about["configured"]:
             raise StorageError("No AI model is set up. The studio's own rules work without one.")
+        if about.get("stopped", False):
+            raise StorageError(net.MESSAGE)
         if about["local"]:
             return
         if not s.GAME_STUDIO_CLOUD_AI:

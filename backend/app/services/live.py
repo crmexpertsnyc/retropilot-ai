@@ -22,9 +22,11 @@ from collections import deque
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from PIL import Image
 
+from app import net
 from app.ultimate.streams import _FLAT_PALETTE, AUDIO_RATE_PAL, PAL_HEIGHT, WIDTH, render_text_frame
 
 log = logging.getLogger("c64.live")
@@ -98,6 +100,11 @@ class LiveService:
     def running(self) -> bool:
         return self.proc is not None and self.proc.poll() is None
 
+    @property
+    def outside(self) -> bool:
+        """Offline mode is on and the server to stream to is not in this home."""
+        return net.offline() and not net.is_home(urlsplit(self.settings.LIVE_RTMP_URL).hostname)
+
     def status(self) -> dict[str, Any]:
         s = self.settings
         return {
@@ -122,6 +129,8 @@ class LiveService:
             if mode == "live":
                 if not s.LIVE_RTMP_URL or not s.LIVE_STREAM_KEY:
                     raise RuntimeError("set the RTMP server and stream key first")
+                if self.outside:
+                    raise RuntimeError(net.MESSAGE)
                 output = ["-f", "flv", s.LIVE_RTMP_URL.rstrip("/") + "/" + s.LIVE_STREAM_KEY]
                 self.target_label = s.LIVE_RTMP_URL
                 self.output_file = None

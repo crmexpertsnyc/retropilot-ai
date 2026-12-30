@@ -119,6 +119,10 @@ class BoxArtService:
             raise ValueError("an empty listing")
         return index
 
+    def try_again(self) -> None:
+        """The internet is allowed again: what failed before says nothing now."""
+        self._failed_at = None
+
     @property
     def out_of_reach(self) -> bool:
         """The last try to read the collection failed, and there is no older listing to go by."""

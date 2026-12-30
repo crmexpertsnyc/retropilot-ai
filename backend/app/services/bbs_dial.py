@@ -24,6 +24,8 @@ from typing import Any
 import httpx
 from sqlalchemy import select
 
+from app import net
+
 CCGMS_URL = "https://github.com/mist64/ccgmsterm/releases/download/v0.2/ccgms.prg"
 CCGMS_SHA256 = "33994e835a0c6f3b7b805b0fe97a921266f2f0576b89ea9622887cc2ae92fde5"
 CCGMS_SIZE = 15235
@@ -57,7 +59,7 @@ class C64Dialer:
                 r = await http.get(CCGMS_URL)
                 r.raise_for_status()
             except httpx.HTTPError as exc:
-                raise DialError(f"couldn't download CCGMS ({type(exc).__name__})") from exc
+                raise DialError(f"couldn't download CCGMS ({net.why(exc)})") from exc
         data = r.content
         if len(data) != CCGMS_SIZE or hashlib.sha256(data).hexdigest() != CCGMS_SHA256:
             raise DialError("the downloaded CCGMS file isn't the expected one — not added")

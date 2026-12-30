@@ -4,7 +4,7 @@
 |---|---|---|
 | Generated source runs commands on the computer | Not possible: the assembler is a function inside the app | |
 | A model's answer brings in something unwanted | Only known fields, with limits; texts are reduced to the C64's letters | Offensive or protected titles: a person checks the name |
-| Text is sent to a cloud service unasked | Off by default, refused before the call | Other features of the app have their own settings |
+| Text is sent to a cloud service unasked | Off by default, refused before the call; offline mode stops it for the whole app (`app/net.py`) | A local AI program may go online by itself |
 | Costs run away | Limit per game, limit per call, one model call for each click; unknown prices are refused | Prices are estimates from a list |
 | Agents call each other forever | Refused in code; stop switch for all; damaged switch means stopped | A thread that is computing ends by itself, not at once |
 | Path tricks in file names | Fixed names and patterns; ids are checked | |

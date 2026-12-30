@@ -1,6 +1,6 @@
 import { APP_NAME } from '../edition'
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../services/api'
 import { useGamepad } from '../hooks/useGamepad'
 import { useLive } from '../hooks/useLive'
@@ -15,6 +15,7 @@ import { newsSeenAt } from '../services/newsSeen'
 import { CommandPalette } from './CommandPalette'
 import { QuickLook } from './QuickLook'
 import { PAGES, SideNav } from './SideNav'
+import { setOffline, useOffline } from '../services/offline'
 import { remember } from '../services/recent'
 import { ScreenSaver } from '../scene/ScreenSaver'
 import { Scenery } from '../scene/Scenery'
@@ -43,6 +44,8 @@ export function Layout() {
     singleFire: status?.input?.joystickVia === 'bridge', onConnect: onPad })
   const location = useLocation()
   const stale = useRef(false)
+  const loadedOffline = useRef<boolean | null>(null)
+  const offline = useOffline()
   const area = areaOf(location.pathname)
   useEffect(() => { if (PAGES.some((p) => p.to === location.pathname)) remember(location.pathname) }, [location.pathname])
 
@@ -61,9 +64,11 @@ export function Layout() {
   // newer build and load it on the next page change (e.g. Play → Display), so fixes apply without F5.
   useEffect(() => {
     const mine = document.querySelector<HTMLScriptElement>('script[src*="/assets/index-"]')?.src.split('/').pop()
-    if (!mine) return // dev server
     const check = () => api.health().then((h) => {
-      if (h.frontendBuild && h.frontendBuild !== mine) stale.current = true
+      if (mine && h.frontendBuild && h.frontendBuild !== mine) stale.current = true
+      setOffline(!!h.offline)
+      if (loadedOffline.current === null) loadedOffline.current = !!h.offline
+      if (loadedOffline.current !== !!h.offline) stale.current = true // the browser gets the rule for offline mode with the page
     }).catch(() => {})
     check()
     const t = window.setInterval(check, 30000)
@@ -112,6 +117,7 @@ export function Layout() {
           <div className="conn">
             <Dot tone={tone} />
             <span className="conn-host" title={status?.info?.firmwareVersion ? `Firmware ${status.info.firmwareVersion}` : undefined}>{label}</span>
+            {offline && <Link className="badge badge-unverified offline-badge" to="/settings#internet" title="RetroPilot stays off the internet. Click to change.">offline mode</Link>}
             {status?.simulated && <span className="muted">simulated, {status.simulatorProfile}</span>}
             {status?.connected && status.inputMode !== 'rest' && (
               <span className={`badge ${status.inputMode === 'legacy' ? 'badge-unverified' : 'badge-unsupported'}`} title="Keyboard/joystick input method">

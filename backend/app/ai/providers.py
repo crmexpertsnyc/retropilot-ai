@@ -17,9 +17,11 @@ import json
 import logging
 import re
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
+from app import net
 from app.ai import costs
 from app.config import DEFAULT_CLAUDE_MODEL, Settings
 
@@ -63,8 +65,19 @@ class AIProvider:
     def describe(self) -> dict[str, Any]:
         local = bool(re.search(r"//(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|[^/.]+(:|/|$))",
                                self.base_url or ""))
+        local = local and not self.sends_on
         return {"provider": self.name, "model": self.model, "baseUrl": self.base_url, "configured": self.configured,
-                "local": local}
+                "local": local, "stopped": net.offline() and not (local or net.is_home(urlsplit(self.base_url or "").hostname)
+                                                                  and not self.sends_on)}
+
+    @property
+    def sends_on(self) -> bool:
+        """Ollama's cloud models: asked on this computer, answered on Ollama's servers."""
+        return bool(re.search(r"[:-]cloud$", self.model or ""))
+
+    def _may_go(self) -> None:
+        if net.offline() and self.sends_on:
+            raise AIProviderError(net.MESSAGE)
 
 
 class NoProvider(AIProvider):
@@ -94,6 +107,7 @@ class OpenAICompatibleProvider(AIProvider):
 
     async def complete(self, system: str, user: str, max_tokens: int | None = None,
                        timeout: float | None = None) -> str:
+        self._may_go()
         payload = {"model": self.model, "temperature": 0, "max_tokens": max_tokens or self.max_tokens,
                    "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
         if self.reasoning_effort in ("low", "medium", "high"):
@@ -102,7 +116,7 @@ class OpenAICompatibleProvider(AIProvider):
             try:
                 r = await client.post(f"{self.base_url}/chat/completions", json=payload, headers=self._headers())
             except httpx.HTTPError as exc:
-                raise AIProviderError(f"{self.name} unreachable: {type(exc).__name__}") from exc
+                raise AIProviderError(f"{self.name} unreachable: {net.why(exc)}") from exc
         if r.status_code != 200:
             raise AIProviderError(f"{self.name} HTTP {r.status_code}: {r.text[:200]}")
         try:
@@ -115,7 +129,7 @@ class OpenAICompatibleProvider(AIProvider):
             try:
                 r = await client.get(f"{self.base_url}/models", headers=self._headers())
             except httpx.HTTPError as exc:
-                return {"ok": False, "detail": f"unreachable: {type(exc).__name__}"}
+                return {"ok": False, "detail": f"unreachable: {net.why(exc)}"}
         if r.status_code != 200:
             return {"ok": False, "detail": f"HTTP {r.status_code}"}
         try:
@@ -142,13 +156,14 @@ class OllamaProvider(AIProvider):
 
     async def complete(self, system: str, user: str, max_tokens: int | None = None,
                        timeout: float | None = None) -> str:
+        self._may_go()
         payload = {"model": self.model, "stream": False, "format": "json", "options": {"temperature": 0},
                    "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
         async with httpx.AsyncClient(timeout=timeout or self.timeout) as client:
             try:
                 r = await client.post(f"{self.base_url}/api/chat", json=payload)
             except httpx.HTTPError as exc:
-                raise AIProviderError(f"ollama unreachable: {type(exc).__name__}") from exc
+                raise AIProviderError(f"ollama unreachable: {net.why(exc)}") from exc
         if r.status_code != 200:
             raise AIProviderError(f"ollama HTTP {r.status_code}: {r.text[:200]}")
         return (r.json().get("message") or {}).get("content", "")
@@ -158,7 +173,7 @@ class OllamaProvider(AIProvider):
             try:
                 r = await client.get(f"{self.base_url}/api/tags")
             except httpx.HTTPError as exc:
-                return {"ok": False, "detail": f"unreachable: {type(exc).__name__}"}
+                return {"ok": False, "detail": f"unreachable: {net.why(exc)}"}
         models = [m.get("name") for m in r.json().get("models", [])] if r.status_code == 200 else []
         return {"ok": r.status_code == 200, "models": models, "modelAvailable": self.model in models}
 
@@ -249,7 +264,7 @@ class AnthropicProvider(AIProvider):
                 except httpx.TimeoutException as exc:
                     raise AIProviderError("Claude took too long to answer — try again") from exc
                 except httpx.HTTPError as exc:
-                    raise AIProviderError(f"could not reach Claude ({type(exc).__name__}) — "
+                    raise AIProviderError(f"could not reach Claude ({net.why(exc)}) — "
                                           "check the internet connection") from exc
                 if r.status_code != 200:
                     if tools and r.status_code == 400 and re.search(r"web.search", r.text, re.I):
@@ -301,7 +316,7 @@ class AnthropicProvider(AIProvider):
             try:
                 r = await client.get(f"{self.base_url}/v1/models/{self.model}", headers=self._headers())
             except httpx.HTTPError as exc:
-                return {"ok": False, "detail": f"could not reach Claude ({type(exc).__name__})"}
+                return {"ok": False, "detail": f"could not reach Claude ({net.why(exc)})"}
         if r.status_code != 200:
             return {"ok": False, "detail": self._problem(r)}
         return {"ok": True, "models": [self.model], "modelAvailable": True}

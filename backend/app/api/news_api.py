@@ -8,6 +8,7 @@ from typing import Literal
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
 
+from app import net
 from app.container import Container
 from app.services.ask import AskError
 
@@ -34,6 +35,7 @@ async def new_since(since: datetime, c: Container = Depends(get_container)):
 
 @router.post("/api/news/refresh", summary="Check every feed now")
 async def refresh(c: Container = Depends(get_container)):
+    net.need_internet()
     result = await c.news.refresh()
     c.scheduler.request("news-directory")   # the web directory's feeds follow in the background
     c.news.start_stats()                 # downloads / votes / ratings of new releases, in the background
@@ -84,6 +86,6 @@ async def add_release(item_id: int, c: Container = Depends(get_container), sourc
     except (ImportError_, SourceError) as exc:
         raise HTTPException(400, str(exc)) from exc
     except httpx.HTTPError as exc:
-        raise HTTPException(502, f"the site could not be reached: {type(exc).__name__}") from exc
+        raise HTTPException(502, f"the site could not be reached: {net.why(exc)}") from exc
     c.news.link_game(item_id, game_id)
     return {"gameId": game_id}

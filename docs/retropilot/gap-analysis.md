@@ -7,10 +7,10 @@ What stands between today and the goal, with the size of the work. S is days, M 
 | Proof on real hardware | S | The game may show faults VICE hides | A person with a C64 Ultimate |
 | High score on disk | Done | Built and tried in VICE; not on a real drive | |
 | Level and wave editor | Done | On the Game Studio page. No landscape, no paths drawn by hand | |
-| Scrolling platform games | M to L | The first platformer engine (built) changes screens at the side | Verdict of a player on the first one |
+| Scrolling platform games | Done | Platform engine 1.3.0; to be tried on a real C64 | |
 | Puzzle, adventure and racing engines | M each | Racing is the hardest on a C64 | All built (racing in 0.29.0); to be tried on a real C64 |
 | CRT format | M | Needs a bank layout and tests on a cartridge | |
-| Offline switch for the whole app | S to M | Must be tested for each feature that uses the internet | |
+| Offline switch for the whole app | Done | 0.30.0. A test fails when a new file uses the network without being on the list | |
 | Hosted service with accounts | L | Security, privacy, running costs | A decision by the owner |
 | Marketplace with payments | L | Tax, refunds, payouts, illegal uploads | Hosted service, payment provider, legal advice |
 | Collector editions | M | Money before sales | Producers, a game people want |

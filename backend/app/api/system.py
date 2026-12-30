@@ -10,6 +10,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from app import net
 from app.ai.intents import INTENT_HELP, Intent
 from app.container import Container
 from app.library.scanner import scan_root
@@ -50,7 +51,12 @@ class IntentBody(BaseModel):
 async def health(request: Request, c: Container = Depends(get_container)):
     build = getattr(request.app.state, "frontend_build", None)
     return {"ok": True, "version": VERSION, "connected": c.device.connected, "simulated": c.settings.SIMULATE_C64,
-            "setupComplete": c.settings.SETUP_COMPLETE, "frontendBuild": build() if build else None}
+            "setupComplete": c.settings.SETUP_COMPLETE, "offline": net.offline(), "frontendBuild": build() if build else None}
+
+
+@router.get("/api/offline", tags=["system"], summary="Offline mode, and everything here that uses a network")
+async def offline():
+    return {"on": net.offline(), "places": net.places()}
 
 
 @router.get("/api/settings", tags=["system"], summary="Current settings (secrets redacted)")
@@ -66,6 +72,8 @@ async def put_settings(changes: dict[str, Any], request: Request, c: Container =
     changes = {k: v for k, v in changes.items() if k not in AUTH_FIELDS}  # password: /api/auth only
     if not is_admin(request.scope, c):      # these decide who gets in, so another device can't change them unasked
         doors = [k for k, v in changes.items() if k.startswith(DOORS) and v != getattr(c.settings, k, v)]
+        if c.settings.OFFLINE_MODE and changes.get("OFFLINE_MODE", True) is not True:      # going offline is always fine
+            doors.append("OFFLINE_MODE")
         if doors:
             raise HTTPException(403, f"{', '.join(sorted(doors))} can be changed on the console's own computer, or after "
                                      "signing in with the console password.")

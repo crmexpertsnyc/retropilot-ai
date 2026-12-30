@@ -45,7 +45,7 @@ export interface StudioOverview {
   numbers: { games: number; builds: number; buildsFailed: number; emulator: number; hardware: number; playtests: number; approved: number; usd: number }
   examples: { id: string; engine: string; studio: string; title: string }[]
   engines: EngineInfo[]
-  ai: { configured: boolean; local: boolean; cloudAllowed: boolean; usable: boolean; limit: number }
+  ai: { configured: boolean; local: boolean; cloudAllowed: boolean; usable: boolean; offline?: boolean; limit: number }
   emulator: { ok: boolean; why: string | null }; device: { connected: boolean; simulated: boolean }
 }
 

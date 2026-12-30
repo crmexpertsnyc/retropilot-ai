@@ -31,6 +31,8 @@ from urllib.parse import quote
 
 import httpx
 
+from app import net
+
 # Spiffy documents /flash/config/server.json; the FTP server exposes the flash as /Flash.
 SERVER_JSON_PATHS = ("/Flash/config/server.json", "/flash/config/server.json")
 SERVER_JSON_PATH = SERVER_JSON_PATHS[0]
@@ -156,7 +158,7 @@ class Assembly64Client:
             async with httpx.AsyncClient(timeout=timeout or self.timeout, follow_redirects=True) as c:
                 r = await c.get(f"{self.base_url}{path}", params=params, headers=self.headers)
         except httpx.HTTPError as exc:
-            raise Assembly64Error(f"catalog unreachable: {type(exc).__name__}") from exc
+            raise Assembly64Error(f"catalog unreachable: {net.why(exc)}") from exc
         if r.status_code == 464:
             raise Assembly64AuthError("the catalog rejected the Client-Id (HTTP 464); set ASSEMBLY64_CLIENT_ID")
         if r.status_code >= 400:

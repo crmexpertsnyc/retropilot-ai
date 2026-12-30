@@ -9,6 +9,7 @@ import { useToast } from '../components/Toasts'
 import { useLive } from '../hooks/useLive'
 import { api, errorMessage, get, post, request } from '../services/api'
 import { useDialog } from '../hooks/useDialog'
+import { useOffline } from '../services/offline'
 
 export interface NewsItem {
   id: number
@@ -363,6 +364,7 @@ export function ProductGrid({ items, fresh }: { items: NewsItem[]; fresh?: (i: N
 /** 🎬 Watch a video right here (YouTube's privacy-enhanced player: no cookies until you press play). */
 export function VideoPlayer({ item, onClose }: { item: NewsItem; onClose: () => void }) {
   const box = useDialog(true, onClose)
+  const offline = useOffline()
   if (!item.videoId) return null
   return (
     <div ref={box} className="video-overlay" role="dialog" aria-modal aria-label={item.title} onClick={onClose}>
@@ -375,8 +377,8 @@ export function VideoPlayer({ item, onClose }: { item: NewsItem; onClose: () => 
           </span>
         </header>
         <div className="video-frame">
-          <iframe src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(item.videoId)}?autoplay=1&rel=0`} title={item.title}
-            allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+          {offline ? <p className="center">Offline mode is on, so videos can't play here. You can switch it off in Settings, Internet.</p> : <iframe src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(item.videoId)}?autoplay=1&rel=0`} title={item.title}
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />}
         </div>
         <p className="muted small">{item.author} · {ago(item.publishedAt)}{item.summary ? ` — ${item.summary}` : ''}</p>
       </div>

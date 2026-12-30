@@ -25,6 +25,7 @@ from urllib.parse import unquote, urlparse
 import httpx
 from sqlalchemy import select
 
+from app import net
 from app.library.media import p00_extract_prg
 from app.library.scanner import scan_root
 from app.library.titles import tidy_title, title_key
@@ -156,7 +157,7 @@ class ImportService:
                         if len(data) > max_bytes:
                             raise FileTooLarge("the file is too large")
             except httpx.HTTPError as exc:
-                raise ImportError_(f"download failed: {type(exc).__name__}") from exc
+                raise ImportError_(f"download failed: {net.why(exc)}") from exc
         if not data:
             raise ImportError_("download failed (empty file)")
         return unquote(final.path.rsplit("/", 1)[-1]) or "game", bytes(data), url
@@ -266,7 +267,7 @@ async def _csdb_download_link(client: httpx.AsyncClient, release_id: str, rest: 
     try:
         r = await client.get("https://csdb.dk/webservice/", params={"type": "release", "id": release_id, "depth": 2})
     except httpx.HTTPError as exc:
-        raise ImportError_(f"CSDb unreachable: {type(exc).__name__}") from exc
+        raise ImportError_(f"CSDb unreachable: {net.why(exc)}") from exc
     if (rest or SiteRest()).refused("csdb", r):
         raise ImportError_(SLOW_DOWN)
     links = re.findall(r"<Link>(.*?)</Link>", r.text)

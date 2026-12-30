@@ -121,6 +121,7 @@ export function Library() {
     if (!asked.current || !covers || covers.running) return
     asked.current = false
     if (covers.problem === 'unreachable') toast('The online cover collection can\'t be reached right now. Try again later.', 'error')
+    else if (covers.problem === 'offline') toast('Offline mode is on, so no covers were looked for online. You can switch it off in Settings, Internet.', 'error')
     else if (covers.problem === 'off') toast('Looking for covers online is turned off for this app (COVER_ART_ONLINE).', 'error')
     else toast(covers.found === covers.total ? `All ${covers.total} titles have a cover` : `${covers.found} of ${covers.total} titles have a cover. No picture was found for the others.`, covers.found ? 'ok' : 'info')
   }, [covers, toast])

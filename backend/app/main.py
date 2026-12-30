@@ -16,6 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from app import net
 from app.api import auth as auth_api
 from app.api import (
     device,
@@ -91,6 +92,8 @@ def create_app(config: ConfigStore | None = None, start_device: bool = True) -> 
     origins = [o.strip() for o in config.settings.CORS_ORIGINS.split(",") if o.strip()]
     if origins:
         app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["*"], allow_headers=["*"])
+
+    app.add_middleware(net.StayHome)
 
     def err(status: int, exc: Exception, kind: str) -> JSONResponse:
         return JSONResponse(status_code=status, content={"detail": str(exc), "kind": kind})

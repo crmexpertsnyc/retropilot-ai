@@ -27,6 +27,8 @@ from urllib.parse import urlparse
 
 import httpx
 
+from app import net
+
 log = logging.getLogger("c64.softpatch")
 
 REPO = "jusii/prkl_ultimate"
@@ -173,7 +175,7 @@ class SoftPatch:
                 data = await self._download(client, rel)
             except (httpx.HTTPError, ValueError) as exc:
                 log.warning("softpatch download: %s", exc)
-                raise SoftPatchError(f"Could not get the patch from GitHub ({type(exc).__name__}). Try again later.") from exc
+                raise SoftPatchError(f"Could not get the patch from GitHub ({net.why(exc)}). Try again later.") from exc
             finally:
                 if self.http is None:
                     await client.aclose()
@@ -183,7 +185,7 @@ class SoftPatch:
                 await asyncio.to_thread(copy_and_verify, host, rel["file"], data, s.C64_ULTIMATE_PASSWORD, self.ftp_port)
             except (OSError, EOFError, ftplib.Error) as exc:
                 log.warning("softpatch copy: %s", exc)
-                raise SoftPatchError(f"Could not copy the patch to the C64 ({exc or type(exc).__name__}).") from exc
+                raise SoftPatchError(f"Could not copy the patch to the C64 ({exc or net.why(exc)}).") from exc
             log.info("softpatch %s copied to %s", rel["version"], FOLDER)
             return {"version": rel["version"], "file": rel["file"], "folder": FOLDER.strip("/"), "date": rel["date"],
                     "notesUrl": rel["notesUrl"], "sha256": rel["sha256"]}

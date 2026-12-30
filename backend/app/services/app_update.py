@@ -20,6 +20,7 @@ from typing import Any
 
 import httpx
 
+from app import net
 from app.version import PACKAGED
 
 ROOT = Path(__file__).resolve().parents[3]          # project root (backend/app/services → ../../..)
@@ -71,6 +72,7 @@ class AppUpdate:
             self.state = st
             return self.status()
         try:
+            net.need_internet()
             if self.repo:
                 st["source"] = "release"
                 client = self.http or httpx.AsyncClient(timeout=20, headers={"User-Agent": "c64-console-update-check"})
@@ -111,6 +113,8 @@ class AppUpdate:
         """Start scripts/update.ps1 detached; it restarts the console when done (Windows installs only)."""
         if not self.can_apply():
             raise RuntimeError(f"Update from a terminal: {self.status()['command']}")
+        if net.offline():
+            raise RuntimeError(net.MESSAGE)
         script = ROOT / "scripts" / "update.ps1"
         flags = 0x08000000 | 0x00000200          # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP (DETACHED_PROCESS: never runs)
         env = {**os.environ, **({"C64_CONSOLE_REPO": self.repo} if self.repo else {})}

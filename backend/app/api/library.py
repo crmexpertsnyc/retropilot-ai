@@ -9,6 +9,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
+from app import net
 from app.container import Container
 from app.library.formats import DISK_FORMATS, EMULATOR_FORMATS
 from app.library.places import PlaceFilter, counts, places
@@ -571,7 +572,7 @@ async def import_source(body: ImportSourceBody, c: Container = Depends(get_conta
     except (SourceError, ImportError_) as exc:
         raise HTTPException(400, str(exc)) from exc
     except Exception as exc:  # noqa: BLE001 - network trouble at the archive
-        raise HTTPException(502, f"the archive could not be reached: {type(exc).__name__}") from exc
+        raise HTTPException(502, f"the archive could not be reached: {net.why(exc)}") from exc
     return {"gameId": game_id}
 
 

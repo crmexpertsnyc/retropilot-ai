@@ -31,6 +31,8 @@ from typing import Any
 
 import httpx
 
+from app import net
+
 UA = "C64-AI-Console/1.0 (BBS directory; monthly)"
 SYNCTERM_URL = "https://syncterm.bbsdev.net/syncterm.lst"
 TBG_SITE = "https://www.telnetbbsguide.com"
@@ -123,7 +125,7 @@ async def _get(url: str, http: httpx.AsyncClient | None) -> bytes:
         r.raise_for_status()
         return r.content
     except httpx.HTTPError as exc:
-        raise SourceError(f"{url} — {type(exc).__name__}") from exc
+        raise SourceError(f"{url} — {net.why(exc)}") from exc
     finally:
         if http is None:
             await client.aclose()
