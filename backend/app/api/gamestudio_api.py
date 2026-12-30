@@ -350,7 +350,7 @@ async def library(pid: str, bid: str, s: GameStudio = Depends(person)):
     return await s.to_library(pid, bid)
 
 
-@router.post("/games/{pid}/builds/{bid}/editor", summary="Copy the source into AI Studio")
+@router.post("/games/{pid}/builds/{bid}/editor", summary="Copy the source into Byte School")
 def editor(pid: str, bid: str, s: GameStudio = Depends(person)):
     return s.to_editor(pid, bid)
 

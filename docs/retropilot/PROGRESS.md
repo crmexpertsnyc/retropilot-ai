@@ -152,7 +152,7 @@ It was beaten in VICE on PAL and NTSC too. **Open:** a person has to play it. Sc
    Done on 2026-12-28: hazards, boss, bonus rounds and a background for each level. For all games: a picture and color editor, a
    tune picker, and a button that copies a game. The copy gets a number in its title, because a game finds its high scores by title.
 6. Platform games: done on 2026-12-28, see above. Next a person plays "CAVERN KEYS". What they say decides what comes first:
-   scrolling, a boss, or the puzzle engine (see [implementation-roadmap.md](implementation-roadmap.md)). Ladders and moving
+   scrolling, a boss, or the puzzle engine (all built since; see [implementation-roadmap.md](implementation-roadmap.md)). Ladders and moving
    platforms are built, see above.
 
 7. Scrolling in the C64 platform engine, then Super CRM Brothers as a C64 game; after that Adventure Studio, phases 6 to 8
@@ -229,3 +229,19 @@ tests on the page too: the rules test does not know about the screen, sprites ov
 - The game in the library gets the cover too, unless a person set a screenshot there.
 - If the design changes and the picture is gone, the page says so and asks for another choice.
 - Not checked: a printed box, and a real page on itch.io.
+
+## Puzzle Studio (0.28.0)
+
+- New engine `c64-puzzle` and example game "THE QUIET DEPOT": twelve boards with ice, crates and plates, holes, cracked floor, gates, arrows and
+  gems. No lives and no clock; fire takes moves back. The title chooses the board to begin with. Up to three stars for a board.
+- The studio solves every board before it builds a game, and tells which one can't be finished. Boards come by lot, by words ("make board 3
+  harder") or from the new board editor, which solves the board while it is drawn and can show the way out.
+- The rules exist in 6502 code, in Python and in TypeScript. Tests compare all three on 40 random boards with 40 to 60 moves each, and
+  taking every move back; the checks of each build compare the whole board in the C64's memory after every move.
+- Example, quick check: 12 boards solved on PAL, the first 5 on NTSC, at most 35 to 47 % of the time of a picture. VICE (EmulatorJS core) PAL
+  and NTSC: two boards each, 20 moves compared.
+- Found on the way: a wide room with many gems has too many orders to find the shortest way. A second search now finds a good one, and the game
+  calls it the goal.
+- The checks of a run in VICE now also want points or solved boards when a kind of game has its own test player.
+- AI Studio is called Byte School now. Its address stays `/studio`.
+- Not checked: a real C64, the sound by ear, a person who judges how hard the boards are.

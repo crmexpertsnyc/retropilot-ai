@@ -994,7 +994,7 @@ class GameStudio:
             return self.get(pid)
 
     def to_editor(self, pid: str, bid: str) -> dict[str, Any]:
-        """The source as an ordinary project of AI Studio, to change by hand. The two don't follow each other afterwards."""
+        """The source as an ordinary project of Byte School, to change by hand. The two don't follow each other afterwards."""
         d = self._load(pid)
         b = self._build(d, bid)
         return {

@@ -19,7 +19,7 @@ What stands between today and the goal, with the size of the work. S is days, M 
 
 - **No outside assembler.** RetroPilot already had one that runs inside the app. Source from a person or a model never becomes a
   command on the computer. The program was byte for byte the same as the one from 64tass.
-- **No second studio.** AI Studio stays the place to write code by hand. A game can be copied there.
-- **No database change.** Games are folders, like the projects of AI Studio.
+- **No second studio.** Byte School stays the place to write code by hand. A game can be copied there.
+- **No database change.** Games are folders, like the projects of Byte School.
 - **The hosted parts are a different product.** Accounts, payments and separated customers don't fit into a program for one
   household. They need their own service that uses the same engine code.

@@ -131,7 +131,7 @@ class StorageCommands:
     async def _load(self, name: str, source: str, confirm: bool) -> dict[str, Any]:
         found = [p for p in self.c.studio.list() if not name or name.lower() in p["name"].lower()]
         if not found:
-            raise StorageError("There is no such project in AI Studio.")
+            raise StorageError("There is no such project in Byte School.")
         if len(found) > 1:
             raise StorageError("Which project: " + ", ".join(p["name"] for p in found[:5]) + "?")
         if source == "mcp":

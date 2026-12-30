@@ -289,13 +289,13 @@ async def c64_validate_basic(source: str) -> dict[str, Any]:
     return await _call("POST", "/api/projects/check", json={"source": source[:200000]})
 
 
-@mcp.tool(description="Save a BASIC V2 program as a project in AI Studio, on the console's PC. Returns its id and problems.")
+@mcp.tool(description="Save a BASIC V2 program as a project in Byte School, on the console's PC. Returns its id and problems.")
 async def c64_create_basic(name: str, source: str) -> dict[str, Any]:
     d = await _call("POST", "/api/projects", json={"name": name[:60], "source": source[:200000]})
     return {k: d[k] for k in ("id", "name", "check")}
 
 
-@mcp.tool(description="Replace the text of an AI Studio project; the previous text stays in its history.")
+@mcp.tool(description="Replace the text of a Byte School project; the previous text stays in its history.")
 async def c64_update_project(project_id: str, source: str) -> dict[str, Any]:
     d = await _call("PUT", f"/api/projects/{project_id}", json={"source": source[:200000]})
     return {k: d[k] for k in ("id", "name", "check")}
@@ -355,7 +355,7 @@ async def c64_mount_companion(location_id: int, drive: Literal["a", "b"] = "b") 
     return await _ask("mount", locationId=location_id, drive=drive)
 
 
-@mcp.tool(description="ASK to load an AI Studio project into the C64 without starting it. A person approves it in the console.")
+@mcp.tool(description="ASK to load a Byte School project into the C64 without starting it. A person approves it in the console.")
 async def c64_load_program(project_id: str) -> dict[str, Any]:
     return await _ask("load_project", projectId=project_id)
 

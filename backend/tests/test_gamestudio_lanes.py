@@ -109,7 +109,7 @@ def test_the_studio_knows_which_kind_of_game_is_meant():
     for text in ("a business simulation", "a racing game with lanes", "serve customers on the Amiga"):
         with pytest.raises(Unsupported):
             from_text(text)
-    assert "no puzzle engine" in from_text("a puzzle in space")[1][0]
+    assert "no racing engine" in from_text("a racing ship in space")[1][0]
 
 
 def test_a_long_description_is_read_by_its_headings():

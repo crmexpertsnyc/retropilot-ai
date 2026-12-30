@@ -86,7 +86,7 @@ export function WelcomePage() {
           <img src="/intro/c64-game.webp" width={768} height={544} alt="The title screen of Last Ferry at Midnight, an adventure for the C64" />
           <div>
             <h2>Make</h2>
-            <p>Game Studio builds real C64 games: space shooters, platform games, adventures and more. Draw the characters and the levels,
+            <p>Game Studio builds real C64 games: space shooters, platform games, puzzles, adventures and more. Draw the characters and the levels,
               then copy the game to your C64 or put it on the web. Last Ferry at Midnight was made with it.</p>
             {go('/game-studio', 'Open Game Studio')}
           </div>

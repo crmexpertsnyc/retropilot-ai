@@ -1,4 +1,4 @@
-"""The 30-day programming course in AI Studio."""
+"""The 30-day programming course in Byte School."""
 
 from __future__ import annotations
 

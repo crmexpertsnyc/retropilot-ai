@@ -11,7 +11,7 @@ something from outside). The state is the one after this phase.
 | Files, disks, sync, transfers | Implemented | `docs/unified-platform` |
 | TeensyROM | Partial | Never tried on a real cartridge |
 | Library, browser emulator, saves | Implemented | |
-| BASIC and 6502 projects | Implemented | AI Studio, `/studio` |
+| BASIC and 6502 projects | Implemented | Byte School, `/studio` |
 | Local AI models, cost records | Implemented | `app/ai` |
 | One switch that stops all internet use | Needs work | The Game Studio works offline; other features each have their own setting |
 
@@ -20,13 +20,14 @@ something from outside). The state is the one after this phase.
 | Feature | State | Where or why |
 |---|---|---|
 | Sentence to design, wishes, versions, going back | Implemented | `gamestudio/spec.py`, `services/gamestudio.py` |
-| Engine Registry, space shooter engine, lane game engine, platformer engine | Implemented | `gamestudio/engines` |
+| Engine Registry, space shooter engine, lane game engine, platformer engine, puzzle engine | Implemented | `gamestudio/engines` |
 | Finished example games with one click | Implemented | `POST /api/gamestudio/examples/{engine}` |
 | Bonus rounds and backdrops in lane games | Implemented | engine `service-lanes` 1.2.0 |
 | Hazards and a boss in lane games | Implemented | engine `service-lanes` 1.2.0 |
 | Own logo and named power-ups in lane games | Implemented | `gamestudio/picture.py`, engine 1.1.0 |
 | Design from a long description with headings | Implemented | Lane games: title, counters, people, level names. Platform games: title and level names; the rest is listed as left out |
 | Levels of a platform game drawn block by block, and checked that they can be finished | Implemented | `PlatformEditor.tsx`, `engines/platformer/model.py` |
+| Boards of a puzzle game drawn cell by cell, solved while they are drawn | Built | `PuzzleEditor.tsx`, `engines/puzzle/model.py`; never tried on a real C64 |
 | Ladders and moving platforms in platform games | Built | Since engine 1.1.0; never tried on a real C64 |
 | Bosses in platform games | Built | Engine 1.2.0; never tried on a real C64 |
 | Browser games: Super CRM Brothers | Built | `frontend/public/games/super-crm-brothers/index.html`, one file; a script finished an earlier version with three heroes, and the new level 1-4 with four of the eleven; a person liked an earlier version |
@@ -48,7 +49,7 @@ something from outside). The state is the one after this phase.
 | Cover suggestions from the description and the game | New | On the roadmap (C). Today one cover is drawn by rules |
 | Test in VICE, pictures | Implemented | Needs Node.js and Playwright on the server |
 | Test on a C64 | Partial | Built, not proven on real hardware |
-| Picture, level and SID editors | Partial | AI Studio draws sprites and characters; the engine takes text files; the Game Studio has a level editor for each kind of game, a picture editor and a tune picker |
+| Picture, level and SID editors | Partial | Byte School draws sprites and characters; the engine takes text files; the Game Studio has a level editor for each kind of game, a picture editor and a tune picker |
 | Draw a game's pictures again and choose its colors | Implemented | `sprites` and `colors` in a design, `SpriteEditor.tsx` |
 | Listen to tunes and pick one | Implemented | `GET /api/gamestudio/tunes`; the browser plays the notes, it does not imitate the SID chip |
 | Copy a game to start a new one | Implemented | `POST /api/gamestudio/games/{id}/copy` |

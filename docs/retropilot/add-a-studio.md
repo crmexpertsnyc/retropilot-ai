@@ -6,7 +6,9 @@ AI checks, builds, tests, gates, playtests, packages, the library and copying ar
 The working example is `backend/tests/lamp_puzzle`, a small puzzle that is registered only in `test_gamestudio_new_studio.py`. That test goes from
 a sentence over changes, a wrong and a right answer of a stand-in for a model, build, tests and gates to the package. The app does not offer it.
 
-## The smallest change for a Puzzle Studio
+A real one is the Puzzle Studio (`engines/puzzle`, `PuzzleEditor.tsx`), added in 0.28.0 with just the places in this table.
+
+## The smallest change for a new studio
 
 | Where | What | Lines in the example |
 |---|---|---|

@@ -1,4 +1,4 @@
-"""AI Studio tools and the course (feature matrix H). Programs are our own; nothing runs outside this process."""
+"""Byte School tools and the course (feature matrix H). Programs are our own; nothing runs outside this process."""
 
 import json
 import random

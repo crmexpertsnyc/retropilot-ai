@@ -9,7 +9,7 @@ import { Quiz } from './Quiz'
 import './handbook.css'
 
 const PARTS: { id: string; label: string; intro: string; rows: Row[]; mono?: boolean }[] = [
-  { id: 'basic', label: 'BASIC', intro: 'The words the C64 understands when you switch it on. Try the examples in AI Studio or on the C64.', rows: BASIC, mono: true },
+  { id: 'basic', label: 'BASIC', intro: 'The words the C64 understands when you switch it on. Try the examples in Byte School or on the C64.', rows: BASIC, mono: true },
   { id: 'pokes', label: 'Tricks', intro: 'Short lines that change something at once. They are gone when you switch the C64 off.', rows: POKES, mono: true },
   { id: 'keys', label: 'Keys', intro: 'Keys that do something special.', rows: KEYS },
   { id: 'files', label: 'Files', intro: 'What the letters after a file name mean.', rows: FILES },

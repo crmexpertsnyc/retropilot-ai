@@ -2,6 +2,7 @@ import type { Review, StoryState, StoryStep, World } from './adventure'
 import { get, post, request, send } from './api'
 import type { LaneLevel } from './lanePlan'
 import type { PlatformLevel } from './platformPlan'
+import type { Board } from './puzzlePlan'
 import type { Level } from './levelPlan'
 import type { Drawings } from './sprites'
 import type { Tune } from './tune'
@@ -25,14 +26,14 @@ export type Design = Record<string, string | number | boolean | string[] | Recor
 export interface GameProject {
   proposal?: string // a job of the model that just began
   id: string; request: string; notes: string[]; version: number; approved: number | null; stage: string; usd: number; limit: number
-  nameChecked: string | null; engine: EngineInfo; spec: Design; plan: Level[] | LaneLevel[] | PlatformLevel[]; problems: string[]; levels: Record<string, unknown>[]; builds: GameBuild[]; understood?: boolean; answer?: string[]
+  nameChecked: string | null; engine: EngineInfo; spec: Design; plan: Level[] | LaneLevel[] | PlatformLevel[] | Board[]; problems: string[]; levels: Record<string, unknown>[]; builds: GameBuild[]; understood?: boolean; answer?: string[]
   versions: { n: number; at: string; why: string; changes: string[]; by: string }[]
   runs: { agent: string; at: string; state: string; seconds: number; tries: number; why?: string }[]
 }
 /** From an engine's engine.json. `editor` and `actions` say which parts of the page a game gets. */
 export interface EngineInfo {
   id: string; name: string; version: string; license: string; summary: string; limitations: string[]
-  studio: string; editor: 'waves' | 'lanes' | 'blocks' | 'world'; actions: string[]; input: string; ask: string
+  studio: string; editor: 'waves' | 'lanes' | 'blocks' | 'world' | 'board'; actions: string[]; input: string; ask: string
 }
 export interface Match { engine: string; name: string; studio: string; in: string }
 export interface StudioAgent { id: string; name: string; does: string; seconds: number; tries: number; usd: number; approval: string; ready: boolean; on: boolean; health: string }

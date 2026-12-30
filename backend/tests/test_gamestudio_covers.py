@@ -17,6 +17,7 @@ WORDS = {
     "c64-platformer": "platform game with 5 levels",
     "c64-service-lanes": "serve customers in four lanes",
     "c64-adventure": "adventure game in an old museum",
+    "c64-puzzle": "puzzle game with ice and crates",
 }
 
 

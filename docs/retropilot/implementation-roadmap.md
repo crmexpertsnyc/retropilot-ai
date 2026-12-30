@@ -6,17 +6,17 @@ Order matters more than dates. A phase starts when the one before it meets its e
 |---|---|---|---|
 | 1 | C64 toolchain, first engine, tests, package | All milestone criteria below | Built; two criteria need a person |
 | 2 | Fixes from playtests, high score on disk (built), level editor (built) | Free demo approved | In work |
-| 3 | Lane game engine (built, on the owner's wish before the platformer; see [crm-the-game.md](crm-the-game.md)), platformer (built), then puzzle | Same tests and gates as the first engine | In work |
+| 3 | Lane game engine (built, on the owner's wish before the platformer; see [crm-the-game.md](crm-the-game.md)), platformer (built), puzzle (built in 0.28.0) | Same tests and gates as the first engine | Built; none of them was tried on a real C64 |
 | 4 | First free demo on itch.io, uploaded by a person | 30 days of real numbers | Needs an account |
-| 5 | Adventure and racing engines, second and third game | Demo has shown interest | |
+| 5 | Adventure engine (built, on the owner's wish), then racing; second and third game | Demo has shown interest | In work |
 | 6 | Hosted service: accounts, plans, credits | Decision by the owner, security review | |
 | 7 | Marketplace | Legal and tax advice, payment provider | |
 | 8 | Collector editions, more platforms | A game that sells; quotes approved | |
 
 ## Getting a finished game out (asked for by the owner on 2026-12-29)
 
-State: A is built and was started in VICE. B is built and tried on the simulator only; its goal needs a real C64 Ultimate. C is open. D is
-built, without a real upload so far.
+State: A is built and was started in VICE. B is built and tried on the simulator only; its goal needs a real C64 Ultimate. C is built, without
+a picture model. D is built, without a real upload so far.
 
 | # | Goal | There already | To build | Done when |
 |---|---|---|---|---|

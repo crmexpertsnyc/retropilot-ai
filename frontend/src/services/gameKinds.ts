@@ -34,6 +34,11 @@ const KINDS: Record<string, GameKind> = {
     extraLife: 'An extra life every 10,000 points', wish: 'Level 2 should be an ice cave',
     hint: '“add 2 levels”, “fewer enemies”, “make level 3 look like snow”, “new layout for level 2” or “call level 1 The Old Mine”', levels: 'Levels',
   },
+  'puzzle': {
+    texts: [...TITLE, ['presents', 'Line above the title', 38]], lists: [['win_lines', (i) => `When you win, line ${i + 1}`, 4, 38]],
+    numbers: [['levels', 'Boards', 1, 20]], extraLife: '', wish: 'Board 3 should be harder',
+    hint: '“add 2 boards”, “make board 3 harder”, “another board 4”, “without cracks” or “make board 2 look like a garden”', levels: 'Boards',
+  },
   'point-and-click-adventure': {
     texts: [['title', 'Title', 22], ...TITLE.slice(1), ['presents', 'Line above the title', 38]], lists: [], numbers: [], extraLife: '',
     wish: 'Call it The Lost Page', hint: '“call it The Lost Page”, “other colors” or “a new tune”', levels: 'Rooms and story',
@@ -60,6 +65,7 @@ export const EXAMPLES: Record<string, string> = {
   'c64-space-shooter': 'Create a Commodore 64 space shooter with ten levels, joystick support, original SID music, three boss battles, power-ups and a high-score system.',
   'c64-adventure': 'A point-and-click adventure called "The Lost Page": a quiet night in an old archive, with calm music.',
   'c64-platformer': 'A platform game with five levels of three screens in an old castle: run, jump, find the keys and reach the door. 4 lives.',
+  'c64-puzzle': 'A puzzle game in a frozen warehouse with ten boards: slide over ice, push crates onto plates, find every gem and reach the way out.',
   'c64-service-lanes': 'A lane game about running a small business: serve customers at four counters called Sales, Support, Success and Billing, and catch their contracts. Five levels and 3 lives.',
 }
 

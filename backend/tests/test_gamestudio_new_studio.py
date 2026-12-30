@@ -23,8 +23,8 @@ FOLDER = Path(lamp_puzzle.__file__).parent
 def puzzle(studio, monkeypatch):  # noqa: F811
     """All that has to be told to the app: the studio's name, the page's editor for it, and the engine."""
     info = json.loads((FOLDER / "engine.json").read_text(encoding="utf-8"))
-    monkeypatch.setitem(engines.STUDIOS, "puzzle", ("Puzzle Studio", "Only for tests."))
-    monkeypatch.setattr(engines, "EDITORS", engines.EDITORS | {"boards"})
+    monkeypatch.setitem(engines.STUDIOS, "lamps", ("Lamp Studio", "Only for tests."))
+    monkeypatch.setattr(engines, "EDITORS", engines.EDITORS | {"lamps"})
     more = dict(engines.ENGINES)
     engines.register(more, engines.Engine(info["id"], info, lamp_puzzle.generate, lamps))
     before = dict(engines.ENGINES)
@@ -37,12 +37,12 @@ def puzzle(studio, monkeypatch):  # noqa: F811
 def test_a_new_studio_goes_from_a_sentence_to_a_package(puzzle):
     c = puzzle
     said = ok(c.get(URL))
-    assert "puzzle" in {s["id"] for s in said["studios"]}
+    assert "lamps" in {s["id"] for s in said["studios"]}
     assert ok(c.post(f"{URL}/match", json={"text": "a lamp puzzle"}))["matches"][0]["engine"] == "test-lamps"
-    g = ok(c.post(f"{URL}/games", json={"text": 'a lamp puzzle called "Night Shift"', "studio": "puzzle"}))
+    g = ok(c.post(f"{URL}/games", json={"text": 'a lamp puzzle called "Night Shift"', "studio": "lamps"}))
     at = f"{URL}/games/{g['id']}"
     assert (g["spec"]["title"], g["spec"]["genre"]) == ("NIGHT SHIFT", "lamp-puzzle")
-    assert next(x for x in ok(c.get(URL))["projects"] if x["id"] == g["id"])["studio"] == "puzzle"
+    assert next(x for x in ok(c.get(URL))["projects"] if x["id"] == g["id"])["studio"] == "lamps"
     # changes in words and by hand, checked by the engine's own design
     assert ok(c.post(f"{at}/change", json={"text": "add a board"}))["version"] == 2
     assert c.put(f"{at}/design", json={"plan": [{"name": "BAD", "presses": [25]}]}).status_code == 400
@@ -77,8 +77,8 @@ def test_an_ai_only_fills_in_the_fields_of_the_new_design(puzzle):
 
 
 def test_the_app_does_not_know_the_test_puzzle(studio):  # noqa: F811
-    assert "test-lamps" not in engines.ENGINES and "puzzle" not in engines.STUDIOS
-    assert "puzzle" not in {s["id"] for s in ok(studio.get(URL))["studios"]}
+    assert "test-lamps" not in engines.ENGINES and "lamps" not in engines.STUDIOS
+    assert "lamps" not in {s["id"] for s in ok(studio.get(URL))["studios"]}
 
 
 def test_conversations_and_rules_work_without_the_adventure_engine():
