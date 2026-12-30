@@ -404,15 +404,15 @@ def _clauses(text: str) -> list[str]:
 
 OTHER_GENRES = {
     "text adventure": r"text adventure|interactive fiction",
-    "puzzle": r"puzzle|tetris|match.?3",
+    "falling-block": r"tetris|falling.?blocks?|match.?3",
     "role-playing": r"rpg|role.?playing|quest",
     "racing": r"racing|racer|driving",
 }
 SHOOTER = r"shoot|shmup|\bspace|\baliens?\b|galax|\bstar(s|ship|ships)?\b"
 KINDS_OF_GAMES = (
-    "The studio can make space shooters, platform games, lane games where you serve customers at counters, and point-and-click "
-    "adventures. Use words like “space shooter”, “platform game with 5 levels”, “serve customers in four lanes” or "
-    "“adventure game”."
+    "The studio can make space shooters, platform games, lane games where you serve customers at counters, puzzles, and "
+    "point-and-click adventures. Use words like “space shooter”, “platform game with 5 levels”, “serve customers in four lanes”, "
+    "“puzzle with ice and crates” or “adventure game”."
 )
 OTHER_PLATFORMS = r"\b(amiga|nes|nintendo|game ?boy|atari|ms-?dos|genesis|mega ?drive|mega65|zx|spectrum|snes)\b"
 PALETTE_WORDS = {

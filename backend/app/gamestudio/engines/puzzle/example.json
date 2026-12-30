@@ -1,0 +1,231 @@
+{
+ "genre": "puzzle",
+ "title": "THE QUIET DEPOT",
+ "tagline": "ONE ROBOT, TWELVE ROOMS",
+ "levels": 12,
+ "music_seed": 11,
+ "mood": "calm",
+ "win_lines": [
+  "WELL DONE!",
+  "EVERY CRATE IS WHERE IT BELONGS",
+  "THE LIGHTS CAN GO OUT NOW"
+ ],
+ "plan": [
+  {
+   "name": "COLD FEET",
+   "look": "frost",
+   "hint": "ON ICE YOU SLIDE TO THE NEXT STOP",
+   "rows": [
+    "                    ",
+    "                    ",
+    "     #########      ",
+    "     #E.#....##     ",
+    "     ##.iiiiii#     ",
+    "     #..ii#**i#     ",
+    "     #P.#....##     ",
+    "     #########      ",
+    "                    ",
+    "                    ",
+    "                    "
+   ]
+  },
+  {
+   "name": "THE FIRST CRATE",
+   "look": "store",
+   "hint": "PUSH A CRATE ONTO EVERY PLATE",
+   "rows": [
+    "                    ",
+    "                    ",
+    "      ########      ",
+    "      #....E.#      ",
+    "      #.#.oB##      ",
+    "      ##...TP#      ",
+    "       ##o...#      ",
+    "        ######      ",
+    "                    ",
+    "                    ",
+    "                    "
+   ]
+  },
+  {
+   "name": "OLD FLOORS",
+   "look": "ruins",
+   "hint": "CRACKED FLOOR BREAKS BEHIND YOU",
+   "rows": [
+    "                    ",
+    "        ######      ",
+    "       ##E.#.#      ",
+    "      ##xxP..#      ",
+    "      #..#..x#      ",
+    "      #x.#x.o#      ",
+    "      #..o..x#      ",
+    "      #.#o##.#      ",
+    "      ########      ",
+    "                    ",
+    "                    "
+   ]
+  },
+  {
+   "name": "THE COOLING ROOM",
+   "look": "frost",
+   "hint": "CRATES SLIDE TOO",
+   "rows": [
+    "                    ",
+    "      ########      ",
+    "      #...P..#      ",
+    "      #Tiii..#      ",
+    "      #.iii.E#      ",
+    "      #.ii#..#      ",
+    "      #....B.#      ",
+    "      #o.oo.##      ",
+    "      #######       ",
+    "                    ",
+    "                    "
+   ]
+  },
+  {
+   "name": "THE COURTYARD",
+   "look": "garden",
+   "hint": "ARROWS CAN BE CROSSED ONE WAY ONLY",
+   "rows": [
+    "                    ",
+    "                    ",
+    "     ##########     ",
+    "     #...#....#     ",
+    "     ##...vo.##     ",
+    "     #.o#.#...#     ",
+    "     #<.^#.P..#     ",
+    "     ##......E#     ",
+    "      #########     ",
+    "                    ",
+    "                    "
+   ]
+  },
+  {
+   "name": "BEHIND BARS",
+   "look": "station",
+   "hint": "PLATES OPEN THE GATES",
+   "rows": [
+    "                    ",
+    "    ###########     ",
+    "    #o#.#..G..#     ",
+    "    #.....#####     ",
+    "    #o...o.#        ",
+    "    #.#...P#        ",
+    "    #.TB...#        ",
+    "    #.#..E.#        ",
+    "    ########        ",
+    "                    ",
+    "                    "
+   ]
+  },
+  {
+   "name": "THIN ICE",
+   "look": "frost",
+   "hint": "",
+   "rows": [
+    "                    ",
+    "     #########      ",
+    "     #xiiii..#      ",
+    "     #xiiiiE.#      ",
+    "     #...x..##      ",
+    "     #x.##xo##      ",
+    "     #.o..#.x#      ",
+    "     #ox..x#P#      ",
+    "     #########      ",
+    "                    ",
+    "                    "
+   ]
+  },
+  {
+   "name": "THE OLD CELLAR",
+   "look": "ruins",
+   "hint": "",
+   "rows": [
+    "                    ",
+    "     #####          ",
+    "     #.#P#          ",
+    "     #xEB##         ",
+    "     #....###       ",
+    "     #TTB.BG#       ",
+    "     #....###       ",
+    "     #.x.##         ",
+    "     #####          ",
+    "                    ",
+    "                    "
+   ]
+  },
+  {
+   "name": "WET PAINT",
+   "look": "station",
+   "hint": "",
+   "rows": [
+    "                    ",
+    "    ############    ",
+    "    #..<Tiiiiii#    ",
+    "    #TE<Bi#ii#i#    ",
+    "    #.B>Piiiiii#    ",
+    "    #*iiiiiiii##    ",
+    "    #i#iiiiii###    ",
+    "    #iiiiiiii.v#    ",
+    "    ############    ",
+    "                    ",
+    "                    "
+   ]
+  },
+  {
+   "name": "SHELF SPACE",
+   "look": "store",
+   "hint": "",
+   "rows": [
+    "                    ",
+    "                    ",
+    "    ############    ",
+    "    #.#...#.P..#    ",
+    "    #.....#o.#.#    ",
+    "    #.....#.B.T#    ",
+    "    ##..O.GB.E.#    ",
+    "    #.o...#....#    ",
+    "    ############    ",
+    "                    ",
+    "                    "
+   ]
+  },
+  {
+   "name": "CAREFUL STEPS",
+   "look": "ruins",
+   "hint": "",
+   "rows": [
+    "                    ",
+    "    ##########      ",
+    "    #...oG...#      ",
+    "    #Po.x#.#E##     ",
+    "    ##...#....#     ",
+    "    ##...#.#.##     ",
+    "    #.#B.#.###      ",
+    "    #T...#B#        ",
+    "    #x...#.#        ",
+    "    ########        ",
+    "                    "
+   ]
+  },
+  {
+   "name": "THE LAST DELIVERY",
+   "look": "frost",
+   "hint": "",
+   "rows": [
+    "                    ",
+    "                    ",
+    "    ###########     ",
+    "    #E..T.><.o#     ",
+    "    #i#iiiiT<.#     ",
+    "    #iiiiiiBB.#     ",
+    "    #i#iiii..P#     ",
+    "    ###########     ",
+    "                    ",
+    "                    ",
+    "                    "
+   ]
+  }
+ ]
+}

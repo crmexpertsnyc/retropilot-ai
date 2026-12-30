@@ -174,17 +174,18 @@ def judge(
             seen("pause").get("state") == 6 and seen("resume").get("state") == 2,
             f"{seen('pause').get('state')}, {seen('resume').get('state')}",
         ),
+        *(mind.checks() if mind else []),
         *(
-            mind.checks()
-            if mind
-            else [
+            [
                 check(
                     "score",
                     kind.WINS[0],
-                    played.get("kills", 0) >= 1 and played.get("score", 0) > 0,
+                    played.get("kills", 0) >= getattr(mind, "least", 1) and played.get("score", 0) > 0,
                     f"{played.get('kills')} {kind.WINS[1]}, {played.get('score')} points",
                 )
             ]
+            if hasattr(kind, "WINS")
+            else []
         ),
         check("speed", f"About {want} pictures a second", abs(fps - want) <= want * 0.15, f"{fps}"),
     ]
