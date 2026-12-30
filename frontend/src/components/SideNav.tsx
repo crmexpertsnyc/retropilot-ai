@@ -6,7 +6,7 @@ import { PixelIcon } from './PixelIcon'
 import type { PixelName } from './PixelIcon'
 import { useDialog } from '../hooks/useDialog'
 import { useAppUpdate } from '../services/appUpdate'
-import { useLook } from '../services/look'
+import { useLegacy, useLook } from '../services/look'
 
 export const ICONS: Record<string, PixelName> = {
   '/': 'home',
@@ -96,6 +96,11 @@ const GROUPS: Group[] = [
 export const PAGES: Item[] = [HOME, ...GROUPS.flatMap((g) => g.items), SETTINGS]
 
 const KEY = 'c64.navOpen'
+/** The old version (Settings, Look): all groups open, with its signs and names. What you fold is remembered where it was then. */
+const OLD_KEY = 'c64.navCollapsed'
+const GROUP_SIGNS: Record<string, string> = { play: '🎮', c64: '📺', discover: '🌐', hobby: '🧰' }
+const OLD_NAMES: Record<string, string> = { play: 'Play', hobby: 'Hobby' }
+const stored = (key: string): string[] => { try { const got = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(got) ? got : [] } catch { return [] } }
 const matches = (item: Item, path: string) =>
   [item.to, ...(item.also ?? [])].some((p) => p !== '/' && (path === p || path.startsWith(p + '/')))
 
@@ -107,14 +112,19 @@ const matches = (item: Item, path: string) =>
 export function SideNav({ online, canInput, fresh }: { online: boolean; canInput: boolean; fresh: number }) {
   const { pathname } = useLocation()
   const { pins } = useLook()
+  const legacy = useLegacy()
   const version = useAppUpdate().st?.version
   const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => (!i.needsInput || canInput) && (BROWSER_PLAY || !i.browserPlay)) }))
   const here = (all: boolean) => groups.find((g) => g.items.some((i) => (all || !pins.includes(i.to)) && matches(i, pathname)))?.id ?? null
   const current = here(false)
-  const [opened, setOpened] = useState<string[]>(() => {
-    try { return JSON.parse(localStorage.getItem(KEY) || '[]') } catch { return [] }
-  })
+  const [opened, setOpened] = useState(() => stored(KEY))
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(opened)) } catch { /* private mode */ } }, [opened])
+  const [folded, setFolded] = useState(() => stored(OLD_KEY))
+  const fold = (id: string) => {
+    const next = folded.includes(id) ? folded.filter((x) => x !== id) : [...folded, id]
+    setFolded(next)
+    try { localStorage.setItem(OLD_KEY, JSON.stringify(next)) } catch { /* private mode */ }
+  }
   const [sheet, setSheet] = useState<string | null>(null)
   useEffect(() => setSheet(null), [pathname])
 
@@ -123,16 +133,16 @@ export function SideNav({ online, canInput, fresh }: { online: boolean; canInput
   const link = (i: Item, groupId?: string) => (
     <NavLink key={i.to} to={i.to} data-area={groupId ?? (i.to === '/settings' ? 'c64' : 'home')} end={i.to === '/'} title={groupId === 'c64' && !online ? `${i.hint ?? i.label} — your C64 is offline` : i.hint}
       className={({ isActive }) => `nav-link ${isActive || matches(i, pathname) ? 'active' : ''} ${groupId === 'c64' && !online ? 'nav-dim' : ''}`}>
-      <PixelIcon name={ICONS[i.to] ?? 'star'} size={18} /><span className="nav-label">{i.label}</span>
+      <PixelIcon name={ICONS[i.to] ?? 'star'} old={i.to === '/controller' ? '✥' : undefined} size={18} /><span className="nav-label">{i.label}</span>
       {i.to === '/news' && badge(fresh)}
     </NavLink>
   )
   const heading = (g: Group, open: boolean) => (
-    <button className="nav-head" onClick={() => toggle(g.id)} aria-expanded={open} title={open ? 'Fold this group' : 'Show this group'}>
-      <span className="nav-head-label">{g.label}</span>
+    <button className="nav-head" onClick={() => (legacy ? fold(g.id) : toggle(g.id))} aria-expanded={open} title={open ? 'Fold this group' : 'Show this group'}>
+      {legacy && <span aria-hidden>{GROUP_SIGNS[g.id]}</span>}<span className="nav-head-label">{legacy ? OLD_NAMES[g.id] ?? g.label : g.label}</span>
       {g.id === 'c64' && <span className={`nav-dot ${online ? 'on' : ''}`} title={online ? 'C64 online' : 'C64 offline'} />}
       {g.id === 'discover' && !open && badge(fresh)}
-      <span className="nav-caret" aria-hidden>{open ? '−' : '+'}</span>
+      <span className="nav-caret" aria-hidden>{legacy ? (open ? '▾' : '▸') : open ? '−' : '+'}</span>
     </button>
   )
 
@@ -151,17 +161,17 @@ export function SideNav({ online, canInput, fresh }: { online: boolean; canInput
     <>
       <nav className="nav-desktop" aria-label="Main">
         {link(HOME)}
-        {groups.flatMap((g) => g.items.filter((i) => pins.includes(i.to)).map((i) => link(i, g.id)))}
-        {groups.filter((g) => g.items.some((i) => !pins.includes(i.to))).map((g) => {
-          const open = g.id === current || opened.includes(g.id)
+        {!legacy && groups.flatMap((g) => g.items.filter((i) => pins.includes(i.to)).map((i) => link(i, g.id)))}
+        {groups.filter((g) => legacy || g.items.some((i) => !pins.includes(i.to))).map((g) => {
+          const open = legacy ? g.id === here(true) || !folded.includes(g.id) : g.id === current || opened.includes(g.id)
           return (
             <div key={g.id} data-area={g.id} className={`nav-section ${open ? 'open' : ''}`}>
               {heading(g, open)}
-              {open && <div className="nav-items">{g.items.filter((i) => !pins.includes(i.to)).map((i) => link(i, g.id))}</div>}
+              {open && <div className="nav-items">{g.items.filter((i) => legacy || !pins.includes(i.to)).map((i) => link(i, g.id))}</div>}
             </div>
           )
         })}
-        <div className="nav-bottom"><PixelPet />{link(SETTINGS)}
+        <div className="nav-bottom">{!legacy && <PixelPet />}{link(SETTINGS)}
           {version && <Link className="nav-version" to="/settings#updates-app">Version {version}</Link>}</div>
       </nav>
 
@@ -174,7 +184,7 @@ export function SideNav({ online, canInput, fresh }: { online: boolean; canInput
           return (
             <button key={t.id} className={`nav-tab ${active ? 'active' : ''} ${sheet === t.id ? 'open' : ''}`}
               onClick={() => setSheet(sheet === t.id ? null : t.id)} aria-expanded={sheet === t.id}>
-              <PixelIcon name={t.icon} size={20} /><span>{t.label}</span>
+              <PixelIcon name={t.icon} old={GROUP_SIGNS[t.id]} size={20} /><span>{t.label}</span>
               {t.id === 'c64' && <span className={`nav-dot ${online ? 'on' : ''}`} />}
               {t.id === 'discover' && badge(fresh)}
             </button>

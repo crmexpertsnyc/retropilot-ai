@@ -5,6 +5,8 @@ import type { CatalogItem, CommandResult } from '../shared/types'
 import { Modal } from './common'
 import type { AiCosts } from '../services/api'
 import { modelName, money } from '../services/money'
+import { useLegacy } from '../services/look'
+import { OldSign } from './OldSign'
 import { AskAnswer } from './AskAnswer'
 import type { AskResult } from './AskAnswer'
 
@@ -13,6 +15,7 @@ const EXAMPLES = ['Play Bruce Lee', "What's mounted?", 'What are the best C64 sh
 interface Exchange { id: number; text: string; result?: CommandResult; error?: string; ask?: boolean }
 
 export function CommandBar({ context = {}, compact = false }: { context?: Record<string, unknown>; compact?: boolean }) {
+  const legacy = useLegacy()
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [log, setLog] = useState<Exchange[]>([])
@@ -92,24 +95,24 @@ export function CommandBar({ context = {}, compact = false }: { context?: Record
 
   return (
     <div className={`commandbar ${compact ? 'commandbar-compact' : ''}`}>
-      {!compact && <p className="commandbar-ready" aria-hidden>READY.</p>}
+      {!compact && !legacy && <p className="commandbar-ready" aria-hidden>READY.</p>}
       <form className="commandbar-form" onSubmit={(e) => { e.preventDefault(); run(text) }}>
         <button type="button" className={`btn btn-sm ask-toggle ${askMode ? 'on' : ''}`} onClick={() => { setAskMode((v) => !v); inputRef.current?.focus() }}
           title={askMode ? 'Ask mode: questions answered by your AI (with web search). Click for commands.' : 'Commands (questions are recognised too). Click for Ask mode.'}
-          aria-pressed={askMode}>{askMode ? 'Ask' : 'Do'}</button>
+          aria-pressed={askMode}><OldSign s={askMode ? '💬' : '▶'} />{askMode ? 'Ask' : 'Do'}</button>
         <input
           ref={inputRef}
           data-command-input
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={askMode ? 'Ask anything about the C64' : 'Play or ask'}
+          placeholder={askMode ? 'Ask anything about the C64' : legacy ? 'Tell your C64…  e.g. “play Bruce Lee”, or ask “what are the best racing games?”' : 'Play or ask'}
           aria-label="Command"
           maxLength={300}
           autoComplete="off"
         />
         {SpeechRec && (
           <button type="button" className={`btn btn-ghost mic ${listening ? 'mic-on' : ''}`} onClick={listen}
-            title="Speak a command (browser speech recognition)" aria-label="Speak a command">Speak</button>
+            title="Speak a command (browser speech recognition)" aria-label="Speak a command">{legacy ? '🎙' : 'Speak'}</button>
         )}
         <button className="btn btn-primary" disabled={busy || !text.trim()}>{busy ? '…' : 'Go'}</button>
       </form>
@@ -120,7 +123,7 @@ export function CommandBar({ context = {}, compact = false }: { context?: Record
       )}
       {costs?.perQuestion != null && (askMode || !compact) && (
         <div className="cost-line">
-          <span>Each question costs about {money(costs.perQuestion)}</span>
+          <span><OldSign s="💰" />Each question costs about {money(costs.perQuestion)}</span>
           <span className="muted small">{modelName(costs.model)}{costs.engine === 'off' ? ', no web search' : ` + ${costs.engine === 'claude' ? 'Claude' : 'Brave'} web search`}
             {' · '}this month: about {money(costs.month.usd)} · <Link to="/settings#ai">Change</Link></span>
         </div>

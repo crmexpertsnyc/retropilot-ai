@@ -1,3 +1,4 @@
+import { useLegacy } from '../services/look'
 import { PixelIcon } from './PixelIcon'
 import { createPortal } from 'react-dom'
 import { useEffect, useState } from 'react'
@@ -120,13 +121,14 @@ export function ShareAccessPanel({ compact = false }: { compact?: boolean }) {
 
 /** Top-bar button that opens the panel in a dialog. */
 export function ShareButton() {
+  const legacy = useLegacy()
   const [open, setOpen] = useState(false)
   const box = useDialog(open, () => setOpen(false))
 
   return (
     <>
       <button className="btn btn-ghost btn-sm" onClick={() => setOpen(true)} title="Open this console on a phone, tablet or another computer">
-        <PixelIcon name="phone" /><span className="sr-only">Open on phone</span>
+        <PixelIcon name="phone" old="📱" /><span className={legacy ? 'hide-sm' : 'sr-only'}>Open on phone</span>
       </button>
       {/* Rendered into <body>: the top bar's backdrop blur would otherwise pin this "fixed" dialog to the
           bar, pushing it off the top of the screen. */}

@@ -5,6 +5,8 @@ import { useSyncExternalStore } from 'react'
  * light. index.html puts it on the page before the first picture is drawn (window.applyLook).
  */
 export interface Look {
+  /** The whole interface: as it is now, or as it was up to 0.21 (services/surface.ts). */
+  ui: 'new' | 'legacy'
   theme: 'dark' | 'light' | 'auto'
   color: 'blue' | 'green' | 'amber' | 'red' | 'purple' | 'cyan' | 'pink'
   size: 'small' | 'normal' | 'large' | 'huge'
@@ -40,7 +42,7 @@ export interface Look {
 }
 
 export const PLAIN_LOOK: Look = {
-  theme: 'dark', color: 'blue', size: 'normal', font: 'retro', reading: 'easy', motion: 'auto', start: '/', pins: ['/library', '/stream', '/game-studio'], hide: [],
+  ui: 'new', theme: 'dark', color: 'blue', size: 'normal', font: 'retro', reading: 'easy', motion: 'auto', start: '/', pins: ['/library', '/stream', '/game-studio'], hide: [],
   scenery: 'moving', lines: 'off', pet: 'cat', clicks: 'off', saver: 'off', saverKind: 'random', opening: 'random', openingWhen: 'visit', openingLength: 'normal', openingSound: false, greeting: '',
 }
 export const HOME_PARTS: [string, string][] = [
@@ -51,6 +53,7 @@ export const MAX_PINS = 8
 
 const KEY = 'c64.look'
 export const CHOICES = {
+  ui: ['new', 'legacy'],
   theme: ['dark', 'light', 'auto'], color: ['blue', 'green', 'amber', 'red', 'purple', 'cyan', 'pink'], size: ['small', 'normal', 'large', 'huge'],
   font: ['retro', 'c64', 'arcade', 'terminal', 'handheld', 'typewriter', 'plain'], reading: ['easy', 'same'], motion: ['auto', 'less'],
   scenery: ['moving', 'still', 'off'], lines: ['off', 'on'],
@@ -100,11 +103,14 @@ const listeners = new Set<() => void>()
 const show = () => { (window as unknown as { applyLook?: (l: Look) => void }).applyLook?.(now); listeners.forEach((f) => f()) }
 
 export const look = () => now
+export function onLook(f: () => void) { listeners.add(f) }
 export function setLook(change: Partial<Look>): void {
   now = readLook(JSON.stringify({ ...now, ...change }))
   try { localStorage.setItem(KEY, JSON.stringify(now)) } catch { /* private window: until the page is closed */ }
   show()
 }
+/** Is the old version on? */
+export const useLegacy = () => useLook().ui === 'legacy'
 export function useLook(): Look {
   return useSyncExternalStore((f) => { listeners.add(f); return () => { listeners.delete(f) } }, look)
 }

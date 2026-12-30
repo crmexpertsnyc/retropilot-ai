@@ -1,3 +1,4 @@
+import { OldSign } from './OldSign'
 import { PixelIcon } from './PixelIcon'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -22,7 +23,7 @@ export function DailyMoment() {
   if (!m || !(m.game || m.tune || m.magazine || m.bbs)) return null
   const day = new Date(`${m.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
   return (
-    <Card title={<>Today's C64 moment <span className="muted small">{day}</span></>} className="moment">
+    <Card title={<><OldSign s="✨" />Today's C64 moment <span className="muted small">{day}</span></>} className="moment">
       <div className="moment-grid">
         {m.game && (
           <Link className="moment-item" to={`/games/${m.game.id}`}>

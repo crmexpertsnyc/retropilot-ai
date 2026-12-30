@@ -4,7 +4,7 @@ import { APP_NAME, BROWSER_PLAY } from '../edition'
 import { startTour, tourDone } from '../components/Tour'
 import { api } from '../services/api'
 import { introSeen } from '../services/intro'
-import { setLook, useLook } from '../services/look'
+import { setLook, useLegacy, useLook } from '../services/look'
 import { Scenery } from '../scene/Scenery'
 import { Tiles } from '../scene/Tiles'
 import { OPENINGS } from '../opening/draw'
@@ -37,6 +37,7 @@ function Typing() {
 
 /** The introduction: what RetroPilot does and where to begin. First visit, and from Home and Settings after that. */
 export function WelcomePage() {
+  const legacy = useLegacy()
   const navigate = useNavigate()
   const { opening, greeting } = useLook()
   const [ready, setReady] = useState<boolean | null>(null)
@@ -56,7 +57,7 @@ export function WelcomePage() {
       <header className="intro-top">
         <div className="brand-stripes"><i /><i /><i /><i /></div>
         <strong className="brand-name">{APP_NAME}</strong>
-        <button className="btn btn-ghost btn-sm" onClick={() => setLook({ theme: light ? 'dark' : 'light' })}>{light ? 'Dark' : 'Light'}</button>
+        {!legacy && <button className="btn btn-ghost btn-sm" onClick={() => setLook({ theme: light ? 'dark' : 'light' })}>{light ? 'Dark' : 'Light'}</button>}
       </header>
       <main>
         <section className="intro-hero">

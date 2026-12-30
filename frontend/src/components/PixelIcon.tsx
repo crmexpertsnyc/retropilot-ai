@@ -1,3 +1,5 @@
+import { useLegacy } from '../services/look'
+
 /** Our own 12×12 icons, drawn like C64 characters: one pixel, one square. */
 const ART = {
   home: '.....##.....|....####....|...######...|..########..|.##########.|############|..########..|..###..###..|..###..###..|..###..###..|..###..###..|............',
@@ -36,8 +38,16 @@ const ART = {
   wrench: '.......###..|......##....|......##...#|......###.##|......#####.|.....#####..|....###.....|...###......|..###.......|.###........|.##.........|............',
 } as const
 export type PixelName = keyof typeof ART
+/** The signs of the old version (Settings, Look, Interface). */
+const SIGNS: Partial<Record<PixelName, string>> = {
+  home: '◉', joystick: '🎮', screen: '▣', world: '🌐', more: '☰', note: '🎵', phone: '📟', disk: '🗂', parts: '🛒', sliders: '⚙', books: '▤', cabinet: '🕹', folder: '🔎',
+  tidy: '🧹', lens: '⌕', down: '⤓', sync: '⇄', play: '◧', list: '♫', check: '⚑', picture: '▦', stick: '💾', keyboard: '🖧', question: '🩺', star: '🆕', book: '📖', bag: '🛍',
+  calendar: '📅', page: '📚', code: '⌨', brush: '🚀', blocks: '🧸', trophy: '📦', wrench: '🔧',
+}
 
-export function PixelIcon({ name, size = 18 }: { name: PixelName; size?: number }) {
+export function PixelIcon({ name, size = 18, old }: { name: PixelName; size?: number; /** its sign in the old version, where that is not the usual one */ old?: string }) {
+  const legacy = useLegacy()
+  if (legacy) return <span className="nav-icon" style={size > 24 ? { fontSize: size } : undefined} aria-hidden>{old ?? SIGNS[name] ?? '•'}</span>
   const d = ART[name].split('|').flatMap((row, y) => [...row.matchAll(/#+/g)].map((m) => `M${m.index} ${y}h${m[0].length}v1h-${m[0].length}z`)).join('')
   return <svg className="pixel-icon" width={size} height={size} viewBox="0 0 12 12" shapeRendering="crispEdges" fill="currentColor" aria-hidden><path d={d} /></svg>
 }
