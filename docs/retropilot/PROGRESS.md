@@ -309,3 +309,24 @@ Stage 3 of [CRM: THE GAME](crm-the-game.md), in engine `service-lanes` 1.3.0, so
 - Checked: rules on PAL and NTSC, each new kind by itself, mistakes, the score at its end, three title rounds; the same bytes from 64tass; VICE
   x64sc on PAL and NTSC with pictures. The busiest picture on NTSC ends 27 lines before the next one.
 - **Open:** a person has to say whether the new customers are fun and whether round two is too fast. Nothing was tried on a real C64.
+
+## C64 games as a web page (0.32.0)
+
+Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio builds.
+
+- **One page, one file** (`gamestudio/web.py`, `webplayer.html`): the finished program and a small player of our own, about 45 to 75 KB. No ROM, no
+  emulator core, nothing loaded from or sent to anywhere. Under a build: "Phone and web page", with a QR code for the home network.
+- The player knows what the studio's engines use: the 6510, the VIC-II with line interrupts and sprites, three voices of the SID without its
+  filter, and the KERNAL calls for the high score. **It is not a C64 emulator**: other programs do not run in it. An engine that uses more of
+  the machine has to be tried in it. It always runs as PAL.
+- Touch joystick and fire (both at once), keys, gamepad, pause, sound, full screen. High scores stay in the player's browser. "Score picture"
+  makes a PNG on the device; it goes only where the player sends it.
+- "Put it on the web" is the same as for Super CRM Brothers. Its Publish buttons open for a C64 build only after the release approval; the
+  download works before. The zip now has a manifest, an icon and a service worker, so a site with https can offer to install the game and it
+  plays without internet. That goes for both kinds of games. A game published on Vercel is still the page alone.
+- Checked: all eight examples start and play. For the six engines the same joystick for 1,322 pictures gives the same states, lives and
+  scores as the machine of the quick check (`test_gamestudio_web.py`). Title and first level of four games compared by eye with VICE x64sc PAL: the same
+  picture, slightly other colors. 1 to 2 ms for a picture on the computer used. In Chromium as an iPhone 13, upright and on its side: two
+  fingers, score picture, pause, high score kept; the installed copy started with its server switched off.
+- **Open:** no real phone, no Safari, and nobody has heard its sound. The page of RetroPilot itself has no https at home, so installing works only
+  from a website.

@@ -133,5 +133,6 @@ export const gameStudio = {
   editor: (id: string, b: string) => post<{ projectId: string }>(`${of(id, b)}/editor`),
   formats: (id: string, b: string) => request<{ formats: BuildFormat[] }>('GET', `${of(id, b)}/formats`),
   as: (id: string, b: string, kind: string) => `${of(id, b)}/as/${kind}`,
+  web: (id: string, b: string) => `${of(id, b)}/web`,
   file: (id: string, b: string, name: string) => `${of(id, b)}/files/${name}`,
 }

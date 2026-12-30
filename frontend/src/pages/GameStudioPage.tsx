@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { BuildFiles } from '../components/BuildFiles'
+import { BuildWeb } from '../components/BuildWeb'
 import { Card, Empty, Modal, Stat, formatBytes } from '../components/common'
 import { useToast } from '../components/Toasts'
 import { BROWSER_PLAY } from '../edition'
@@ -430,6 +431,7 @@ function BuildCard({ g, b, studio, busy, act, run }: {
           <button className="btn btn-ghost" disabled={!!busy} onClick={() => run('editor', async () => { await gameStudio.editor(g.id, b.id); navigate('/studio') })}>Copy the source to Byte School</button>
         </div>
         <BuildFiles game={g.id} build={b.id} title={title} />
+        <BuildWeb game={g.id} build={b.id} title={title} approved={!!b.approved} />
         {b.hardware.length > 0 && <p role="status">{(() => {
           const h = b.hardware[b.hardware.length - 1]
           return h.simulated ? 'Started on the simulated C64. That proves nothing about a real one.'

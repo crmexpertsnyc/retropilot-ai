@@ -108,7 +108,11 @@ test('the package for the web is a real zip with the game in it, and the embed c
   const file = `${mkdtempSync(`${tmpdir()}/rp`)}/a.zip`
   writeFileSync(file, Buffer.from(await zip(webPackage(page, game.title)).arrayBuffer()))
   const out = execFileSync('python3', ['-c', "import sys,zipfile;z=zipfile.ZipFile(sys.argv[1]);assert z.testzip() is None;print(z.namelist());sys.stdout.write(z.read('index.html').decode())", file], { maxBuffer: 1e7 }).toString()
-  assert.ok(out.startsWith("['index.html', 'HOW TO PUT IT ON THE WEB.txt']\n")); assert.equal(out.slice(out.indexOf('\n') + 1), page)
+  assert.ok(out.startsWith("['index.html', 'manifest.webmanifest', 'sw.js', 'icon.svg', 'HOW TO PUT IT ON THE WEB.txt']\n"))
+  const inside = out.slice(out.indexOf('\n') + 1)
+  assert.deepEqual(readGame(inside), game); assert.equal(inside.replace(/<link rel="manifest".*\n/, ''), page)
+  const odd = webPackage('<head></head>', '<b>"&: x'); assert.equal(JSON.parse(odd['manifest.webmanifest']).name, '<b>"&'); assert.match(odd['icon.svg'], />B<\/text>/)
+  for (const src of [...JSON.parse(odd['manifest.webmanifest']).icons.map((i: { src: string }) => i.src), 'sw.js']) assert.ok(src in odd)
   const code = embedCode('https://a.b/"><script>', '"><script>'); assert.equal(code.includes('<script'), false); assert.match(code, /^<iframe [^<]*><\/iframe>$/)
 })
 

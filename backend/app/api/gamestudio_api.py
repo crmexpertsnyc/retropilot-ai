@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from pydantic import BaseModel, Field
 
 from app.container import Container
@@ -366,6 +366,11 @@ def made(pid: str, bid: str, kind: str, s: GameStudio = Depends(studio)):
     return Response(
         data, media_type="application/octet-stream", headers={"Content-Disposition": f'attachment; filename="{name}"'}
     )
+
+
+@router.get("/games/{pid}/builds/{bid}/web", summary="The build as one web page that plays it, also on a phone")
+def web_page(pid: str, bid: str, s: GameStudio = Depends(studio)):
+    return HTMLResponse(s.web_page(pid, bid), headers={"Cache-Control": "no-store"})
 
 
 @router.get("/games/{pid}/builds/{bid}/files/{name:path}", summary="A file of a build")

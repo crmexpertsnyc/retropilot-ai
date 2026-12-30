@@ -18,9 +18,9 @@ A stage starts when a person has played the one before it and found it fun.
 | Stage | Content | State |
 |---|---|---|
 | 1 | Four lanes; New Lead, Angry and VIP; contracts, combos, lives, satisfaction; three levels; report; ranks; title screen; logo | **Built**, waits for a playtest |
-| 2 | More customers, hazards, power-ups, eight levels with their own backgrounds, extra life rules | Eight levels, the Enterprise customer (wants two things) the five customers below, five power-ups, four hazards and a backdrop for each level are **built** |
+| 2 | More customers, hazards, power-ups, eight levels with their own backgrounds, extra life rules | Eight levels, the Enterprise customer (wants two things), the five customers below, five power-ups, four hazards and a backdrop for each level are **built** |
 | 3 | Boss "The Broken CRM", bonus rounds, endless mode, demonstration on the title screen, instructions | **Built** (0.32.0), waits for a playtest |
-| 4 | Web edition: touch, share card made on the device, installable | Planned; the C64 game already plays in the browser |
+| 4 | Web edition: touch, share card made on the device, installable | **Built** (0.32.0) for every C64 game of the studio; waits for a try on a real phone |
 | 5 | Online scores and challenges; store pages; marketing | Planned; needs accounts, costs and approval |
 
 ## Customers
