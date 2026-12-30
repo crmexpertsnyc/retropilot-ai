@@ -96,6 +96,7 @@ UI edits are stored in `DATA_DIR/settings.json` (created with owner‑only permi
 | `SIMULATE_C64`, `SIMULATE_PROFILE` | Simulation mode (`modern` / `legacy`) |
 | `LIBRARY_PATHS` | Game folders (`;`‑separated); local paths, mounted shares or UNC paths |
 | `AI_PROVIDER`, `AI_BASE_URL`, `AI_MODEL`, `AI_API_KEY` | Claude by default (needs an API key; `none` = AI off) |
+| `OFFLINE_MODE` | `true` keeps the whole app off the internet; the home network keeps working |
 | `STREAM_TARGET_HOST` | Where the Ultimate sends UDP video/audio (auto‑detected) |
 | `VISION_ENABLED` + limits | Experimental AI vision control (off) |
 | `DATABASE_URL` | SQLite by default; PostgreSQL via `postgresql+psycopg://…` + `pip install ".[postgres]"` |
@@ -145,7 +146,9 @@ UI edits are stored in `DATA_DIR/settings.json` (created with owner‑only permi
 * **Cover art** — real box art and title screens from the libretro thumbnails collection (~2,800 C64
   titles), CSDB screenshots that pass a quality check, and otherwise the best in‑game frame captured while
   you play (loading/BASIC screens are skipped). Library → **🖼 Find cover art** fills in existing titles; a
-  cover you choose yourself is never replaced. Set `COVER_ART_ONLINE=false` to keep everything offline.
+  cover you choose yourself is never replaced. Set `COVER_ART_ONLINE=false` to never look for covers online.
+* **Offline mode** — Settings → Internet: one switch that keeps the whole app off the internet, with a list of everything that
+  uses it. Your C64, your phones, and an AI model on your own computer keep working. (`OFFLINE_MODE=true` in `.env` does the same.)
 * **OBS** — add a Browser Source with `http://<host>:8064/stream-view` for a chrome‑free picture + sound.
 * **Gamepad** — a USB/Bluetooth controller navigates the app (D‑pad/stick, A select, B back, Start =
   Display) and drives the remote Ultimate menu; on firmware with network input it's the C64 joystick.

@@ -260,3 +260,21 @@ tests on the page too: the rules test does not know about the screen, sprites ov
   joystick of its last 64 steps, so nothing is guessed. And the quick check did not notice rivals of another speed; now it does.
 - The assembler lets this engine use the memory behind the BASIC ROM; for all others the limit is as before.
 - Not checked: a real C64, the sound by ear, a person who judges how hard the races are.
+
+## Offline mode (0.30.0)
+
+- One switch, Settings, Internet (`OFFLINE_MODE`), keeps the whole app off the internet. The home network goes on: the C64, phones, the smart
+  plug, another RetroPilot at home, an AI program on this computer. Below it stands a list of everything that uses a network, and what it does now.
+- `app/net.py` has the gates: every `httpx` request with each step of a redirect, `socket.getaddrinfo` (an outside name is refused before it is
+  looked up), `open_connection`, and a check before git, the updater, butler and ffmpeg start. A home name that points outside is refused too.
+- Switching on also stops the background job at work, a live stream to outside and open calls to boards. A stopped job writes no result. Jobs that
+  need no internet (backup, saves folder, copying to the C64, library sync at home) go on.
+- In the browser, each page gets a Content-Security-Policy that allows only its own server: pictures, videos and scripts from outside stay out.
+- Any device at home may switch it on. Switching it off needs this computer or the console password.
+- Tests: `tests/test_offline.py`. One of them reads the source and fails when a file starts using the network without being on the list.
+- Found on the way: the emulator in the browser (EmulatorJS) asks its maker's site for a newer version at every start; it is on the list and
+  stops too. Ollama's cloud models counted as "on this computer"; now they count as the internet, also for the Game Studio's own permission.
+- Clicked through in a browser with the switch on: 14 pages, Super CRM Brothers, and a racing game in the emulator, no request to outside.
+- Limits: a link a person clicks opens in the browser; a local AI program may go online by itself; a request already under way may still end; a
+  proxy in the environment is used for home addresses as before.
+- Not checked: Windows, and the network traffic measured from outside the app.

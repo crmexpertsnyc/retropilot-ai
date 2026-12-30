@@ -35,7 +35,7 @@ export function AdventureAi({ id, version, ai, blocked, busy, play, accept }: {
   const run = async (job: () => Promise<unknown>) => { setWaits(true); setProblem(''); try { await job() } catch (e) { setProblem(errorMessage(e)) } finally { setWaits(false) } }
   const ask = (body: Parameters<typeof gameStudio.propose>[1]) => run(async () => { const x = await gameStudio.propose(id, body); setP(x); setText(''); setList(await gameStudio.proposals(id)) })
   const off = busy || waits || working
-  if (!ai.usable && !list.length) return <p className="muted">{ai.configured ? 'Your AI model is on the internet, and the studio may not send texts there. You can allow it in the settings of the Game Studio.' : 'No AI model is set up. You can add one in the settings under “AI assistant”.'} Everything in the editor works without it.</p>
+  if (!ai.usable && !list.length) return <p className="muted">{ai.offline ? 'Offline mode is on, and your AI model is on the internet. You can switch it off in Settings, Internet.' : ai.configured ? 'Your AI model is on the internet, and the studio may not send texts there. You can allow it in the settings of the Game Studio.' : 'No AI model is set up. You can add one in the settings under “AI assistant”.'} Everything in the editor works without it.</p>
   return <div className="ad-ai">
     <p className="muted small">The AI only suggests. You see every change before it is used, and accepting adds a version you can go back from.{!ai.local && ' Your text and the story of this game are sent to the internet and cost a little. Your own pictures and your name are not sent.'}</p>
     <label className="field">What should the AI do?

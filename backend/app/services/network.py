@@ -11,6 +11,8 @@ import subprocess
 import time
 from typing import Any
 
+from app import net
+
 _TAILSCALE_NET = ipaddress.ip_network("100.64.0.0/10")
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)      # Windows: no console window flashing up in the installed app
 _ts_cache: tuple[float, str | None] = (0.0, None)
@@ -94,7 +96,7 @@ async def _tailscale_https(port: int) -> str | None:
 async def answers_at(ip: str, port: int) -> bool:
     """Does the console accept connections at this address of its own? (No, if it was started for this PC only.)"""
     try:
-        _, writer = await asyncio.wait_for(asyncio.open_connection(ip, port), 1.5)
+        _, writer = await asyncio.wait_for(net.open_connection(ip, port), 1.5)
     except (OSError, TimeoutError):
         return False
     writer.close()

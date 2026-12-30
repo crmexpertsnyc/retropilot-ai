@@ -20,6 +20,7 @@ from typing import Any
 
 from sqlalchemy import delete, select, update
 
+from app import net
 from app.models.bbs import BbsBoard, BbsCall, BbsImportRun, BbsUserData
 from app.services import bbs_art, bbs_net
 from app.services.bbs_sources import SOURCES, Record, SourceError, normalize_host
@@ -419,6 +420,7 @@ class BbsService:
         b = self.board(board_id)
         if b is None:
             raise LookupError("no such board")
+        net.need_internet()                  # says nothing about the board, so nothing is written down
         ok, err = await self._probe(b.host, b.port)
         self._record_check(board_id, ok, err)
         return self.get(board_id, admin=True)

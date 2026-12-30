@@ -25,6 +25,8 @@ import time
 from dataclasses import asdict, dataclass, field
 from typing import Any, Literal
 
+from app import net
+
 from .client import HANDLER_404_HINTS, ROUTE_404_HINTS, UltimateClient, UltimateConnectionError
 from .transport import UltimateResponse
 
@@ -170,7 +172,7 @@ async def _tcp_probe(host: str, port: int, timeout: float = 2.0) -> tuple[State,
     if not host:
         return "unknown", "no host"
     try:
-        reader, writer = await asyncio.wait_for(asyncio.open_connection(host, port), timeout)
+        reader, writer = await asyncio.wait_for(net.open_connection(host, port), timeout)
     except (TimeoutError, OSError) as exc:
         return "unsupported", f"port {port} closed ({type(exc).__name__})"
     banner = b""

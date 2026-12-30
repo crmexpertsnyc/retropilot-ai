@@ -20,6 +20,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
 
+from app import net
 from app.container import Container
 
 from .deps import get_container
@@ -79,6 +80,8 @@ async def room_info(code: str, c: Container = Depends(get_container)):
 
 
 def _stun(c: Container) -> list[str]:
+    if net.offline():
+        return []                       # inside the home two players find each other without it
     raw = getattr(c.settings, "NETPLAY_STUN", "stun:stun.l.google.com:19302") or ""
     return [u.strip() for u in raw.split(",") if u.strip().startswith(("stun:", "stuns:"))]
 

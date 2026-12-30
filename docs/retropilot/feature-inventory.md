@@ -13,7 +13,7 @@ something from outside). The state is the one after this phase.
 | Library, browser emulator, saves | Implemented | |
 | BASIC and 6502 projects | Implemented | Byte School, `/studio` |
 | Local AI models, cost records | Implemented | `app/ai` |
-| One switch that stops all internet use | Needs work | The Game Studio works offline; other features each have their own setting |
+| One switch that stops all internet use | Implemented | `app/net.py`, Settings, Internet. The home network goes on; links a person clicks still open |
 
 ## AI Game Studio
 
@@ -40,14 +40,14 @@ something from outside). The state is the one after this phase.
 | Drawing the heroes of a browser game | Built | Head and body by hand, build, height and colors; the movements follow |
 | Browser game as a package for a website | Built | Zip, embed code, steps for WordPress, itch.io and others; nothing is uploaded. Not tried on a real website |
 | Publish a browser game on Vercel or itch.io | Built, **no real upload yet** | After a key and a confirmed click by the owner; tested with stand-ins |
-| Super CRM Brothers for the C64 | New | Asked for on 2026-12-29. Needs scrolling in the platform engine first |
+| Super CRM Brothers for the C64 | Built | Platform engine 1.3.0 and later; never tried on a real C64 |
 | Writing adventures with AI | Built, **no real model tried** | 53 tests and a browser run with a stand-in |
-| Scrolling in platform games | New | The screens change at the side |
+| Scrolling in platform games | Built | Platform engine 1.3.0; never tried on a real C64 |
 | Puzzle, adventure, racing engines | Built | Never tried on a real C64 |
 | Build: PRG, D64 | Implemented | Own assembler, compared with 64tass |
 | CRT, TAP, T64, D71, D81 | Built | Made from a finished build; started in VICE. Not on real drives, a tape or a real cartridge |
 | Copy a build to the C64 Ultimate with one button | Built, **no real C64 yet** | Chooses format, storage and folder; compares the copy; never replaces a file. Tried on the simulator |
-| Cover suggestions from the description and the game | New | On the roadmap (C). Today one cover is drawn by rules |
+| Cover suggestions from the description and the game | Implemented | `gamestudio/covers.py`, up to eight, no AI |
 | Test in VICE, pictures | Implemented | Needs Node.js and Playwright on the server |
 | Test on a C64 | Partial | Built, not proven on real hardware |
 | Picture, level and SID editors | Partial | Byte School draws sprites and characters; the engine takes text files; the Game Studio has a level editor for each kind of game, a picture editor and a tune picker |
@@ -67,7 +67,7 @@ something from outside). The state is the one after this phase.
 | First game (free demo) | Partial | Playable; needs a human playtest and a checked name |
 | Second and third game | New | |
 | itch.io page text, cover, package | Implemented | Draft only |
-| Publish on itch.io with butler | New | On the roadmap (D). Needs an account and an API key |
+| Publish on itch.io with butler | Built, **no real upload yet** | Browser games only; needs a key of the owner |
 
 ## Marketplace, collectors, business
 

@@ -26,6 +26,8 @@ from typing import TYPE_CHECKING, Any
 
 import httpx
 
+from app import net
+
 from .storage import StorageError
 
 if TYPE_CHECKING:
@@ -69,6 +71,8 @@ class WebPublish:
     async def publish(self, place: str, game: str, target: str, page: str) -> dict[str, Any]:
         if '<script id="game"' not in page or not page.lstrip().lower().startswith("<!doctype html"):
             raise StorageError("This is not a game made here.")
+        if net.offline():
+            raise StorageError(net.MESSAGE)
         async with self._lock:
             done = await (self._vercel(target.strip(), page) if place == "vercel" else self._itch(target.strip(), page))
             done |= {"target": target.strip(), "at": datetime.now(UTC).isoformat(timespec="seconds")}
@@ -93,7 +97,7 @@ class WebPublish:
                 try:
                     r = await http.request(method, VERCEL + path, json=body, headers={"Authorization": f"Bearer {token}"})
                 except httpx.HTTPError as exc:
-                    raise StorageError(f"Vercel could not be reached ({type(exc).__name__}). Try again later.") from None
+                    raise StorageError(f"Vercel could not be reached ({net.why(exc)}). Try again later.") from None
                 if r.status_code in (401, 403):
                     raise StorageError("Vercel refused the token. Make a new one there and enter it here.")
                 return r

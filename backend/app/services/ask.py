@@ -18,6 +18,7 @@ from typing import Any
 
 import httpx
 
+from app import net
 from app.ai import costs
 from app.ai.providers import AIProvider, AIProviderError, AnthropicProvider, WebSearchOff, extract_json
 from app.config import Settings
@@ -63,7 +64,7 @@ async def brave_search(query: str, key: str, count: int = 8, timeout: float = 10
         try:
             r = await client.get(BRAVE_URL, params=params, headers=headers)
         except httpx.HTTPError as exc:
-            raise AskError(f"Brave Search unreachable: {type(exc).__name__}") from exc
+            raise AskError(f"Brave Search unreachable: {net.why(exc)}") from exc
     if r.status_code in (401, 403):
         raise AskError("Brave Search rejected the API key")
     if r.status_code == 429:
@@ -113,14 +114,14 @@ class AskService:
     def web_search_on(self) -> bool:
         """Brave is ready. The app's other features (guides, details, events, …) only ever search with Brave."""
         s = self.settings
-        return bool(s.BRAVE_API_KEY) and s.ASK_WEB_SEARCH
+        return bool(s.BRAVE_API_KEY) and s.ASK_WEB_SEARCH and not net.offline()
 
     @property
     def engine(self) -> str:
         """Who searches the web for a question: "claude", "brave" or "off"."""
         s = self.settings
         if s.WEB_SEARCH_ENGINE == "claude" and isinstance(self.provider, AnthropicProvider):
-            return "claude" if s.ASK_WEB_SEARCH else "off"
+            return "claude" if s.ASK_WEB_SEARCH and not net.offline() else "off"
         return "brave" if self.web_search_on else "off"
 
     def answering(self, engine: str) -> AIProvider:

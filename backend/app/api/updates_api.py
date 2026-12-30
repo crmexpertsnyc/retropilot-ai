@@ -73,6 +73,8 @@ async def run_now(key: str, c: Container = Depends(get_container)):
         c.scheduler.request(key)
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
     return {"queued": True, "running": c.scheduler.running}
 
 

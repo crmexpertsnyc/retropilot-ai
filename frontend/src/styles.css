@@ -649,6 +649,9 @@ details.advanced[open] { display: grid; gap: 1rem; }
 .keys-table { width: 100%; border-collapse: collapse; font-size: .85rem; }
 .keys-table td { padding: .2rem .4rem; border-bottom: 1px solid var(--line); vertical-align: top; }
 .keys-table td:first-child { font-weight: 600; white-space: nowrap; width: 40%; }
+.net-table th { text-align: left; padding: .2rem .4rem; } .net-table td { padding: .45rem .4rem; } .net-table td:first-child { white-space: normal; width: 34%; } .net-table .badge { white-space: nowrap; }
+@media (max-width: 700px) { .net-table thead { display: none; } .net-table tr { display: block; padding: .5rem 0; border-bottom: 1px solid var(--line); } .net-table td, .net-table td:first-child { display: block; width: auto; border: 0; padding: .1rem 0; } }
+.offline-switch { color: var(--text); font-size: 1rem; } a.offline-badge { text-decoration: none; }
 
 /* ---------- play modes: 📺 On my C64 vs 💻 In browser ---------- */
 .play-choice { display: inline-flex; gap: .35rem; flex-wrap: wrap; }

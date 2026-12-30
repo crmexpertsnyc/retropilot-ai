@@ -6,6 +6,7 @@ import asyncio
 import logging
 from typing import Any
 
+from app import net
 from app.ai.engine import CommandEngine
 from app.ai.providers import make_provider
 from app.ai.vision import VisionController
@@ -33,6 +34,7 @@ class Container:
     def __init__(self, config: ConfigStore):
         self.config = config
         s = config.settings
+        net.follow(lambda: config.settings.OFFLINE_MODE)
         s.data_path.mkdir(parents=True, exist_ok=True)
         self.sf = init_db(s.database_url)
         from app.ai import costs
@@ -170,6 +172,8 @@ class Container:
         changed = {k for k in after if before.get(k) != after.get(k)}
         if "NEWS_MONITOR" in changed:
             self.scheduler.start()          # turned on: start checking (turned off: the loop idles)
+        if "OFFLINE_MODE" in changed:
+            await self._switched(s.OFFLINE_MODE)
         if changed & AI_KEYS:
             self.provider = make_provider(s)
             self.engine.provider = self.provider
@@ -178,6 +182,16 @@ class Container:
         if changed & BRIDGE_KEYS:
             await self.device.configure_bridge()
         return s
+
+    async def _switched(self, offline: bool) -> None:
+        """Offline mode went on: what is using the internet now stops too. Off: what failed before may try again."""
+        if offline:
+            self.scheduler.drop_internet()
+            if self.live.running and self.live.mode == "live" and self.live.outside:
+                await self.live.stop()
+        else:
+            self.boxart.try_again()
+        self.hub.publish("offline", {"on": offline})
 
     def ai_status(self) -> dict[str, Any]:
         return self.provider.describe()
@@ -275,7 +289,7 @@ class Container:
             current, source = g.cover_url, extra.get("coverSource")
         if current and source in self.STRONG_SOURCES and not force:
             return {"gameId": game_id, "source": source, "coverUrl": current}
-        online = self.settings.COVER_ART_ONLINE
+        online = self.settings.COVER_ART_ONLINE and not net.offline()
         # 1-2. Box art / title screen.
         try:
             art = await self.boxart.art_for(title, alts) if online else None
@@ -327,6 +341,8 @@ class Container:
                     self.hub.publish("covers", dict(self.cover_state))
                 if not self.settings.COVER_ART_ONLINE:
                     self.cover_state["problem"] = "off"
+                elif net.offline():
+                    self.cover_state["problem"] = "offline"
                 elif self.boxart.out_of_reach:
                     self.cover_state["problem"] = "unreachable"
             finally:

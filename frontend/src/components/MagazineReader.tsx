@@ -1,11 +1,13 @@
 import '../pages/magazines.css'
 import { useDialog } from '../hooks/useDialog'
+import { useOffline } from '../services/offline'
 
 export interface ReaderTarget { title: string; readerUrl: string; link: string }
 
 /** 📖 The Internet Archive's own book reader for one issue, embedded (the scan stays on archive.org). */
 export function MagazineReader({ target, onClose }: { target: ReaderTarget | null; onClose: () => void }) {
   const box = useDialog(!!target, onClose)
+  const offline = useOffline()
   if (!target) return null
   return (
     <div className="mag-reader-backdrop" onClick={onClose}>
@@ -15,8 +17,8 @@ export function MagazineReader({ target, onClose }: { target: ReaderTarget | nul
           <a className="btn btn-ghost btn-sm" href={target.link} target="_blank" rel="noopener noreferrer">open on archive.org ↗</a>
           <button className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close">✕</button>
         </header>
-        <iframe className="mag-reader-frame" src={target.readerUrl} title={target.title} allowFullScreen
-          referrerPolicy="no-referrer" />
+        {offline ? <p className="center">Offline mode is on, so this magazine can't open: it is on archive.org. You can switch it off in Settings, Internet.</p> : <iframe className="mag-reader-frame" src={target.readerUrl} title={target.title} allowFullScreen
+          referrerPolicy="no-referrer" />}
       </div>
     </div>
   )

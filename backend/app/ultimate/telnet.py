@@ -14,6 +14,8 @@ from __future__ import annotations
 import asyncio
 import logging
 
+from app import net
+
 log = logging.getLogger("c64.telnet")
 
 IAC = 0xFF
@@ -60,4 +62,4 @@ def escape_outgoing(data: bytes) -> bytes:
 
 
 async def open_telnet(host: str, port: int = 23, timeout: float = 5.0) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
-    return await asyncio.wait_for(asyncio.open_connection(host, port), timeout)
+    return await asyncio.wait_for(net.open_connection(host, port), timeout)

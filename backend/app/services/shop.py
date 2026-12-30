@@ -29,6 +29,7 @@ from urllib.parse import quote_plus, urljoin, urlparse
 import httpx
 from sqlalchemy import select
 
+from app import net
 from app.models.db import Game, GameIssue, Media, NewsItem
 from app.models.shop import PriceWatch
 
@@ -238,7 +239,7 @@ class EbayClient:
                 headers["X-EBAY-C-ENDUSERCTX"] = f"affiliateCampaignId={camp}"
             r = await client.get(f"{self.API}/buy/browse/v1/item_summary/search", params=params, headers=headers)
         except httpx.HTTPError as exc:
-            raise EbayError(f"eBay unreachable: {type(exc).__name__}") from exc
+            raise EbayError(f"eBay unreachable: {net.why(exc)}") from exc
         finally:
             if self._http is None:
                 await client.aclose()

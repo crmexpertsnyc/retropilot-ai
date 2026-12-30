@@ -7,6 +7,7 @@ export const SECTIONS: { id: string; label: string; hint: string; also?: string[
   { id: 'saves', label: 'Saves and backups', hint: 'saved games, copies of your data' },
   { id: 'ai', label: 'AI', hint: 'key, model, spending, privacy', also: ['mcp'] },
   { id: 'updates', label: 'Updates', hint: 'new versions, how often news is checked', also: ['updates-app'] },
+  { id: 'internet', label: 'Internet', hint: 'offline mode, everything that uses the internet', also: ['offline'] },
   { id: 'online', label: 'Publishing and shops', hint: 'itch.io, Vercel, streaming, eBay', also: ['publish', 'streaming'] },
   { id: 'memory', label: 'Memory', hint: 'RAM in use, free up memory' },
   { id: 'advanced', label: 'Advanced', hint: 'logs, servers, what the C64 can do' },

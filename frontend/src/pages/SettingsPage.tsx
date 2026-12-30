@@ -6,6 +6,7 @@ import { BackupsCard } from '../components/BackupsCard'
 import { UpdatesPanel } from '../components/UpdatesPanel'
 import { FirmwareNotice } from '../components/FirmwareNotice'
 import { InstallCard } from '../components/InstallCard'
+import { OfflineCard } from '../components/OfflineCard'
 import { MemoryCard } from '../components/MemoryCard'
 import { LookSettings } from '../components/LookSettings'
 import { SECTIONS, sectionOf } from '../services/settingsSections'
@@ -335,6 +336,7 @@ export function SettingsPage() {
         </div>
       </Card>
       </>}
+      {section === 'internet' && <OfflineCard />}
       {section === 'memory' && <MemoryCard />}
       {section === 'advanced' && <>
       <Card title="Logs and servers">

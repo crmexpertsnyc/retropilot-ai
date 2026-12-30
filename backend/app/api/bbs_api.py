@@ -27,6 +27,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, WebSocket
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from app import net
 from app.auth import cookie_from, is_local, session_valid
 from app.container import Container
 from app.services import bbs_net
@@ -48,6 +49,7 @@ HELP = {
     "silent": "Nothing answered in time. The board may be down or busy. Try again later.",
     "private": "Boards may only be on the public internet.",
     "rules": "This address can't be used for boards.",
+    "offline": "",
     "connect": "The board may be down, or busy — try again later.",
 }
 
@@ -314,8 +316,8 @@ async def relay(ws: WebSocket, board_id: int, mode: str = "ansi", protocol: str 
                                                                 opener=svc.opener, timeout=CONNECT_TIMEOUT)
         except bbs_net.DestinationError as exc:
             outcome = {"name": "name not found", "private": "not allowed", "rules": "not allowed", "refused": "refused",
-                       "silent": "no answer"}.get(exc.step, "no connection")
-            await fail(f"Couldn't connect: {exc}. {HELP.get(exc.step, HELP['connect'])}", step=exc.step)
+                       "silent": "no answer", "offline": "offline mode"}.get(exc.step, "no connection")
+            await fail(f"Couldn't connect: {exc}. {HELP.get(exc.step, HELP['connect'])}".strip(), step=exc.step)
             return
         use_telnet = (protocol if protocol in ("telnet", "raw") else b.protocol) == "telnet"
         tn = bbs_net.TelnetClient("PETSCII" if mode == "petscii" else "ANSI", max(20, min(cols, 255)),
@@ -384,6 +386,8 @@ async def relay(ws: WebSocket, board_id: int, mode: str = "ansi", protocol: str 
         async def watchdog() -> str:
             while True:
                 await asyncio.sleep(WATCH_EVERY)
+                if net.offline():
+                    return "Disconnected: offline mode was switched on."
                 now = time.monotonic()
                 if now - last_input > idle:
                     return f"Disconnected after {round(idle / 60)} minutes without typing."

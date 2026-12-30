@@ -33,6 +33,8 @@ import struct
 import time
 from typing import Any
 
+from app import net
+
 log = logging.getLogger("c64.joybridge")
 
 MAGIC = b"C64J"
@@ -123,6 +125,7 @@ class JoyBridge:
             return
         loop = asyncio.get_running_loop()
         try:
+            net.check(host)
             ip = (await loop.getaddrinfo(host, port, family=socket.AF_INET, type=socket.SOCK_DGRAM))[0][4][0]
         except OSError as exc:
             log.warning("joystick bridge %s: cannot resolve (%s); will retry", host, exc)

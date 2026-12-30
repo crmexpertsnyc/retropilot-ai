@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from app import net
 from app.models.scheduler import CrawlJob
 
 log = logging.getLogger("c64.scheduler")
@@ -37,6 +38,7 @@ class Job:
     run: Callable[[], Awaitable[Any]]
     available: Callable[[], str | None] = lambda: None   # a reason it can't run now (missing keys…), or None
     note: str = ""
+    home: bool = False                                   # needs no internet: goes on in offline mode
     forgot: Callable[[], bool] = lambda: False           # its answer was lost with a restart: due at once, before the others
 
 
@@ -68,6 +70,7 @@ class Scheduler:
         self.running: str | None = None
         self._task: asyncio.Task | None = None
         self._now_requests: list[str] = []
+        self._work: asyncio.Task | None = None               # the job at work, so that offline mode can stop it
         self._started_at = time.time()
 
     def add(self, job: Job) -> None:
@@ -94,7 +97,7 @@ class Scheduler:
             every = (r.every if r and r.every else None) or job.every
             last = self._aware(r.last_at) if r else None
             enabled = r.enabled if r else True
-            blocked = job.available()
+            blocked = net.WAITS if net.offline() and not job.home else job.available()
             out.append({"key": job.key, "label": job.label, "area": job.area, "note": job.note,
                         "every": every, "everyDefault": job.every, "enabled": enabled, "blocked": blocked,
                         "running": self.running == job.key, "queued": job.key in self._now_requests,
@@ -122,9 +125,17 @@ class Scheduler:
     def request(self, key: str) -> None:
         if key not in self.jobs:
             raise LookupError(f"no such job {key!r}")
+        if not self.jobs[key].home:
+            net.need_internet()
         if key not in self._now_requests and key != self.running:
             self._now_requests.append(key)
         self.ensure_loop()
+
+    def drop_internet(self) -> None:
+        """Offline mode went on: stop the job at work if it uses the internet, and forget the ones that wait."""
+        self._now_requests = [k for k in self._now_requests if self.jobs[k].home]
+        if self.running and not self.jobs[self.running].home and self._work and not self._work.done():
+            self._work.cancel()
 
     # ------------------------------------------------------------ running
     def _due(self) -> list[str]:
@@ -148,15 +159,19 @@ class Scheduler:
         try:
             res = job.run()
             if inspect.isawaitable(res):
-                res = await asyncio.wait_for(res, JOB_TIMEOUT)
+                self._work = asyncio.ensure_future(res)
+                res = await asyncio.wait_for(self._work, JOB_TIMEOUT)
             summary = summarize(res)
         except asyncio.CancelledError:
-            raise
+            if not (net.offline() and not job.home and self._work and self._work.cancelled()):
+                raise
+            # stopped halfway by offline mode: not a result, so the last one stays and the job is due again later
+            return {"key": key, "ok": False, "summary": "", "error": net.MESSAGE}
         except Exception as exc:  # noqa: BLE001 - recorded, tried again next time
             ok, error = False, f"{type(exc).__name__}: {str(exc)[:300]}"
             log.info("job %s failed: %s", key, error)
         finally:
-            self.running = None
+            self.running = self._work = None
         with self.sf() as s:
             row = self._row(s, key)
             row.last_at, row.last_ok, row.last_seconds = datetime.now(UTC), ok, round(time.time() - t0, 1)
@@ -266,7 +281,7 @@ def build(container) -> Scheduler:  # noqa: ANN001, C901
         sch.add(Job("auto-collect", "Automatic downloads", "releases", HOUR, collect.run_timed, available=collect.why_not,
                     note="Your wish list and rules, within your limits. Files go to the library on this PC"))
         sch.add(Job("auto-copy", "Copy new downloads to the C64", "releases", 15 * MIN, collect.copy.run,
-                    available=collect.copy.why_not,
+                    available=collect.copy.why_not, home=True,
                     note="Only into the folder you chose on Play → Automatic downloads, and never while a game runs"))
     bbs = getattr(c, "bbs", None)
     if bbs is not None:
@@ -287,17 +302,18 @@ def build(container) -> Scheduler:  # noqa: ANN001, C901
         async def run_vault() -> str:
             await vault.sync_quietly()
             return "Compared" if vault.last_sync else "No folder chosen"
-        sch.add(Job("saves-folder", "Saves in your own folder", "system", HOUR, run_vault,
+        sch.add(Job("saves-folder", "Saves in your own folder", "system", HOUR, run_vault, home=True,
                     available=lambda: None if vault._folders() else "Nobody chose a folder",
                     note="Only when you chose a folder for your saves in Settings"))
     backup = getattr(c, "backup", None)
     if backup is not None:
         async def run_backup() -> str:
             return (await asyncio.to_thread(backup.run))["summary"]
-        sch.add(Job("backup", "💾 Backup of your data", "system", DAY, run_backup,
+        sch.add(Job("backup", "💾 Backup of your data", "system", DAY, run_backup, home=True,
                     note="Library, saves, imports, screenshots, art and settings — to your backup folder"))
     sync = getattr(c, "library_sync", None)
     if sync is not None:
         sch.add(Job("library-sync", "Library sync with your other RetroPilot", "library", HOUR, sync.run_auto, sync.why_not,
+                    home=True,
                     note="Games, favorites and ratings, both ways. Only copies you connected and switched on"))
     return sch

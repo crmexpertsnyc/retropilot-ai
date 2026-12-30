@@ -21,6 +21,8 @@ import ipaddress
 import socket
 from collections.abc import Awaitable, Callable
 
+from app import net
+
 # ports that are never a BBS: mail, DNS, web, databases, remote desktops, container/cluster APIs…
 BLOCKED_PORTS = {0, 21, 22, 25, 53, 67, 68, 80, 110, 111, 123, 135, 137, 138, 139, 143, 161, 389, 443, 445, 465, 587,
                  636, 993, 995, 1433, 1521, 2049, 2375, 2376, 2379, 3306, 3389, 5432, 5900, 5984, 6379, 6443, 8080, 8443,
@@ -55,8 +57,8 @@ def is_public_address(addr: str) -> bool:
         return _v4_public(ip)
     if ip.ipv4_mapped is not None:                                       # ::ffff:a.b.c.d
         return _v4_public(ip.ipv4_mapped)
-    for net in _NAT64:                                                   # 64:ff9b::a.b.c.d
-        if ip in net:
+    for block in _NAT64:                                                 # 64:ff9b::a.b.c.d
+        if ip in block:
             return _v4_public(ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF))
     if ip in _SIXTOFOUR and ip.sixtofour is not None:                    # 2002:aabb:ccdd::
         return _v4_public(ip.sixtofour)
@@ -70,6 +72,7 @@ Resolver = Callable[[str, int], Awaitable[list[str]]]
 
 
 async def system_resolve(host: str, port: int) -> list[str]:
+    net.check(host)
     loop = asyncio.get_running_loop()
     infos = await asyncio.wait_for(loop.getaddrinfo(host, port, type=socket.SOCK_STREAM), 8)
     out: list[str] = []
@@ -86,6 +89,8 @@ async def resolve_destination(host: str, port: int, resolver: Resolver = system_
     host = (host or "").strip().rstrip(".").lower()
     if not host or len(host) > 253:
         raise DestinationError("no host")
+    if net.offline():
+        raise DestinationError(net.MESSAGE.rstrip("."), "offline")
     try:
         addrs = await resolver(host, port)
     except (OSError, TimeoutError) as exc:
@@ -102,7 +107,7 @@ Opener = Callable[[str, int], Awaitable[tuple[asyncio.StreamReader, asyncio.Stre
 
 
 async def tcp_open(ip: str, port: int) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
-    return await asyncio.open_connection(ip, port)
+    return await net.open_connection(ip, port)
 
 
 async def connect_pinned(host: str, port: int, *, resolver: Resolver = system_resolve, opener: Opener = tcp_open,
