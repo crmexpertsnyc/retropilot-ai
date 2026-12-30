@@ -39,6 +39,12 @@ const KINDS: Record<string, GameKind> = {
     numbers: [['levels', 'Boards', 1, 20]], extraLife: '', wish: 'Board 3 should be harder',
     hint: '“add 2 boards”, “make board 3 harder”, “another board 4”, “without cracks” or “make board 2 look like a garden”', levels: 'Boards',
   },
+  'racing': {
+    texts: [...TITLE, ['presents', 'Line above the title', 38]], lists: [['win_lines', (i) => `When you win, line ${i + 1}`, 4, 38]],
+    numbers: [['levels', 'Tracks', 1, 8], ['laps', 'Laps', 1, 5], ['rivals', 'Rivals', 1, 6], ['tries', 'Tries', 1, 5]], extraLife: '',
+    wish: 'Track 2 should be longer',
+    hint: '“add 2 tracks”, “make track 3 harder”, “another track 4”, “4 laps”, “without oil” or “make track 2 look like a desert”', levels: 'Tracks',
+  },
   'point-and-click-adventure': {
     texts: [['title', 'Title', 22], ...TITLE.slice(1), ['presents', 'Line above the title', 38]], lists: [], numbers: [], extraLife: '',
     wish: 'Call it The Lost Page', hint: '“call it The Lost Page”, “other colors” or “a new tune”', levels: 'Rooms and story',
@@ -66,6 +72,7 @@ export const EXAMPLES: Record<string, string> = {
   'c64-adventure': 'A point-and-click adventure called "The Lost Page": a quiet night in an old archive, with calm music.',
   'c64-platformer': 'A platform game with five levels of three screens in an old castle: run, jump, find the keys and reach the door. 4 lives.',
   'c64-puzzle': 'A puzzle game in a frozen warehouse with ten boards: slide over ice, push crates onto plates, find every gem and reach the way out.',
+  'c64-racing': 'A racing game with five tracks through the desert, the snow and a city at night: three laps against five rivals, with oil and boosts.',
   'c64-service-lanes': 'A lane game about running a small business: serve customers at four counters called Sales, Support, Success and Billing, and catch their contracts. Five levels and 3 lives.',
 }
 

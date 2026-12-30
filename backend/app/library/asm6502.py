@@ -129,8 +129,9 @@ def _comment(line: str) -> str:
     return re.match(r"""(?:"[^"]*"|'.'?|[^;"'])*""", line)[0]
 
 
-def assemble(source: str) -> dict[str, Any]:
-    """{prg, start, size, symbols, problems}. ``prg`` is None as soon as there is one problem."""
+def assemble(source: str, most: int = MAX_BYTES) -> dict[str, Any]:
+    """{prg, start, size, symbols, problems}. ``prg`` is None as soon as there is one problem. ``most``: more bytes for a program
+    that switches the BASIC ROM off before it looks behind it."""
     rows = source.splitlines()
     if len(rows) > MAX_ROWS:
         return {
@@ -158,7 +159,7 @@ def assemble(source: str) -> dict[str, Any]:
                     raise AsmError(f"${at:04X} is filled twice.")
                 memory[at] = v & 0xFF
                 at += 1
-            if len(memory) > MAX_BYTES:
+            if len(memory) > most:
                 raise AsmError("The program is too large.")
 
         def value(text: str, low: int = -128, high: int = 0xFFFF) -> int | None:
@@ -259,7 +260,7 @@ def assemble(source: str) -> dict[str, Any]:
     if out:
         return {"prg": None, "start": 0, "size": 0, "symbols": names, "problems": out}
     lo, hi = min(memory), max(memory)
-    if hi - lo >= MAX_BYTES:
+    if hi - lo >= most:
         return {
             "prg": None,
             "start": lo,

@@ -20,7 +20,7 @@ something from outside). The state is the one after this phase.
 | Feature | State | Where or why |
 |---|---|---|
 | Sentence to design, wishes, versions, going back | Implemented | `gamestudio/spec.py`, `services/gamestudio.py` |
-| Engine Registry, space shooter engine, lane game engine, platformer engine, puzzle engine | Implemented | `gamestudio/engines` |
+| Engine Registry, space shooter engine, lane game engine, platformer engine, puzzle engine, racing engine | Implemented | `gamestudio/engines` |
 | Finished example games with one click | Implemented | `POST /api/gamestudio/examples/{engine}` |
 | Bonus rounds and backdrops in lane games | Implemented | engine `service-lanes` 1.2.0 |
 | Hazards and a boss in lane games | Implemented | engine `service-lanes` 1.2.0 |
@@ -28,6 +28,7 @@ something from outside). The state is the one after this phase.
 | Design from a long description with headings | Implemented | Lane games: title, counters, people, level names. Platform games: title and level names; the rest is listed as left out |
 | Levels of a platform game drawn block by block, and checked that they can be finished | Implemented | `PlatformEditor.tsx`, `engines/platformer/model.py` |
 | Boards of a puzzle game drawn cell by cell, solved while they are drawn | Built | `PuzzleEditor.tsx`, `engines/puzzle/model.py`; never tried on a real C64 |
+| Tracks of a racing game drawn cell by cell, raced while they are drawn, with a race to watch | Built | `TrackEditor.tsx`, `engines/racing/model.py`; never tried on a real C64 |
 | Ladders and moving platforms in platform games | Built | Since engine 1.1.0; never tried on a real C64 |
 | Bosses in platform games | Built | Engine 1.2.0; never tried on a real C64 |
 | Browser games: Super CRM Brothers | Built | `frontend/public/games/super-crm-brothers/index.html`, one file; a script finished an earlier version with three heroes, and the new level 1-4 with four of the eleven; a person liked an earlier version |
@@ -42,7 +43,7 @@ something from outside). The state is the one after this phase.
 | Super CRM Brothers for the C64 | New | Asked for on 2026-12-29. Needs scrolling in the platform engine first |
 | Writing adventures with AI | Built, **no real model tried** | 53 tests and a browser run with a stand-in |
 | Scrolling in platform games | New | The screens change at the side |
-| Puzzle, adventure, racing engines | New | One at a time |
+| Puzzle, adventure, racing engines | Built | Never tried on a real C64 |
 | Build: PRG, D64 | Implemented | Own assembler, compared with 64tass |
 | CRT, TAP, T64, D71, D81 | Built | Made from a finished build; started in VICE. Not on real drives, a tape or a real cartridge |
 | Copy a build to the C64 Ultimate with one button | Built, **no real C64 yet** | Chooses format, storage and folder; compares the copy; never replaces a file. Tried on the simulator |

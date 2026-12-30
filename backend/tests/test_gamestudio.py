@@ -52,7 +52,7 @@ def test_a_sentence_becomes_a_design():
 
 
 def test_what_can_not_be_made_is_said():
-    for text in ("a tetris game", "a racing game", "a space shooter for the Amiga"):
+    for text in ("a tetris game", "a soccer game", "a space shooter for the Amiga"):
         with pytest.raises(Unsupported):
             from_text(text)
     assert any("20 levels" in n for n in from_text("space shooter with 50 levels")[1])
@@ -140,7 +140,7 @@ def test_the_choice_of_a_person_is_stronger_than_words():
     with pytest.raises(engines.Conflict, match="Which kind"):
         find("something nice and blue", "arcade")
     with pytest.raises(Unsupported):
-        find("anything", "racing")
+        find("anything", "sports")
 
 
 def test_the_same_design_gives_the_same_files(small):

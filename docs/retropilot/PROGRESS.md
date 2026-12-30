@@ -245,3 +245,18 @@ tests on the page too: the rules test does not know about the screen, sprites ov
 - The checks of a run in VICE now also want points or solved boards when a kind of game has its own test player.
 - AI Studio is called Byte School now. Its address stays `/studio`.
 - Not checked: a real C64, the sound by ear, a person who judges how hard the boards are.
+
+## Racing Studio (0.29.0)
+
+- New engine `c64-racing` and example game "FIVE ROADS HOME": five tracks seen from above, three laps against five rivals, with oil, slippery
+  road, boosts, water, trees and islands in five landscapes. The whole picture scrolls dot by dot. The title chooses the track to begin with.
+- The studio drives every track before it builds a game, and tells which one has a gap in the road or rivals nobody can beat. Tracks come by lot, by
+  words ("make track 2 longer") or from the new track editor, which races on the track while it is drawn and can show that race.
+- The rules exist in 6502 code, in Python and in TypeScript. Tests compare all three on twelve tracks, half of them with everything next to
+  everything, 400 steps each. The checks of each build compare every car after every step.
+- Example, quick check: all five tracks finished first on PAL, one on NTSC; 12,648 of 17,056 and 12,561 of 14,495 cycles. VICE (EmulatorJS
+  core) PAL and NTSC: one race each, with every compared stretch equal in every number. The largest game (1,200 rows) was raced in VICE on PAL.
+- Found on the way: the comparison in VICE guessed when a joystick push arrived, and was wrong most of the time. The game now notes the
+  joystick of its last 64 steps, so nothing is guessed. And the quick check did not notice rivals of another speed; now it does.
+- The assembler lets this engine use the memory behind the BASIC ROM; for all others the limit is as before.
+- Not checked: a real C64, the sound by ear, a person who judges how hard the races are.

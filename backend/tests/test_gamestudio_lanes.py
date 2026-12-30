@@ -106,10 +106,10 @@ def test_the_studio_knows_which_kind_of_game_is_meant():
     assert from_text("a waiter serves plates in a busy diner")[0].gives == "PLATE"
     assert from_text("Shoot aliens who attack the coffee shop")[0].genre == "space-shooter"
     # an idea without an engine is never turned into something else in silence
-    for text in ("a business simulation", "a racing game with lanes", "serve customers on the Amiga"):
+    for text in ("a business simulation", "a tetris game with lanes", "serve customers on the Amiga"):
         with pytest.raises(Unsupported):
             from_text(text)
-    assert "no racing engine" in from_text("a racing ship in space")[1][0]
+    assert "no falling-block engine" in from_text("a tetris ship in space")[1][0]
 
 
 def test_a_long_description_is_read_by_its_headings():
