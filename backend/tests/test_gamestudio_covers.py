@@ -18,6 +18,7 @@ WORDS = {
     "c64-service-lanes": "serve customers in four lanes",
     "c64-adventure": "adventure game in an old museum",
     "c64-puzzle": "puzzle game with ice and crates",
+    "c64-racing": "racing game with 2 tracks and 2 laps",
 }
 
 

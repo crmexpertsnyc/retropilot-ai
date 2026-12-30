@@ -25,7 +25,9 @@ MB = 1024 * 1024
 # (module, function) with an lru_cache whose answers can be worked out again
 CACHES = (("app.services.releases", "_key"), ("app.gamestudio.engines.platformer", "_checked"),
           ("app.gamestudio.engines.platformer.layout", "make"), ("app.gamestudio.engines.platformer.layout", "make_wide"),
-          ("app.gamestudio.engines.puzzle.layout", "make"), ("app.gamestudio.engines.puzzle.model", "solved"))
+          ("app.gamestudio.engines.puzzle.layout", "make"), ("app.gamestudio.engines.puzzle.model", "solved"),
+          ("app.gamestudio.engines.racing.layout", "make"), ("app.gamestudio.engines.racing.model", "line_of"),
+          ("app.gamestudio.engines.racing.model", "race"))
 
 
 def _windows() -> tuple[int, int] | None:

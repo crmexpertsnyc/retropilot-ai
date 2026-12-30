@@ -4,7 +4,7 @@ export interface Picture { id: string; label: string; mirror: boolean; color: st
 export interface PaintColor { id: string; label: string; color: number; fixed?: boolean }
 export interface Drawings {
   palette: string[]; shared: [string, string]; colors: PaintColor[]; pictures: Picture[]
-  /** Only platform games and puzzles: the blocks of a level, 8 by 16 dots, and their colors. */
+  /** Only platform games, puzzles and races: the blocks of a level, 8 by 16 dots, and their colors. */
   tiles?: Record<string, string[]>; looks?: Record<string, { ground: number; one: number; two: number; own: number[] }>; things?: Record<string, number>
   /** What stands far behind some looks when a level scrolls: letters with tile and color, and 11 rows of 32 letters. */
   skylines?: Record<string, { tiles: Record<string, [string, number]>; rows: string[] }>

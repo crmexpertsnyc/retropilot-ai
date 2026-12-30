@@ -67,8 +67,8 @@ def explain(problems: list[dict[str, Any]], source: str) -> list[dict[str, Any]]
     return out
 
 
-def assemble(source: str) -> tuple[bytes, dict[str, int]]:
-    got = asm6502.assemble(source)
+def assemble(source: str, engine: Engine | None = None) -> tuple[bytes, dict[str, int]]:
+    got = asm6502.assemble(source, getattr(engine and engine.studio, "MOST_BYTES", asm6502.MAX_BYTES))
     if got["prg"] is None:
         raise BuildError(explain(got["problems"], source))
     return got["prg"], got["symbols"]
@@ -96,7 +96,8 @@ def _engine_hash(engine: Engine) -> str:
 
 def trial(spec: GameSpec, level: int, **more: Any) -> bytes:
     """A program that begins at this level (from 1), to try it. Not a build: it can't be released."""
-    return assemble(choose(spec.platform, spec.genre).generate(spec, first=level - 1, **more))[0]
+    engine = choose(spec.platform, spec.genre)
+    return assemble(engine.generate(spec, first=level - 1, **more), engine)[0]
 
 
 def build(spec: GameSpec) -> Build:
@@ -107,9 +108,9 @@ def build(spec: GameSpec) -> Build:
         raise BuildError([{"row": 0, "message": f"{w}.", "warning": False} for w in wrong[:20]])
     source = engine.generate(spec)
     log.append(f"Source: {source.count(chr(10)):,} rows")
-    prg, symbols = assemble(source)
+    prg, symbols = assemble(source, engine)
     log.append(f"Assembled: {len(prg) - 2:,} bytes, ${prg[0] | prg[1] << 8:04X} to ${(prg[0] | prg[1] << 8) + len(prg) - 3:04X}")
-    again, _ = assemble(engine.generate(load(spec.model_dump())))
+    again, _ = assemble(engine.generate(load(spec.model_dump())), engine)
     if again != prg:
         raise BuildError([{"row": 0, "message": "Building twice gave two different programs.", "warning": False}])
     log.append("Built a second time: the same bytes")

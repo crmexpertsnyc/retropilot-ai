@@ -29,8 +29,9 @@ STUDIOS = {
     "arcade": ("Arcade Studio", "Fast games in levels: shoot, serve, catch, and beat the high score."),
     "platform": ("Platform Studio", "Run and jump through screens that you draw block by block."),
     "puzzle": ("Puzzle Studio", "Slide, push and think: boards that the studio solves before you do."),
+    "racing": ("Racing Studio", "Draw a road, choose the rivals and drive for the first place."),
 }
-EDITORS = {"waves", "lanes", "blocks", "world", "board"}  # the page has one component for each; a design can't name another one
+EDITORS = {"waves", "lanes", "blocks", "world", "board", "track"}  # one component of the page each; a design can't name another
 ACTIONS = {"levels", "try", "pictures", "music", "logo", "world"}
 INPUTS = {"joystick", "pointer"}
 

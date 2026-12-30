@@ -8,7 +8,7 @@ What stands between today and the goal, with the size of the work. S is days, M 
 | High score on disk | Done | Built and tried in VICE; not on a real drive | |
 | Level and wave editor | Done | On the Game Studio page. No landscape, no paths drawn by hand | |
 | Scrolling platform games | M to L | The first platformer engine (built) changes screens at the side | Verdict of a player on the first one |
-| Puzzle, adventure and racing engines | M each | Racing is the hardest on a C64 | One after the other |
+| Puzzle, adventure and racing engines | M each | Racing is the hardest on a C64 | All built (racing in 0.29.0); to be tried on a real C64 |
 | CRT format | M | Needs a bank layout and tests on a cartridge | |
 | Offline switch for the whole app | S to M | Must be tested for each feature that uses the internet | |
 | Hosted service with accounts | L | Security, privacy, running costs | A decision by the owner |
