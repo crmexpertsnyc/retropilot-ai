@@ -12,6 +12,7 @@ const TITLE: TextField[] = [['title', 'Title', 21], ['tagline', 'Line under the 
 const BOOSTS = ['double points', 'all slow down', 'a fresh start', 'catches for you', 'one mistake is free']
 const HAZARD_LABELS = ['a counter stops', 'what you send is slow', 'all hurry', 'two more people']
 const ROLE = ['Slow', 'Fast', 'Wants two things', 'Rare']
+const MORE_ROLES = ['may walk away', 'comes back', 'hard to see', 'wants three things', 'pays late']
 
 const KINDS: Record<string, GameKind> = {
   'space-shooter': {
@@ -52,7 +53,7 @@ const KINDS: Record<string, GameKind> = {
   'service-lanes': {
     texts: [...TITLE, ['presents', 'Line above the title', 38], ['guest', 'One of the people is a…', 10], ['gives', 'You send a…', 10], ['gets', 'You catch a…', 10], ['level_word', 'A level is called', 8], ['logo_line', 'Line under the logo', 38], ['boss_name', 'The boss is called', 18]],
     lists: [
-      ['lane_names', (i) => `Counter ${i + 1}`, 4, 12], ['guest_names', (i) => `Who: ${ROLE[i].toLowerCase()}`, 4, 10], ['ranks', (i) => `Rank ${i + 1}`, 6, 18],
+      ['lane_names', (i) => `Counter ${i + 1}`, 4, 12], ['guest_names', (i) => `Who: ${ROLE[i].toLowerCase()}`, 4, 10], ['extra_names', (i) => `Who: ${MORE_ROLES[i]}`, 5, 10], ['ranks', (i) => `Rank ${i + 1}`, 6, 18],
       ['win_lines', (i) => `When you win, line ${i + 1}`, 4, 38], ['end_lines', (i) => `At the end, line ${i + 1}`, 2, 38], ['boost_names', (i) => `Power-up: ${BOOSTS[i]}`, 5, 18],
       ['hazard_names', (i) => `Hazard: ${HAZARD_LABELS[i]}`, 4, 20],
     ],
@@ -61,7 +62,7 @@ const KINDS: Record<string, GameKind> = {
       ['customer_speed', 'Their speed %', 40, 250], ['throw_speed', 'Throwing speed %', 60, 160],
     ],
     extraLife: 'An extra life every 100,000 points', wish: 'Level 2 should have only 3 counters',
-    hint: '“add 2 levels”, “make it easier”, “more customers in level 2”, “add a boss”, “no hazards” or “rename counter 1 to Phones”', levels: 'Levels',
+    hint: '“add 2 levels”, “make it easier”, “more customers in level 2”, “add a boss”, “endless play”, “more kinds of customers”, “no hazards” or “rename counter 1 to Phones”', levels: 'Levels',
   },
 }
 export const gameKind = (genre: unknown): GameKind => KINDS[String(genre)] ?? KINDS['space-shooter']

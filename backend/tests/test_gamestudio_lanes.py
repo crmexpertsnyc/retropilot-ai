@@ -637,12 +637,12 @@ def test_logo_title_and_power_ups_take_turns():
     b = build(spec)
     m, y = logic.Machine(b.prg, b.symbols), b.symbols
     seen = []
-    for _ in range(2000):
+    while len(seen) < 6:
         m.frame()
-        here = (m.memory[y["page"]], m.memory[0xD018] & 0x0F)
+        here = ("demo" if m.memory[y["demo"]] else m.memory[y["page"]], m.memory[0xD018] & 0x0F)
         if not seen or seen[-1] != here:
             seen.append(here)
-    assert seen[:4] == [(2, 12), (0, 8), (1, 8), (2, 12)]
+    assert seen == [(2, 12), (0, 8), (3, 8), (1, 8), ("demo", 8), (2, 12)]
     while m.memory[y["page"]] != 2:
         m.frame()
     m.frame(logic.FIRE)  # starts from any page, with the letters of the game

@@ -24,6 +24,7 @@ something from outside). The state is the one after this phase.
 | Finished example games with one click | Implemented | `POST /api/gamestudio/examples/{engine}` |
 | Bonus rounds and backdrops in lane games | Implemented | engine `service-lanes` 1.2.0 |
 | Hazards and a boss in lane games | Implemented | engine `service-lanes` 1.2.0 |
+| Five more kinds of people, endless play and a demonstration in lane games | Implemented | engine `service-lanes` 1.3.0 |
 | Own logo and named power-ups in lane games | Implemented | `gamestudio/picture.py`, engine 1.1.0 |
 | Design from a long description with headings | Implemented | Lane games: title, counters, people, level names. Platform games: title and level names; the rest is listed as left out |
 | Levels of a platform game drawn block by block, and checked that they can be finished | Implemented | `PlatformEditor.tsx`, `engines/platformer/model.py` |

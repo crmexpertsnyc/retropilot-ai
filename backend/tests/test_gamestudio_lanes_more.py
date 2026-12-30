@@ -1,0 +1,266 @@
+"""The lane game: more kinds of guests, endless play after the win, and the demonstration that plays itself."""
+
+import pytest
+from test_gamestudio_lanes import EXAMPLE, machine, put
+
+from app.gamestudio import logic, release
+from app.gamestudio.build import build
+from app.gamestudio.engines import from_text, service_lanes
+from app.gamestudio.engines.service_lanes import generate, levels
+from app.gamestudio.engines.service_lanes.design import BASE, KINDS, MORE, LaneSpec, auto_plan, change
+
+PROSPECT, LOYAL, GHOST, CREEPER, DODGER, RENEWAL = range(4, 10)
+
+
+@pytest.fixture(scope="module")
+def many():
+    spec = LaneSpec(title="NINE KINDS", plan=[{"customers": 5, "who": [*MORE]}, {"customers": 5}], endless=True)
+    return spec, build(spec)
+
+
+def alone(many):
+    """A game in its first level where nobody comes by himself."""
+    m, y = machine(*many)
+    m.memory[y["spawntm"]], m.memory[y["botm"]], m.memory[y["hztm"]] = 255, 255, 255
+    for i in range(16):
+        m.memory[y["cst"] + i] = 0
+    return m, y
+
+
+def until(m, seen, most=600, stick=0):
+    for _ in range(most):
+        t = m.frame(stick)
+        if seen(t):
+            return t
+    raise AssertionError("it did not happen")
+
+
+def quiet(m, y):
+    m.memory[y["spawntm"]] = 255
+
+
+# ------------------------------------------------------------------ who comes
+def test_a_prospect_walks_away_and_costs_no_life(many):
+    m, y = alone(many)
+    left = m.memory[y["left"]]
+    put(m, y, 5, at=74, kind=PROSPECT)  # another lane than the player's
+    until(m, lambda t: m.memory[y["cst"] + 5] == 2)
+    t = until(m, lambda t: not m.memory[y["cst"] + 5])
+    assert (t.lives, t.kills, t.score, m.memory[y["left"]], m.memory[y["why"]]) == (3, 0, 0, left - 1, 0)
+
+
+def test_a_prospect_waits_for_what_flies_to_it(many):
+    m, y = alone(many)
+    put(m, y, 0, at=72, kind=PROSPECT)
+    m.frame(logic.FIRE)
+    t = until(m, lambda t: t.kills)
+    assert (t.score, t.lives) == (1500, 3)
+
+
+def test_a_loyal_guest_comes_back_once(many):
+    m, y = alone(many)
+    left = m.memory[y["left"]]
+    put(m, y, 0, at=60, kind=LOYAL)
+    m.frame(logic.FIRE)
+    until(m, lambda t: t.kills == 1)
+    assert m.memory[y["left"]] == left  # not done yet
+    until(m, lambda t: quiet(m, y) or m.memory[y["cst"]] == 1)
+    assert m.memory[y["cty"]] == RENEWAL and m.memory[y["cx"]] >= 158
+    m.memory[y["cx"]] = 60
+    score = m.frame(logic.FIRE).score
+    t = until(m, lambda t: t.kills == 2)
+    assert m.memory[y["left"]] == left - 1 and t.score == score + 800
+    until(m, lambda t: quiet(m, y) or not m.memory[y["cst"]])
+    assert t.lives == 3
+
+
+def test_a_ghost_is_not_always_seen_but_can_be_served(many):
+    m, y = alone(many)
+    seen = {}
+    for at in (150, 130, 40):
+        put(m, y, 0, at=at, kind=GHOST)
+        m.frame()
+        seen[at] = bool(m.memory[y["shen"]] & 16)
+    assert seen == {150: False, 130: True, 40: True}
+    put(m, y, 0, at=94, kind=GHOST)
+    m.frame(logic.FIRE)
+    assert until(m, lambda t: t.kills).score == 1500
+
+
+def test_a_creeper_wants_three_things(many):
+    spec = levels(many[0])[0]
+    assert KINDS[spec["mix"][3]] == "creeper"
+    m, y = machine(*many)
+    for _ in range(3000):  # as the game sends them
+        m.frame()
+        m.memory[y["lives"]] = 3
+        if any(m.memory[y["cst"] + i] and m.memory[y["cty"] + i] == CREEPER and m.memory[y["cneed"] + i] == 3 for i in range(16)):
+            break
+    else:
+        raise AssertionError("none came")
+
+
+def test_a_dodger_pays_at_the_door(many):
+    m, y = alone(many)
+    put(m, y, 0, at=60, kind=DODGER)
+    m.frame(logic.FIRE)
+    until(m, lambda t: t.kills)
+    assert not any(m.memory[y["ist"] + i] for i in range(3))
+    until(m, lambda t: quiet(m, y) or not m.memory[y["cst"]])
+    assert [(m.memory[y["ist"] + i], m.memory[y["ix"] + i] > 150) for i in range(3)].count((2, True)) == 1
+    t = until(m, lambda t: t.bosses)
+    assert t.lives == 3
+    m, y = alone(many)  # and when there is no place for it, it waits for one
+    put(m, y, 0, at=170, kind=DODGER, state=2)
+    for i, at in enumerate((60, 100, 140)):
+        m.memory[y["ist"] + i], m.memory[y["ix"] + i] = 2, at
+    until(m, lambda t: t.bosses == 4)
+    assert not m.memory[y["cst"]] and m.memory[y["lives"]] == 3
+
+
+def test_all_go_home_when_the_boss_is_beaten():
+    spec = LaneSpec(plan=[{"customers": 3, "gap": 200, "boss": True, "who": ["loyal", "dodger"]}])
+    m, y = machine(spec, build(spec))
+    for i, kind in ((4, LOYAL), (8, DODGER)):
+        put(m, y, i, at=150, kind=kind, state=2)
+    m.memory[y["left"]] = 0
+    until(m, lambda t: not m.memory[y["cst"] + 4] and not m.memory[y["cst"] + 8], 40)
+    assert not any(m.memory[y["ist"] + i] == 2 for i in range(12))
+
+
+def test_the_new_guests_have_a_page_and_stand_in_the_manual(many):
+    spec, b = many
+    m, y = logic.Machine(b.prg, b.symbols), b.symbols
+    while m.memory[y["page"]] != 3:
+        m.frame()
+    lines = ["".join(chr(c + 64) if c < 27 else chr(c) for c in m.memory[0x400 + 40 * r : 0x428 + 40 * r]) for r in range(25)]
+    assert lines[3].split() == ["IMPULSE", "FAITHFUL"] and "PAYS LATE" in lines[14] and "200 THEN 800" in lines[5]
+    assert [m.memory[y["shen"] + i] for i in range(4)] == [3, 3, 1, 0]
+    text = release.manual(spec)
+    assert "| Ghost | 1,500 |" in text and "## Without end" in text and "Ghost" not in release.manual(LaneSpec())
+    drawn = {x["id"] for x in service_lanes.drawings(spec)["pictures"]}
+    assert {"ghost", "ghostglad"} <= drawn and not {x["id"] for x in service_lanes.drawings(LaneSpec())["pictures"]} & set(MORE)
+
+
+# ------------------------------------------------------------------ endless play
+def win(many):
+    m, y = machine(*many)
+    m.memory[y["level"]], m.memory[y["state"]], m.memory[y["timer"]] = 1, 3, 1
+    assert until(m, lambda t: t.state != "clear").state == "win"
+    for _ in range(80):  # not at once
+        m.frame()
+    return m, y
+
+
+def speeds(m, y):
+    return [m.memory[y["spdlo"] + i] + 256 * m.memory[y["spdhi"] + i] for i in range(10)]
+
+
+def test_play_goes_on_after_the_win_and_gets_faster(many):
+    m, y = machine(*many)
+    first, gap = speeds(m, y), m.memory[y["spgap"]]
+    m, y = win(many)
+    m.memory[y["score"]] = 1
+    m.frame(logic.FIRE)
+    t = m.frame()
+    assert (t.state, t.level, t.lives, t.score) == ("ready", 3, 3, 100000 + t.score % 100000)
+    assert all(a * 1.1 < b <= a * 1.126 for a, b in zip(first, speeds(m, y), strict=True))
+    assert gap * 0.87 <= m.memory[y["spgap"]] < gap * 0.9
+    for tour in (2, 60):  # after the last level of a round the next one begins
+        m.memory[y["tour"]], m.memory[y["level"]] = tour, 1
+        m.memory[y["state"]], m.memory[y["timer"]] = 3, 1
+        t = until(m, lambda t: t.state == "ready")
+        assert (m.memory[y["tour"]], m.memory[y["level"]], t.level) == (tour + 1, 0, min(99, (tour + 1) * 2 + 1))
+        until(m, lambda t: t.state == "play")
+    assert max(speeds(m, y)) < 2.1 * max(first) and m.memory[y["spgap"]] > 12
+
+
+def test_without_endless_play_fire_leads_to_the_title():
+    spec = LaneSpec(levels=2)
+    m, y = win((spec, build(spec)))
+    m.frame(logic.FIRE)
+    assert m.frame().state == "title"
+    assert not LaneSpec(title="FROM BEFORE").endless
+
+
+def test_the_score_stays_at_its_highest(many):
+    m, y = alone(many)
+    for i, d in enumerate((9, 9, 9, 9, 0, 0)):
+        m.memory[y["score"] + i] = d
+    put(m, y, 0, at=60, kind=LOYAL)
+    m.frame(logic.FIRE)
+    assert until(m, lambda t: t.kills).score == 999999
+
+
+# ------------------------------------------------------------------ the demonstration
+def test_the_title_shows_how_the_game_is_played(many):
+    m, y = logic.Machine(many[1].prg, many[1].symbols), many[1].symbols
+    high = bytes(m.memory[y["hiscore"] : y["hiscore"] + 6])
+    t = until(m, lambda t: m.memory[y["demo"]], 2600)
+    t = until(m, lambda t: t.state == "play")
+    t = until(m, lambda t: t.kills >= 3, 1400)
+    assert t.score and m.memory[y["demo"]]
+    until(m, lambda t: t.state == "title", 1800)
+    assert not m.memory[y["demo"]] and bytes(m.memory[y["hiscore"] : y["hiscore"] + 6]) == high
+    until(m, lambda t: m.memory[y["demo"]], 2600)
+    until(m, lambda t: t.state == "play")
+    m.stop_key = True  # RUN/STOP ends it too, and nothing stays halted
+    until(m, lambda t: t.state == "title", 5)
+    m.stop_key = False
+    until(m, lambda t: m.memory[y["demo"]], 2600)
+    until(m, lambda t: t.score, 1400)
+    m.frame(logic.FIRE)  # a person wants to play
+    t = m.frame()
+    assert (t.state, t.score, t.level, m.memory[y["demo"]], m.memory[y["tour"]]) == ("ready", 0, 1, 0, 0)
+
+
+def test_a_demonstration_can_be_left_out_and_is_not_in_a_trial():
+    off = LaneSpec(demo=False)
+    assert "DEMOON    = 0" in generate(off) and "DEMOON    = 1" in generate(LaneSpec())
+    assert "DEMOON    = 0" in generate(LaneSpec(), first=1)
+    m = logic.Machine((b := build(off)).prg, b.symbols)
+    assert all(m.frame().state == "title" for _ in range(2000))
+
+
+# ------------------------------------------------------------------ words and designs
+def test_words_for_guests_endless_play_and_the_demonstration():
+    spec, notes = from_text("A lane game in a shop with 4 levels, endless mode and more kinds of customers, without a demo")
+    assert spec.endless and spec.more_guests and not spec.demo and not notes
+    assert not from_text("A lane game in a shop without endless mode")[0].endless
+    old = LaneSpec(levels=6)
+    assert not {k for x in auto_plan(old) for k in x.who} - set(BASE)
+    new, done = change(old, "add endless play and add more kinds of people")
+    assert new.endless and new.more_guests and done
+    plan = auto_plan(new)
+    assert set(MORE) <= {k for x in plan for k in x.who} and plan[0].who == ["easy"]
+    assert not change(new, "remove the demo")[0].demo
+    drawn = LaneSpec(plan=[x.model_dump() for x in auto_plan(old)])
+    on = drawn.changed({"more_guests": True})
+    assert on.more_guests and not on.changed({"more_guests": False}).more_guests
+    assert "ghost" in change(old, "level 2 should be all ghosts")[0].plan[1].who
+    text = """# THE LONG DESK
+Customers come in four lanes.
+## Customer types
+### Slowpoke
+Slow and common.
+### Maybe Later
+Fast, may vanish.
+### Old Friend
+Comes back with renewals.
+### Fog
+Disappears and returns.
+### One More
+Wants more and more.
+### Next Month
+Pays late.
+"""
+    spec, notes = from_text(text)
+    assert spec.extra_names[1:] == ["OLD FRIEND", "FOG", "ONE MORE", "NEXT MONTH"] and spec.extra_names[0] != "IMPULSE"
+    assert spec.more_guests
+
+
+def test_the_finished_game_has_them_all():
+    spec = LaneSpec(**EXAMPLE)
+    assert spec.endless and spec.demo and set(KINDS) == {k for x in spec.plan for k in x.who}
+    y = build(spec).symbols
+    assert y["pics2"] == 0x3800 and y["logochars"] == 0x3000

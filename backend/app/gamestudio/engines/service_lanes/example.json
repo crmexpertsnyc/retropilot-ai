@@ -10,6 +10,8 @@
   "level_word": "QUARTER",
   "lane_names": ["SALES", "SUPPORT", "SUCCESS", "BILLING"],
   "guest_names": ["NEW LEAD", "ANGRY", "ENTERPRISE", "VIP"],
+  "more_guests": true,
+  "extra_names": ["PROSPECT", "LOYAL", "GHOST", "CREEPER", "DODGER"],
   "ranks": ["INTERN", "SALES ASSOCIATE", "ACCOUNT MANAGER", "BUSINESS OWNER", "CEO", "BUSINESS LEGEND"],
   "win_lines": ["CONGRATULATIONS!", "YOU SAVED THE BUSINESS.", "GREAT CUSTOMER RELATIONSHIPS", "NEVER GO OUT OF STYLE."],
   "end_lines": ["MANAGING CUSTOMERS IS HARD.", "CRMEXPERTSONLINE.COM"],
@@ -18,15 +20,17 @@
   "logo_line": "CRMEXPERTSONLINE.COM",
   "logo": "eNrVlc1u2kAQx9d1xVYqqlFOHKzuIzRSLhwinEOlXPoQSHmBHF0VsUZEcQ+ofoFKeZQ45cClEo8QRznk6opDHbHxdmZ2TSCEhqD00J+AYcfr3b/nY72zwyye4zjsHhwSlcN15rjGscSK4xGPO/e8XfHQwN62dF/NOBa8NfboHPZgc8acRdZ4Vu9adM3DseJ4SVxprNbLlhXsn+Jw+OFCau0KvRFRXpKF+9JclfplVHjCQxFrmE2n043EjUb9DEVpG780y58jw3X5u0D+fQuQcpUCZiTleimjiwv4VONCzePGoijNnpDivG/vd7tKKdpEBsGD5e+qPyAlQqRlnZ4Ly+9R3+kDOjbkRaFQ2trKdDn3PE+oosiRABG+b1Y9PLz7bqBhq9lELaiJxIThwRo5k0qPQ2r6fSsnntcZrJJl+Ur+RNBqhUCeNwjf95tNsIcAhxMKpFA8mhYKD3w7hgPd2gWwwyZxDJcmk/H4xyvGSAqsj1rwZDg9OT0BmKQHDtoQJwiUev1QT4FxAdtomHED/zgu9pUnTb6pY95Q4lN6HgGYLjdxzwrTR9XxUurlfFQHLs5v72L9RFEN2aCoPRFgUcCSRRbRGgLChLpVWZZGC0KVRHUtaTwYjIj7fFBCMqwHKAix4CeebC5LqQzr5lV6QMo1LH8psCFLlY9GgwHGZzab3d7eUjFSRoSA7PR6vfNzk6hN9VSUJTZYIEx2KO6O65EtQWtR6cE6gZbGmqTQVa+DwlL2sEuFgEejkgiC7fR4fJ5qDaIu0UKw4jxL0X+DWjzGFCULwmXFKxcTxphELVBkIwFNC0WoIWU474rEwLyND0MLbA+h1jpJYtd1oihOJpcYl3EccwSuJ3GcaM9LCEptpBR1fxjKX5CsMCwKLF3k+uYGhHG3LH9GEZzVz9ZDarTuQ4/FydkZnF2TJOZYlTwej290mVO8PYuCyGO9gZ4vn/HcgCqGDHbbFli6BtNcDQE7L9UW71tMAIXanu9aZ2lyhrbr+0Oy+34d7RGAFt4hU7RJPBigHQJoOZeyWucAVBc26dsAVR140OhQLslpmkvcw9/v6k8fO8fHYZe0HHU6pGW6t6f7X4fDb0mCWur1+lAH/IOUnCvsve1VPNLf3LH6YIuq0KVrn1ovW0gevjpx+zxl/zV/AMeSn6M=",
   "hazard_names": ["CLOUD CRASH", "DATA GOBLIN", "RECESSION", "SPREADSHEET MONSTER"],
+  "endless": true,
+  "demo": true,
   "boss_name": "THE BROKEN CRM",
   "plan": [
     {"name": "GARAGE STARTUP 1985", "speed": 80, "customers": 12, "gap": 125, "who": ["easy", "easy", "easy", "hurried"]},
-    {"name": "SMALL BUSINESS 1990", "speed": 95, "customers": 14, "gap": 110, "who": ["easy", "easy", "hurried", "easy", "vip", "easy", "hurried", "easy"], "hazards": ["slow"], "bonus": "hit", "bonus_name": "DUPLICATE DATA CLEANUP"},
-    {"name": "GROWING AGENCY 1995", "speed": 105, "customers": 16, "gap": 98, "who": ["easy", "hurried", "easy", "demanding", "vip", "easy", "hurried", "easy"], "hazards": ["slow", "stop"], "bonus": "catch", "bonus_name": "INVOICE COLLECTION"},
-    {"name": "CORPORATE CRM 2000", "speed": 113, "customers": 18, "gap": 92, "who": ["easy", "easy", "hurried", "demanding", "easy", "hurried", "demanding", "vip"], "hazards": ["stop", "crowd"]},
-    {"name": "CLOUD REVOLUTION 2010", "speed": 121, "customers": 20, "gap": 84, "who": ["easy", "hurried", "demanding", "easy", "hurried", "easy", "demanding", "vip"], "hazards": ["stop", "slow"], "bonus": "hit", "bonus_name": "SERVER RESCUE"},
-    {"name": "AUTOMATION ERA 2020", "speed": 130, "customers": 22, "gap": 76, "who": ["easy", "hurried", "demanding", "hurried", "easy", "hurried", "demanding", "vip"], "hazards": ["crowd", "hurry"], "bonus": "catch", "bonus_name": "PIPELINE PANIC"},
-    {"name": "AI REVOLUTION 2027", "speed": 138, "customers": 24, "gap": 70, "who": ["easy", "hurried", "demanding", "hurried", "easy", "hurried", "demanding", "vip"], "hazards": ["stop", "slow", "hurry", "crowd"], "bonus": "hit", "bonus_name": "AI AUTOMATION CHALLENGE"},
+    {"name": "SMALL BUSINESS 1990", "speed": 95, "customers": 14, "gap": 110, "who": ["easy", "easy", "hurried", "easy", "vip", "loyal", "hurried", "easy"], "hazards": ["slow"], "bonus": "hit", "bonus_name": "DUPLICATE DATA CLEANUP"},
+    {"name": "GROWING AGENCY 1995", "speed": 105, "customers": 16, "gap": 98, "who": ["easy", "hurried", "easy", "demanding", "vip", "prospect", "loyal", "easy"], "hazards": ["slow", "stop"], "bonus": "catch", "bonus_name": "INVOICE COLLECTION"},
+    {"name": "CORPORATE CRM 2000", "speed": 113, "customers": 18, "gap": 92, "who": ["easy", "ghost", "hurried", "demanding", "easy", "hurried", "loyal", "vip"], "hazards": ["stop", "crowd"]},
+    {"name": "CLOUD REVOLUTION 2010", "speed": 121, "customers": 20, "gap": 84, "who": ["easy", "hurried", "demanding", "dodger", "prospect", "ghost", "easy", "vip"], "hazards": ["stop", "slow"], "bonus": "hit", "bonus_name": "SERVER RESCUE"},
+    {"name": "AUTOMATION ERA 2020", "speed": 130, "customers": 22, "gap": 76, "who": ["easy", "hurried", "demanding", "creeper", "easy", "hurried", "dodger", "vip"], "hazards": ["crowd", "hurry"], "bonus": "catch", "bonus_name": "PIPELINE PANIC"},
+    {"name": "AI REVOLUTION 2027", "speed": 138, "customers": 24, "gap": 70, "who": ["loyal", "hurried", "demanding", "prospect", "ghost", "creeper", "dodger", "vip"], "hazards": ["stop", "slow", "hurry", "crowd"], "bonus": "hit", "bonus_name": "AI AUTOMATION CHALLENGE"},
     {"name": "INTERNET APOCALYPSE", "speed": 120, "customers": 16, "gap": 95, "who": ["easy", "hurried", "easy", "hurried", "demanding", "easy", "hurried", "vip"], "hazards": ["hurry", "slow"], "boss": true}
   ]
 }

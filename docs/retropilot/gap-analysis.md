@@ -9,7 +9,7 @@ What stands between today and the goal, with the size of the work. S is days, M 
 | Level and wave editor | Done | On the Game Studio page. No landscape, no paths drawn by hand | |
 | Scrolling platform games | Done | Platform engine 1.3.0; to be tried on a real C64 | |
 | Puzzle, adventure and racing engines | M each | Racing is the hardest on a C64 | All built (racing in 0.29.0); to be tried on a real C64 |
-| CRT format | M | Needs a bank layout and tests on a cartridge | |
+| CRT format | M | Built in `gamestudio/formats.py`; not tried on a real cartridge | Done |
 | Offline switch for the whole app | Done | 0.30.0. A test fails when a new file uses the network without being on the list | |
 | Hosted service with accounts | L | Security, privacy, running costs | A decision by the owner |
 | Marketplace with payments | L | Tax, refunds, payouts, illegal uploads | Hosted service, payment provider, legal advice |

@@ -18,8 +18,8 @@ A stage starts when a person has played the one before it and found it fun.
 | Stage | Content | State |
 |---|---|---|
 | 1 | Four lanes; New Lead, Angry and VIP; contracts, combos, lives, satisfaction; three levels; report; ranks; title screen; logo | **Built**, waits for a playtest |
-| 2 | More customers, hazards, power-ups, eight levels with their own backgrounds, extra life rules | Eight levels, the Enterprise customer (wants two things) five power-ups, four hazards and a backdrop for each level are **built** |
-| 3 | Boss "The Broken CRM", bonus rounds, endless mode, demonstration on the title screen, instructions | The boss, bonus rounds and the page with the power-ups are **built**; the rest is planned |
+| 2 | More customers, hazards, power-ups, eight levels with their own backgrounds, extra life rules | Eight levels, the Enterprise customer (wants two things) the five customers below, five power-ups, four hazards and a backdrop for each level are **built** |
+| 3 | Boss "The Broken CRM", bonus rounds, endless mode, demonstration on the title screen, instructions | **Built** (0.32.0), waits for a playtest |
 | 4 | Web edition: touch, share card made on the device, installable | Planned; the C64 game already plays in the browser |
 | 5 | Online scores and challenges; store pages; marketing | Planned; needs accounts, costs and approval |
 
@@ -31,11 +31,11 @@ A stage starts when a person has played the one before it and found it fun.
 | Angry | Fast | Built |
 | Enterprise | Wants two packages, worth more | Built |
 | VIP | Rare, in a hurry, big reward | Built |
-| Hot Prospect | Fast, may vanish | Planned |
-| Loyal | Comes back with renewals | Planned |
-| Ghost Prospect | Disappears and returns | Planned |
-| Scope Creeper | Wants more and more | Planned |
-| Invoice Dodger | Pays late | Planned |
+| Prospect | Fast; turns round before the counter when nothing is on its way to it. That costs no life | Built |
+| Loyal | Comes back once with a renewal | Built |
+| Ghost | Can't be seen on every other part of the way, but can be served | Built |
+| Creeper | Slow, wants three packages | Built |
+| Dodger | Gives nothing when served; the contract comes from the door when it leaves | Built |
 
 ## Hazards
 
@@ -81,7 +81,7 @@ Planned: removing duplicate records.
 ## Levels
 
 Garage Startup 1985, Small Business 1990, Growing Agency 1995, Corporate CRM 2000, Cloud Revolution 2010, Automation Era 2020, AI Revolution 2027,
-Internet Apocalypse. Then endless play. The names and rising difficulty and hazards and backdrops (garage, shop, office, city, cloud, factory, robots, storm) are built; endless play is planned.
+Internet Apocalypse. Then endless play. The names and rising difficulty and hazards and backdrops (garage, shop, office, city, cloud, factory, robots, storm) are built, and so is endless play: after the win, fire goes on with the first quarter, everybody an eighth faster in each round, up to the sixth.
 
 ## Bonus rounds (built)
 
@@ -102,10 +102,13 @@ Rules of their own for each round (finding the right duplicate, sending an agent
 | For | Points | State |
 |---|---|---|
 | New lead | 100 | Built |
-| Existing customer | 200 | Planned |
+| Loyal customer | 200 | Built |
 | Angry customer (support) | 300 | Built |
 | Contract caught | 500 | Built |
-| Renewal | 750 | Planned |
+| Renewal | 800 (the engine counts in hundreds; the plan said 750) | Built |
+| Dodger | 800 | Built |
+| Prospect, Ghost | 1,500 | Built |
+| Creeper | 3,000 | Built |
 | Enterprise | 1,000 | Built |
 | VIP | 2,500 | Built |
 | Perfect quarter | 5,000 | Built |

@@ -1,5 +1,5 @@
 /** Levels of a lane game: the same limits as in backend/app/gamestudio/engines/service_lanes/design.py. */
-export const GUESTS = ['easy', 'hurried', 'demanding', 'vip'] as const
+export const GUESTS = ['easy', 'hurried', 'demanding', 'vip', 'prospect', 'loyal', 'ghost', 'creeper', 'dodger'] as const
 export type Guest = (typeof GUESTS)[number]
 export const HAZARDS = ['stop', 'slow', 'hurry', 'crowd'] as const
 export type Hazard = (typeof HAZARDS)[number]

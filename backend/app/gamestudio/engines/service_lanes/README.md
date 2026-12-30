@@ -1,6 +1,6 @@
 # Service lanes engine for the C64
 
-Version 1.2.0, MIT license, original code and art. (The names and the logo in `example.json` are trademarks of CRM Experts Online and not under this license.) One player behind up to four counters. Guests come closer from the right; the player
+Version 1.3.0, MIT license, original code and art. (The names and the logo in `example.json` are trademarks of CRM Experts Online and not under this license.) One player behind up to four counters. Guests come closer from the right; the player
 sends something down a lane, and whoever was served sends something back that has to be caught. What the people, things, counters,
 levels and ranks are called comes from the design, so the same engine makes an office, a diner or a shop.
 
@@ -15,6 +15,7 @@ levels and ranks are called comes from the design, so the same engine makes an o
 | `pilot.py` | The test player. `emulator_run.mjs` holds the same rules for VICE |
 | `art.txt` | People from two parts, 15 rows and 6 rows of legs, looking left; and the things. `.` empty, `1` shared dark, `2` own color, `3` skin |
 | `bonus.asm`, `scenes.txt` | The bonus rounds; the backdrops |
+| `more.asm` | The kinds of people behind the first four, endless play, the demonstration |
 | `engine.json`, `example.json` | Facts for the Engine Registry; the example game "CRM: THE GAME", eight levels |
 
 ## Rules
@@ -27,6 +28,31 @@ levels and ranks are called comes from the design, so the same engine makes an o
   to five. A level without a mistake: 5,000. Each 10 % of satisfaction at the end of a level: 100. An extra life every 100,000 points.
 - The third kind wants two things. After the first it steps back.
 - Satisfaction begins at 80 %, plus 3 for each guest served, minus 15 for a mistake. Cash is only shown in the report.
+
+## Five more kinds of people
+
+They come when a level names them in `who`. `more_guests` puts them into levels made from numbers. Their pictures stand at `$2F00`, or at `$3800` behind
+the characters of a logo, and only those that come are in the program.
+
+| `cty` | In a design | What it does | Points |
+|---|---|---|---|
+| 4 | `prospect` | Fast. Turns round at `cx` 70 when nothing flies to it: no points, no life lost | 1,500 |
+| 5 | `loyal` | Served once it leaves, and comes back as kind 9 | 200, then 800 |
+| 6 | `ghost` | Not drawn on every other 32 dots of its way, until it is close | 1,500 |
+| 7 | `creeper` | Slow, wants three things | 3,000 |
+| 8 | `dodger` | Its answer starts at the door when it goes out; it waits there if the lane has no free place | 800 |
+
+Names are `extra_names`, up to 10 letters.
+
+## Endless play
+
+With `endless`, fire on the page of the win goes on with level 1 (`tour` counts the rounds). `setspeed` copies the speeds of a level to
+`spdlo`, `spdhi` and `spgap` and makes them an eighth faster for each round, up to the sixth. `lvnum` is the number shown, at most 99.
+
+## The demonstration
+
+With `demo` the program plays by itself for 30 seconds after the last page (`demoplay` writes `joy`): it goes where something is about to be
+lost, first what comes back, then the nearest guest nothing flies to. Fire starts a game. It is left out when a single level is tried.
 
 ## Power-ups
 
@@ -76,7 +102,7 @@ backdrop are copied there. `plan[].scene` names one; `auto` takes one that fits 
 
 ## Pages before a game
 
-Logo (6 seconds, if there is one), title (12), power-ups (12), and again. Fire starts a game from any of them. `logo` is a text made by `../../picture.py`:
+Logo (6 seconds, if there is one), title (12), the other kinds of people (12, if they come), power-ups (12), the demonstration (30), and again. Fire starts a game from any of them. `logo` is a text made by `../../picture.py`:
 up to 38 x 18 characters on black or white, with a character set of its own whose first 64 are letters. The page is stored as pairs of a number and a byte.
 
 ## Levels
@@ -100,7 +126,8 @@ That work has to end before line 59 of the next picture, which is tighter on NTS
 | `$0400-$07FF` | Screen and sprite pointers |
 | `$0801-$1FFF` | BASIC line `SYS 2061`, engine, tables |
 | `$2000-$27FF` | Characters: font, power-ups for their page (64 to 94), room (96 to 108), backdrop (109 to 124), title picture (128 to 255) |
-| `$2800-$2E7F` | Sprites |
+| `$2800-$2EFF` | Sprites |
+| `$2F00` or `$3800` | Sprites of the other kinds of people |
 | `$3000-$37FF` | Characters of the logo, if there is one |
 | behind them | Logo page, room, tunes, texts |
 | `$C000-$C1FF` | People, things, sprite lists |
@@ -109,6 +136,6 @@ That work has to end before line 59 of the next picture, which is tighter on NTS
 ## The game's report (telemetry)
 
 24 bytes at `$0340`, laid out as in the [space shooter](../space_shooter/README.md). Different meanings: 17 people served, 18 things
-caught, 19 raster lines after line 59 divided by 2, 21 lane (0 to 3), 22 satisfaction, 23 mistakes.
+caught, 19 raster lines after line 59 divided by 2, 21 lane (0 to 3), 22 satisfaction, 23 mistakes. Byte 8 is the number of the level as it is shown.
 
 The high score on disk works as in the space shooter.

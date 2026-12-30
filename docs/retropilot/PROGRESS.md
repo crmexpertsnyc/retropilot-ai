@@ -293,3 +293,19 @@ tests on the page too: the rules test does not know about the screen, sprites ov
   old look: 33 pages, no script error, nothing wider than a phone's screen.
 - Found on the way: a long folder name on Tidy my games was wider than a phone, in the new look too. Now it breaks.
 - Not checked: other browsers, Windows.
+
+## Endless play, a demonstration and five more customers (0.32.0)
+
+Stage 3 of [CRM: THE GAME](crm-the-game.md), in engine `service-lanes` 1.3.0, so every lane game can have it.
+
+- **Endless play** (`endless`, off in older designs): the win stays a win. On its page fire goes on with level 1, with the same points and
+  lives, and everybody is an eighth faster in each round, up to the sixth. Levels are numbered on, up to 99; the score stays at 999,999.
+- **Demonstration** (`demo`, on): between the title pages the C64 plays for half a minute, the first four levels in turn. The player is part of
+  the program. Fire starts a real game at once; no high score is kept. Older games get it when they are built again.
+- **Five more kinds of people** (`more_guests`, `extra_names`, or in the levels): prospect, loyal, ghost, creeper, dodger. Those that come in a
+  game have a page of their own before it, and stand in its manual and in the picture editor.
+- Words: "endless play", "more kinds of customers", "without a demo"; and names from a long description.
+- The new code is in `more.asm`, behind the pictures, since the room below `$2000` is almost used up.
+- Checked: rules on PAL and NTSC, each new kind by itself, mistakes, the score at its end, three title rounds; the same bytes from 64tass; VICE
+  x64sc on PAL and NTSC with pictures. The busiest picture on NTSC ends 27 lines before the next one.
+- **Open:** a person has to say whether the new customers are fun and whether round two is too fast. Nothing was tried on a real C64.
