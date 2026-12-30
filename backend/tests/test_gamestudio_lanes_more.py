@@ -243,7 +243,7 @@ Customers come in four lanes.
 ## Customer types
 ### Slowpoke
 Slow and common.
-### Maybe Later
+### Maybe Not
 Fast, may vanish.
 ### Old Friend
 Comes back with renewals.
@@ -255,7 +255,9 @@ Wants more and more.
 Pays late.
 """
     spec, notes = from_text(text)
-    assert spec.extra_names[1:] == ["OLD FRIEND", "FOG", "ONE MORE", "NEXT MONTH"] and spec.extra_names[0] != "IMPULSE"
+    assert spec.extra_names == ["MAYBE NOT", "OLD FRIEND", "FOG", "ONE MORE", "NEXT MONTH"]
+    spec, notes = from_text(text.replace("Maybe Not", "Maybe Later"))  # a letter too many is said, not hidden
+    assert spec.extra_names[0] == "IMPULSE" and any("Left out: Maybe Later" in n for n in notes)
     assert spec.more_guests
 
 
