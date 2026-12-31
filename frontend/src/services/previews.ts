@@ -20,7 +20,7 @@ export const PREVIEWS: Record<string, Preview> = {
   },
   'c64-platformer': {
     does: 'You run, jump and climb through levels, collect coins and keys and reach the door.',
-    features: ['Levels you draw block by block', 'Enemies to dodge or jump on', 'Ladders, moving platforms and a boss', 'Up to 12 heroes, and two players who take turns'],
+    features: ['Levels you draw block by block', 'Enemies to dodge, jump on or throw things at', 'Ladders, moving platforms and a boss', 'Up to 12 heroes, and two players who take turns'],
     picture: 'A level with ladders',
   },
   'c64-puzzle': {

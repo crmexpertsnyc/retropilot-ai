@@ -392,3 +392,13 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
 - On in STAR PATROL, FIVE ROADS HOME and in new games from a sentence; a setting for all others. Off in designs that already exist.
 - With this, every engine where taking turns makes sense has it. Adventures and puzzles stay for one.
 - **Open:** played by test players and seen in VICE only, not by people.
+
+## Something to throw in platform games (0.36.0)
+
+- Engine 1.7.0, `throw.asm`: the joystick pulled down throws one thing straight ahead; at a ladder, down climbs as before. Fire and up still jump, so the
+  check that a level can be finished did not have to change, and no level needs a throw.
+- It beats every enemy for 100 points (a jump gives 200), also the spiky one that nobody can jump on, and is a hit for the boss.
+- A setting ("The player can throw things"), on in CAVERN KEYS and in new games whose sentence asks for a weapon, shooting or throwing. CRM Quest:
+  Pipeline Run stays as it was. A game without it is the same, byte for byte, as in 0.35.0.
+- The picture of what is thrown can be drawn again and colored in the picture editor.
+- **Open:** seen in VICE (PAL) and in the test machine (PAL and NTSC); not played by people, sound not heard.

@@ -1,6 +1,6 @@
 # Platformer engine for the C64
 
-Version 1.6.0, MIT license, original code and art. One player runs and jumps through levels of up to five screens, finds the keys and
+Version 1.7.0, MIT license, original code and art. One player runs and jumps through levels of up to five screens, finds the keys and
 reaches the door. The screens change at the side, or the picture follows the player (`scroll`).
 
 ## Files
@@ -10,6 +10,7 @@ reaches the door. The screens change at the side, or the picture follows the pla
 | `engine.asm` | The fixed engine. `; include name` takes a part from `../common/` |
 | `scroll.asm`, `scroll.py` | What only a game that scrolls gets: the camera, two pictures, the copying loops |
 | `turns.asm` | Two players who take turns; only in games that want it |
+| `throw.asm` | Something to throw; only in games that want it |
 | `heroes.asm`, `skylines.txt` | Choosing who plays, and what stands far behind a level |
 | `example-super-crm-brothers.json` | A second finished game, CRM Quest: Pipeline Run. Until 0.33.0 it was called Super CRM Brothers; its id stays |
 | `__init__.py` | Turns a design into constants, tables, texts, pictures and tunes, and puts them behind the engine |
@@ -18,7 +19,7 @@ reaches the door. The screens change at the side, or the picture follows the pla
 | `layout.py` | Makes levels by lot. Each screen is searched with `model.py`, without and with its enemies, before it is taken |
 | `pilot.py` | The test player: it plans with `model.py` from what it reads in the memory of the C64 |
 | `studio.py` | What the studio needs: steps for VICE, cover, manual, store text |
-| `art.txt`, `tiles.txt` | 16 sprites of 12 x 21 dots; 29 tiles of 8 x 16 dots |
+| `art.txt`, `tiles.txt` | 20 sprites of 12 x 21 dots; 29 tiles of 8 x 16 dots |
 | `engine.json`, `example.json` | Facts for the Engine Registry; the example game "CAVERN KEYS", seven levels |
 
 **A change to how things move in `engine.asm` has to be made in `model.py` too.** The tests compare them step by step.
@@ -68,6 +69,14 @@ With `two_players` up and down on the title page choose one or two; with several
 after each level (`turns.asm`). `turnat` lists the figures of a player; `keep` puts them and the level (`$C200` to `$CAFF`) below the KERNAL, player 1
 at `$E000`, player 2 at `$EA00`. A game without it is the same, byte for byte, as with version 1.5.0.
 
+## Throwing
+
+With `throwing` the joystick pulled down throws something straight ahead (`throw.asm`), away from ladders, where down climbs. Fire and up
+jump as before, so `model.py` and the check that a level can be finished stay as they are: no level needs a throw. One at a time, 24 steps
+of 6 dots; it ends at ground, at the side of the picture and when it hits. It beats every enemy, also a spiky, for 100 points (a jump gives
+200), and is a hit for the boss. It uses a sprite nobody needs; when there is none, it and the boss are shown in turn. A game without it is the
+same, byte for byte, as with version 1.6.0.
+
 ## Lessons
 
 `lesson` of a level holds up to four lines of 38 letters: a heading and what the player learns. They stand below the result when the level is
@@ -106,4 +115,4 @@ and `weapon` is the screen.
 
 ## Known limits
 
-No weapons. Never tried on a real C64.
+One thing at a time to throw, no other weapons. Never tried on a real C64.

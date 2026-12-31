@@ -56,6 +56,8 @@ FOES = ("walker", "jumper", "flyer", "spiky")
 FOE_COLORS = (8, 5, 4, 2)
 LIFT_COLOR = 15
 BOSS_COLOR = 2
+THROW_COLOR = 7
+THROW_REACH = 24  # steps of 6 dots
 BOSS_PACE = 96
 SKIN = 1
 PACE = (110, 0, 150, 90)  # how fast each kind moves, in 1/256 of 2 dots a step
@@ -84,6 +86,7 @@ LOOKS = {
     "city": (6, 0, 11, (3, 3, 2, 7)),
     "harbor": (6, 0, 8, (7, 7, 7, 1)),
 }
+THROWN = ("throw0", "throw1")  # only in games where the player throws, behind the pictures to the left
 FIRST_TILE = 96
 MORE_HEROES = (13, 7, 3, 4, 8, 6, 1, 2, 5, 10, 15)  # their colors, when nobody chose others
 FREE = (64, 68, 72, 76, 88, 92)  # characters no level uses: room for more tiles
@@ -134,7 +137,8 @@ def colors(spec: PlatformSpec) -> dict[str, int]:
     """The palette by name, with the colors a person chose."""
     dark, player, _ = PALETTES[spec.palette]
     more = dict(zip(HERO_COLORS[1:], MORE_HEROES, strict=True))
-    return dict(zip(COLORS, (dark, SKIN, player, *FOE_COLORS, LIFT_COLOR, BOSS_COLOR), strict=True)) | more | spec.colors
+    own = (dark, SKIN, player, *FOE_COLORS, LIFT_COLOR, BOSS_COLOR, THROW_COLOR)
+    return dict(zip(COLORS, own, strict=True)) | more | spec.colors
 
 
 def hero_pictures(n: int) -> list[str]:
@@ -154,6 +158,12 @@ def drawings(spec: PlatformSpec) -> dict[str, Any]:
     who = [x.capitalize() if len(x) > 2 else x for x in spec.heroes]
     several = len(who) > 1
     ids, every = list(COLORS), [(n, n.startswith("hero") and "player") for n in PICTURES]
+    if spec.throwing:
+        label |= {"throw0": "What you throw, picture 1", "throw1": "What you throw, picture 2"}
+        names.append("What you throw")
+        every += [(n, "throw") for n in THROWN]
+    else:
+        ids.remove("throw")
     if who:
         names[2] = who[0]
         label |= {n: label[n].replace("You", who[0]) for n in HERO_PICTURES}
@@ -186,7 +196,9 @@ def drawings(spec: PlatformSpec) -> dict[str, Any]:
 def pictures(spec: PlatformSpec) -> list[bytes]:
     """Everybody looking to the right, then all of them looking to the left."""
     art = assets.with_own(HERE / "art.txt", None, spec.sprites)
-    return [assets.sprite([x[::-1] if left else x for x in art[n]]) for left in (False, True) for n in PICTURES]
+    return [assets.sprite([x[::-1] if left else x for x in art[n]]) for left in (False, True) for n in PICTURES] + [
+        assets.sprite(art[n]) for n in THROWN if spec.throwing
+    ]
 
 
 def tiles() -> dict[str, list[str]]:
@@ -290,19 +302,24 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
         kinds.append("lessons")
     if two := spec.two_players and not first:
         kinds.append("two")
+    if spec.throwing:
+        kinds.append("throws")
     grey = 12
     pic = {n: 160 + i for i, n in enumerate(PICTURES)}
     used = [n for n in range(4) if any("wjfs"[n] in r for x in lv for room in x["rooms"] for r in room)]
     places = [40, *(40 + round((i + 1) * 100 / max(len(used), 1)) for i in range(len(used)))]  # in steps of 2 dots
     where = {-1: places[0], **dict(zip(used, places[1:], strict=True))}
     climbs = any("H" in row for x in lv for room in x["rooms"] for row in room)
+    help_line = "FIRE JUMPS, UP AND DOWN ON LADDERS" if climbs else "LEFT, RIGHT, AND FIRE OR UP TO JUMP"
+    if spec.throwing:
+        help_line = "FIRE JUMPS, DOWN THROWS"
     # ---- texts: row, column (None: in the middle), color, text
     title = [
         (1, None, grey, spec.presents or " "),
         (7, None, logo[2], spec.tagline or " "),
         (9, 10, 1, "HIGH SCORE"),
         (11, None, 15, "FIND ALL KEYS, THEN REACH THE DOOR"),
-        (19, None, 11, "FIRE JUMPS, UP AND DOWN ON LADDERS" if climbs else "LEFT, RIGHT, AND FIRE OR UP TO JUMP"),
+        (19, None, 11, help_line),
         (24, None, grey, spec.author or " "),
     ]
     if len(spec.heroes) > 1:
@@ -404,8 +421,11 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
     }
     if spec.scroll:
         const |= {"backdrop": "$3400", "backdropsize": 1024}  # the second picture, which the game draws itself
+    if spec.throwing:
+        const |= {"THREACH": THROW_REACH, "THRCOL": paint["throw"], "SPTHROW": 160 + 2 * len(PICTURES)}
     if heroes:
         const |= {"NHEROES": len(heroes), "THERO": first_hero}
+    sounds = 8 if spec.throwing else 7  # the last one is for throwing
     const |= {m[0]: len(title) + i for i, m in enumerate(more)}
     middle = [where.get(i, 0) for i in range(-1, 4)]
     left = [x * 2 + 12 for x in middle]
@@ -430,12 +450,12 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
         rows("tileat", [0, 0, 0, *(FIRST_TILE + 4 * i for i in range(len(THINGS)))]),
         rows("tilecol", [0, 0, 0, *(8 + c for c in THING_COLORS)]),
         # ---- effects: step, coin, jump, beaten or spring, key, level done, hurt
-        rows("sflen", (2, 8, 10, 12, 20, 36, 34)),
-        rows("sfstart", (0xF0, 0x38, 0x10, 0x30, 0x28, 0x18, 0x50)),
-        rows("sfstep", (0, 3, 2, -3, 3, 2, -2)),
-        rows("sfwave", (0x80, 0x10, 0x10, 0x20, 0x10, 0x10, 0x20)),
-        rows("sfad", (0x00, 0x08, 0x08, 0x09, 0x09, 0x0B, 0x0B)),
-        rows("sfsr", (0x00,) * 7),
+        rows("sflen", (2, 8, 10, 12, 20, 36, 34, 7)[:sounds]),
+        rows("sfstart", (0xF0, 0x38, 0x10, 0x30, 0x28, 0x18, 0x50, 0x60)[:sounds]),
+        rows("sfstep", (0, 3, 2, -3, 3, 2, -2, -4)[:sounds]),
+        rows("sfwave", (0x80, 0x10, 0x10, 0x20, 0x10, 0x10, 0x20, 0x10)[:sounds]),
+        rows("sfad", (0x00, 0x08, 0x08, 0x09, 0x09, 0x0B, 0x0B, 0x08)[:sounds]),
+        rows("sfsr", (0x00,) * sounds),
         # ---- levels
         rows("lvrooms", [len(x["rooms"]) for x in lv]),
         rows("lvtime", [x["time"] for x in lv]),
@@ -515,10 +535,12 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
             out.append(rows(f"hero{i}s", b"".join(assets.sprite(art[p])[:63] for p in hero_pictures(i))))
     if two:
         out.append(source(HERE / "turns.asm", *kinds))
+    if spec.throwing:
+        out.append(source(HERE / "throw.asm", *kinds))
     if "lessons" in kinds:
         out += [rows("lsat", [a for a, _ in lessons]), rows("lsend", [b for _, b in lessons])]
     if spec.scroll:
-        out += [source(HERE / "scroll.asm"), scroll_code(), far_away(spec, themes, lv, places_of)]
+        out += [source(HERE / "scroll.asm", *kinds), scroll_code(), far_away(spec, themes, lv, places_of)]
     for i, x in enumerate(lv):
         cells = [c for room in x["rooms"] for c in numbers(room)[:220]]
         if spec.scroll:  # column by column

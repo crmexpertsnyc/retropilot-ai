@@ -31,6 +31,13 @@ gates pass. The key for itch.io is kept like other secrets and never goes into a
 **Needed from the owner:** an itch.io account and its key (D), a try on the real C64 Ultimate (B), and the decision whether covers may use a paid
 picture model (C). A and most of B and C can be built without them.
 
+## Asked for by the owner on 2026-12-31
+
+| Goal | State |
+|---|---|
+| **First-person maze shooter** as a kind of game in the Game Studio | [Prototype](prototype-first-person/README.md) runs at 25 pictures a second in VICE; the game itself is not built |
+| **Games for the C64 Ultimate** that use its speed and memory | Not built. First the limits have to be read on the owner's machine; it will be a separate choice, as such games don't run on a plain C64 |
+
 ## First milestone: how it is judged
 
 1. A sentence gives a design a person can read, change and take back.

@@ -208,6 +208,13 @@ resume  = $95           ; the level goes on where this player left it
 picks   = $96           ; on the title: player 2 chooses now
 firsthero = $97         ; who player 1 chose
 ; endif
+; if throws
+thx     = $98           ; what was thrown: x as the player has it, line, side, and how long it still flies; 0: nothing
+thy     = $99
+thd     = $9A
+tht     = $9B
+thrm    = $9C           ; the screen it is in
+; endif
 
 WALL    = 1
 THIN    = 2
@@ -394,6 +401,10 @@ ps2:    LDA shon,X
         STA $D015
         LDA wide
         STA $D01D
+; if throws
+        AND #$80                ; only the boss is of double height, not what flies in its sprite
+        STA $D017
+; endif
         RTS
 
 runstate:
@@ -1225,7 +1236,11 @@ again:
         STA ride
         LDA #75
         STA safe
+; if throws
+        JMP noshot
+; else
         JMP drawroom
+; endif
 
 doready:
         LDA joyold              ; the stick or the button begins at once
@@ -1274,7 +1289,11 @@ dp6:    JSR movefoes
         LDA state
         CMP #SPLAY
         BNE dp4
+; if throws
+        JSR shots
+; else
         JSR meet
+; endif
         JSR meetboss
         LDA safe
         BEQ dp3
@@ -2541,7 +2560,11 @@ sf3b:   LDA rtime
 sf6b:   STA shp,X
 sf7b:   DEX
         BNE sf1b
+; if throws
+        JMP shotpic
+; else
         JMP bosspic
+; endif
 sflift: BNE sl1                 ; a platform of double width; exf of a lift is not for x
         LDY sxf-1,X
         JMP sl2
