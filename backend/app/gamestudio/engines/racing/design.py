@@ -67,7 +67,7 @@ NAMES = {
     "coast": ("PALM BAY", "LOW TIDE RUN"),
 }
 NOT_YET = (
-    (r"two.?player|2.?player|split.?screen|multiplayer", "two players"),
+    (r"co-?op\b|multiplayer|split.?screen|at the same time", "two players at the same time (they take turns)"),
     (r"\b3d\b|\bthree.dimensional\b|\bbehind the car\b|\bfirst.person\b|\bcockpit\b", "a view from behind the car"),
     (r"\bshoot\w*|\bweapons?\b|\bguns?\b|\bmissiles?\b", "weapons"),
     (r"\bupgrades?\b|\bgarage\b|\bbuy\b|\btuning\b", "buying parts for the car"),
@@ -136,6 +136,7 @@ class RacingSpec(BaseModel):
     laps: int = Field(3, ge=1, le=MAX_LAPS, description="laps of each track")
     rivals: int = Field(5, ge=1, le=MOST_RIVALS, description="other cars on each track")
     tries: int = Field(3, ge=1, le=5, description="races that can be lost before the game is over")
+    two_players: bool = Field(False, description="on the title, one can choose two players who take turns with one joystick")
     pieces: list[Piece] = Field(list(PIECES), max_length=5, description="what tracks made by the studio are built from")
     look: Look = Field("auto", description="the landscape; auto: another one each time")
     palette: Palette = "ember"
@@ -339,6 +340,8 @@ def from_text(text: str) -> tuple[RacingSpec, list[str]]:
         v["music"] = False
     if re.search(r"\b(no|without)( any)? (sound|sfx|effects)", low):
         v["sound_effects"] = False
+    alone = r"\b(?:no|without)(?: an?y?)? (?:two|2)[- ]player|\b(?:single|one|1)[- ]player only\b|\bonly (?:one|1) player\b"
+    v["two_players"] = not re.search(alone, low)
     about = re.sub(r"[\"“][^\"”]*[\"”]", " ", low)
     v["pieces"] = _pieces(about) if not long else list(PIECES)
     if not long:
@@ -519,6 +522,8 @@ def change(spec: RacingSpec, text: str) -> tuple[RacingSpec, list[str]]:
         v["pieces"] = pieces
         if spec.plan and "plan" not in v:
             w.done.append("The tracks you have stay as they are; this counts for new ones")
+    if m := re.search(r"\b(no|without|remove)?(?: the| a| an)* ?(?:two|2|second)[- ]players?\b", low):
+        w.put("two_players", "Two players who take turns", not m[1])
     if not named and (look := _look(low)):
         w.put("look", "Landscape", look)
         w.low = re.sub(r"\blooks?\b", "", w.low)  # else "look" would mean the colors too

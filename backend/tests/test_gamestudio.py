@@ -719,7 +719,8 @@ def test_a_level_can_be_tried_before_it_is_saved(studio):
     got = ok(c.post(f"{at}/try", json={"level": 2, "plan": plan}))
     prg = c.get(f"{at}/try.prg").content
     assert hashlib.sha256(prg).hexdigest() == got["sha256"] and got["joystickPort"] == 2
-    b = build(GameSpec(**g["spec"]).changed({"plan": plan}))
+    assert g["spec"]["two_players"]  # to try a level, one player is enough
+    b = build(GameSpec(**g["spec"]).changed({"plan": plan, "two_players": False}))
     assert len(prg) == len(b.prg) and sum(x != y for x, y in zip(prg, b.prg, strict=True)) == 1  # only where it begins
     m = logic.Machine(prg, b.symbols)
     for _ in range(5):

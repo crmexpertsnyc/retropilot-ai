@@ -12,6 +12,11 @@
 ; ---------------------------------------------------------------- memory
 screen  = $0400
 sprptr  = $07F8
+; if two
+other   = $03A0
+twop    = $72           ; two players
+who     = $73           ; whose turn it is: 0 or 1
+; endif
 tele    = $0340         ; what the game tells a tester (see README.md)
 shx     = $0368         ; the sprites of the next picture
 shy     = $0370
@@ -621,7 +626,11 @@ pl2:    LDA score,X
         LDA lives
         ORA #48
         STA panel+943
+; if two
+        JMP label
+; else
         RTS
+; endif
 
 setpanel:
         LDX #119
@@ -798,6 +807,9 @@ tt3:    LDA hiscore,X
         LDX #0
         STX walk
         JSR setsong
+; if two
+        JSR howmany
+; endif
 showbegin:
         LDX begin
         LDA lvtens,X
@@ -881,7 +893,12 @@ dt7:    STX begin
 dt8:    LDA #0
         JSR sfx
         JSR showbegin
+; if two
+dt9:    JSR choose
+        JSR newfire
+; else
 dt9:    JSR newfire
+; endif
         BNE newgame
         RTS
 
@@ -902,6 +919,9 @@ ng1:    STA score,X
         STA level
         LDX #1
         JSR setsong
+; if two
+        JSR second
+; endif
 goready:
         JSR clear
         LDA #SREADY
@@ -933,6 +953,9 @@ gr1:    STA $D800,X
         LDA lvname,X
         TAX
         JSR say
+; if two
+        JSR whose
+; endif
         JSR count
         JSR numbers
         JSR setsprites
@@ -1050,7 +1073,16 @@ doready:
         BEQ rd1
         LDA #120
         STA timer
-rd1:    LDX #M3
+rd1:
+; if two
+        LDX level
+        LDA lvname,X
+        TAX
+        LDA timer
+        CMP #170
+        BEQ rd5
+; endif
+        LDX #M3
         LDA timer
         CMP #119
         BEQ rd2
@@ -1064,6 +1096,10 @@ rd2:    JSR say
         LDA #6
         JSR sfx
 rd4:    JMP setsprites
+; if two
+rd5:    JSR say
+        JMP setsprites
+; endif
 rd3:    LDA #SPLAY
         STA state
         LDX #MGO
@@ -1115,7 +1151,11 @@ dz1:    LDA #SPLAY
         STA msgt
         RTS
 dz3:    JSR clear
+; if two
+        JSR bothrecord
+; else
         JSR record
+; endif
         JMP gotitle
 
 ; over the line for the last time
@@ -1197,7 +1237,11 @@ dc6:    INC level
         CMP #NLEVELS
         BNE dc7
         JMP gowin
+; if two
+dc7:    JMP nextturn
+; else
 dc7:    JMP goready
+; endif
 dc9:    RTS
 
 result: LDA #0
@@ -1258,7 +1302,12 @@ re7:    TXA
 re8:    JSR print
         LDX #TFIRE
         JSR print
-        LDA #PCOL               ; the car
+; if two
+        LDX who
+        LDA plcol,X
+; else
+        LDA #PCOL
+; endif
         STA shc
         LDA #SPCAR
         STA shp
@@ -1299,6 +1348,9 @@ en0:    LDA score,X
         STA screen+662,X
         DEX
         BPL en0
+; if two
+        JSR bothends
+; endif
         JSR better
         BCC en1
         LDX #THIGH
@@ -1335,12 +1387,20 @@ ov2:    JSR newfire
         BNE ov4
         LDA timer
         BNE ov3
+; if two
+        JSR waiting             ; the other one is asked with this page: it stays until fire
+        BNE ov3
+; endif
         LDA frame
         BNE ov3
         LDA frameh
         AND #3
         BNE ov3
+; if two
+ov4:    JMP afterend
+; else
 ov4:    JMP gotitle
+; endif
 ov3:    RTS
 
 ; ---------------------------------------------------------------- the rules
@@ -1864,7 +1924,12 @@ setsprites:
         INC shhi+1
 ss0:    LDA #188
         STA shy+1
+; if two
+        LDX who
+        LDA plcol,X
+; else
         LDA #PCOL
+; endif
         STA shc+1
         LDX #0
         LDA spin

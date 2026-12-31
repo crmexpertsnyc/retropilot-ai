@@ -46,6 +46,12 @@ def rival_colors(spec: RacingSpec) -> list[int]:
     return [c for c in RIVAL_COLORS if c != colors(spec)["player"]][:6]
 
 
+def second_color(spec: RacingSpec) -> int:
+    """The car of player 2: not like that of player 1, and not like a rival's."""
+    taken = {colors(spec)["player"], *rival_colors(spec)}
+    return next(c for c in (14, 13, 15, 6) if c not in taken)
+
+
 def levels(spec: RacingSpec) -> list[dict[str, Any]]:
     """What each track asks of the player. Also used to describe the game in its design."""
     out = []
@@ -167,6 +173,18 @@ def generate(spec: RacingSpec, first: int = 0) -> str:
         ("TSAVE", 20, None, grey, "SAVING"),
         *((f"TWIN{i or ''}", win[i], None, 5 if i else 7, x or " ") for i, x in enumerate(spec.win_lines)),
     ]
+    if two := spec.two_players and not first:  # to try a track, one player is enough
+        more += [
+            ("TONE", 16, None, 15, "1 PLAYER - UP OR DOWN FOR 2"),
+            ("TTWO", 16, None, 15, "2 PLAYERS TAKE TURNS - UP OR DOWN"),
+            ("TBOTH", 14, 12, paint["player"], "PLAYER 1"),
+            ("TBOTH2", 16, 12, second_color(spec), "PLAYER 2"),
+            ("TNEXT1", 22, None, 7, "FIRE: PLAYER 1 GOES ON"),
+            ("TNEXT2", 22, None, 7, "FIRE: PLAYER 2 GOES ON"),
+            ("TWON1", 22, None, 7, "PLAYER 1 WINS!"),
+            ("TWON2", 22, None, 7, "PLAYER 2 WINS!"),
+            ("TDRAW", 22, None, 13, "A DRAW!"),
+        ]
     names = [(3, None, 1, x["name"] or f"TRACK {i}") for i, x in enumerate(lv, 1)]
     needs = [(18, None, 10, "ONLY THE WINNER GOES ON" if x["goal"] == 1 else f"THE FIRST {x['goal']} GO ON") for x in lv]
     texts = [*title, *(m[1:] for m in more), *names, *needs]
@@ -174,6 +192,7 @@ def generate(spec: RacingSpec, first: int = 0) -> str:
         *(("MPLACE" if not i else "", f"YOU CAME {x}!") for i, x in enumerate(PLACES)),
         *(("M3", "3"), ("", "2"), ("", "1"), ("MGO", "GO!")),
         *(("MLAST", "THE LAST LAP!"), ("MPAUSE", "PAUSE - FIRE: GO ON - DOWN: QUIT")),
+        *((("MTURN1", "PLAYER 1 - GET READY"), ("", "PLAYER 2 - GET READY")) if two else ()),
         *(("", f"{x['name'] or f'TRACK {i}'}: {x['goal']} OF {x['rivals'] + 1} GO ON") for i, x in enumerate(lv, 1)),
     ]
     const = {
@@ -182,6 +201,7 @@ def generate(spec: RacingSpec, first: int = 0) -> str:
         "MCOL1": paint["dark"],
         "MCOL2": paint["light"],
         "PCOL": paint["player"],
+        **({"PCOL2": second_color(spec)} if two else {}),
         "RIVALCOL": rival_colors(spec)[0],
         "INK": 1,
         "NLEVELS": len(lv),
@@ -222,7 +242,7 @@ def generate(spec: RacingSpec, first: int = 0) -> str:
     base = [rival_speeds(x["pace"], 1)[0] for x in lv]
     head = len(title) + len(more)
     out = [
-        source(HERE / "engine.asm"),
+        source(HERE / "engine.asm", "two" if two else "one"),
         f"; {spec.title}: made from its design, see design.json\n",
         "".join(f"{k:<9} = {v}\n" for k, v in const.items()),
         split("scrlo", "scrhi", [0x400 + 40 * r for r in range(25)]),
@@ -313,4 +333,6 @@ def generate(spec: RacingSpec, first: int = 0) -> str:
         pointers("tx", labels),
         *(rows(n, [*assets.codes(t[3]), 0]) for n, t in zip(labels, texts, strict=True)),
     ]
+    if two:
+        out.append(source(HERE / "turns.asm"))
     return "".join(out)

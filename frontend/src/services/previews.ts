@@ -10,7 +10,7 @@ export const PREVIEWS: Record<string, Preview> = {
   },
   'c64-space-shooter': {
     does: 'You fly a ship, shoot wave after wave of enemies and chase the high score.',
-    features: ['Four kinds of enemies in waves you plan', 'Bosses with a life bar', 'Power-ups for shots, shields and extra ships', 'Score, levels and a saved high score'],
+    features: ['Four kinds of enemies in waves you plan', 'Bosses with a life bar', 'Power-ups for shots, shields and extra ships', 'One player, or two who take turns'],
     picture: 'A later level with several enemies at once',
   },
   'c64-service-lanes': {

@@ -1,7 +1,7 @@
 {
   "id": "c64-racing",
   "name": "Racing from above",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "platforms": ["c64"],
   "genres": ["racing"],
   "studio": "racing",
@@ -11,12 +11,12 @@
   "ask": "racing game",
   "license": "MIT",
   "source": "original, written for RetroPilot",
-  "summary": "One-player racing seen from above: laps against up to six rivals on winding roads with oil, ice, boosts and trees.",
+  "summary": "Racing seen from above, for one player or two who take turns: laps against up to six rivals on winding roads with oil, ice, boosts and trees.",
   "features": ["up to 8 tracks", "a track editor", "tracks made by lot", "every track is driven by the studio before it is built", "smooth scrolling over the whole picture",
     "1 to 6 rivals that can be bumped", "laps, places and times", "oil, slippery road, boosts, water, trees and islands", "five landscapes", "beginning at any track",
-    "sound effects and a motor", "music", "pause", "high score, saved on the game's disk", "PAL and NTSC"],
-  "parameters": ["title", "tagline", "presents", "author", "difficulty", "levels", "laps", "rivals", "tries", "pieces", "look", "palette", "joystick_port", "music",
+    "sound effects and a motor", "music", "pause", "high score, saved on the game's disk", "two players who take turns", "PAL and NTSC"],
+  "parameters": ["title", "tagline", "presents", "author", "difficulty", "levels", "laps", "rivals", "tries", "two_players", "pieces", "look", "palette", "joystick_port", "music",
     "sound_effects", "mood", "music_seed", "layout_seed", "win_lines", "sprites", "colors", "plan"],
   "limitations": ["Seen from above, not from behind the car", "All tracks together have at most 1,200 rows; one track 60 to 160", "The road only goes up the screen; cars can't turn around",
-    "Rivals keep to their line and don't slow down for bends", "The high score is saved only when the game was started from its own disk", "One player", "One SID chip"]
+    "Rivals keep to their line and don't slow down for bends", "The high score is saved only when the game was started from its own disk", "Two players take turns, they never race at the same time", "One SID chip"]
 }

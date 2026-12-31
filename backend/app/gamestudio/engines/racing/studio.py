@@ -180,6 +180,13 @@ def manual(spec: RacingSpec) -> str:
         f"| {i} | {x['name'].title() or '-'} | {x['laps']} | {x['rivals']} | {x['goal']} |" for i, x in enumerate(lv, 1)
     )
     points = "\n".join(f"| {i} | {p * 100:,} |" for i, p in enumerate(POINTS[:4], 1))
+    two = (
+        "\n## Two players\n\nOn the title, push the joystick up or down to choose two players. You take turns with the same "
+        "joystick, one race each. Everybody has tries, a track, points and a color of their own. When one is out, the other "
+        "goes on alone.\n"
+        if spec.two_players
+        else ""
+    )
     return f"""# {spec.title}
 
 {spec.tagline.capitalize().rstrip(".")}.
@@ -208,7 +215,7 @@ Below the road you see your place, the lap, the time, your score, the tries you 
 |---|---|
 {points}
 | later | 500 |
-
+{two}
 {about_score("d64" in spec.formats)}
 """
 

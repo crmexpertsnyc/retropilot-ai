@@ -118,6 +118,14 @@ def manual(spec: GameSpec) -> str:
         "ship": "**L** is an extra ship.",
         "bomb": "**B** destroys everything on the screen except a boss.",
     }
+    two = (
+        "\n## Two players\n\nOn the title page, push the joystick left or right to choose two players. You take turns with the "
+        "same joystick: after a lost ship and after each level it is the other one's turn. Everybody has ships, a level, a "
+        "weapon and points of their own. A level goes on with the enemies that were left, and a boss keeps the hits he took. "
+        "When one is out, the other plays on alone.\n"
+        if spec.two_players
+        else ""
+    )
     end = f"A boss waits at the end of level {', '.join(map(str, boss))}." if boss else "There is no boss."
     return f"""# {spec.title}
 
@@ -144,6 +152,7 @@ def manual(spec: GameSpec) -> str:
 
 {chr(10).join("- " + power[p] for p in spec.power_ups)}
 
+{two}
 {about_score("d64" in spec.formats)}
 """
 
