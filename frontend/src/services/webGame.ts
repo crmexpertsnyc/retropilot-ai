@@ -13,7 +13,16 @@ export interface WebGame {
   texts: Record<string, string | string[]>; levels: WebLevel[]; music: Record<string, { bpm: number; lead: string; [k: string]: unknown }>; try?: number
 }
 export const FORMAT = 'retropilot-platform-1', WIDE = 20, HIGH = 11
-export const GAMES = [{ id: 'super-crm-brothers', title: 'Super CRM Brothers', summary: 'A side-scrolling platform game for the browser: five levels, twelve heroes and a boss. Each level teaches one product.' }]
+/** `c64`: the game for the real C64 that belongs to a browser game, by the id of its example. */
+export const GAMES = [{
+  id: 'super-crm-brothers', title: 'Super CRM Brothers', summary: 'A side-scrolling platform game for the browser: five levels, twelve heroes and a boss. Each level teaches one product.',
+  c64: {
+    example: 'super-crm-brothers', title: 'CRM Quest: Pipeline Run',
+    about: 'A web page cannot run on a C64, so Super CRM Brothers has a C64 game of its own: the same twelve heroes, from the Staten Island Ferry across New York, in five levels with a boss. One or two players.',
+    differs: 'It is a smaller game: the lessons with their questions, the secret rooms and the special moves are only in the browser. It runs on every C64, so it does not use the extra memory of the C64 Ultimate yet.',
+  },
+}]
+export const onC64 = (id: string) => `/play-on-c64/${id}`
 export const BANNERS = 20, BANNER_WIDE = 24, HEROES = 24
 export const pageOf = (id: string) => `/games/${id}/index.html`
 

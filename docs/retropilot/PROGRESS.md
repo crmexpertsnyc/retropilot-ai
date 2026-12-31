@@ -402,3 +402,12 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
   Pipeline Run stays as it was. A game without it is the same, byte for byte, as in 0.35.0.
 - The picture of what is thrown can be drawn again and colored in the picture editor.
 - **Open:** seen in VICE (PAL) and in the test machine (PAL and NTSC); not played by people, sound not heard.
+
+## Super CRM Brothers: the way to the C64 (0.37.0)
+
+- The owner looked for a way to play the browser game on a C64 Ultimate and found none, although CRM Quest: Pipeline Run exists. Now the title page of the
+  browser game has a button "Play on your C64 Ultimate" (only inside RetroPilot, not in copies on the web, never during play), and there are links in the
+  Arcade, on the start page, in the Game Studio and in the search.
+- The page `/play-on-c64/super-crm-brothers` builds the example once, starts it on the connected C64, or gives the files for a USB stick. It says what
+  the C64 game does not have. No new API: it uses the example, build, start and copy that were there.
+- **Open:** tried with the simulated C64 only. A larger version for the C64 Ultimate alone, with its extra memory, is asked for and not built.

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import vm from 'node:vm'
-import { checkLevel, damage, dressed, embedCode, neutral, moreHeroes, paint, readGame, webPackage, writeGame, type WebLevel } from '../src/services/webGame.ts'
+import { GAMES, checkLevel, damage, dressed, embedCode, neutral, moreHeroes, paint, readGame, webPackage, writeGame, type WebLevel } from '../src/services/webGame.ts'
 import { zip } from '../src/services/zip.ts'
 
 const page = readFileSync(new URL('../public/games/super-crm-brothers/index.html', import.meta.url), 'utf8')
@@ -131,4 +131,14 @@ test('each level teaches one product and asks about it', () => {
   assert.match(damage({ ...game, levels: [{ ...game.levels[0], secrets: [['ONE']] }] }), /teaches/)
   const quiz = (q: object) => damage({ ...game, levels: [{ ...game.levels[0], quiz: { ...game.levels[0].quiz!, ...q } }] })
   assert.equal(quiz({}), ''); for (const q of [{ right: 3 }, { answers: ['ONE'] }, { answers: ['A', ' '] }, { ask: ['x'.repeat(49)] }]) assert.match(quiz(q), /teaches/)
+})
+
+test('the way to the C64 version shows only inside RetroPilot, and its example is there', () => {
+  assert.match(page, /<a id="c64" href="\/play-on-c64\/super-crm-brothers" hidden>/)
+  assert.match(page, /home = location\.pathname === '\/games\/super-crm-brothers\/index\.html'/)
+  assert.match(page, /c64\.hidden = !\(home && \(S\.name === 'title' \|\| S\.name === 'menu'\)\)/)
+  const c64 = GAMES[0].c64
+  const example = JSON.parse(readFileSync(new URL(`../../backend/app/gamestudio/engines/platformer/example-${c64.example}.json`, import.meta.url), 'utf8')) as { title: string; heroes: string[] }
+  assert.equal(example.title, c64.title.toUpperCase())
+  assert.equal(example.heroes.length, readGame(page).heroes.length)
 })

@@ -8,7 +8,7 @@ import { useToast } from '../components/Toasts'
 import { BROWSER_PLAY } from '../edition'
 import { api, errorMessage } from '../services/api'
 import { gameStudio } from '../services/gameStudio'
-import { GAMES, pageOf } from '../services/webGame'
+import { GAMES, onC64, pageOf } from '../services/webGame'
 import type { World } from '../services/adventure'
 import { PREVIEWS, still } from '../services/previews'
 import { EXAMPLES, gameKind, listWith, question } from '../services/gameKinds'
@@ -149,6 +149,7 @@ function Overview({ all, reload, open }: { all: StudioOverview; reload: () => Pr
           <p><strong>{x.title}</strong> <span className="muted">{x.summary}</span></p>
           <div className="row-actions">
             <a className="btn btn-primary" href={pageOf(x.id)} target="_blank" rel="noreferrer">Play {x.title}</a>
+            {x.c64 && <Link className="btn" to={onC64(x.id)}>Play it on my C64</Link>}
             <Link className="btn" to={`/game-studio/web/${x.id}`}>Make your own from it</Link>
           </div>
           <ShareWebGame title={x.title} file={x.id} page={async () => { const r = await fetch(pageOf(x.id)); if (!r.ok) throw new Error(); return r.text() }} />

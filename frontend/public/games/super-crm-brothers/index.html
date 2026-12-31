@@ -44,11 +44,14 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
 #pad [data-b=jump] { right: 10px; bottom: 40px; width: 76px; height: 76px; border-radius: 50% } #pad [data-b=fire] { right: 94px; bottom: 20px } #pad [data-b=special] { right: 70px; bottom: 122px }
 #pad [data-b=pause], #pad [data-b=mute] { width: 44px; height: 30px; top: 0; bottom: auto; font-size: 10px; border-radius: 8px } #pad [data-b=pause] { right: 60px; top: 2px } #pad [data-b=mute] { right: 8px; top: 2px }
 @media (orientation: landscape) { .touch { padding-bottom: 0 } #pad button { opacity: .6 } #pad [data-b=pause] { left: 10px; right: auto } #pad [data-b=mute] { left: 60px; right: auto } }
+#c64 { position: fixed; top: 8px; right: 8px; z-index: 3; padding: 8px 12px; border: 2px solid #706deb; background: #000; color: #fff; font: bold 13px monospace; text-decoration: none }
+#c64:hover, #c64:focus-visible { background: #2e2c9b } #c64[hidden] { display: none }
 </style>
 </head>
 <body>
 <div id="frame"><canvas id="screen" width="320" height="200" role="img"></canvas><div id="crt"></div></div>
 <div id="pad" aria-label="Buttons"><button data-b="left">&#9664;</button><button data-b="right">&#9654;</button><button data-b="up">&#9650;</button><button data-b="down">&#9660;</button><button data-b="jump">JUMP</button><button data-b="fire">X</button><button data-b="special">C</button><button data-b="pause">PAUSE</button><button data-b="mute">MUTE</button></div>
+<a id="c64" href="/play-on-c64/super-crm-brothers" hidden>Play on your C64 Ultimate</a>
 <script id="game" type="application/json">
 {
  "format": "retropilot-platform-1",
@@ -2424,11 +2427,14 @@ function boot() {
   addEventListener('pointermove', (e) => { if (e.pointerId in fingers) at(e) }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, (e) => { delete fingers[e.pointerId] })
   screen.addEventListener('pointerdown', () => { if (S.name !== 'play') tapped |= OK }); addEventListener('contextmenu', (e) => { if (document.body.classList.contains('touch')) e.preventDefault() })
   addEventListener('resize', layout); layout(); setInterval(() => Sound.run(), 25)
+  // the way to the C64 version: only inside RetroPilot, never in a copy on the web, and never while somebody plays
+  const c64 = document.getElementById('c64'), home = location.pathname === '/games/super-crm-brothers/index.html'
   let last = performance.now(), late = 0
   const frame = (now) => {
     late += Math.min(100, now - last); last = now
     if (Math.abs(late - 1000 / 60) < 1.5) late = 1000 / 60                 // a screen with 60 pictures a second: exactly one step for each
     while (late >= 1000 / 60 - .01) { tick(); late -= 1000 / 60 }
+    c64.hidden = !(home && (S.name === 'title' || S.name === 'menu'))
     PICTURE[S.name](); requestAnimationFrame(frame)
   }
   if (Number.isInteger(D.try)) startLevel(Math.max(0, Math.min(D.levels.length - 1, D.try)), newRun(0))     // the studio shows one level

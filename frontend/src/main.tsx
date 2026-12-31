@@ -54,6 +54,7 @@ const StickPage = page(() => import('./pages/StickPage'), 'StickPage')
 const TidyPage = page(() => import('./pages/TidyPage'), 'TidyPage')
 const YearsPage = page(() => import('./pages/YearsPage'), 'YearsPage')
 const GameStudioPage = page(() => import('./pages/GameStudioPage'), 'GameStudioPage')
+const OnC64Page = page(() => import('./pages/OnC64Page'), 'OnC64Page')
 const WebGamePage = page(() => import('./pages/WebGamePage'), 'WebGamePage')
 const StudioPage = page(() => import('./pages/StudioPage'), 'StudioPage')
 const WelcomePage = page(() => import('./pages/WelcomePage'), 'WelcomePage')
@@ -166,6 +167,7 @@ void startSurface().then(() => createRoot(document.getElementById('root')!).rend
                 <Route path="studio" element={<StudioPage />} />
                 <Route path="game-studio" element={<GameStudioPage />} />
                 <Route path="game-studio/web/:id" element={<WebGamePage />} />
+                <Route path="play-on-c64/:id" element={<OnC64Page />} />
                 <Route path="settings" element={<SettingsPage />} />
                 <Route path="troubleshooting" element={<Troubleshooting />} />
                 <Route path="assembly64" element={<Assembly64Page />} />
