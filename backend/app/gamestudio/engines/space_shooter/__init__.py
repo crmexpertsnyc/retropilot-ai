@@ -200,6 +200,24 @@ def generate(spec: GameSpec, first: int = 0) -> str:
         ("TWIN", 10, None, 7, "MISSION COMPLETE!"),
         ("TWIN2", 12, None, 13, "THE STARS ARE SAFE AGAIN"),
     ]
+    two = spec.two_players and not first
+    second = 13 if ship == 7 else 7  # the ship of player 2
+    if two:
+        more += [
+            ("THUDP1", 0, 0, ship, "PLR 1"),
+            ("THUDP2", 0, 0, second, "PLR 2"),
+            ("TPLAY1", 13, None, ship, "PLAYER 1 - GET READY"),
+            ("TPLAY2", 13, None, second, "PLAYER 2 - GET READY"),
+            ("TONE", 23, None, 15, "1 PLAYER - LEFT OR RIGHT FOR 2"),
+            ("TTWO", 23, None, 15, "2 PLAYERS TAKE TURNS - LEFT OR RIGHT"),
+            ("TBOTH", 19, 4, ship, "PLAYER 1"),
+            ("TBOTH2", 19, 23, second, "PLAYER 2"),
+            ("TNEXT1", 21, None, 7, "FIRE: PLAYER 1 GOES ON"),
+            ("TNEXT2", 21, None, 7, "FIRE: PLAYER 2 GOES ON"),
+            ("TWON1", 21, None, 7, "PLAYER 1 WINS!"),
+            ("TWON2", 21, None, 7, "PLAYER 2 WINS!"),
+            ("TDRAW", 21, None, 13, "A DRAW!"),
+        ]
     texts = title + [m[1:] for m in more]
     const = {
         "JOYPORT": "$DC00" if spec.joystick_port == 2 else "$DC01",
@@ -208,6 +226,7 @@ def generate(spec: GameSpec, first: int = 0) -> str:
         "MCOL1": dark,
         "MCOL2": light,
         "SHIPCOL": ship,
+        **({"SHIPCOL2": second} if two else {}),
         "SHOTCOL": 7,
         "ESHOTCOL": 10 if spec.palette != "ember" else 1,
         "NLIVES": spec.lives,
@@ -234,7 +253,7 @@ def generate(spec: GameSpec, first: int = 0) -> str:
     const |= {"PHLO": across & 255, "PHHI": across >> 8, "PVLO": down & 255, "PVHI": down >> 8}
     const |= {m[0]: len(title) + i for i, m in enumerate(more)}
     out = [
-        source(HERE / "engine.asm"),
+        source(HERE / "engine.asm", "two" if two else "one"),
         f"; {spec.title}: made from its design, see design.json\n",
         "".join(f"{k:<9} = {v}\n" for k, v in const.items()),
     ]
@@ -348,4 +367,6 @@ def generate(spec: GameSpec, first: int = 0) -> str:
         _bytes("wvlo", [w["lo"] for w in wv]),
         _bytes("wvhi", [w["hi"] for w in wv]),
     ]
+    if two:
+        out.append(source(HERE / "turns.asm"))
     return "".join(out)

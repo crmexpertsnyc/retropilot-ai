@@ -40,6 +40,13 @@ Weavers swing far, so waves with them use the middle half of the screen. New ene
 `generate(spec, first=n)` makes a copy whose games begin at level n + 1, to try a level. Builds always begin at the first.
 The tables `lvfirst` and `wv...` stand at the end of the program: 8 bytes for each wave.
 
+## Two players
+
+With `two_players` left and right on the title page choose one or two; `turns.asm` is only in games that want it. They take turns with one
+joystick: after a lost ship and after each level. `turnat` lists what belongs to a player; `swap` exchanges it with `other`. A level goes on with the
+wave where it stopped: those who were on the screen come again (`rcount`), and a boss keeps the hits he took (`rboss`). `waiting` is not 0
+while the other one still has ships. A trial of one level has one player.
+
 ## Memory
 
 | Address | Use |
@@ -47,6 +54,7 @@ The tables `lvfirst` and `wv...` stand at the end of the program: 8 bytes for ea
 | `$0002-$00FF` | Variables (the KERNAL gets its own copy back while it saves) |
 | `$0340-$0357` | The game's report, see below |
 | `$0370-$039F` | Stars |
+| `$03A0-$03B0` | What belongs to the player who waits; only with two players |
 | `$0400-$07FF` | Screen and sprite pointers |
 | `$0801-$1FFF` | BASIC line `SYS 2061`, engine, tables, texts |
 | `$2000-$27FF` | Characters, with the title picture |
@@ -100,5 +108,5 @@ Uses only documented 6502 instructions, VIC-II, SID and CIA 1, and finds out PAL
 
 - The high score is saved only when the game was started from its own disk; see below.
 - At most 6 enemies, 8 shots of the player and 6 enemy shots at once: there is no sprite multiplexer.
-- Stars instead of a landscape. One player. One SID.
+- Stars instead of a landscape. Two players take turns. One SID.
 - RESTORE is ignored while the game runs. To leave, reset the C64.

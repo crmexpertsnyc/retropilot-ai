@@ -382,3 +382,13 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
 - Checked: all twelve heroes finish the first level of the browser game in its rules, MICHAL and OMER also on the page from title to result; each preview
   in Chromium on a desktop and a phone size.
 - **Open:** no person has looked at the previews on a real phone or in Safari.
+
+## Two players in space shooters and races (0.35.0)
+
+- **Space shooters** (engine 1.4.0): left or right on the title page chooses two players. They change after a lost ship and after each level. A level
+  goes on with the enemies that were left, and a boss keeps the hits he took.
+- **Races** (engine 1.1.0): up or down on the title page. They change after each race; the second car has a color no other car has.
+- Everybody has a level or track, ships or tries, and points of their own. The page after a game shows both scores, who goes on and who won.
+- On in STAR PATROL, FIVE ROADS HOME and in new games from a sentence; a setting for all others. Off in designs that already exist.
+- With this, every engine where taking turns makes sense has it. Adventures and puzzles stay for one.
+- **Open:** played by test players and seen in VICE only, not by people.

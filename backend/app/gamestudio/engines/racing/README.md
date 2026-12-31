@@ -1,6 +1,6 @@
 # Racing engine for the C64
 
-Version 1.0.0, MIT license, original code and art. A race seen from above: laps on a winding road against up to six rivals. The road scrolls
+Version 1.1.0, MIT license, original code and art. A race seen from above: laps on a winding road against up to six rivals. The road scrolls
 dot by dot over the whole picture while the cars drive up.
 
 ## Files
@@ -8,6 +8,7 @@ dot by dot over the whole picture while the cars drive up.
 | File | What it is |
 |---|---|
 | `engine.asm` | The fixed engine. `; include name` takes a part from `../common/` |
+| `turns.asm` | Two players who take turns; only in games that want it |
 | `roll.py` | Writes the long copying loops that move the road |
 | `__init__.py` | Turns a design into constants, tables, texts, pictures and tunes, and puts them behind the engine |
 | `design.py` | The design (`RacingSpec`, `Track`) and the words the studio understands |
@@ -48,6 +49,12 @@ studio does not build such a game.
 - A tree, a house or water costs a second. The car goes on from the middle of the road, and for a moment nothing can hit it.
 - Rivals keep to the line that `line_of` finds, each a little beside it. Who drives into one from behind is slowed and pushed aside.
 - The place at the finish decides: good enough goes on, too late costs a try. Points: 3,000, 2,000, 1,000, then 500.
+
+## Two players
+
+With `two_players` up and down on the title page choose one or two. They take turns with one joystick, one race each, and have a track, tries,
+points and a color of their own. `turnat` lists what belongs to a player; `swap` exchanges it with `other` at `$03A0`. `waiting` is not 0
+while the other one still has tries. A trial of one track has one player.
 
 ## Memory
 

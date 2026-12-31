@@ -12,6 +12,7 @@
  "laps": 3,
  "rivals": 5,
  "tries": 3,
+ "two_players": true,
  "pieces": [
   "oil",
   "boosts",

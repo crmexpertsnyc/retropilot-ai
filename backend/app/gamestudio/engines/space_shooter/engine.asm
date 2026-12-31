@@ -1,4 +1,4 @@
-; RetroPilot engine: space shooter, version 1.3.0. Copyright (c) the RetroPilot authors, MIT license.
+; RetroPilot engine: space shooter, version 1.4.0. Copyright (c) the RetroPilot authors, MIT license.
 ; Vertical shooter for the Commodore 64: 8 sprites, character shots, smooth stars, SID music and effects.
 ; The part below "GENERATED" (settings, levels, art, music, texts) is written for each game from its design.
 ; It uses KERNAL routines only to read and write the high score on its own disk. Written for the assembler in app/library/asm6502.py;
@@ -108,6 +108,15 @@ wave    = $EE           ; the wave that comes now
 whold   = $EF           ; not 0: it waits until no enemy is left
 wx      = $F0           ; where its next enemy starts, and the step to the one after
 wstep   = $F1           ; $80: anywhere
+; if two
+twop    = $F2           ; two players
+who     = $F3           ; whose turn it is: 0 or 1
+resume  = $F4           ; the level goes on: with this wave, this many enemies, or this strength of the boss
+rwave   = $F5
+rcount  = $F6
+rboss   = $F7
+other   = $03A0
+; endif
 str     = $0370         ; stars: row and phase
 stp     = $0388
 
@@ -173,7 +182,11 @@ start:  JSR hsload
         LDA #0
 clrzp:  STA $00,X
         INX
+; if two
+        CPX #$F8
+; else
         CPX #$F2
+; endif
         BNE clrzp
         LDX #0
 clrtel: STA tele,X
@@ -567,6 +580,9 @@ tt4:    LDA titlex,X
         BNE tt4
         LDA #$0E
         STA senab
+; if two
+        JSR howmany
+; endif
         LDX #0
         JMP setsong
 
@@ -580,6 +596,9 @@ printall:
 
 dotitle:
         JSR stars
+; if two
+        JSR choose
+; endif
         LDA frame
         LSR A
         LSR A
@@ -646,6 +665,9 @@ ng1:    STA score,X
         STA lives
         LDA #DROPEVERY
         STA dropcnt
+; if two
+        JSR second
+; endif
 goready:
         LDA #SREADY
         STA state
@@ -682,6 +704,9 @@ gr1:    STA est,X
         LDA lvfirst,X
         STA wave
         JSR setwave
+; if two
+        JSR goeson
+; endif
         LDX level
         LDA lvfire,X
         STA firetm
@@ -697,6 +722,9 @@ gr1:    STA est,X
         STA screen+462
         LDA lvones,X
         STA screen+463
+; if two
+        JSR whose
+; endif
         LDX #1
         JMP setsong
 
@@ -740,9 +768,16 @@ dp0:    JSR stars
         BNE dp2
         LDA lives
         BEQ dpover
+; if two
+        JSR passon
+        BNE dpend
+; endif
         JSR putplayer
         JMP dp2
 dpover: JMP goover
+; if two
+dpend:  RTS
+; endif
 dp1:    JSR moveplayer
         JSR shoot
 dp2:    JSR moveshots
@@ -800,7 +835,11 @@ doclear:
         LDA level
         CMP #NLEVELS
         BEQ gowin
+; if two
+        JMP nextturn
+; else
         JMP goready
+; endif
 dc1:    RTS
 
 gowin:  DEC level
@@ -822,6 +861,10 @@ goover: LDA #SOVER
         JSR silence
 goend:  LDA #200
         STA timer
+; if two
+        JSR bothends
+        JSR gooneon
+; endif
         LDX #0                  ; a new high score?
 ge1:    LDA score,X
         CMP hiscore,X
@@ -860,9 +903,17 @@ do2:    JSR newfire
         BNE do4
         LDA timer
         BNE do3
+; if two
+        JSR waiting             ; the other one is asked with this page: it stays until fire
+        BNE do3
+; endif
         LDA frame
         BNE do3
+; if two
+do4:    JMP afterend
+; else
 do4:    JMP gotitle
+; endif
 do3:    RTS
 
 dopause:
@@ -1609,6 +1660,13 @@ goboss: LDY level               ; the sprites 1 to 4 are his
         STA bossno
         TAY
         LDA bohp-1,Y
+; if two
+        LDX rboss               ; he has been hit before
+        BEQ gb1
+        TXA
+gb1:    LDX #0
+        STX rboss
+; endif
         STA bosshp
         LDA #1
         STA bossst
@@ -1862,7 +1920,12 @@ ss1:    LDA frame
         CLC
         ADC #SPSHIP
         STA sp
+; if two
+        LDX who
+        LDA plcol,X
+; else
         LDA #SHIPCOL
+; endif
         LDX shield
         BEQ ss2
         LDA #3

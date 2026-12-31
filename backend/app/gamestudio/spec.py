@@ -88,6 +88,7 @@ class GameSpec(BaseModel):
     boss_strength: int = Field(100, ge=30, le=250, description="percent")
     power_ups: list[PowerUp] = Field(["weapon", "shield", "ship", "bomb"], max_length=4)
     extra_life: bool = True
+    two_players: bool = Field(False, description="on the title, one can choose two players who take turns with one joystick")
     palette: Palette = "ocean"
     joystick_port: Literal[1, 2] = 2
     music: bool = True
@@ -493,13 +494,15 @@ def from_text(text: str) -> tuple[GameSpec, list[str]]:
         v["mood"] = x
     if re.search(r"\b(commercial|sell|for sale)\b", low):
         v["use"] = "commercial"
+    alone = r"\b(?:no|without)(?: an?y?)? (?:two|2)[- ]player|\b(?:single|one|1)[- ]player only\b|\bonly (?:one|1) player\b"
+    v["two_players"] = not re.search(alone, low)
     notes = []
     if not re.search(r"shoot|shmup", low) and (other := next((g for g, p in OTHER_GENRES.items() if re.search(p, low)), None)):
         notes.append(f"There is no {other} engine yet. This became a space shooter.")
     if re.search(r"high.?scores?", low):
         notes.append("The high score is saved on the game's disk (D64). A game started as a PRG keeps it until the C64 is off.")
-    if re.search(r"two.?player|2.?player|co-?op|multiplayer", low):
-        notes.append("The engine is for one player. Two players are not possible yet.")
+    if re.search(r"co-?op\b|multiplayer|split.?screen|at the same time", low):
+        notes.append("Two players can't fly at the same time. They take turns.")
     if re.search(r"horizontal|side.?scroll", low):
         notes.append("The engine scrolls from top to bottom. Sideways is not possible yet.")
     if re.search(r"\b(crt|cartridge|tap|tape|d71|d81)\b", low):
@@ -578,6 +581,8 @@ def change(spec: GameSpec, text: str) -> tuple[GameSpec, list[str]]:
         nudge("enemy_fire", "Enemy fire", bool(re.search(r"\bmore\b", low)))
     if "boss" in low and re.search(r"\b(stronger|tougher|weaker)\b", low):
         nudge("boss_strength", "Boss strength", "weaker" not in low)
+    if m := re.search(r"\b(no|without|remove)?(?: the| a| an)* ?(?:two|2|second)[- ]players?\b", low):
+        put("two_players", "Two players who take turns", not m[1])
     w.basics(text)
     new = spec.changed(v) if done else spec
     if done and new.bosses < v["bosses"]:
