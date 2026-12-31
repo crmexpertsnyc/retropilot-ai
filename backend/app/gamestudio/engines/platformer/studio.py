@@ -164,6 +164,13 @@ one 2,000 more. Hits count even when you lose a life.
         names = [x.capitalize() if len(x) > 2 else x for x in spec.heroes]
         who = f"{', '.join(names[:-1])} or {names[-1]}"
         way = f"- Choose who plays on the title, with left and right: {who}. All can do the same.\n{way}"
+    two = (
+        "\n## Two players\n\nOn the title page, push the joystick up or down to choose two players. You take turns with the same "
+        "joystick: after a lost life and after each level. Everybody has lives, points and levels of their own, and what you "
+        "found stays found until it is your turn again. When one is out, the other plays on alone.\n"
+        if spec.two_players
+        else ""
+    )
     back = "first stood in the screen of the level you had reached" if spec.scroll else "came into the screen"
     return f"""# {spec.title}
 
@@ -189,7 +196,7 @@ you {back}; what you found stays found. When the time is over you begin the leve
 | A key | 500 |
 | Each second left at the door | 10 |
 | All coins of a level | 5,000 |
-{foes}
+{foes}{two}
 {about_score("d64" in spec.formats)}
 """
 

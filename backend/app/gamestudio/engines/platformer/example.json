@@ -2,7 +2,7 @@
  "title": "CAVERN KEYS",
  "tagline": "TWELVE KEYS ARE MISSING",
  "levels": 7,
- "lives": 5,
+ "lives": 5, "two_players": true,
  "music_seed": 20,
  "win_lines": [
   "WELL DONE!",

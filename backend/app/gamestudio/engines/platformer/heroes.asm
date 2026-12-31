@@ -35,6 +35,7 @@ heroshow:
         ADC #THERO
         TAX
         JSR print
+heroload:
         LDX hero
         LDA herocol,X
         STA hcol

@@ -7,7 +7,7 @@
  "presents": "CRM EXPERTS ONLINE PRESENTS",
  "author": "A RETROPILOT.AI PRODUCTION",
  "difficulty": "easy",
- "lives": 5,
+ "lives": 5, "two_players": true,
  "scroll": true,
  "ladders": true,
  "moving_platforms": true,

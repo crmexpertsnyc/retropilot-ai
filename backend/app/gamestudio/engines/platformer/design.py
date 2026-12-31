@@ -74,7 +74,7 @@ NOT_YET = (
     (r"\bropes?\b|\bvines?\b", "ropes (ladders are there)"),
     (r"\bpower.?ups?\b|\bweapons?\b|\bshoot\w*|\bguns?\b|\bswords?\b", "weapons and power-ups"),
     (r"\bwater\b|\bswim\w*", "water to swim in"),
-    (r"two.?player|2.?player|co-?op\b|multiplayer", "two players"),
+    (r"co-?op\b|multiplayer|split.?screen|at the same time", "two players at the same time (they take turns)"),
     (r"leader.?boards?", "online leaderboards"),
 )
 
@@ -208,6 +208,7 @@ class PlatformSpec(BaseModel):
     ladders: bool = Field(False, description="ladders in levels made by the studio")
     moving_platforms: bool = Field(False, description="moving platforms in levels made by the studio")
     scroll: bool = Field(False, description="the picture follows the player instead of changing at its side")
+    two_players: bool = Field(False, description="on the title, one can choose two players who take turns with one joystick")
     heroes: list[str] = Field([], max_length=MOST_HEROES, description="names to choose from on the title; empty: one player")
     boss: bool = Field(False, description="a boss at the end of the last level the studio makes")
     extra_life: bool = True
@@ -425,6 +426,8 @@ def from_text(text: str) -> tuple[PlatformSpec, list[str]]:
         v[name] = not re.search(rf"\b(?:no|without)(?: any)? (?:{what})", low)
     v["scroll"] = bool(re.search(SCROLL, low)) and not re.search(rf"\b(?:no|without)(?: any)? (?:{SCROLL})", low)
     v["boss"] = v["boss"] and bool(re.search(BOSS, low))  # only when it is asked for
+    alone = r"\b(?:no|without)(?: an?y?)? (?:two|2)[- ]player|\b(?:single|one|1)[- ]player only\b|\bonly (?:one|1) player\b"
+    v["two_players"] = not re.search(alone, low)
     if not long:
         # one look for all levels only when the text is not about single ones
         about = re.sub(r"[\"“][^\"”]*[\"”]", " ", low)
@@ -663,6 +666,8 @@ def change(spec: PlatformSpec, text: str) -> tuple[PlatformSpec, list[str]]:
         if want and own and "own" not in v:
             v["own"] = [{**x, "rooms": spread(x["rooms"])} for x in own]
         w.put("scroll", "Scrolling", want)
+    if m := re.search(r"\b(no|without|remove)?(?: the| a| an)* ?(?:two|2|second)[- ]players?\b", low):
+        w.put("two_players", "Two players who take turns", not m[1])
     if own := v.pop("own", None):
         v["plan"] = own
     named = re.search(r"\b(?:rename|call it|title|tagline|subtitle|slogan)\b", low)
