@@ -182,7 +182,11 @@ start:  JSR hsload
         LDA #0
 clrzp:  STA $00,X
         INX
+; if two
         CPX #$F8
+; else
+        CPX #$F2
+; endif
         BNE clrzp
         LDX #0
 clrtel: STA tele,X
