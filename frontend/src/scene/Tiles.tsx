@@ -88,7 +88,7 @@ export function Tiles({ onGo }: { onGo?: () => void }) {
   return (
     <nav className="tiles" aria-label="Places to go">
       <a className="tile tile-big" data-area="play" href="/games/super-crm-brothers/index.html" onClick={onGo}>
-        <img src="/intro/ferry.webp" width={960} height={600} alt="" /><span><strong>Super CRM Brothers</strong> Eleven heroes, one city</span></a>
+        <img src="/intro/ferry.webp" width={960} height={600} alt="" /><span><strong>Super CRM Brothers</strong> Twelve heroes, one city</span></a>
       {TILES.map((t) => <Link key={t.to} className="tile" data-area={t.area} to={t.to} onClick={onGo}><Art paint={t.paint} /><span><strong>{t.name}</strong> {t.text}</span></Link>)}
     </nav>)
 }

@@ -741,7 +741,7 @@ def test_scrolling_in_words():
 
 
 # ------------------------------------------------------------------ skylines, signs and heroes
-CREW = ["JP", "MICHAL", "DARIA", "GWEN", "PRINCESS", "NANDINI", "AGUSTIN", "HESHAM", "FERNANDO", "JULIEN", "LIAM"]
+CREW = ["JP", "MICHAL", "DARIA", "GWEN", "PRINCESS", "NANDINI", "AGUSTIN", "HESHAM", "FERNANDO", "JULIEN", "LIAM", "OMER"]
 
 
 def crm():
@@ -755,8 +755,8 @@ def test_every_finished_game_that_comes_along_can_be_won_as_it_is():
     assert build(spec).prg == build(spec).prg
 
 
-@pytest.mark.parametrize(("pal", "who"), [(True, 4), (False, 10)])
-def test_super_crm_brothers_is_played_to_its_end(pal, who):
+@pytest.mark.parametrize(("pal", "who"), [(True, 4), (False, 11)])
+def test_the_crm_quest_is_played_to_its_end(pal, who):
     spec = crm()
     made = build(spec)
     m = logic.Machine(made.prg, made.symbols, pal=pal)
@@ -776,6 +776,13 @@ def test_super_crm_brothers_is_played_to_its_end(pal, who):
     assert t.worst_lines < m.lines - 5
 
 
+def test_the_crm_quest_keeps_its_id_under_its_own_name():
+    spec = crm()
+    assert spec.title == "CRM QUEST: PIPELINE RUN" and platformer.assets.logo_lines(spec.title) == ["CRM QUEST:", "PIPELINE RUN"]
+    with pytest.raises(ValueError):
+        PlatformSpec(title="X" * 25)
+
+
 def test_the_chosen_hero_has_their_own_pictures_and_color():
     spec = crm()
     made = build(spec)
@@ -783,7 +790,7 @@ def test_the_chosen_hero_has_their_own_pictures_and_color():
     y, mem = m.symbols, m.memory
     m.frame()
     art = platformer.assets.with_own(platformer.HERE / "art.txt", None, spec.sprites, platformer.COPIES)
-    for n in (*range(11), 0):
+    for n in (*range(12), 0):
         assert mem[y["hero"]] == n and mem[y["hcol"]] == platformer.colors(spec)[platformer.HERO_COLORS[n]]
         for name, own in zip(platformer.HERO_PICTURES, platformer.hero_pictures(n), strict=True):
             for left in (0, 1):
@@ -845,7 +852,7 @@ def test_the_city_in_words_and_a_copy_without_names():
     assert from_text("A platform game about a ferry")[0].theme == "harbor"
     assert {x.theme for x in auto_plan(PlatformSpec(levels=12))} == {"woods", "cave", "castle", "snow", "works"}
     fresh = crm().changed(ENGINE.studio.unnamed(crm()))
-    assert fresh.heroes == [f"HERO {n}" for n in range(1, 12)] and fresh.plan[0].name == "LEVEL 1"
+    assert fresh.heroes == [f"HERO {n}" for n in range(1, 13)] and fresh.plan[0].name == "LEVEL 1"
     assert not any(x.signs or x.lesson for x in fresh.plan)
     assert fresh.sprites and build(fresh)
     text = ENGINE.studio.manual(crm())

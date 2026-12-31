@@ -10,6 +10,7 @@ import { api, errorMessage } from '../services/api'
 import { gameStudio } from '../services/gameStudio'
 import { GAMES, pageOf } from '../services/webGame'
 import type { World } from '../services/adventure'
+import { PREVIEWS, still } from '../services/previews'
 import { EXAMPLES, gameKind, listWith, question } from '../services/gameKinds'
 import type { LaneLevel } from '../services/lanePlan'
 import type { Level } from '../services/levelPlan'
@@ -19,6 +20,7 @@ import type { Track } from '../services/trackPlan'
 import type { Drawings } from '../services/sprites'
 import type { Design, GameBuild, GameProject, Match, StudioOverview, TestKind } from '../services/gameStudio'
 import { ShareWebGame } from './ShareWebGame'
+import { GamePreview } from './GamePreview'
 import { AdventureAi } from './AdventureAi'
 import { AdventureEditor } from './AdventureEditor'
 import { LaneEditor, LevelEditor } from './LevelEditor'
@@ -93,7 +95,9 @@ function Overview({ all, reload, open }: { all: StudioOverview; reload: () => Pr
   const projects = all.projects.filter((p) => !studio || p.studio === studio.id)
   const examples = [...all.examples].reverse().filter((x) => !studio || x.studio === studio.id)
   const choose = (id: string) => { setAsked(null); setParams(id ? { studio: id } : {}) }
-  const make = (choice: { studio?: string; engine?: string; sure?: boolean; blank?: boolean }) => run('new', async () => { const g = await gameStudio.create(choice.blank ? 'Two empty rooms' : text, ai && !choice.blank, choice); await reload(); open(g.id, !!g.proposal) })
+  const picker = useRef<HTMLDivElement>(null)
+  /** ``other``: what to begin with while nothing is written yet. */
+  const make = (choice: { studio?: string; engine?: string; sure?: boolean; blank?: boolean }, other = '') => run('new', async () => { const g = await gameStudio.create(choice.blank ? 'Two empty rooms' : text.trim().length < 3 && other ? other : text, ai && !choice.blank, choice); await reload(); open(g.id, !!g.proposal) })
   /** Words never change what a person chose. When both disagree, or words fit several studios, the person says which. */
   const begin = async () => {
     const found = (await gameStudio.match(text).catch(() => ({ matches: [] as Match[] }))).matches
@@ -103,10 +107,14 @@ function Overview({ all, reload, open }: { all: StudioOverview; reload: () => Pr
   return (
     <div className="page">
       <h1>Game Studio</h1>
-      <div className="gs-studios" role="group" aria-label="Choose a studio">
+      <div className="gs-studios" ref={picker} role="group" aria-label="Choose a studio">
         <button className={studio ? '' : 'on'} aria-pressed={!studio} onClick={() => choose('')}><strong>All studios</strong><span>Describe any game, and the studio finds the right place for it.</span></button>
-        {all.studios.map((x) => <button key={x.id} className={x === studio ? 'on' : ''} aria-pressed={x === studio} onClick={() => choose(x.id)}><strong>{x.name}</strong><span>{x.summary}</span></button>)}
+        {all.studios.map((x) => <button key={x.id} data-studio={x.id} className={x === studio ? 'on' : ''} aria-pressed={x === studio} onClick={() => choose(x.id)}>
+          <span className="gs-stills">{x.engines.filter((e) => PREVIEWS[e]).map((e) => <img key={e} src={still(e)} width={352} height={216} alt="" />)}</span>
+          <strong>{x.name}</strong><span>{x.summary}</span></button>)}
       </div>
+      {studio && <GamePreview key={studio.id} name={studio.name} engines={engines} busy={!!busy} close={() => { choose(''); picker.current?.querySelector<HTMLElement>(`[data-studio="${studio.id}"]`)?.focus() }}
+        create={(engine) => void make({ engine, sure: true }, EXAMPLES[engine])} />}
       <Card title={studio ? `New game in ${studio.name}` : 'New game'}>
         <label className="field">What should the game be like?
           <textarea rows={text.length > 300 ? 12 : 4} maxLength={30000} value={text} placeholder={EXAMPLES[engines[0].id]} onChange={(e) => { setText(e.target.value); setAsked(null) }} />

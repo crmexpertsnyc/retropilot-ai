@@ -364,8 +364,20 @@ function C64(prg, disk, rate) {
     get sounds() { return sounds }, set sounds(v) { sounds = v }, get dead() { return dead }, get pc() { return pc },
     joystick(port, bits) { if (port === 1) { joy1 = bits; joy = 0 } else { joy = bits; joy1 = 0 } },
     stopKey(on) { stop = on },
-    /** The next picture, up to the last line of the screen. */
-    frame() { do doLine(); while (line !== 0 && !dead) },
+    /** The next picture, up to the last line of the screen or the line before ``end``. */
+    frame(end = 0) { do doLine(); while (line !== end && !dead) },
+    /** The whole machine between two lines, and back to it: the previews in the Game Studio begin in the middle of a game. */
+    save: () => ({
+      ram: ram.slice(), io: io.slice(), cpu: [a, x, y, sp, pc, fc, fz, fn, fv, fi, fd, line, t], vic: [vcbase, rc, +display, +border, +den],
+      cells: [cell, tint, spOn, spRow, spTwice, spShown].map((v) => [...v]),
+    }),
+    load(was) {
+      ram.set(was.ram); io.set(was.io); [a, x, y, sp, pc, fc, fz, fn, fv, fi, fd, line, t] = was.cpu
+      const [v, r, ...on] = was.vic
+      vcbase = v; rc = r; [display, border, den] = on.map(Boolean)
+      ;[cell, tint, spOn, spRow, spTwice, spShown].forEach((to, i) => to.set(was.cells[i]))
+      dead = ''
+    },
     /** The game's own report at $0340: null before it has begun. */
     report() {
       const m = ram.subarray(0x340, 0x358)

@@ -13,8 +13,8 @@ export interface WebGame {
   texts: Record<string, string | string[]>; levels: WebLevel[]; music: Record<string, { bpm: number; lead: string; [k: string]: unknown }>; try?: number
 }
 export const FORMAT = 'retropilot-platform-1', WIDE = 20, HIGH = 11
-export const GAMES = [{ id: 'super-crm-brothers', title: 'Super CRM Brothers', summary: 'A side-scrolling platform game for the browser: five levels, eleven heroes and a boss. Each level teaches one product.' }]
-export const BANNERS = 20, BANNER_WIDE = 24, HEROES = 12
+export const GAMES = [{ id: 'super-crm-brothers', title: 'Super CRM Brothers', summary: 'A side-scrolling platform game for the browser: five levels, twelve heroes and a boss. Each level teaches one product.' }]
+export const BANNERS = 20, BANNER_WIDE = 24, HEROES = 24
 export const pageOf = (id: string) => `/games/${id}/index.html`
 
 export const TOOLS: [letter: string, label: string][] = [
@@ -102,7 +102,7 @@ export function neutral(g: WebGame, id: string): WebGame {
   return {
     ...structuredClone(g), title: 'My Platform Game', save: `my-game-${id}`, credits: ['Made by me', 'Made with RetroPilot'], banners: ['YOUR BANNER HERE'], ...(g.harbor && { harbor: { sign: 'HARBOR FERRY', lines: ['ONE EVENING IN THE HARBOR', 'Friends take the ferry', 'to the big city.'] } }),
     story: ['OUR TOWN IS IN TROUBLE!', '', 'A giant has taken our friend', 'and the bright crystals.', '', 'Brave heroes set out', 'to bring them back...'],
-    heroes: structuredClone(g.heroes).map((h, i) => ({ ...h, name: NAMES[i], role: ROLES[h.sprite] ?? 'A BRAVE FRIEND', knows: undefined, lines: [...WEAPON[h.weapon], ...SPECIAL[h.special]] })),
+    heroes: structuredClone(g.heroes).map((h, i) => ({ ...h, name: NAMES[i] ?? `HERO ${i + 1}`, role: ROLES[h.sprite] ?? 'A BRAVE FRIEND', knows: undefined, lines: [...WEAPON[h.weapon], ...SPECIAL[h.special]] })),
     items: { f: { name: 'FASTER!' }, x: { name: 'SHIELD!' }, r: { name: 'A HELPER IS WITH YOU!' }, c: { name: 'EXTRA LIFE!' } },
     texts: { ...g.texts, book: 'THINGS TO KNOW', sat: 'HEALTH', checkpoint: 'CHECKPOINT!', creeper: ['I am still', 'growing.'], churn: 'OH NO!', pit: 'WATCH YOUR STEP', over: ['GAME OVER', '', 'Do you want to', 'try again?'], boss: ['You will never', 'get past me!'], bossname: 'THE GIANT', freed: ['Thank you!', 'I knew you would come.'], crystal: ['You won the first', 'BRIGHT CRYSTAL!'], end: ['WORLD 1 IS DONE', 'WELL PLAYED'], soon: 'THANKS FOR PLAYING', choose: 'WHO GOES FIRST?', cards: 'CARDS', leads: 'FINDS', clear: 'LEVEL DONE!' },
     enemies: Object.fromEntries(Object.entries(g.enemies).map(([k, e]) => [k, { ...e, name: TOOLS.find(([l]) => l === k)?.[1] ?? k }])),
