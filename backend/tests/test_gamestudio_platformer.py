@@ -906,7 +906,7 @@ def test_the_largest_game_still_fits():
         plan.append({**x.model_dump(), "signs": [], "rooms": (rooms[:1] + rooms[1:-1] * 8)[:7] + rooms[-1:]})
     d = {**crm().model_dump(), "plan": plan, "levels": 12, "heroes": CREW}
     assert len(CREW) == 12  # as many as the engine takes
-    assert len(build(PlatformSpec(**d)).prg) < 0x9800
+    assert 0x9800 < len(build(PlatformSpec(**d)).prg) < 0xB700  # it goes on behind the BASIC ROM
 
 
 # ------------------------------------------------------------------ two players

@@ -1,6 +1,6 @@
 # Platformer engine for the C64
 
-Version 1.7.0, MIT license, original code and art. One player runs and jumps through levels of up to five screens, finds the keys and
+Version 1.8.0, MIT license, original code and art. One player runs and jumps through levels of up to five screens, finds the keys and
 reaches the door. The screens change at the side, or the picture follows the player (`scroll`).
 
 ## Files
@@ -11,6 +11,7 @@ reaches the door. The screens change at the side, or the picture follows the pla
 | `scroll.asm`, `scroll.py` | What only a game that scrolls gets: the camera, two pictures, the copying loops |
 | `turns.asm` | Two players who take turns; only in games that want it |
 | `throw.asm` | Something to throw; only in games that want it |
+| `quiz.asm` | A question after a level; only in games that ask |
 | `heroes.asm`, `skylines.txt` | Choosing who plays, and what stands far behind a level |
 | `example-super-crm-brothers.json` | A second finished game, CRM Quest: Pipeline Run. Until 0.33.0 it was called Super CRM Brothers; its id stays |
 | `__init__.py` | Turns a design into constants, tables, texts, pictures and tunes, and puts them behind the engine |
@@ -81,6 +82,10 @@ same, byte for byte, as with version 1.6.0.
 
 `lesson` of a level holds up to four lines of 38 letters: a heading and what the player learns. They stand below the result when the level is
 done, and that screen then stays twice as long. A game without lessons is the same, byte for byte, as with version 1.4.0.
+
+`quiz` of a level asks a question after it (`quiz.asm`): `ask` holds one or two lines, `answers` two or three, `right` the number of the right one from 0.
+Up and down choose, fire answers. Right at the first try gives 1,000 points; a wrong answer can be tried again. Without an answer the game goes on
+after about 20 seconds. A game without questions is the same, byte for byte, as with version 1.7.0.
 
 - The picture moves in steps of 2 dots. The next one is made ahead in a second place ($3400), the colors move ahead of the beam, and an
   interrupt at line 66 keeps the numbers at the top still.

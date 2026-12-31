@@ -11,7 +11,7 @@ import zlib
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
 from ... import assets
 from ...spec import (
@@ -50,6 +50,7 @@ SKYLINES = ("city", "harbor")  # those with something far behind them, when the 
 MOST_LOOKS = 4  # in one game, when a skyline is among them: there are only 256 characters
 MOST_HEROES, MOST_SIGNS, SIGN_CELLS = 12, 24, 240
 MOST_LESSON, LESSON_WIDE = 4, 38
+ANSWER_WIDE = 28
 HERO_PICTURES = ("hero0", "hero1", "hero2", "herojump", "herodead", "heroclimb")
 COPIES = {f"{p}_{n}": p for n in range(2, MOST_HEROES + 1) for p in HERO_PICTURES}  # the other heroes begin as the first one
 THEME_WORDS = (
@@ -117,6 +118,33 @@ class Sign(BaseModel):
         return (max(map(len, self.text.split("|"))) + 1) // 2
 
 
+class Quiz(BaseModel):
+    """A question after a level, about what it taught."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ask: list[str] = Field(min_length=1, max_length=2, description="the question, one or two lines of at most 38 letters")
+    answers: list[str] = Field(min_length=2, max_length=3, description="at most 28 letters each")
+    right: int = Field(0, ge=0, le=2, description="which answer is right, from 0")
+
+    @field_validator("ask", "answers")
+    @classmethod
+    def _letters(cls, v: list[str], info: ValidationInfo) -> list[str]:
+        most = LESSON_WIDE if info.field_name == "ask" else ANSWER_WIDE
+        v = [" ".join(assets.clean(x).split()) for x in v]
+        if not v[0] or info.field_name == "answers" and not all(v):
+            raise ValueError("a question and each answer need letters")
+        if any(len(x) > most for x in v):
+            raise ValueError(f"at most {most} letters in a line")
+        return v
+
+    @model_validator(mode="after")
+    def _there(self) -> Quiz:
+        if self.right >= len(self.answers):
+            raise ValueError("the right answer has to be one of the answers")
+        return self
+
+
 class PlatformLevel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -127,6 +155,7 @@ class PlatformLevel(BaseModel):
     boss_hits: int = Field(3, ge=1, le=6, description="how often a boss (B) has to be jumped on")
     signs: list[Sign] = Field([], max_length=MOST_SIGNS, description="letters behind the level, in games that scroll")
     lesson: list[str] = Field([], max_length=MOST_LESSON, description="what the player learns, shown when the level is done")
+    quiz: Quiz | None = Field(None, description="a question about what the player learned, asked after the level")
     rooms: list[list[str]] = Field(
         min_length=1,
         max_length=MAX_WIDE,
@@ -506,6 +535,8 @@ def level_changes(old: PlatformSpec, new: PlatformSpec) -> list[str]:
             more.append(_s(len(x.signs), "sign"))
         if before and x.lesson != before.lesson:
             more.append("another lesson")
+        if before and x.quiz != before.quiz:
+            more.append("another question" if x.quiz else "no question")
         if x.name and (before is None or x.name != before.name):
             more.append(f"called {x.name}")
         if before and x.theme != before.theme:
@@ -521,8 +552,8 @@ def level_changes(old: PlatformSpec, new: PlatformSpec) -> list[str]:
 
 
 def unnamed(spec: PlatformSpec) -> dict[str, Any]:
-    """For a game that begins as a copy of this one: no names of heroes, no signs, no lessons."""
-    plan = [{**x.model_dump(), "name": f"LEVEL {n}", "signs": [], "lesson": []} for n, x in enumerate(spec.plan, 1)]
+    """For a game that begins as a copy of this one: no names of heroes, no signs, no lessons or questions."""
+    plan = [{**x.model_dump(), "name": f"LEVEL {n}", "signs": [], "lesson": [], "quiz": None} for n, x in enumerate(spec.plan, 1)]
     return {"heroes": [f"HERO {n}" for n in range(1, len(spec.heroes) + 1)], "plan": plan}
 
 

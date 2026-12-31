@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
 import { BLOCKS, COLS, FOE, LIFTS, LOOKS, MAX_PLATFORM_LEVELS, MAX_ROOMS, MAX_SIGNS, MAX_WIDE, ROWS, lookOf, mistake, movedSigns, plainRoom, summary, tidy, withBlock } from '../services/platformPlan'
-import type { PlatformLevel, Sign } from '../services/platformPlan'
+import type { PlatformLevel, Quiz, Sign } from '../services/platformPlan'
 import { COLOR_NAMES, line } from '../services/sprites'
 import type { Drawings } from '../services/sprites'
 import { Levels, Num } from './LevelEditor'
@@ -167,6 +167,23 @@ function Rooms({ art, look, level, put, scroll }: { scroll: boolean; art: Drawin
   </>
 }
 
+/** What is asked after the level. Text goes into the design when the field is left, so that half a word is never refused. */
+function Question({ quiz, put }: { quiz?: Quiz | null; put: (quiz: Quiz | null) => void }) {
+  if (!quiz) return <button className="btn btn-sm" onClick={() => put({ ask: ['WHAT DID YOU LEARN?'], answers: ['THIS', 'THAT'], right: 0 })}>Ask a question after this level</button>
+  const answer = (i: number, text: string) => { const answers = quiz.answers.map((x, k) => (k === i ? text : x)); if (text.trim()) put({ ...quiz, answers }) }
+  return <fieldset className="field"><legend>Question after this level. The right answer at the first try gives 1,000 points</legend>
+    <label className="field">Question, up to 2 lines of 38 letters
+      <textarea rows={2} defaultValue={quiz.ask.join('\n')} onBlur={(e) => { const ask = e.target.value.split('\n').slice(0, 2).map((s) => s.slice(0, 38)); if (ask[0].trim()) put({ ...quiz, ask }) }} /></label>
+    {quiz.answers.map((x, i) => <div className="row-actions" key={`${quiz.answers.length} ${i}`}>
+      <label><input type="radio" name="right" checked={quiz.right === i} onChange={() => put({ ...quiz, right: i })} /> Right</label>
+      <input aria-label={`Answer ${i + 1}`} size={30} maxLength={28} defaultValue={x} onBlur={(e) => answer(i, e.target.value)} /></div>)}
+    <div className="row-actions">
+      {quiz.answers.length < 3 ? <button className="btn btn-sm" onClick={() => put({ ...quiz, answers: [...quiz.answers, 'NONE OF THEM'] })}>Add a third answer</button>
+        : <button className="btn btn-sm" onClick={() => put({ ...quiz, answers: quiz.answers.slice(0, 2), right: Math.min(quiz.right, 1) })}>Only two answers</button>}
+      <button className="btn btn-sm btn-ghost" onClick={() => put(null)}>Remove the question</button></div>
+  </fieldset>
+}
+
 /** Levels of a platform game, drawn block by block. */
 export function PlatformEditor({ art, theme, scroll, ...props }: LevelEditorProps<PlatformLevel> & { art: Drawings | null; theme: string; scroll: boolean }) {
   return (
@@ -184,6 +201,7 @@ export function PlatformEditor({ art, theme, scroll, ...props }: LevelEditorProp
           </div>
           <label className="field" key={`lesson ${n}`}>What the player learns, shown when the level is done: a heading, then up to 3 lines of 38 letters
             <textarea rows={4} defaultValue={(level.lesson ?? []).join('\n')} onBlur={(e) => { const v = e.target.value.split('\n').slice(0, 4).map((s) => s.slice(0, 38)); put({ lesson: v.some((s) => s.trim()) ? v : [] }) }} /></label>
+          <Question key={`quiz ${n}`} quiz={level.quiz} put={(quiz) => put({ quiz })} />
           {art?.tiles ? <Rooms key={`${props.version} ${n}`} art={art} look={look} level={level} put={put} scroll={scroll} /> : <p className="muted">Loading…</p>}
         </>
       }}

@@ -86,6 +86,7 @@ LOOKS = {
     "city": (6, 0, 11, (3, 3, 2, 7)),
     "harbor": (6, 0, 8, (7, 7, 7, 1)),
 }
+QUIZ_TOP, QUIZ_SAYS = 11, 18  # rows of the first answer, and of what the game says to it
 THROWN = ("throw0", "throw1")  # only in games where the player throws, behind the pictures to the left
 FIRST_TILE = 96
 MORE_HEROES = (13, 7, 3, 4, 8, 6, 1, 2, 5, 10, 15)  # their colors, when nobody chose others
@@ -106,6 +107,7 @@ def levels(spec: PlatformSpec) -> list[dict[str, Any]]:
                 "rooms": level.rooms,
                 "signs": level.signs,
                 "lesson": level.lesson,
+                "quiz": level.quiz.model_dump() if level.quiz else None,
                 "boss": boss_of(level.rooms[-1]),
                 "boss_hits": level.boss_hits,
                 "boss_speed": within(BOSS_PACE * speed, 40, 180),
@@ -300,6 +302,8 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
     kinds = ["scroll" if spec.scroll else "rooms", *(["heroes"] if len(spec.heroes) > 1 else [])]
     if any(x["lesson"] for x in lv):
         kinds.append("lessons")
+    if any(x["quiz"] for x in lv):
+        kinds.append("quiz")
     if two := spec.two_players and not first:
         kinds.append("two")
     if spec.throwing:
@@ -366,6 +370,14 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
             ("TWON2", 18, None, 3, "PLAYER 2 WINS!"),
             ("TDRAW", 18, None, 13, "A DRAW!"),
         ]
+    if "quiz" in kinds:
+        more += [
+            ("TQUIZ", 2, None, 7, "ONE QUESTION"),
+            ("TQHELP", 22, None, grey, "UP, DOWN: CHOOSE - FIRE: ANSWER"),
+            ("TRIGHT", QUIZ_SAYS, None, 13, "RIGHT!"),
+            ("TBEST", QUIZ_SAYS, None, 13, "RIGHT! 1000 POINTS"),
+            ("TWRONG", QUIZ_SAYS, None, 10, "NOT QUITE. TRY AGAIN"),
+        ]
     texts = title + [m[1:] for m in more] + [(1, None, 1, x["name"] or " ") for x in lv]
     heroes = spec.heroes if len(spec.heroes) > 1 else []
     first_hero = len(texts)
@@ -375,9 +387,20 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
     for x in lv:
         lessons.append((len(texts), len(texts) + len(x["lesson"])))
         texts += [(16 + i + (i > 0), None, 1 if i else 7, line or " ") for i, line in enumerate(x["lesson"])]
+    questions = []  # and those of its question
+    for x in lv:
+        first_line, q = len(texts), x["quiz"]
+        if q:
+            texts += [(5 + 2 * i, None, 1, line or " ") for i, line in enumerate(q["ask"])]
+            texts += [(QUIZ_TOP + 2 * i, 7, 3, line) for i, line in enumerate(q["answers"])]
+        questions.append((first_line, len(texts)))
     themes = [t for t in THEMES if any(x["theme"] == t for x in lv)]  # only those of this game
     jump, up = JUMP & 0xFFFF, SPRING_UP & 0xFFFF
     const = {
+        "QZTOP": 40 * QUIZ_TOP + 5,
+        "QZSAYS": QUIZ_SAYS,
+        "QZOK": 4,
+        "QZBAD": 6,
         "JOYPORT": "$DC00" if spec.joystick_port == 2 else "$DC01",
         "FRAMELINE": FRAMELINE,
         "MCOL1": paint["dark"],
@@ -429,6 +452,9 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
     const |= {m[0]: len(title) + i for i, m in enumerate(more)}
     middle = [where.get(i, 0) for i in range(-1, 4)]
     left = [x * 2 + 12 for x in middle]
+    letters = bytearray(assets.charset(spec.title))
+    if "quiz" in kinds:
+        letters[62 * 8 : 63 * 8] = bytes.fromhex("6078 7E7F 7E78 6000")  # the font has no arrow
     out = [
         source(HERE / "engine.asm", *kinds),
         f"; {spec.title}: made from its design, see design.json\n",
@@ -479,7 +505,7 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
         rows("thcols", [8 + c for t in themes for c in LOOKS[t][3]]),
         # characters and sprites have fixed places; levels, tunes and texts come behind them
         "        * = $2000\n",
-        rows("chars", assets.charset(spec.title)),
+        rows("chars", letters),
         "        * = $2800\n",
         rows("pics", b"".join(pictures(spec))),
         "        * = $3800\n",
@@ -539,6 +565,14 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
         out.append(source(HERE / "throw.asm", *kinds))
     if "lessons" in kinds:
         out += [rows("lsat", [a for a, _ in lessons]), rows("lsend", [b for _, b in lessons])]
+    if "quiz" in kinds:
+        out += [
+            source(HERE / "quiz.asm", *kinds),
+            rows("qzat", [a for a, _ in questions]),
+            rows("qzend", [b for _, b in questions]),
+            rows("qzmany", [len(x["quiz"]["answers"]) if x["quiz"] else 0 for x in lv]),
+            rows("qzright", [x["quiz"]["right"] if x["quiz"] else 255 for x in lv]),
+        ]
     if spec.scroll:
         out += [source(HERE / "scroll.asm", *kinds), scroll_code(), far_away(spec, themes, lv, places_of)]
     for i, x in enumerate(lv):

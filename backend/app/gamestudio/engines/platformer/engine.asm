@@ -1397,6 +1397,10 @@ goclear:
         JSR points
 gc1:    LDA #5
         JSR sfx
+; if quiz
+        LDA #0
+        STA qst
+; endif
         JSR clear
         LDX #TCLEAR
         JSR printall
@@ -1441,6 +1445,12 @@ gc4:    LDA num+1,X
         RTS
 
 doclear:
+; if quiz
+        LDA qst
+        BEQ cl5
+        JMP doquiz
+cl5:
+; endif
         LDA timer
         CMP #200                ; not at once: somebody may still be hitting the button
         BCS cl1
@@ -1454,7 +1464,14 @@ cl1:
 ; endif
         DEC timer
         BNE cl3
-cl2:    INC level
+cl2:
+; if quiz
+        LDX level
+        LDA qzright,X           ; 255: nothing is asked here
+        BMI onward
+        JMP goquiz
+; endif
+onward: INC level
         LDA level
         CMP #NLEVELS
         BEQ gowin

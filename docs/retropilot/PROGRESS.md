@@ -410,4 +410,11 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
   Arcade, on the start page, in the Game Studio and in the search.
 - The page `/play-on-c64/super-crm-brothers` builds the example once, starts it on the connected C64, or gives the files for a USB stick. It says what
   the C64 game does not have. No new API: it uses the example, build, start and copy that were there.
+- Platformer engine 1.8.0, `quiz.asm`: a level can end with a question about its lesson. Up and down choose, fire answers; right at the first try gives
+  1,000 points, a wrong answer can be tried again, and without one the game goes on after about 20 seconds. CRM Quest: Pipeline Run asks one after each
+  of its five levels. The level editor of the Game Studio changes, adds and removes them. This runs on every C64.
+- A platform game may now go on behind the BASIC ROM (up to $BFFF, as racing games do): twelve levels with twelve questions and twelve heroes did not
+  fit before. Seen in VICE with the last question behind the ROM. The test player answers the questions too.
+- About 15 KB of ordinary memory are still free in CRM Quest, so secret rooms and more levels fit without the extra memory. It is meant for what does not:
+  large pictures between the levels, for example.
 - **Open:** tried with the simulated C64 only. A larger version for the C64 Ultimate alone, with its extra memory, is asked for and not built.

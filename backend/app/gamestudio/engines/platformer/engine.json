@@ -1,7 +1,7 @@
 {
   "id": "c64-platformer",
   "name": "Platformer",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "platforms": ["c64"],
   "genres": ["platformer"],
   "studio": "platform",
@@ -12,7 +12,7 @@
   "license": "MIT",
   "source": "original, written for RetroPilot",
   "summary": "One-player platform game: run and jump through levels of up to five screens, find the keys and reach the door.",
-  "features": ["levels of up to five screens", "levels that scroll, up to eight screens", "a level editor", "levels made by lot and tested by the studio", "seven looks in four colors, two with a skyline when the level scrolls", "up to three heroes to choose from", "signs behind the level",
+  "features": ["levels of up to five screens", "levels that scroll, up to eight screens", "a level editor", "levels made by lot and tested by the studio", "seven looks in four colors, two with a skyline when the level scrolls", "up to three heroes to choose from", "signs behind the level", "a lesson and a question after a level",
     "platforms to jump through", "ladders", "platforms that move sideways", "lifts", "a boss", "spikes", "springs", "coins", "keys and a door", "four kinds of enemies", "something to throw at them", "a time limit", "scoring", "lives",
     "extra lives", "sound effects", "music", "pause", "high score, saved on the game's disk", "PAL and NTSC"],
   "parameters": ["title", "tagline", "presents", "author", "difficulty", "levels", "screens_per_level", "lives", "enemies", "enemy_speed",

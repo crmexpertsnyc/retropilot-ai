@@ -7,7 +7,8 @@
  "presents": "CRM EXPERTS ONLINE PRESENTS",
  "author": "A RETROPILOT.AI PRODUCTION",
  "difficulty": "easy",
- "lives": 5, "two_players": true,
+ "lives": 5,
+ "two_players": true,
  "scroll": true,
  "ladders": true,
  "moving_platforms": true,
@@ -222,7 +223,19 @@
     "CRM EXPERTS ONLINE",
     "WE HELP YOU BUILD YOUR",
     "CRM AND ERP SYSTEM"
-   ]
+   ],
+   "quiz": {
+    "ask": [
+     "WHO HELPS YOU BUILD YOUR CRM",
+     "AND ERP SYSTEM?"
+    ],
+    "answers": [
+     "KING EXCELIUS",
+     "CRM EXPERTS ONLINE",
+     "A BIGGER SPREADSHEET"
+    ],
+    "right": 1
+   }
   },
   {
    "name": "MANUAL ENTRY AVENUE",
@@ -338,7 +351,19 @@
     "ENGAGEPROCRM.AI",
     "RUNS YOUR STORE FOR YOU: GOOGLE",
     "REVIEWS, E-MAILS, WEBSITE AND MORE"
-   ]
+   ],
+   "quiz": {
+    "ask": [
+     "WHAT DOES ENGAGEPROCRM DO",
+     "FOR A STORE?"
+    ],
+    "answers": [
+     "IT COUNTS THE CHAIRS",
+     "IT HIDES THE REVIEWS",
+     "IT AUTOMATES THE DAILY WORK"
+    ],
+    "right": 2
+   }
   },
   {
    "name": "THE DUPLICATE DATA MINE",
@@ -434,7 +459,19 @@
     "CRMCOPILOT.AI",
     "FINDS YOUR NEXT CUSTOMER ON THE WEB",
     "AND PUTS THE LEAD IN YOUR CRM"
-   ]
+   ],
+   "quiz": {
+    "ask": [
+     "WHAT DOES CRMCOPILOT FIND",
+     "FOR YOU?"
+    ],
+    "answers": [
+     "YOUR NEXT CUSTOMER",
+     "YOUR LOST PAPERCLIPS",
+     "MORE THINGS TO TYPE"
+    ],
+    "right": 0
+   }
   },
   {
    "name": "PIVOT TABLE HEIGHTS",
@@ -550,7 +587,19 @@
     "OUTREACHCOPILOT.AI",
     "TURNS BUYING SIGNALS INTO",
     "PERSONAL LINKEDIN MESSAGES"
-   ]
+   ],
+   "quiz": {
+    "ask": [
+     "WHAT DOES OUTREACHCOPILOT HELP",
+     "YOU WITH?"
+    ],
+    "answers": [
+     "SENDING FAXES",
+     "STARTING A CONVERSATION",
+     "SORTING PIVOT TABLES"
+    ],
+    "right": 1
+   }
   },
   {
    "name": "THE FORMULA FORTRESS",
@@ -639,7 +688,19 @@
     "REVENUE OS BY ELEVAIT IQ",
     "AI AGENTS, AUTOMATION AND YOUR CRM",
     "WORK AS ONE SYSTEM"
-   ]
+   ],
+   "quiz": {
+    "ask": [
+     "WHAT WORKS TOGETHER",
+     "IN REVENUE OS?"
+    ],
+    "answers": [
+     "AGENTS, AUTOMATION AND CRM",
+     "SLIMES, TWINS AND GOBLINS",
+     "20 YEARS OF SPREADSHEETS"
+    ],
+    "right": 0
+   }
   }
  ]
 }
