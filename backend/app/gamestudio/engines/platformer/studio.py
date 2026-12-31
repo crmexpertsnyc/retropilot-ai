@@ -164,6 +164,11 @@ one 2,000 more. Hits count even when you lose a life.
         names = [x.capitalize() if len(x) > 2 else x for x in spec.heroes]
         who = f"{', '.join(names[:-1])} or {names[-1]}"
         way = f"- Choose who plays on the title, with left and right: {who}. All can do the same.\n{way}"
+    if spec.throwing:
+        way = f"- Pull the joystick down to throw something straight ahead, one at a time. At a ladder, down climbs.\n{way}"
+        foes = foes.replace("can't be beaten, keep away |", "don't jump on it, throw: 100 |")
+        foes = foes.replace("jump on it: 200", "jump on it: 200, throw: 100")
+        foes = foes.replace("Jump on it from above", "Jump on it from above, or throw something at it,")
     two = (
         "\n## Two players\n\nOn the title page, push the joystick up or down to choose two players. You take turns with the same "
         "joystick: after a lost life and after each level. Everybody has lives, points and levels of their own, and what you "
@@ -210,6 +215,8 @@ def listing(spec: PlatformSpec) -> dict[str, str]:
     cells = "".join(r for x in lv for room in x["rooms"] for r in room)
     more = (("S", "springs"), ("H", "ladders"), ("mu", "moving platforms"), ("B", "a boss"))
     things = ["keys", "coins", *(name for letters, name in more if any(x in cells for x in letters))]
+    if spec.throwing:
+        things.append("things to throw")
     return {
         "kind": "platform game",
         "tags": "commodore-64, platformer, retro, 8-bit, arcade, homebrew",

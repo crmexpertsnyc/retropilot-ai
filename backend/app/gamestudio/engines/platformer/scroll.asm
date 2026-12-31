@@ -120,6 +120,9 @@ cml1:   LDA px
         CLC
         ADC #8
         STA px
+; if throws
+        JSR thwest
+; endif
         LDA #8
         STA camf
 cml2:   DEC camf
@@ -151,9 +154,17 @@ cmr3:   LDA px
         SEC
         SBC #8
         STA px
+; if throws
+        JSR theast
+; endif
 cm8:    INC moved
         DEC steps
+; if throws
+        BEQ cm9
+        JMP cm1
+; else
         BNE cm1
+; endif
 cm9:    LDA moved
         BEQ cm10
         JSR setend

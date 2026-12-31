@@ -72,13 +72,15 @@ NAMES = {
 }
 NOT_YET = (
     (r"\bropes?\b|\bvines?\b", "ropes (ladders are there)"),
-    (r"\bpower.?ups?\b|\bweapons?\b|\bshoot\w*|\bguns?\b|\bswords?\b", "weapons and power-ups"),
+    (r"\bpower.?ups?\b", "power-ups"),
+    (r"\bswords?\b", "swords (the player can throw things)"),
     (r"\bwater\b|\bswim\w*", "water to swim in"),
     (r"co-?op\b|multiplayer|split.?screen|at the same time", "two players at the same time (they take turns)"),
     (r"leader.?boards?", "online leaderboards"),
 )
 
 
+THROWS = r"\bweapons?\b|\bshoot\w*|\bguns?\b|\bthrow\w*|\bfire ?balls?\b"
 LADDERS = r"\bladders?\b"
 BOSS = r"\bboss(?:es)?\b"
 SCROLL = r"\b(?:side.?)?scroll\w*"
@@ -181,7 +183,7 @@ class PlatformLevel(BaseModel):
 
 
 ART = Path(__file__).with_name("art.txt")
-COLORS = ("dark", "light", "player", "walker", "jumper", "flyer", "spiky", "lift", "boss")
+COLORS = ("dark", "light", "player", "walker", "jumper", "flyer", "spiky", "lift", "boss", "throw")
 HERO_COLORS = ("player", *(f"player_{n}" for n in range(2, MOST_HEROES + 1)))
 
 
@@ -209,6 +211,7 @@ class PlatformSpec(BaseModel):
     moving_platforms: bool = Field(False, description="moving platforms in levels made by the studio")
     scroll: bool = Field(False, description="the picture follows the player instead of changing at its side")
     two_players: bool = Field(False, description="on the title, one can choose two players who take turns with one joystick")
+    throwing: bool = Field(False, description="the player throws something at enemies: joystick down, away from ladders")
     heroes: list[str] = Field([], max_length=MOST_HEROES, description="names to choose from on the title; empty: one player")
     boss: bool = Field(False, description="a boss at the end of the last level the studio makes")
     extra_life: bool = True
@@ -426,6 +429,9 @@ def from_text(text: str) -> tuple[PlatformSpec, list[str]]:
         v[name] = not re.search(rf"\b(?:no|without)(?: any)? (?:{what})", low)
     v["scroll"] = bool(re.search(SCROLL, low)) and not re.search(rf"\b(?:no|without)(?: any)? (?:{SCROLL})", low)
     v["boss"] = v["boss"] and bool(re.search(BOSS, low))  # only when it is asked for
+    v["throwing"] = bool(re.search(THROWS, low)) and not re.search(rf"\b(?:no|without)(?: any| an?)? (?:{THROWS})", low)
+    if v["throwing"]:
+        notes.append("The player throws one thing at a time, straight ahead: pull the joystick down. Fire still jumps.")
     alone = r"\b(?:no|without)(?: an?y?)? (?:two|2)[- ]player|\b(?:single|one|1)[- ]player only\b|\bonly (?:one|1) player\b"
     v["two_players"] = not re.search(alone, low)
     if not long:
@@ -668,6 +674,10 @@ def change(spec: PlatformSpec, text: str) -> tuple[PlatformSpec, list[str]]:
         w.put("scroll", "Scrolling", want)
     if m := re.search(r"\b(no|without|remove)?(?: the| a| an)* ?(?:two|2|second)[- ]players?\b", low):
         w.put("two_players", "Two players who take turns", not m[1])
+    if re.search(rf"\b(?:no|without|remove|stop)(?: the| all| any| an?)* (?:{THROWS})", low):
+        w.put("throwing", "The player can throw", False)
+    elif re.search(THROWS, low):
+        w.put("throwing", "The player can throw", True)
     if own := v.pop("own", None):
         v["plan"] = own
     named = re.search(r"\b(?:rename|call it|title|tagline|subtitle|slogan)\b", low)
