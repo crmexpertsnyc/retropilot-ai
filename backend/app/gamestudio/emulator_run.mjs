@@ -149,7 +149,8 @@ try {
               if (!(m(y.cst + i) & 1)) continue
               const need = m(y.cneed + i)
               if (out >= need) { out -= need; continue }
-              const kind = level * 4 + m(y.cty + i), speed = (m(y.lvsplo + kind) + 256 * m(y.lvsphi + kind)) / 256
+              const kind = m(y.cty + i), now = y.spdlo !== undefined // builds from before engine 1.3.0 have only the table of all levels
+              const speed = now ? (m(y.spdlo + kind) + 256 * m(y.spdhi + kind)) / 256 : (m(y.lvsplo + level * 4 + kind) + 256 * m(y.lvsphi + level * 4 + kind)) / 256
               wishes.push([(m(y.cx + i) - 27) / speed - steps - 60 * need, n, coming.length + flying < 3])
               break
             }

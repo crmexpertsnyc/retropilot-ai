@@ -23,7 +23,9 @@ something from outside). The state is the one after this phase.
 | Engine Registry, space shooter engine, lane game engine, platformer engine, puzzle engine, racing engine | Implemented | `gamestudio/engines` |
 | Finished example games with one click | Implemented | `POST /api/gamestudio/examples/{engine}` |
 | Bonus rounds and backdrops in lane games | Implemented | engine `service-lanes` 1.2.0 |
+| Two players who take turns in lane games | Built | engine `service-lanes` 1.3.0; not yet played by people |
 | Hazards and a boss in lane games | Implemented | engine `service-lanes` 1.2.0 |
+| Five more kinds of people, endless play and a demonstration in lane games | Implemented | engine `service-lanes` 1.3.0 |
 | Own logo and named power-ups in lane games | Implemented | `gamestudio/picture.py`, engine 1.1.0 |
 | Design from a long description with headings | Implemented | Lane games: title, counters, people, level names. Platform games: title and level names; the rest is listed as left out |
 | Levels of a platform game drawn block by block, and checked that they can be finished | Implemented | `PlatformEditor.tsx`, `engines/platformer/model.py` |
@@ -39,6 +41,7 @@ something from outside). The state is the one after this phase.
 | Mouse and touch in Browser Play for adventures | Built | `public/emulator/pointer.js`; other games are never touched |
 | Drawing the heroes of a browser game | Built | Head and body by hand, build, height and colors; the movements follow |
 | Browser game as a package for a website | Built | Zip, embed code, steps for WordPress, itch.io and others; nothing is uploaded. Not tried on a real website |
+| C64 game as a web page for phones and websites | Built | `gamestudio/web.py`, `webplayer.html`: own player, touch, score picture, no ROM. Installable from the zip on a site with https. Not tried on a real phone |
 | Publish a browser game on Vercel or itch.io | Built, **no real upload yet** | After a key and a confirmed click by the owner; tested with stand-ins |
 | Super CRM Brothers for the C64 | Built | Platform engine 1.3.0 and later; never tried on a real C64 |
 | Writing adventures with AI | Built, **no real model tried** | 53 tests and a browser run with a stand-in |

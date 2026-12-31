@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { GUESTS, HAZARDS, SCENES, MAX_LANE_LEVELS, laneSeconds, mix, share } from '../services/lanePlan'
+import { GUESTS, HAZARDS, MOST_HAZARDS, SCENES, MAX_LANE_LEVELS, laneSeconds, mix, share } from '../services/lanePlan'
 import type { LaneLevel } from '../services/lanePlan'
 import { FORMATIONS, MAX_LEVELS, MAX_WAVES, ROW, enemies, mixKey, mixOf, mixes, moved, places, seconds, wave } from '../services/levelPlan'
 import type { Formation, Kind, Level, Wave } from '../services/levelPlan'
@@ -142,14 +142,14 @@ export function LaneEditor({ guests, hazards, ...props }: LevelEditorProps<LaneL
         <div className="gs-form">
           {GUESTS.map((kind, i) => <Num key={`${n}${kind}`} label={guests[i] ?? kind} value={share(level, kind)} min={0} max={8} set={(v) => put({ who: mix(level, kind, v) })} />)}
         </div>
-        <p>What can go wrong in this level:</p>
-        {HAZARDS.map((h, i) => <label key={h} className="gs-check"><input type="checkbox" checked={level.hazards.includes(h)}
+        <p>What can go wrong in this level (up to {MOST_HAZARDS}):</p>
+        {HAZARDS.map((h, i) => <label key={h} className="gs-check"><input type="checkbox" checked={level.hazards.includes(h)} disabled={!level.hazards.includes(h) && new Set(level.hazards).size >= MOST_HAZARDS}
           onChange={(e) => put({ hazards: HAZARDS.filter((x) => x === h ? e.target.checked : level.hazards.includes(x)) })} />{hazards[i] ?? h}</label>)}
         <label className="gs-check"><input type="checkbox" checked={level.boss} onChange={(e) => put({ boss: e.target.checked })} />The boss is here</label>
         <div className="gs-form">
           <label className="field">Backdrop<select value={level.scene} onChange={(e) => put({ scene: e.target.value })}>{SCENES.map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></label>
           {n < levels.length - 1 && <label className="field">After this level<select value={level.bonus} onChange={(e) => put({ bonus: e.target.value as LaneLevel['bonus'] })}>
-            <option value="none">The next level</option><option value="catch">Bonus round: catch 20 things</option><option value="hit">Bonus round: hit 20 targets</option></select></label>}
+            <option value="none">The next level</option><option value="catch">Bonus round: catch 20 things</option><option value="hit">Bonus round: hit 20 targets</option><option value="find">Bonus round: find the odd one out</option><option value="order">Bonus round: remember the order</option></select></label>}
           {n < levels.length - 1 && level.bonus !== 'none' && <label className="field">Name of the bonus round<input value={level.bonus_name} maxLength={24} onChange={(e) => put({ bonus_name: e.target.value })} /></label>}
         </div>
       </>}

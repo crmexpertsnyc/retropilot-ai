@@ -119,7 +119,7 @@ def test_a_long_description_is_read_by_its_headings():
     assert spec.guest_names == ["STROLLER", "RUNNER", "COLLECTOR", "STAR"]
     assert [x.name for x in spec.plan] == ["OPENING DAY", "HOLIDAY SALE"]
     told = " ".join(notes)
-    assert "Dreamer" in told and "yet, so they are not in the game: two players" in told and "at most 21 letters" in told
+    assert "Dreamer" in told and "two players" not in told and spec.two_players and "at most 21 letters" in told
     assert spec.boss_name == "THE BIG TILL" and spec.plan[-1].boss
 
 
@@ -159,7 +159,7 @@ FULL = {
     "title": "W" * 21, "tagline": "W" * 32, "presents": "W" * 38, "author": "W" * 28, "guest": "W" * 10, "gives": "W" * 10,
     "gets": "W" * 10, "level_word": "W" * 8, "lane_names": ["W" * 12] * 4, "guest_names": ["W" * 10] * 4, "ranks": ["W" * 18] * 6,
     "win_lines": ["W" * 38] * 4, "end_lines": ["W" * 38] * 2, "boost_names": ["W" * 18] * 5,
-    "hazard_names": ["W" * 20] * 4, "boss_name": "W" * 18, "logo_line": "W" * 38,
+    "hazard_names": ["W" * 20] * 4, "extra_hazards": ["W" * 20] * 4, "boss_name": "W" * 18, "logo_line": "W" * 38,
     "logo": picture.convert(noise()).text(),
     "plan": [{"name": "W" * 24, "who": ["easy", "hurried", "demanding", "vip"],
               "hazards": ["stop", "slow", "hurry", "crowd"], "boss": True,
@@ -478,6 +478,107 @@ def test_hazards_do_what_their_page_says(small):
     assert m.memory[y["left"]] == before[0] + 2 and m.memory[y["tospawn"]] >= before[1] + 1
 
 
+def test_people_in_a_hurry_bring_half_the_cash(small):
+    got = []
+    for which in (0, 3):
+        m, y = quiet(small)
+        if which:
+            strike(m, y, which)
+        before = [m.memory[y["cash"] + i] for i in range(4)]
+        put(m, y, 4 * m.memory[y["lane"]], at=60, kind=2)
+        m.frame()
+        t = m.frame(logic.FIRE)
+        score = t.score
+        while t.kills == 0:
+            t = m.frame()
+        cash = [m.memory[y["cash"] + i] for i in range(4)]
+        assert cash[:3] == before[:3]
+        got.append((cash[3] - before[3], t.score - score))
+    assert got[0][0] == 8 and got[1][0] == 4 and got[0][1] == got[1][1] > 0
+
+
+def test_the_four_other_hazards_do_what_their_page_says(small):
+    mem = lambda m, y, name, i=0: m.memory[y[name] + i]  # noqa: E731
+    # one is taken away: the farthest of those nothing flies to, and no life is lost
+    m, y = quiet(small)
+    for i, at in ((4, 90), (8, 130), (12, 150)):
+        put(m, y, i, at=at)
+    m.memory[y["ist"] + 9], m.memory[y["ix"] + 9] = 1, 40
+    left = mem(m, y, "left")
+    strike(m, y, 5)
+    assert [mem(m, y, "cst", i) for i in (4, 8, 12)] == [1, 2, 1] and mem(m, y, "left") == left - 1
+    for _ in range(200):
+        t = m.frame()
+        if not mem(m, y, "cst", 8):
+            break
+    assert not mem(m, y, "cst", 8) and t.lives == 3 and mem(m, y, "left") == left - 1
+
+    # all who are still far away want one thing more, but never more than three
+    m, y = quiet(small)
+    for i, at, need in ((4, 150, 1), (8, 150, 3), (12, 60, 1)):
+        put(m, y, i, at=at, need=need)
+    strike(m, y, 6)
+    assert [mem(m, y, "cneed", i) for i in (4, 8, 12)] == [2, 3, 1]
+
+    # what comes back stands still, and then goes on
+    m, y = quiet(small)
+    m.memory[y["ist"] + 3], m.memory[y["ix"] + 3] = 2, 150
+    strike(m, y, 7)
+    at = mem(m, y, "ix", 3)
+    for _ in range(40):
+        m.frame()
+    assert mem(m, y, "ix", 3) == at
+    while mem(m, y, "hz"):
+        m.frame()
+    for _ in range(5):
+        t = m.frame()
+    assert mem(m, y, "ix", 3) < at and t.lives == 3
+
+    # who reaches the door on the way out comes in again, and has to be served again
+    for which, again in ((0, False), (8, True)):
+        m, y = quiet(small)
+        if which:
+            strike(m, y, which)
+        put(m, y, 4, at=160, state=2)
+        left = mem(m, y, "left")
+        for _ in range(40):
+            m.frame()
+        assert (mem(m, y, "cst", 4) == 1) == again and mem(m, y, "left") == left + again
+
+
+def test_words_and_levels_know_the_other_hazards():
+    old = LaneSpec(levels=8)
+    assert not {h for x in auto_plan(old) for h in x.hazards} & {"lure", "creep", "hold", "return"}
+    new, done = change(old, "add more hazards")
+    assert done and new.more_hazards and "return" in auto_plan(new)[-1].hazards
+    assert change(LaneSpec(hazards=False), "add more hazards")[0].hazards
+    assert change(new, "rename hazard 8 to Back Again")[0].extra_hazards[3] == "BACK AGAIN"
+    assert "Second Thoughts" in release.manual(new) and "Second Thoughts" not in release.manual(old)
+    drawn = LaneSpec(plan=[x.model_dump() for x in auto_plan(old)])  # levels made by hand
+    more = drawn.changed({"more_hazards": True})
+    assert more.more_hazards and any("lure" in x.hazards for x in more.plan)
+    less = more.changed({"more_hazards": False})
+    assert less.hazards and not less.more_hazards
+    text = """# THE LONG DESK
+Customers come in four lanes.
+## Hazards
+### Blackout
+Disables a counter.
+### Shop Next Door
+A competitor steals a customer.
+### Wish List
+Scope grows: they want one more.
+### Dead Line
+The API gives no answer.
+### Back Again
+A zombie: whoever left comes back.
+"""
+    spec, notes = from_text(text)
+    assert spec.hazard_names[0] == "BLACKOUT" and spec.more_hazards
+    assert spec.extra_hazards == ["SHOP NEXT DOOR", "WISH LIST", "DEAD LINE", "BACK AGAIN"]
+    assert any("eight hazards" in n for n in notes)
+
+
 def test_hazards_come_by_themselves_with_a_warning_or_never():
     for on in (True, False):
         spec = LaneSpec(boosts=False, plan=[{"customers": 30, "hazards": ["stop", "slow", "hurry", "crowd"] if on else []}])
@@ -548,7 +649,7 @@ def test_words_for_hazards_and_the_boss():
 
 
 # ------------------------------------------------------------------ bonus rounds and backdrops
-@pytest.mark.parametrize("kind", ["catch", "hit"])
+@pytest.mark.parametrize("kind", ["catch", "hit", "find", "order"])
 def test_a_bonus_round_gives_points_and_takes_nothing(kind):
     spec = LaneSpec(boosts=False, plan=[{"customers": 3, "bonus": kind, "bonus_name": "COIN RAIN"}, {}])
     b = build(spec)
@@ -563,7 +664,8 @@ def test_a_bonus_round_gives_points_and_takes_nothing(kind):
         assert t.state == "bonus end" and m.memory[0xD01D] == 0 and bytes(m.memory[0x400 + 80 : 0x400 + 120]) != row
         assert (t.lives, m.memory[y["combo"]], m.memory[y["lost"]]) == (lives, combo, 0)
         got = m.memory[y["bngot"]]
-        assert t.score - before == 500 * got and (got == 20 if play else got < 12)
+        each, most = (1000, 10) if kind == "find" else (500, 20)
+        assert t.score - before == each * got and (got == most if play else got < 12 and (kind == "catch" or not got))
         while (t := m.frame()).state != "ready":
             pass
         assert t.level == 2 and m.memory[y["bonus"]] == 0
@@ -637,12 +739,12 @@ def test_logo_title_and_power_ups_take_turns():
     b = build(spec)
     m, y = logic.Machine(b.prg, b.symbols), b.symbols
     seen = []
-    for _ in range(2000):
+    while len(seen) < 6:
         m.frame()
-        here = (m.memory[y["page"]], m.memory[0xD018] & 0x0F)
+        here = ("demo" if m.memory[y["demo"]] else m.memory[y["page"]], m.memory[0xD018] & 0x0F)
         if not seen or seen[-1] != here:
             seen.append(here)
-    assert seen[:4] == [(2, 12), (0, 8), (1, 8), (2, 12)]
+    assert seen == [(2, 12), (0, 8), (3, 8), (1, 8), ("demo", 8), (2, 12)]
     while m.memory[y["page"]] != 2:
         m.frame()
     m.frame(logic.FIRE)  # starts from any page, with the letters of the game

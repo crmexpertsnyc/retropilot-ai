@@ -1,4 +1,4 @@
-; RetroPilot engine: service lanes, version 1.2.0. Copyright (c) the RetroPilot authors, MIT license.
+; RetroPilot engine: service lanes, version 1.3.0. Copyright (c) the RetroPilot authors, MIT license.
 ; A counter game for the Commodore 64: guests come closer in four lanes, the player hands things over and catches what
 ; comes back. The eight sprites are used again in every lane, so there can be 32. No interrupts.
 ; The part below "GENERATED" (settings, levels, art, music, texts) is written for each game from its design.
@@ -33,6 +33,11 @@ shx     = $C0A0
 shp     = $C0C0
 shc     = $C0E0
 shen    = $C100
+spdlo   = $C110         ; how fast each kind walks now
+spdhi   = $C120
+spgap   = $C130         ; pictures between two people
+flying  = $C134         ; the demonstration: lanes where something is on its way
+other   = $C140         ; the game of the player who waits, in the order of turnat
 chcol   = $C180         ; the color of each character
 
 ptr     = $02
@@ -104,9 +109,9 @@ boleft  = $5F           ; how long still, in steps of 4 pictures
 bokind  = $60           ; the one that is on its way
 bonext  = $61
 botm    = $62           ; until the next one comes
-page    = $63           ; before a game: 0 title, 1 the power-ups, 2 the logo
+page    = $63           ; before a game: 0 title, 1 the power-ups, 2 the logo, 3 more people
 paget   = $64
-hz      = $65           ; what goes wrong now, 1 to 4
+hz      = $65           ; what goes wrong now, 1 to 8
 hzw     = $66           ; how long it is announced, in steps of 4 pictures
 hzleft  = $67           ; how long it lasts
 hztm    = $68           ; until the next one
@@ -115,11 +120,27 @@ isboss  = $6A           ; a level with the boss: "left" is what it can still tak
 bosslot = $6B           ; its place among the people
 bosstm  = $6C           ; until it goes to another lane
 bosshit = $6D           ; it shakes
-bonus   = $6E           ; a round between two levels: 1 catch, 2 hit
+bonus   = $6E           ; a round between two levels: 1 catch, 2 hit, 3 find the other one, 4 the order
 bncnt   = $6F           ; how many are still to come
 bntm    = $70
 bngot   = $71
 bnlane  = $72
+tour    = $73           ; endless play: which time round, 0 before the last level is won
+demo    = $74           ; the C64 plays by itself
+demotm  = $75
+demolv  = $76
+lvnum   = $77           ; the number of the level as it is shown
+numtens = $78
+numones = $79
+twop    = $7A           ; two players take turns
+who     = $7B           ; whose turn it is: 0 or 1
+resume  = $7C           ; 0: the level begins, else how many were left in it, plus 1
+LEAVER  = 4             ; kinds of people with ways of their own
+LOYAL   = 5
+GHOST   = 6
+DODGER  = 8
+RENEWAL = 9
+NKINDS  = 10
 BNCOUNT = 20
 SBONUS  = 7
 SBNOVER = 8
@@ -276,6 +297,10 @@ main1:  LDA pal                 ; NTSC has 60 pictures a second: leave out every
         STA skip
         JMP main3
 main2:  JSR readjoy
+        LDA demo
+        BEQ main4
+        JSR demoplay
+main4:
         JSR runstate
 main3:  JSR telemetry
         JMP main
@@ -390,9 +415,10 @@ tl2:    LDA state
         STA tele+6
         LDA frameh
         STA tele+7
-        LDX level
+        LDX lvnum
+        BNE tl4
         INX
-        STX tele+8
+tl4:    STX tele+8
         LDA lives
         STA tele+9
         LDX #5
@@ -575,7 +601,8 @@ hu0:    JSR printall
         BEQ hu1
         LDX #THITS
         JSR print
-hu1:    LDA #CSHIP
+hu1:    JSR whose
+        LDA #CSHIP
         STA screen+36
         LDA #10
         STA $D800+36
@@ -592,10 +619,9 @@ hud1:   LDA score,X
         STA screen+6,X
         DEX
         BPL hud1
-        LDX level
-        LDA lvtens,X
+        LDA numtens
         STA screen+14
-        LDA lvones,X
+        LDA numones
         STA screen+15
         LDA sat
         JSR digits
@@ -658,6 +684,7 @@ tt3:    LDA hiscore,X
         STA screen+381,X
         DEX
         BPL tt3
+        JSR howmany
         LDX #0
         JSR setsong
         LDA #0
@@ -739,24 +766,6 @@ un3:    DEX
         BNE un1
 un5:    RTS
 
-; title, power-ups and logo take turns, those there are
-nextpage:
-        LDA page
-        BEQ np1
-        CMP #1
-        BEQ np2
-        JMP gotitle
-np1:    LDA #BOOSTSON
-        BEQ np2
-        JMP gohelp
-np2:    LDA #HASLOGO
-        BEQ np3
-        JMP golo
-np3:    LDA page
-        BEQ np4
-        JMP gotitle
-np4:    RTS
-
 dotitle:
         LDA frame
         AND #3
@@ -784,7 +793,7 @@ dt1:    LDA logocol,Y
         STA $D800+244,X
         DEX
         BPL dt1
-        LDX #3                  ; the four kinds in the third band
+        LDX #3                  ; up to four kinds in the third band
 dt2:    LDA titlex,X
         STA shx+16,X
         LDA frame
@@ -792,10 +801,11 @@ dt2:    LDA titlex,X
         LSR A
         LSR A
         AND #1
+        LDY titlek,X
         CLC
-        ADC typtr,X
+        ADC typtr,Y
         STA shp+16,X
-        LDA tycol,X
+        LDA tycol,Y
         STA shc+16,X
         DEX
         BPL dt2
@@ -812,7 +822,8 @@ dt3:    CMP #22
         BNE dt4
         LDX #TFIREROW
         JSR wiperow
-dt4:    JSR newfire
+dt4:    JSR choose
+        JSR newfire
         BEQ dt5
         LDA frame
         EOR seed
@@ -898,6 +909,10 @@ sh9:    STY shen+3
 
 ; ---------------------------------------------------------------- game flow
 newgame:
+        JSR zerogame
+        JSR second
+        JMP goready
+zerogame:
         LDX #5
         LDA #0
 ng1:    STA score,X
@@ -913,6 +928,10 @@ ng2:    STA cash,X
         STA combo
         STA best
         STA hiflag
+        STA tour
+        STA demo
+        STA who
+        STA resume
         LDA #1
         STA mult
         LDA #80
@@ -921,6 +940,7 @@ ng2:    STA cash,X
         STA level
         LDA #NLIVES
         STA lives
+        RTS
 goready:
         LDA #SREADY
         STA state
@@ -938,6 +958,8 @@ goready:
         LDA #1
         STA perfect
         STA spawntm
+        JSR goeson
+        LDX level
         TXA
         ASL A
         ASL A
@@ -952,11 +974,11 @@ goready:
         STA lane
         LDA #HOME
         STA px
+        JSR setspeed
         JSR fresh
         JSR room
         JSR hudtext
-        LDX #TREADY
-        JSR print
+        JSR readytext
         LDX #1
         JMP setsong
 
@@ -1081,7 +1103,10 @@ tr3:    LDA #0
         LDA lives
         BNE tr4
         JMP goover
-tr4:    LDA left                ; those who were not served come again
+tr4:    JSR waiting             ; the turn of the other player
+        BEQ tr5
+        JMP passon
+tr5:    LDA left                ; those who were not served come again
         STA tospawn
         JSR empty
         JSR fresh
@@ -1198,8 +1223,9 @@ nextlevel:
         INC level
         LDA level
         CMP #NLEVELS
-        BEQ gowin
-        JMP goready
+        BEQ nl1
+        JMP nextturn
+nl1:    JMP lastdone
 dc3:    RTS
 
 gowin:  DEC level
@@ -1211,7 +1237,11 @@ gw1:    JSR printall
         INX
         CPX #TWIN+NWIN
         BNE gw1
-        LDX #0
+        LDA #ENDLESSON
+        BEQ gw2
+        LDX #TMORE
+        JSR print
+gw2:    LDX #0
         JSR setsong
         JMP goend
 goover: LDA #SOVER
@@ -1237,7 +1267,8 @@ ge0:    CPX #TEND+NEND
         JSR printall
         INX
         BNE ge0
-ge5:    LDX #0                  ; a new high score?
+ge5:    JSR bothends
+        LDX #0                  ; a new high score?
 ge1:    LDA score,X
         CMP hiscore,X
         BCC ge3
@@ -1288,7 +1319,9 @@ doover: LDA timer
         CMP #190
         BCS do3
 do2:    JSR newfire
-        BNE do4
+        BEQ do5
+        JMP afterend
+do5:
         LDA timer
         BNE do3
         LDA frame
@@ -1296,7 +1329,9 @@ do2:    JSR newfire
         LDA frameh
         AND #1
         BNE do3
-do4:    JMP gotitle
+        JSR waiting             ; somebody is not done yet
+        BNE do3
+        JMP gotitle
 do3:    RTS
 
 dopause:
@@ -1504,17 +1539,8 @@ hz3:    LDA hzw
         LDX hz                  ; now it begins
         LDA hzticks-1,X
         STA hzleft
-        CPX #4
-        BNE hz5
-        LDA isboss
-        BNE hz4
-        INC left                ; two more people
-        INC left
-hz4:    INC tospawn
-        INC tospawn
-        LDA #1
-        STA spawntm
-hz5:    LDX #2
+        JSR hzbegin
+        LDX #2
         JSR wipeall
         LDA hz
         CLC
@@ -1809,8 +1835,7 @@ spawn:  LDA tospawn
         BEQ sw9
         DEC spawntm
         BNE sw9
-        LDX level
-        LDA lvgap,X
+        LDA spgap
         STA spawntm
         JSR random
         EOR frame
@@ -1893,9 +1918,8 @@ mcleave:
         LDA cx,X
         CMP #172
         BCC mc9
-        LDA #0
-        STA cst,X
-        BEQ mc9
+        JSR gone
+        JMP mc9
 mcwalk: LDA boon                ; slowly now: every other picture
         CMP #2
         BNE mcw1
@@ -1915,7 +1939,11 @@ mcw1:   LDA cslane,X
         LSR A
         BCC mcw2
         JSR mcstep
-mcw2:   LDA cx,X
+mcw2:   LDA cty,X
+        CMP #LEAVER
+        BNE mcw3
+        JSR vanish
+mcw3:   LDA cx,X
         CMP #LATE
         BCS mc9
         LDA #1
@@ -1923,18 +1951,17 @@ mcw2:   LDA cx,X
         LDA cslane,X
         STA whylane
 mc9:    DEX
-        BPL mc1
-        RTS
+        BMI mc10
+        JMP mc1
+mc10:   RTS
 mcstep: LDA cty,X
-        CLC
-        ADC levk
         TAY
         LDA cxf,X
         SEC
-        SBC lvsplo,Y
+        SBC spdlo,Y
         STA cxf,X
         LDA cx,X
-        SBC lvsphi,Y
+        SBC spdhi,Y
         STA cx,X
         RTS
 
@@ -1997,7 +2024,12 @@ mihit:  STX ii
         JSR serve
         LDX ii
         JMP mi9
-miback: LDY level
+miback: LDA hz                  ; nothing comes back now
+        CMP #7
+        BNE mib1
+        LDA hzw
+        BEQ mi9
+mib1:   LDY level
         LDA ixf,X
         SEC
         SBC lvgtlo,Y
@@ -2081,16 +2113,11 @@ sv1:    LDA #2
         SBC #10
         LDX ii
         STA ix,X
-        LDA #2
-        STA ist,X
-        INC served
-        LDA isboss
-        BNE sv7
-        DEC left
-sv7:
+        JSR given
         LDX kind                ; money
         LDY #3
         LDA tycash,X
+        JSR lean
 sv2:    CLC
         ADC cash,Y
         CMP #10
@@ -2181,7 +2208,7 @@ pt1:    CMP #10
         SBC #10
         STA score,Y
         DEY
-        BMI pt3
+        BMI pt5
         LDA score,Y
         ADC #0                  ; carry is set
         JMP pt1
@@ -2199,6 +2226,12 @@ pt3:    LDA score+1             ; one more life for every 100000 points
         INC lives
 pt4:    LDX tmp3
         RTS
+pt5:    LDY #5                  ; it stays at 999999
+        LDA #9
+pt6:    STA score,Y
+        DEY
+        BPL pt6
+        BMI pt3
 
 ; ---------------------------------------------------------------- what the sprites show
 setsprites:
@@ -2211,7 +2244,8 @@ setsprites:
         LDY laneat,X            ; the player
         LDA px
         STA shx,Y
-        LDA #PCOL
+        LDX who
+        LDA plcol,X
         STA shc,Y
         LDA #SPPLAYER
         LDX throwt
@@ -2233,7 +2267,12 @@ sp3:    LDA cst,X
         BCC sp3a
         JSR drawboss
         JMP sp9
-sp3a:   LDY csshow,X
+sp3a:   LDA cty,X
+        CMP #GHOST
+        BNE sp3e
+        JSR unseen
+        BCC sp9
+sp3e:   LDY csshow,X
         LDA cx,X
         STA shx,Y
         STY base
@@ -2273,7 +2312,9 @@ sp6:    LDY base
         ORA csbit,X
         STA shen,Y
 sp9:    DEX
-        BPL sp3
+        BMI sp10
+        JMP sp3
+sp10:
         LDX #11
 si1:    LDA ist,X
         BEQ si9
@@ -2335,7 +2376,7 @@ lanerow: .byte 6,11,16,21
 closed: .byte 32,3,12,15,19,5,4,32,32,32,32,32
 bocol:  .byte 7,3,14,13,10
 boticks: .byte 125,125,35,150,250
-hzticks: .byte 75,100,75,30
+hzticks: .byte 75,100,75,30,30,30,50,100
 mark1:  .byte $52,$50,$47,$53,1
 
 ; ---------------------------------------------------------------- sound

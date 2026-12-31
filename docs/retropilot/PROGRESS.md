@@ -293,3 +293,68 @@ tests on the page too: the rules test does not know about the screen, sprites ov
   old look: 33 pages, no script error, nothing wider than a phone's screen.
 - Found on the way: a long folder name on Tidy my games was wider than a phone, in the new look too. Now it breaks.
 - Not checked: other browsers, Windows.
+
+## Endless play, a demonstration and five more customers (0.32.0)
+
+Stage 3 of [CRM: THE GAME](crm-the-game.md), in engine `service-lanes` 1.3.0, so every lane game can have it.
+
+- **Endless play** (`endless`, off in older designs): the win stays a win. On its page fire goes on with level 1, with the same points and
+  lives, and everybody is an eighth faster in each round, up to the sixth. Levels are numbered on, up to 99; the score stays at 999,999.
+- **Demonstration** (`demo`, on): between the title pages the C64 plays for half a minute, the first four levels in turn. The player is part of
+  the program. Fire starts a real game at once; no high score is kept. Older games get it when they are built again.
+- **Five more kinds of people** (`more_guests`, `extra_names`, or in the levels): prospect, loyal, ghost, creeper, dodger. Those that come in a
+  game have a page of their own before it, and stand in its manual and in the picture editor.
+- Words: "endless play", "more kinds of customers", "without a demo"; and names from a long description.
+- The new code is in `more.asm`, behind the pictures, since the room below `$2000` is almost used up.
+- Checked: rules on PAL and NTSC, each new kind by itself, mistakes, the score at its end, three title rounds; the same bytes from 64tass; VICE
+  x64sc on PAL and NTSC with pictures. The busiest picture on NTSC ends 27 lines before the next one.
+- **Open:** a person has to say whether the new customers are fun and whether round two is too fast. Nothing was tried on a real C64.
+
+## C64 games as a web page (0.32.0)
+
+Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio builds.
+
+- **One page, one file** (`gamestudio/web.py`, `webplayer.html`): the finished program and a small player of our own, about 45 to 75 KB. No ROM, no
+  emulator core, nothing loaded from or sent to anywhere. Under a build: "Phone and web page", with a QR code for the home network.
+- The player knows what the studio's engines use: the 6510, the VIC-II with line interrupts and sprites, three voices of the SID without its
+  filter, and the KERNAL calls for the high score. **It is not a C64 emulator**: other programs do not run in it. An engine that uses more of
+  the machine has to be tried in it. It always runs as PAL.
+- Touch joystick and fire (both at once), keys, gamepad, pause, sound, full screen. High scores stay in the player's browser. "Score picture"
+  makes a PNG on the device; it goes only where the player sends it.
+- "Put it on the web" is the same as for Super CRM Brothers. Its Publish buttons open for a C64 build only after the release approval; the
+  download works before. The zip now has a manifest, an icon and a service worker, so a site with https can offer to install the game and it
+  plays without internet. That goes for both kinds of games. A game published on Vercel is still the page alone.
+- Checked: all eight examples start and play. For the six engines the same joystick for 1,322 pictures gives the same states, lives and
+  scores as the machine of the quick check (`test_gamestudio_web.py`). Title and first level of four games compared by eye with VICE x64sc PAL: the same
+  picture, slightly other colors. 1 to 2 ms for a picture on the computer used. In Chromium as an iPhone 13, upright and on its side: two
+  fingers, score picture, pause, high score kept; the installed copy started with its server switched off.
+- **Open:** no real phone, no Safari, and nobody has heard its sound. The page of RetroPilot itself has no https at home, so installing works only
+  from a website.
+
+## Two bonus rounds with rules of their own (0.32.0)
+
+- **Find the odd one out** (`find`): four stand there, three of a kind and one other. Hit the other one; ten turns, 1,000 points for each, a
+  little less time every turn. **Remember the order** (`order`): two to six counters light up; go to them in the same order and press fire.
+- In CRM: THE GAME they are "Duplicate Data Cleanup" and "Server Rescue". In the level editor, from the words of a long description, and in the
+  manual, which now explains the bonus rounds. New games made from a sentence still begin with the two older kinds.
+- Checked: VICE x64sc with pictures (find on PAL, order on NTSC); the test player gets all points in each round; a wrong hit or counter ends only that turn; doing nothing costs nothing.
+- **Open:** whether the order is too hard to remember, or the time too short, has to be said by a person.
+
+## Four more hazards (0.32.0)
+
+- `lure`, `creep`, `hold`, `return`: one is taken away, all want one thing more, nothing comes back for a moment, who leaves comes in again. In
+  CRM: THE GAME they are Competitor, Scope Creep, API Failure and Churn Zombie. Of the first four only
+  `hurry` changed: who is served then brings half the cash. Points stay.
+- The four come only when a level names them or `more_hazards` is on. Up to four of the eight in one level. In the
+  level editor, the settings, wishes ("add more hazards", "rename hazard 8 to ..."), long descriptions and the manual.
+- Checked: a test of each effect; VICE x64sc with pictures (lure and hold on PAL, creep and return on NTSC); one whole level each by the test
+  player: 0 to 2 lives lost, 3 with the older "two more people".
+- **Open:** whether they are fun and fair has to be said by a person.
+
+## Two players take turns (0.32.0)
+
+- Lane games: left or right on the title page chooses two players. One joystick, handed over after a lost life and after each level. Each has
+  a level, lives, points, cash and satisfaction of his own and a color; the page after a game shows both scores and who won.
+- A setting ("Two players can take turns"), on also in older lane games when they are built again. Who does not touch it plays alone as before.
+- Playing at the same time is not possible; a description that asks for it is told so.
+- **Open:** whether handing over after each level feels right has to be said by people.

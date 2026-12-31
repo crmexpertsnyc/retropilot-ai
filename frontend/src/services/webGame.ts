@@ -185,15 +185,30 @@ export function checkLevel(level: WebLevel): LevelCheck {
 }
 
 /** The files for a web server: the page as index.html, and how to put it there. */
+/** What lets a visitor install the game like an app and play it without internet. It works on a site with https. */
+const WORKER = `const KEEP = 'game', FILES = ['./', 'manifest.webmanifest', 'icon.svg']
+self.addEventListener('install', (e) => e.waitUntil(caches.open(KEEP + self.registration.scope).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())))
+self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()))
+// the newest version when there is internet, else the one that was kept
+self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET' || !e.request.url.startsWith(self.registration.scope)) return
+  e.respondWith(fetch(e.request).then((r) => { if (r.ok) { const copy = r.clone(); e.waitUntil(caches.open(KEEP + self.registration.scope).then((c) => c.put(e.request, copy))) } return r }).catch(() => caches.open(KEEP + self.registration.scope).then((c) => c.match(e.request, { ignoreSearch: true })).then((r) => r || Response.error())))
+})
+`
+const HEAD = '<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><script>if ("serviceWorker" in navigator && location.protocol === "https:" && window === top) navigator.serviceWorker.register("sw.js").catch(() => {})</script>\n'
 export function webPackage(page: string, title: string): Record<string, string> {
-  return { 'index.html': page, 'HOW TO PUT IT ON THE WEB.txt': `${title}\n\nThe game is the one file index.html. It needs no database and no other files.\n\n${WAYS.map(([name, steps]) => `${name.toUpperCase()}\n${steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}`).join('\n\n')}\n` }
+  const name = title.split(':')[0].trim() || 'Game', letters = (name.toUpperCase().match(/\b[A-Z0-9]/g) ?? ['G']).slice(0, 2).join('')
+  const manifest = { name, short_name: name.slice(0, 12).trim(), start_url: './', scope: './', display: 'fullscreen', background_color: '#101018', theme_color: '#101018', icons: [{ src: 'icon.svg', type: 'image/svg+xml', sizes: 'any', purpose: 'any' }] }
+  return { 'index.html': page.replace('</head>', () => `${HEAD}</head>`), 'manifest.webmanifest': JSON.stringify(manifest, null, 1), 'sw.js': WORKER,
+    'icon.svg': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path fill="#2e2c9b" d="M0 0h512v512H0z"/><path fill="#706deb" d="M32 32h448v448H32z"/><path fill="#2e2c9b" d="M64 64h384v384H64z"/><text x="256" y="330" font-family="monospace" font-weight="bold" font-size="220" text-anchor="middle" fill="#edf171">${letters}</text></svg>\n`,
+    'HOW TO PUT IT ON THE WEB.txt': `${title}\n\nThe game is the file index.html. It needs no database, and it also runs alone. The small files beside it let visitors install the game like an app and play it without internet, on a site with https.\n\n${WAYS.map(([name, steps]) => `${name.toUpperCase()}\n${steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}`).join('\n\n')}\n` }
 }
 export const WAYS: [name: string, steps: string[]][] = [
-  ['WordPress on your own hosting', ['Open the file manager of your web host (or SFTP) and go to the folder of your site, often public_html.', 'Make a folder there, for example games/my-game, and upload index.html into it.', 'Open yoursite.com/games/my-game/ to see that it runs.', 'On a WordPress page add a block “Custom HTML” and paste the embed code, with the address of your game in it.', 'Don’t use the media library: WordPress refuses HTML files there.']],
+  ['WordPress on your own hosting', ['Open the file manager of your web host (or SFTP) and go to the folder of your site, often public_html.', 'Make a folder there, for example games/my-game, and upload the files into it.', 'Open yoursite.com/games/my-game/ to see that it runs.', 'On a WordPress page add a block “Custom HTML” and paste the embed code, with the address of your game in it.', 'Don’t use the media library: WordPress refuses HTML files there.']],
   ['WordPress.com, or no access to files', ['Put the game on one of the free hosts below.', 'Link to it with a button. The embed code works too if your plan allows iframes in “Custom HTML”.']],
   ['itch.io', ['Create a new project and choose “HTML” as its kind.', 'Upload the zip and tick “This file will be played in the browser”.', 'Set the size to 960 by 600 and allow the full screen button.']],
   ['Netlify, Cloudflare Pages or Vercel', ['Unpack the zip.', 'Netlify and Cloudflare Pages: drag the folder into “Deploy manually” or “Upload assets”. Vercel: run “vercel” in the folder.', 'You get an address to share, and can connect your own domain.']],
-  ['GitHub Pages', ['Put index.html into a repository.', 'Settings, Pages: publish from the main branch.']],
+  ['GitHub Pages', ['Put the files into a repository.', 'Settings, Pages: publish from the main branch.']],
 ]
 export function embedCode(address: string, title: string): string {
   const safe = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)

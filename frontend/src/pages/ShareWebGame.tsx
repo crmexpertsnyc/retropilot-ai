@@ -7,8 +7,8 @@ import type { WebPlace, WebPlaces } from '../services/gameStudio'
 import { WAYS, embedCode, webPackage } from '../services/webGame'
 import { zip } from '../services/zip'
 
-/** Everything to put a finished browser game on a website. Nothing is sent anywhere from here. */
-export function ShareWebGame({ title, file, page, off }: { title: string; file: string; page: () => string | Promise<string>; off?: boolean }) {
+/** Everything to put a finished browser game on a website. Nothing is sent anywhere from here. `wait`: why it can't be published yet. */
+export function ShareWebGame({ title, file, page, off, wait }: { title: string; file: string; page: () => string | Promise<string>; off?: boolean; wait?: string }) {
   const [address, setAddress] = useState(''), toast = useToast(), code = embedCode(address, title)
   const load = async () => {
     try { const a = document.createElement('a'); a.href = URL.createObjectURL(zip(webPackage(await page(), title))); a.download = `${file}-web.zip`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000) } catch { toast('The package could not be made.', 'error') }
@@ -16,7 +16,7 @@ export function ShareWebGame({ title, file, page, off }: { title: string; file: 
   const copy = async () => { try { await navigator.clipboard.writeText(code); toast('Copied') } catch { toast('Select the code and copy it by hand.', 'error') } }
   return <details><summary>Put it on the web</summary>
     <p>The game is one file, so it runs on any website. Nothing is uploaded unless you press Publish and confirm.</p>
-    <Publish title={title} file={file} page={page} off={off} />
+    {wait ? <p className="gs-warn">{wait}</p> : <Publish title={title} file={file} page={page} off={off} />}
     <h4>Or put it there yourself</h4>
     <div className="row-actions"><button type="button" className="btn" disabled={off} onClick={() => void load()}>Download for the web (.zip)</button></div>
     <label className="field">Where will the game be? <span className="muted small">(its address, once it is uploaded)</span><input type="url" value={address} placeholder="https://your-site.com/games/my-game/" onChange={(e) => setAddress(e.target.value)} /></label>

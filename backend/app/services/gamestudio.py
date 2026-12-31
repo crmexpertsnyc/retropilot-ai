@@ -24,7 +24,7 @@ from pydantic import ValidationError
 
 from app import net
 from app.ai import costs
-from app.gamestudio import checks, covers, emulator, formats, logic, music, picture, release
+from app.gamestudio import checks, covers, emulator, formats, logic, music, picture, release, web
 from app.gamestudio.agents import AGENTS, Runner
 from app.gamestudio.build import Build, BuildError, build, file_name, sha256, trial
 from app.gamestudio.command_center import CommandCenter, NotConnected, event
@@ -370,6 +370,16 @@ class GameStudio:
             return name, formats.FORMATS[kind].make(spec.title, files.prg, choose(spec.platform, spec.genre).disk_files(spec))
         except ValueError as exc:
             raise StorageError(str(exc)) from None
+
+    def web_page(self, pid: str, bid: str) -> str:
+        """The build as one web page with a player of our own, for phones and websites."""
+        if not self.enabled:
+            raise StorageError("The Game Studio is switched off.")
+        d = self._load(pid)
+        b = self._build(d, bid)
+        files, spec = self._files(d, b), self._spec(d, b["version"])
+        extra = choose(spec.platform, spec.genre).disk_files(spec)
+        return web.page(spec.title, spec.author, files.prg, extra, spec.joystick_port)
 
     def file(self, pid: str, bid: str, name: str) -> tuple[Path, str]:
         d = self._load(pid)

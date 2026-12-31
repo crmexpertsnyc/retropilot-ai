@@ -13,7 +13,7 @@ datas = [(str(WORK / "web"), "web"), (str(WORK / "app.ico"), "."), (str(BACKEND 
 datas += copy_metadata("mcp")
 # the Game Studio's engines, asset templates and license; its Python modules are found with the others
 STUDIO = BACKEND / "app" / "gamestudio"
-datas += [(str(f), str(f.parent.relative_to(BACKEND))) for f in STUDIO.rglob("*") if f.suffix in (".asm", ".txt", ".json", ".mjs", ".md")]
+datas += [(str(f), str(f.parent.relative_to(BACKEND))) for f in STUDIO.rglob("*") if f.suffix in (".asm", ".txt", ".json", ".mjs", ".md", ".html")]
 
 a = Analysis(
     [str(HERE / "launcher.py")],

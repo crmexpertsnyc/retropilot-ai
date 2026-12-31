@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { BuildFiles } from '../components/BuildFiles'
+import { BuildWeb } from '../components/BuildWeb'
 import { Card, Empty, Modal, Stat, formatBytes } from '../components/common'
 import { useToast } from '../components/Toasts'
 import { BROWSER_PLAY } from '../edition'
@@ -298,7 +299,7 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
               <label key={k} className="field">{label}<select value={String(s[k])} onChange={(e) => setForm({ ...s, [k]: e.target.value })}>{options.map((o) => <option key={o}>{o}</option>)}</select></label>))}
             <label className="field">Joystick port<select value={String(s.joystick_port)} onChange={(e) => setForm({ ...s, joystick_port: Number(e.target.value) })}><option>1</option><option>2</option></select></label>
           </div>
-          {([['music', 'Music'], ['sound_effects', 'Sound effects'], ['extra_life', kind.extraLife], ['scroll', 'Levels scroll with the player'], ...(lanes ? [['boosts', 'Power-ups to catch'], ['hazards', 'Things that go wrong'], ['bonus', 'Bonus rounds between levels'], ['boss', 'A boss in the last level']] as const : [])] as const).filter(([k]) => k in s).map(([k, label]) => (
+          {([['music', 'Music'], ['sound_effects', 'Sound effects'], ['extra_life', kind.extraLife], ['scroll', 'Levels scroll with the player'], ...(lanes ? [['boosts', 'Power-ups to catch'], ['hazards', 'Things that go wrong'], ['bonus', 'Bonus rounds between levels'], ['boss', 'A boss in the last level'], ['more_guests', 'Five more kinds of people'], ['more_hazards', 'Four more things that go wrong'], ['endless', 'Endless play after the last level'], ['two_players', 'Two players can take turns'], ['demo', 'The game plays by itself between the title pages']] as const : [])] as const).filter(([k]) => k in s).map(([k, label]) => (
             <label key={k} className="gs-check"><input type="checkbox" checked={!!s[k]} onChange={(e) => setForm({ ...s, [k]: e.target.checked })} />{label}</label>))}
           <div className="row-actions">
             <button className="btn" disabled={!!busy || !form} onClick={() => act('edit', async () => { const r = await gameStudio.edit(id, Object.fromEntries(Object.entries(form!).filter(([k, v]) => v !== g.spec[k]))); setForm(null); return r })}>Save fields</button>
@@ -345,7 +346,7 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
             save={(world, base) => new Promise<number>((done, failed) => { void act('levels', async () => { try { const r = await gameStudio.saveWorld(id, world, base); done(r.version); return r } catch (e) { failed(e); throw e } }) })} /> : <p className="muted">Loading…</p> : editor === 'blocks' ? <PlatformEditor {...levelProps<PlatformLevel>()} art={art?.version === g.version ? art.data : null} theme={String(g.spec.theme)} scroll={!!g.spec.scroll} />
             : editor === 'board' ? <PuzzleEditor {...levelProps<Board>()} art={art?.version === g.version ? art.data : null} look={String(g.spec.look)} />
             : editor === 'track' ? <TrackEditor {...levelProps<Track>()} art={art?.version === g.version ? art.data : null} look={String(g.spec.look)} />
-            : lanes ? <LaneEditor {...levelProps<LaneLevel>()} guests={g.spec.guest_names as string[]} hazards={g.spec.hazard_names as string[]} /> : <LevelEditor {...levelProps<Level>()} />}
+            : lanes ? <LaneEditor {...levelProps<LaneLevel>()} guests={[...g.spec.guest_names as string[], ...(g.spec.extra_names as string[] | undefined ?? [])]} hazards={[...g.spec.hazard_names as string[], ...(g.spec.extra_hazards as string[] | undefined ?? [])]} /> : <LevelEditor {...levelProps<Level>()} />}
         </details>
         <details>
           <summary>Versions</summary>
@@ -430,6 +431,7 @@ function BuildCard({ g, b, studio, busy, act, run }: {
           <button className="btn btn-ghost" disabled={!!busy} onClick={() => run('editor', async () => { await gameStudio.editor(g.id, b.id); navigate('/studio') })}>Copy the source to Byte School</button>
         </div>
         <BuildFiles game={g.id} build={b.id} title={title} />
+        <BuildWeb game={g.id} build={b.id} title={title} approved={!!b.approved} />
         {b.hardware.length > 0 && <p role="status">{(() => {
           const h = b.hardware[b.hardware.length - 1]
           return h.simulated ? 'Started on the simulated C64. That proves nothing about a real one.'

@@ -11,6 +11,13 @@ def bonus(m: Machine) -> int:
     """A round between two levels: catch what comes, or hit what stands there."""
     y, mem = m.symbols, m.memory
     lane = mem[y["lane"]]
+    if mem[y["bonus"]] == 3:
+        there = [mem[y["cty"] + 4 * n] for n in range(4)]
+        odd = next((n for n in range(4) if there.count(there[n]) == 1), None)
+        flying = any(mem[y["ist"] + i] for i in range(12))
+        return 0 if odd is None or flying or not any(mem[y["cst"] + i] for i in range(16)) else _to(m, odd)
+    if mem[y["bonus"]] == 4:
+        return _to(m, mem[y["bseq"] + mem[y["bidx"]]]) if mem[y["bphase"]] == 2 else 0
     things = [(mem[y["ix"] + i], i // 3) for i in range(12) if mem[y["ist"] + i] == 2]
     sent = {i // 3 for i in range(12) if mem[y["ist"] + i] == 1}
     aims = [(mem[y["ctm"] + i], i // 4) for i in range(16) if mem[y["cst"] + i] and i // 4 not in sent]
@@ -20,6 +27,14 @@ def bonus(m: Machine) -> int:
     if goal != lane:
         return DOWN if (goal - lane) % 4 <= 2 else UP
     return FIRE if aims and not things and not m.joystick & FIRE else 0
+
+
+def _to(m: Machine, goal: int) -> int:
+    """To this lane, and then fire."""
+    lane = m.memory[m.symbols["lane"]]
+    if goal != lane:
+        return DOWN if (goal - lane) % 4 <= 2 else UP
+    return 0 if m.joystick & FIRE else FIRE
 
 
 def pilot(m: Machine) -> int:
@@ -48,8 +63,8 @@ def pilot(m: Machine) -> int:
             if out >= need:
                 out -= need
                 continue
-            at = level * 4 + mem[y["cty"] + i]
-            speed = (mem[y["lvsplo"] + at] + 256 * mem[y["lvsphi"] + at]) / 256
+            kind = mem[y["cty"] + i]
+            speed = (mem[y["spdlo"] + kind] + 256 * mem[y["spdhi"] + kind]) / 256
             wishes.append(
                 ((mem[y["cx"] + i] - LATE) / speed - steps - 60 * need, n, len(coming) + sum(s > 0 for s, _ in things) < 3)
             )
