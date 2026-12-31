@@ -1,7 +1,7 @@
 {
   "id": "c64-platformer",
   "name": "Platformer",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "platforms": ["c64"],
   "genres": ["platformer"],
   "studio": "platform",
@@ -19,5 +19,5 @@
     "theme", "ladders", "moving_platforms", "scroll", "heroes", "boss", "extra_life", "palette", "joystick_port", "music", "sound_effects", "mood", "music_seed", "layout_seed", "win_lines",
     "sprites", "colors", "plan"],
   "limitations": ["When a level scrolls, two neighboring screens have at most 6 enemies and moving platforms", "The high score is saved only when the game was started from its own disk",
-    "One player at a time", "Signs and skylines only show in levels that scroll", "With the city or the harbor a game has at most 4 looks", "At most 12 levels", "At most 6 enemies and moving platforms together in a screen", "No weapons yet","One boss in a level, in its last screen", "One SID chip"]
+    "Two players take turns, they never play at the same time", "Signs and skylines only show in levels that scroll", "With the city or the harbor a game has at most 4 looks", "At most 12 levels", "At most 6 enemies and moving platforms together in a screen", "No weapons yet","One boss in a level, in its last screen", "One SID chip"]
 }

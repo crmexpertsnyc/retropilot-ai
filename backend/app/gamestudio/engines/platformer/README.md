@@ -1,6 +1,6 @@
 # Platformer engine for the C64
 
-Version 1.5.0, MIT license, original code and art. One player runs and jumps through levels of up to five screens, finds the keys and
+Version 1.6.0, MIT license, original code and art. One player runs and jumps through levels of up to five screens, finds the keys and
 reaches the door. The screens change at the side, or the picture follows the player (`scroll`).
 
 ## Files
@@ -9,6 +9,7 @@ reaches the door. The screens change at the side, or the picture follows the pla
 |---|---|
 | `engine.asm` | The fixed engine. `; include name` takes a part from `../common/` |
 | `scroll.asm`, `scroll.py` | What only a game that scrolls gets: the camera, two pictures, the copying loops |
+| `turns.asm` | Two players who take turns; only in games that want it |
 | `heroes.asm`, `skylines.txt` | Choosing who plays, and what stands far behind a level |
 | `example-super-crm-brothers.json` | A second finished game: Super CRM Brothers |
 | `__init__.py` | Turns a design into constants, tables, texts, pictures and tunes, and puts them behind the engine |
@@ -60,6 +61,12 @@ characters, so a game with a skyline has at most 4 looks.
 `heroes` holds up to twelve names. With two or more the player chooses on the title with left and right (`heroes.asm`). They differ in name,
 pictures (`hero0_2` is `hero0` of the second one) and color (`player_2`), not in what they can do.
 Only the pictures to the right are in the program; those to the left are made from them, one picture after the choice (`heroleft`).
+
+## Two players
+
+With `two_players` up and down on the title page choose one or two; with several heroes both choose one. They take turns after a lost life and
+after each level (`turns.asm`). `turnat` lists the figures of a player; `keep` puts them and the level (`$C200` to `$CAFF`) below the KERNAL, player 1
+at `$E000`, player 2 at `$EA00`. A game without it is the same, byte for byte, as with version 1.5.0.
 
 ## Lessons
 

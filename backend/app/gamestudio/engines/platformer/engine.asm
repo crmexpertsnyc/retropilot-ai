@@ -201,6 +201,13 @@ spback  = $92           ; the color behind everything
 blx     = bx
 bvx     = bx
 ; endif
+; if two
+twop    = $93           ; two players take turns
+who     = $94           ; whose turn it is: 0 or 1
+resume  = $95           ; the level goes on where this player left it
+picks   = $96           ; on the title: player 2 chooses now
+firsthero = $97         ; who player 1 chose
+; endif
 
 WALL    = 1
 THIN    = 2
@@ -920,6 +927,9 @@ ht1:    JSR printall
         INX
         CPX #THUD+NHUD
         BNE ht1
+; if two
+        JSR whose
+; endif
         LDX level
         LDA lvtens,X
         STA screen+17
@@ -1012,6 +1022,11 @@ tt3:    LDA hiscore,X
 ; if heroes
         JSR heroshow
 ; endif
+; if two
+        LDA #0
+        STA picks
+        JSR howmany
+; endif
         LDX #0
         JMP setsong
 
@@ -1068,7 +1083,12 @@ dt4:
 ; if heroes
         JSR heropick
 ; endif
+; if two
+        JSR choose
+        JSR fired
+; else
         JSR newfire
+; endif
         BNE newgame
         RTS
 
@@ -1088,6 +1108,9 @@ ng1:    STA score,X
         STA level
         LDA #NLIVES
         STA lives
+; if two
+        JSR deal
+; endif
 goready:
         LDA #SREADY
         STA state
@@ -1125,7 +1148,11 @@ goready:
         STA bspeed
         LDA #0
         STA allgot
+; if two
+        JSR goeson
+; else
         JSR fromstart
+; endif
 ; if scroll
         JSR spliton
 ; endif
@@ -1133,8 +1160,12 @@ goready:
         JSR hud
         LDX #1
         JSR wipeall
+; if two
+        JSR ready
+; else
         LDX #TREADY
         JSR print
+; endif
         JSR setsprites
         LDX #1
         JMP setsong
@@ -1308,7 +1339,14 @@ tb3:    JSR hud
 tb2:    LDA lives
         BNE tb4
         JMP goover
-tb4:    LDA late
+tb4:
+; if two
+        JSR waiting             ; the turn of the other player
+        BEQ tb7
+        JMP passon
+tb7:
+; endif
+           LDA late
         BEQ tb5
         JSR fromstart
         JMP tb6
@@ -1401,7 +1439,11 @@ cl2:    INC level
         LDA level
         CMP #NLEVELS
         BEQ gowin
+; if two
+        JMP nextturn
+; else
         JMP goready
+; endif
 cl3:    RTS
 
 gowin:  DEC level
@@ -1432,6 +1474,9 @@ ge0:    LDA score,X
         STA screen+540,X
         DEX
         BPL ge0
+; if two
+        JSR bothends
+; endif
         LDX #0                  ; a new high score?
 ge1:    LDA score,X
         CMP hiscore,X
@@ -1464,7 +1509,13 @@ ov2:    JSR newfire
         LDA frameh
         AND #1
         BNE ov3
+; if two
+        JSR waiting             ; somebody is not done yet
+        BNE ov3
+ov4:    JMP afterend
+; else
 ov4:    JMP gotitle
+; endif
 ov3:    RTS
 
 dopause:

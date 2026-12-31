@@ -288,6 +288,8 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
     kinds = ["scroll" if spec.scroll else "rooms", *(["heroes"] if len(spec.heroes) > 1 else [])]
     if any(x["lesson"] for x in lv):
         kinds.append("lessons")
+    if two := spec.two_players and not first:
+        kinds.append("two")
     grey = 12
     pic = {n: 160 + i for i, n in enumerate(PICTURES)}
     used = [n for n in range(4) if any("wjfs"[n] in r for x in lv for room in x["rooms"] for r in room)]
@@ -328,6 +330,25 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
         ("TSAVE", 20, None, grey, "SAVING"),
         *((f"TWIN{i or ''}", win[i], None, 13 if i else 7, x or " ") for i, x in enumerate(spec.win_lines)),
     ]
+    if two:
+        more += [
+            ("THUDP1", 0, 1, 7, "PLR 1"),
+            ("THUDP2", 0, 1, 3, "PLR 2"),
+            ("TPLAY1", 1, None, 7, "PLAYER 1 - GET READY"),
+            ("TPLAY2", 1, None, 3, "PLAYER 2 - GET READY"),
+            ("TONE", 21, None, 15, "1 PLAYER - UP OR DOWN FOR 2"),
+            ("TTWO", 21, None, 7, "2 PLAYERS TAKE TURNS - UP OR DOWN"),
+            ("TPICK", 13, None, 11, "LEFT, RIGHT - WHO PLAYS?"),
+            ("TPICK1", 13, None, 7, "PLAYER 1: LEFT, RIGHT, THEN FIRE"),
+            ("TPICK2", 13, None, 3, "PLAYER 2: LEFT, RIGHT, THEN FIRE"),
+            ("TBOTH", 0, 4, 7, "PLAYER 1"),
+            ("TBOTH2", 0, 23, 3, "PLAYER 2"),
+            ("TNEXT1", 18, None, 7, "FIRE: PLAYER 1 GOES ON"),
+            ("TNEXT2", 18, None, 3, "FIRE: PLAYER 2 GOES ON"),
+            ("TWON1", 18, None, 7, "PLAYER 1 WINS!"),
+            ("TWON2", 18, None, 3, "PLAYER 2 WINS!"),
+            ("TDRAW", 18, None, 13, "A DRAW!"),
+        ]
     texts = title + [m[1:] for m in more] + [(1, None, 1, x["name"] or " ") for x in lv]
     heroes = spec.heroes if len(spec.heroes) > 1 else []
     first_hero = len(texts)
@@ -492,6 +513,8 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
         ]
         for i in range(len(heroes)):
             out.append(rows(f"hero{i}s", b"".join(assets.sprite(art[p])[:63] for p in hero_pictures(i))))
+    if two:
+        out.append(source(HERE / "turns.asm", *kinds))
     if "lessons" in kinds:
         out += [rows("lsat", [a for a, _ in lessons]), rows("lsend", [b for _, b in lessons])]
     if spec.scroll:

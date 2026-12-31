@@ -899,3 +899,111 @@ def test_the_largest_game_still_fits():
         plan.append({**x.model_dump(), "signs": [], "rooms": (rooms[:1] + rooms[1:-1] * 8)[:7] + rooms[-1:]})
     d = {**crm().model_dump(), "plan": plan, "levels": 12, "heroes": [*CREW, "ONE MORE"]}
     assert len(build(PlatformSpec(**d)).prg) < 0x9800
+
+
+# ------------------------------------------------------------------ two players
+def for_two(spec, second=0):
+    """A game for two that has just begun. ``second``: how far to the right player 2 goes to choose."""
+    made = build(spec)
+    m = logic.Machine(made.prg, made.symbols)
+    run(m, 0, 2)
+    assert "1 PLAYER" in screen(m, 21)
+    run(m, logic.UP, 3)  # held: counts once
+    run(m, 0, 2)
+    assert "2 PLAYERS" in screen(m, 21)
+    run(m, logic.FIRE, 1)
+    if len(spec.heroes) > 1:
+        assert m.report().state == "title" and "PLAYER 2" in screen(m, 13)
+        for _ in range(second):
+            run(m, 0, 2)
+            run(m, logic.RIGHT, 1)
+        run(m, 0, 2)
+        run(m, logic.FIRE, 1)
+    return m, m.symbols, m.memory
+
+
+def playing(m):
+    for _ in range(400):
+        if m.frame().state == "play":
+            return
+    raise AssertionError("the level did not begin")
+
+
+def lose_a_life(m):
+    y, mem = m.symbols, m.memory
+    mem[y["lives"]] -= 1
+    mem[y["pdead"]] = 2
+    run(m, 0, 3)
+
+
+@pytest.mark.parametrize("scroll", [False, True])
+def test_each_of_two_players_finds_the_level_as_they_left_it(scroll):
+    spec = crm().changed({"lives": 2}) if scroll else PlatformSpec(**ENGINE.examples["c64-platformer"]).changed({"lives": 2})
+    m, y, mem = for_two(spec, second=2)
+    kept = {}
+    for turn in range(4):
+        playing(m)
+        who = turn % 2
+        assert mem[y["who"]] == who and screen(m, 0)[1:6] == f"PLR {who + 1}"
+        if scroll:
+            assert mem[y["hero"]] == 2 * who
+            name = platformer.hero_pictures(2 * who)[0]
+            art = platformer.assets.with_own(platformer.HERE / "art.txt", None, spec.sprites, platformer.COPIES)
+            at = 0x2800 + 64 * platformer.PICTURES.index("hero0")
+            assert bytes(mem[at : at + 63]) == platformer.assets.sprite(art[name])[:63]
+        if turn > 1:
+            assert (mem[y["coins"]], mem[0xC205], mem[y["score"] + 2], mem[y["lives"]]) == (kept[who], 90 + who, 3 + who, 1)
+        else:
+            assert mem[0xC205] < 90 and mem[y["score"] + 2] == 0
+            mem[y["coins"]] -= 1 + who
+            mem[0xC205], mem[y["score"] + 2], mem[y["time"]] = 90 + who, 3 + who, 60
+            kept[who] = mem[y["coins"]]
+        lose_a_life(m)
+        if turn > 1:
+            assert "PLAYER 1 003000" in screen(m, 0) and "PLAYER 2 004000" in screen(m, 0)
+            assert ("PLAYER 2 GOES ON" if turn == 2 else "PLAYER 2 WINS") in screen(m, 18)
+            assert run(m, 0, 900 if turn == 2 else 70).state == "over"  # nobody waits in vain
+            run(m, logic.FIRE, 1)
+    assert run(m, 0, 2).state == "title" and "2 PLAYERS" in screen(m, 21)
+
+
+def test_after_the_time_was_over_a_player_begins_the_level_again():
+    m, y, mem = for_two(PlatformSpec(**ENGINE.examples["c64-platformer"]))
+    playing(m)
+    mem[y["safe"]], mem[y["time"]], mem[y["ticks"]] = 200, 1, 2
+    while mem[y["who"]] == 0:
+        m.frame()
+    playing(m)
+    lose_a_life(m)
+    playing(m)
+    assert mem[y["who"]] == 0 and mem[y["time"]] > 50 and not mem[y["late"]]
+
+
+def test_two_players_play_level_by_level_until_both_have_won():
+    walk = [list(x) for x in wide_level(*WALK).rooms]
+    spec = PlatformSpec(plan=[PlatformLevel(rooms=walk), PlatformLevel(rooms=walk)], scroll=True, two_players=True)
+    m, y, mem = for_two(spec)
+    seen = []
+    for _ in range(9000):
+        t = m.frame(ENGINE.studio.pilot(m))
+        now = (mem[y["who"]], t.level, t.state)
+        if t.state in ("play", "win") and now not in seen:
+            seen.append(now)
+        if t.state == "win":
+            run(m, 0, 80)
+            assert ("PLAYER 2 GOES ON" in screen(m, 18)) == (now[0] == 0)
+            m.frame(logic.FIRE)
+        if t.state == "title":
+            break
+    assert seen == [(0, 1, "play"), (1, 1, "play"), (0, 2, "play"), (0, 2, "win"), (1, 2, "play"), (1, 2, "win")]
+
+
+def test_two_players_in_words_and_only_when_wanted():
+    assert from_text("A platform game in a cave")[0].two_players
+    assert not from_text("A platform game in a cave, single player only")[0].two_players
+    old = PlatformSpec()  # a design from before
+    assert not old.two_players and "Two players" not in ENGINE.studio.manual(old) and "waiting:" not in platformer.generate(old)
+    new, done = change(old, "add a two player mode")
+    assert new.two_players and done and "Two players" in ENGINE.studio.manual(new)
+    assert not change(new, "no two player mode")[0].two_players
+    assert "waiting:" in platformer.generate(new) and "waiting:" not in platformer.generate(new, first=1)

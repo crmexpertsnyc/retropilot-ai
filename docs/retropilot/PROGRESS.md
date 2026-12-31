@@ -358,3 +358,11 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
 - A setting ("Two players can take turns"), on also in older lane games when they are built again. Who does not touch it plays alone as before.
 - Playing at the same time is not possible; a description that asks for it is told so.
 - **Open:** whether handing over after each level feels right has to be said by people.
+
+## Two players in platform games (0.33.0)
+
+- Up or down on the title page chooses two players; where there are heroes to choose from, each picks one. They change after a lost life and after
+  each level. The whole level is kept for the one who waits: coins, keys, beaten enemies, the hits of the boss, the time and the place.
+- On in SUPER CRM BROTHERS and CAVERN KEYS and in new games from a sentence; a setting for all others. Off in designs that already exist, and those
+  give the same bytes as before.
+- **Open:** played by the test player and in VICE only, not by people.
