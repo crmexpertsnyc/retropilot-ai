@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { gameKind } from '../src/services/gameKinds.ts'
-import { lookOf, mistake, movedSigns, plainRoom, summary, tidy, withBlock } from '../src/services/platformPlan.ts'
+import { doors, lookOf, mistake, movedSigns, plainRoom, summary, tidy, withBlock } from '../src/services/platformPlan.ts'
 import type { PlatformLevel } from '../src/services/platformPlan.ts'
 
 const level = (rooms: string[][], more: Partial<PlatformLevel> = {}): PlatformLevel => ({ name: '', theme: 'auto', time: 150, speed: 100, rooms, ...more })
@@ -69,4 +69,13 @@ test('a level that scrolls has rules of its own', () => {
   assert.equal(mistake(level(long), true), '')
   assert.match(mistake(level(tidy([plainRoom()]), { signs: [{ screen: 1, row: 1, col: 17, text: 'LONG TEXT', color: 7 }] }), true), /over the edge/)
   assert.equal(lookOf(level([], { name: 'New York nights' }), 0, 'auto'), 'city')
+})
+
+test('a level has at most two hidden doors', () => {
+  let rooms = tidy([plainRoom(), plainRoom()])
+  for (const x of [5, 9]) rooms = withBlock(rooms, 0, x, 8, 'D')
+  assert.equal(doors(level(rooms)), 2)
+  assert.equal(mistake(level(rooms), true), '')
+  assert.match(summary(level(rooms)), /2 hidden doors$/)
+  assert.match(mistake(level(withBlock(rooms, 1, 5, 8, 'D')), true), /at most 2 hidden doors/)
 })

@@ -1159,6 +1159,10 @@ goready:
         STA bspeed
         LDA #0
         STA allgot
+; if secrets
+        STA secf
+        STA insec
+; endif
 ; if two
         JSR goeson
 ; else
@@ -1267,6 +1271,12 @@ dp0:    LDA pdead
         JMP trouble
 dp1:    JSR clock
         INC rtime
+; if secrets
+        JSR dosecret
+        BCC dp7
+        JMP dp3
+dp7:
+; endif
         JSR jump
         JSR climber
         BCS dp6
@@ -1306,7 +1316,12 @@ dp3:    JSR hud
 dp4:    RTS
 
 ; one second less every 50 steps
-clock:  DEC ticks
+clock:
+; if secrets
+        LDA insec
+        BNE ck9
+; endif
+        DEC ticks
         BNE ck9
         LDA #50
         STA ticks

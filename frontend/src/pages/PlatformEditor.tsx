@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
-import { BLOCKS, COLS, FOE, LIFTS, LOOKS, MAX_PLATFORM_LEVELS, MAX_ROOMS, MAX_SIGNS, MAX_WIDE, ROWS, lookOf, mistake, movedSigns, plainRoom, summary, tidy, withBlock } from '../services/platformPlan'
+import { BLOCKS, COLS, doors, FOE, LIFTS, LOOKS, MAX_PLATFORM_LEVELS, MAX_ROOMS, MAX_SIGNS, MAX_WIDE, ROWS, lookOf, mistake, movedSigns, plainRoom, summary, tidy, withBlock } from '../services/platformPlan'
 import type { PlatformLevel, Quiz, Sign } from '../services/platformPlan'
 import { COLOR_NAMES, line } from '../services/sprites'
 import type { Drawings } from '../services/sprites'
@@ -23,6 +23,10 @@ function block(pen: CanvasRenderingContext2D, art: Drawings, look: string, room:
   else if (THINGS[letter]) {
     tile(THINGS[letter], art.things![THINGS[letter]])
     if (letter === 'E' && y > 0) tile('doortop', art.things!.doortop, y - 1)
+  } else if (letter === 'D') { // an arch with an arrow, as the engine draws it
+    pen.fillStyle = art.palette[3]
+    const dot = (px: number, py: number, w: number, h: number) => pen.fillRect(x * 16 + px, y * 16 + py, w, h)
+    dot(5, 0, 6, 2); dot(3, 2, 2, 2); dot(11, 2, 2, 2); dot(1, 4, 2, 12); dot(13, 4, 2, 12); dot(7, 6, 2, 6); dot(5, 9, 6, 2)
   } else if (letter === 'P' || letter === 'B' || FOE[letter] || LIFTS.includes(letter)) {
     const lift = LIFTS.includes(letter)
     const pic = art.pictures.find((p) => p.id === (lift ? 'lift' : letter === 'B' ? 'boss0' : FOE[letter] ?? 'hero0'))!
@@ -147,7 +151,7 @@ function Rooms({ art, look, level, put, scroll }: { scroll: boolean; art: Drawin
   const signs = level.signs ?? [], most = scroll ? MAX_WIDE : MAX_ROOMS
   const rooms = level.rooms, n = Math.min(at, rooms.length - 1)
   const change = (next: string[][], now = signs) => { if (next !== rooms) { setPast((p) => [...p.slice(-99), { rooms, signs }]); put({ rooms: next, signs: now }) } }
-  const here = letter === 'P' && n > 0 ? 'The start is always in the first screen.' : letter === 'E' && n < rooms.length - 1 ? 'The door is always in the last screen.' : letter === 'B' && n < rooms.length - 1 ? 'The boss is always in the last screen.' : ''
+  const here = letter === 'D' ? (scroll ? 'Pulling down at a hidden door leads to a secret room with coins. A level has at most two.' : 'Hidden doors only open in a game that scrolls. The choice is above, in the fields of the design.') : letter === 'P' && n > 0 ? 'The start is always in the first screen.' : letter === 'E' && n < rooms.length - 1 ? 'The door is always in the last screen.' : letter === 'B' && n < rooms.length - 1 ? 'The boss is always in the last screen.' : ''
   return <>
     <div className="gs-tabs" role="group" aria-label="Screen">
       {rooms.map((_, i) => <button key={i} type="button" className={`btn btn-sm ${i === n ? 'btn-primary' : ''}`} aria-pressed={i === n} onClick={() => setAt(i)}>Screen {i + 1}</button>)}
@@ -201,6 +205,12 @@ export function PlatformEditor({ art, theme, scroll, ...props }: LevelEditorProp
           </div>
           <label className="field" key={`lesson ${n}`}>What the player learns, shown when the level is done: a heading, then up to 3 lines of 38 letters
             <textarea rows={4} defaultValue={(level.lesson ?? []).join('\n')} onBlur={(e) => { const v = e.target.value.split('\n').slice(0, 4).map((s) => s.slice(0, 38)); put({ lesson: v.some((s) => s.trim()) ? v : [] }) }} /></label>
+          {scroll && doors(level) > 0 && <div key={`secrets ${n}`}>{Array.from({ length: doors(level) }, (_, i) => <label className="field" key={i}>
+            Behind hidden door {i + 1}, counted from the left: a heading, then up to 3 lines of 36 letters
+            <textarea rows={4} defaultValue={(level.secrets?.[i] ?? []).join('\n')} onBlur={(e) => {
+              const v = e.target.value.trimEnd().split('\n').slice(0, 4).map((s) => s.slice(0, 36))
+              put({ secrets: [0, 1].map((k) => (k === i ? (v.some((s) => s.trim()) ? v : []) : level.secrets?.[k] ?? [])) })
+            }} /></label>)}</div>}
           <Question key={`quiz ${n}`} quiz={level.quiz} put={(quiz) => put({ quiz })} />
           {art?.tiles ? <Rooms key={`${props.version} ${n}`} art={art} look={look} level={level} put={put} scroll={scroll} /> : <p className="muted">Loading…</p>}
         </>

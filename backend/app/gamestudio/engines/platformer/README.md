@@ -11,6 +11,7 @@ reaches the door. The screens change at the side, or the picture follows the pla
 | `scroll.asm`, `scroll.py` | What only a game that scrolls gets: the camera, two pictures, the copying loops |
 | `turns.asm` | Two players who take turns; only in games that want it |
 | `throw.asm` | Something to throw; only in games that want it |
+| `secret.asm` | Hidden doors and the rooms behind them; only in games that have some |
 | `quiz.asm` | A question after a level; only in games that ask |
 | `heroes.asm`, `skylines.txt` | Choosing who plays, and what stands far behind a level |
 | `example-super-crm-brothers.json` | A second finished game, CRM Quest: Pipeline Run. Until 0.33.0 it was called Super CRM Brothers; its id stays |
@@ -40,7 +41,7 @@ enemies in percent, and `rooms`: 1 to 5 screens of 11 rows with 20 letters. A bl
 | `K` | key | `s` | spiky, can't be beaten |
 | `S` | spring | `L` | extra life |
 | `H` | ladder | `m` | platform that moves sideways |
-| | | `u` | lift: a platform that moves up and down |
+| `D` | hidden door to a secret room, when it scrolls | `u` | lift: a platform that moves up and down |
 
 At most 6 enemies and moving platforms together in a screen, 9 keys and 99 coins in a level. An empty `plan` means: levels from the numbers and `layout_seed`.
 `problems(spec)` in `__init__.py` tells which door, key or side can't be reached; the studio does not build such a game. It leaves
@@ -77,6 +78,14 @@ jump as before, so `model.py` and the check that a level can be finished stay as
 of 6 dots; it ends at ground, at the side of the picture and when it hits. It beats every enemy, also a spiky, for 100 points (a jump gives
 200), and is a hit for the boss. It uses a sprite nobody needs; when there is none, it and the boss are shown in turn. A game without it is the
 same, byte for byte, as with version 1.6.0.
+
+## Secret rooms
+
+`D` in a level that scrolls is a hidden door, at most two in a level. Pulling the joystick down there leads to a secret room (`secret.asm`,
+`SECRET_ROOMS` in `__init__.py`): one screen with coins, 1,000 points and the card from `secrets` (four lines of 36 letters, the first card for the
+door furthest to the left). The time stands still there and nothing can hurt. Down at the door inside leads back; each door opens once. The level waits
+from `$F400` on, below the KERNAL. `problems` also tries whether each door can be reached; a level never needs one. A game that does not scroll
+ignores them, and a game without them is the same, byte for byte, as without this part.
 
 ## Lessons
 

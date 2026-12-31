@@ -1,15 +1,15 @@
 /** Levels of a platform game: screens of 20 by 11 blocks, one letter for each. The rules are those of the engine's design.py. */
-export interface PlatformLevel { name: string; theme: string; time: number; speed: number; boss_hits: number; rooms: string[][]; signs?: Sign[]; lesson?: string[]; quiz?: Quiz | null }
+export interface PlatformLevel { name: string; theme: string; time: number; speed: number; boss_hits: number; rooms: string[][]; signs?: Sign[]; lesson?: string[]; quiz?: Quiz | null; secrets?: string[][] }
 /** Asked after a level: one or two lines, two or three answers, and which is right. */
 export interface Quiz { ask: string[]; answers: string[]; right: number }
 /** Letters behind a level that scrolls: one or two lines, parted by "|". */
 export interface Sign { screen: number; row: number; col: number; text: string; color: number }
 
-export const COLS = 20, ROWS = 11, MAX_ROOMS = 5, MAX_WIDE = 8, MAX_SIGNS = 24, MAX_PLATFORM_LEVELS = 12, MAX_FOES = 6, MAX_KEYS = 9, MAX_COINS = 99
+export const COLS = 20, ROWS = 11, MAX_ROOMS = 5, MAX_WIDE = 8, MAX_SIGNS = 24, MAX_PLATFORM_LEVELS = 12, MAX_FOES = 6, MAX_KEYS = 9, MAX_COINS = 99, MAX_SECRETS = 2
 export const BLOCKS: [letter: string, label: string][] = [
   ['.', 'Nothing'], ['#', 'Ground'], ['=', 'Platform'], ['^', 'Spikes'], ['o', 'Coin'], ['K', 'Key'], ['S', 'Spring'], ['L', 'Extra life'],
   ['P', 'Start'], ['E', 'Door'], ['w', 'Walker'], ['j', 'Jumper'], ['f', 'Flyer'], ['s', 'Spiky'],
-  ['H', 'Ladder'], ['m', 'Moves sideways'], ['u', 'Lift, up and down'], ['B', 'Boss'],
+  ['H', 'Ladder'], ['m', 'Moves sideways'], ['u', 'Lift, up and down'], ['B', 'Boss'], ['D', 'Hidden door'],
 ]
 export const LOOKS: [string, string][] = [
   ['auto', 'One that fits the name'], ['woods', 'Woods'], ['cave', 'Cave'], ['castle', 'Castle'], ['snow', 'Snow'], ['works', 'Machines'], ['city', 'New York'], ['harbor', 'Harbor'],
@@ -72,6 +72,7 @@ export function mistake(level: PlatformLevel, scroll = false): string {
   if (tight >= 0) return `Screen ${tight + 1}: a moving platform is 3 blocks wide and needs a free block at both sides.`
   const last = level.rooms[level.rooms.length - 1], y = last.findIndex((r) => r.includes('B')), x = y < 0 ? 0 : last[y].indexOf('B')
   if (y >= 0 && (y < 4 || y > ROWS - 2 || x < 1 || x > COLS - 2 || ![x - 1, x, x + 1].every((c) => '#=H'.includes(last[y + 1][c])))) return 'A boss is 3 blocks wide: it needs ground below all of it, and 4 rows above it.'
+  if (count(level.rooms, 'D') > MAX_SECRETS) return `A level has at most ${MAX_SECRETS} hidden doors.`
   if (count(level.rooms, 'K') > MAX_KEYS) return `A level has at most ${MAX_KEYS} keys.`
   if (count(level.rooms, 'o') > MAX_COINS) return `A level has at most ${MAX_COINS} coins.`
   return ''
@@ -80,8 +81,11 @@ export function mistake(level: PlatformLevel, scroll = false): string {
 export function summary(level: PlatformLevel): string {
   const some = (n: number, word: string, many = `${word}s`) => `${n || 'no'} ${n === 1 ? word : many}`
   const lifts = count(level.rooms, LIFTS)
-  return `${some(count(level.rooms, 'K'), 'key')}, ${some(count(level.rooms, 'o'), 'coin')}, ${lifts ? `${some(lifts, 'moving platform')}, ` : ''}${some(count(level.rooms, 'wjfs'), 'enemy', 'enemies')}${count(level.rooms, 'B') ? ' and a boss' : ''}`
+  return `${some(count(level.rooms, 'K'), 'key')}, ${some(count(level.rooms, 'o'), 'coin')}, ${lifts ? `${some(lifts, 'moving platform')}, ` : ''}${some(count(level.rooms, 'wjfs'), 'enemy', 'enemies')}${count(level.rooms, 'B') ? ' and a boss' : ''}${count(level.rooms, 'D') ? `, ${some(count(level.rooms, 'D'), 'hidden door')}` : ''}`
 }
+
+/** How many hidden doors a level has. */
+export const doors = (level: PlatformLevel) => count(level.rooms, 'D')
 
 /** The look "auto" stands for, as theme_of in design.py finds it. */
 const WORDS: [string, RegExp][] = [

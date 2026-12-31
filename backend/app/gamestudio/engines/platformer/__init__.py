@@ -20,6 +20,7 @@ from .design import (
     PlatformSpec,
     auto_plan,
     cells_of_sign,
+    doors_of,
     sign_cells,
     theme_of,
 )
@@ -87,6 +88,19 @@ LOOKS = {
     "harbor": (6, 0, 8, (7, 7, 7, 1)),
 }
 QUIZ_TOP, QUIZ_SAYS = 11, 18  # rows of the first answer, and of what the game says to it
+MOST_TEXTS = 180  # the others are the engine's own; 256 in all
+# the secret rooms: cards stand in the rows 1 to 4, the player begins in column 2, and the door is at the same place in each
+SECRET_ROOMS = tuple(
+    ["#" * 20, *["#" + "." * 18 + "#"] * 4, *x, "#" * 20, "#" * 20]
+    for x in (
+        ["#...ooo....ooo.....#", "#...===....===.....#", "#..................#", "#...o.o.o.o.o.o....#"],
+        ["#...............L..#", "#......ooo.ooo.==..#", "#......===.===.....#", "#...S....oo........#"],
+    )
+)
+DOOR_AT, DOOR_COLOR = 27, 3
+# 16 by 16 dots, one color: an arch with an arrow that points down. Left and right half above, then below
+HIDDEN_DOOR = "030F1C3830606060 C0F0381C0C060606 6163636361606060 86C6C6C686060606"
+SECRET_START, SECRET_DOOR = 2, (17, 8)
 THROWN = ("throw0", "throw1")  # only in games where the player throws, behind the pictures to the left
 FIRST_TILE = 96
 MORE_HEROES = (13, 7, 3, 4, 8, 6, 1, 2, 5, 10, 15)  # their colors, when nobody chose others
@@ -107,6 +121,7 @@ def levels(spec: PlatformSpec) -> list[dict[str, Any]]:
                 "rooms": level.rooms,
                 "signs": level.signs,
                 "lesson": level.lesson,
+                "secrets": level.secrets,
                 "quiz": level.quiz.model_dump() if level.quiz else None,
                 "boss": boss_of(level.rooms[-1]),
                 "boss_hits": level.boss_hits,
@@ -124,11 +139,28 @@ def _checked(level: tuple[tuple[str, ...], ...], scroll: bool) -> tuple[str, ...
 
 def problems(spec: PlatformSpec) -> list[str]:
     """Levels drawn by a person that can't be finished. Those made from numbers were tried when they were made."""
-    return [
+    out = [
         f"Level {n}, {what}"
         for n, level in enumerate(spec.plan, 1)
         for what in _checked(tuple(tuple(x) for x in level.rooms), spec.scroll)
     ]
+    for n, level in enumerate(spec.plan if spec.scroll and not out else [], 1):
+        for door in doors_of(level.rooms):
+            if _checked(way_to(level.rooms, door), True):
+                out.append(f"Level {n}, screen {door[0] + 1}: the hidden door can't be reached")
+    asked = sum(len(x.quiz.ask + x.quiz.answers) for x in spec.plan if x.quiz)
+    texts = asked + sum(1 + len(x.lesson) + sum(map(len, x.secrets)) for x in spec.plan)
+    if texts > MOST_TEXTS:
+        out.append(f"All levels together have {texts} lines of names, lessons, questions and secrets; {MOST_TEXTS} fit")
+    return out
+
+
+def way_to(rooms: list[list[str]], door: list[int]) -> tuple[tuple[str, ...], ...]:
+    """The level as if it ended at this hidden door: to find out whether somebody can get there."""
+    n, col, row = door
+    plain = [[line.translate(str.maketrans("KEBD", "....")) for line in room] for room in rooms[: n + 1]]
+    plain[n][row] = plain[n][row][:col] + "E" + plain[n][row][col + 1 :]
+    return tuple(tuple(x) for x in plain)
 
 
 def disk_files(spec: PlatformSpec) -> list[tuple[str, bytes]]:
@@ -270,6 +302,9 @@ def far_away(spec: PlatformSpec, themes: list[str], lv: list[dict[str, Any]], pl
             maps[t] = [kinds.index(key[drawn[r][c]]) if drawn[r][c] != "." else 0 for c in range(32) for r in range(ROWS)]
     parts = sign_cells(spec.plan) or {("    ", 1): 0}
     letters = [[assets.codes(what)[i] for what, _ in parts] for i in range(4)]
+    hidden = any(doors_of(x["rooms"]) for x in lv)
+    if hidden:  # its picture stands where the font has no letters
+        letters = [x + [DOOR_AT + i] * 2 for i, x in enumerate(letters)]
     out = [
         rows("bdtile", [places.get(n, 0) for n, _ in kinds]),
         rows("bdcol", [8 + c for _, c in kinds]),
@@ -278,7 +313,7 @@ def far_away(spec: PlatformSpec, themes: list[str], lv: list[dict[str, Any]], pl
         "".join(f"{'' if i else 'thbdhi:'} .byte {f'>bd{t}' if t in maps else 0}\n" for i, t in enumerate(themes)),
         *(rows(f"bd{t}", m) for t, m in maps.items()),
         *(rows(f"sg{i}", x) for i, x in enumerate(letters)),
-        rows("sgcol", [c for _, c in parts]),
+        rows("sgcol", [c for _, c in parts] + [DOOR_COLOR] * 2 * hidden),
         "".join(f"{'' if i else 'lvsglo:'} .byte <ls{i}\n" for i in range(len(lv))),
         "".join(f"{'' if i else 'lvsghi:'} .byte >ls{i}\n" for i in range(len(lv))),
     ]
@@ -295,6 +330,14 @@ def far_away(spec: PlatformSpec, themes: list[str], lv: list[dict[str, Any]], pl
     return "".join(out)
 
 
+def packed(rooms: list[list[str]], scroll: bool) -> list[int]:
+    """Screens as the engine keeps them: two cells in a byte."""
+    cells = [c for room in rooms for c in numbers(room)[:220]]
+    if scroll:  # column by column
+        cells = [cells[n + r * COLS + c] for n in range(0, len(cells), 220) for c in range(COLS) for r in range(ROWS)]
+    return [a << 4 | b for a, b in zip(cells[::2], cells[1::2], strict=True)]
+
+
 def generate(spec: PlatformSpec, first: int = 0) -> str:
     """The whole source. ``first``: the level a game begins with, only for trying it."""
     logo, paint = PALETTES[spec.palette][2], colors(spec)
@@ -304,6 +347,8 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
         kinds.append("lessons")
     if any(x["quiz"] for x in lv):
         kinds.append("quiz")
+    if spec.scroll and any(doors_of(x["rooms"]) for x in lv):
+        kinds.append("secrets")
     if two := spec.two_players and not first:
         kinds.append("two")
     if spec.throwing:
@@ -378,6 +423,8 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
             ("TBEST", QUIZ_SAYS, None, 13, "RIGHT! 1000 POINTS"),
             ("TWRONG", QUIZ_SAYS, None, 10, "NOT QUITE. TRY AGAIN"),
         ]
+    if "secrets" in kinds:
+        more.append(("TSECRET", 1, None, 7, "SECRET FOUND! PULL DOWN AT THE DOOR"))
     texts = title + [m[1:] for m in more] + [(1, None, 1, x["name"] or " ") for x in lv]
     heroes = spec.heroes if len(spec.heroes) > 1 else []
     first_hero = len(texts)
@@ -387,6 +434,11 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
     for x in lv:
         lessons.append((len(texts), len(texts) + len(x["lesson"])))
         texts += [(16 + i + (i > 0), None, 1 if i else 7, line or " ") for i, line in enumerate(x["lesson"])]
+    cards = []  # those of each secret room, two for each level
+    for x in lv:
+        for card in [*x["secrets"], [], []][:2]:
+            cards.append((len(texts), len(texts) + len(card)))
+            texts += [(4 + i + (i > 0), None, 1 if i else 7, line or " ") for i, line in enumerate(card)]
     questions = []  # and those of its question
     for x in lv:
         first_line, q = len(texts), x["quiz"]
@@ -444,6 +496,9 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
     }
     if spec.scroll:
         const |= {"backdrop": "$3400", "backdropsize": 1024}  # the second picture, which the game draws itself
+    if "secrets" in kinds:
+        const |= {"SECRET": 16 + max(1, len(sign_cells(spec.plan))), "SECCOL": SECRET_START}
+        const |= {"SECDOOR": SECRET_DOOR[0] * ROWS + SECRET_DOOR[1]}
     if spec.throwing:
         const |= {"THREACH": THROW_REACH, "THRCOL": paint["throw"], "SPTHROW": 160 + 2 * len(PICTURES)}
     if heroes:
@@ -513,6 +568,8 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
     art = tiles()
     chars = bytearray(assets.charset("")[: FIRST_TILE * 8])
     chars[85 * 8 : 86 * 8] = bytes.fromhex("0066FFFFFF7E3C18")  # a heart
+    if "secrets" in kinds:
+        chars[DOOR_AT * 8 : DOOR_AT * 8 + 32] = bytes.fromhex(HIDDEN_DOOR)
     for n in (*THINGS, *(f"{t}{i}" for t in themes for i in range(4))):
         chars += tile_chars(art[n])
     # what stands far away: behind the other tiles, then where characters are free
@@ -573,13 +630,22 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
             rows("qzmany", [len(x["quiz"]["answers"]) if x["quiz"] else 0 for x in lv]),
             rows("qzright", [x["quiz"]["right"] if x["quiz"] else 255 for x in lv]),
         ]
+    if "secrets" in kinds:
+        doors = [(doors_of(x["rooms"]) + [None, None])[:2] for x in lv]
+        at = [0xC200 + (d[0] * COLS + d[1]) * ROWS + d[2] if d else 0 for two_of in doors for d in two_of]
+        out += [
+            source(HERE / "secret.asm", *kinds),
+            split("secalo", "secahi", at),
+            rows("secat", [a for a, _ in cards]),
+            rows("secend", [b for _, b in cards]),
+            "".join(f"{'' if i else 'seclo:'} .byte <se{'ab'[i // 2 + i & 1]}\n" for i in range(2 * len(lv))),
+            "".join(f"{'' if i else 'sechi:'} .byte >se{'ab'[i // 2 + i & 1]}\n" for i in range(2 * len(lv))),
+            *(rows(f"se{n}", packed([x], True)) for n, x in zip("ab", SECRET_ROOMS, strict=True)),
+        ]
     if spec.scroll:
         out += [source(HERE / "scroll.asm", *kinds), scroll_code(), far_away(spec, themes, lv, places_of)]
     for i, x in enumerate(lv):
-        cells = [c for room in x["rooms"] for c in numbers(room)[:220]]
-        if spec.scroll:  # column by column
-            cells = [cells[n + r * COLS + c] for n in range(0, len(cells), 220) for c in range(COLS) for r in range(ROWS)]
-        out.append(rows(f"ld{i}", [a << 4 | b for a, b in zip(cells[::2], cells[1::2], strict=True)]))
+        out.append(rows(f"ld{i}", packed(x["rooms"], spec.scroll)))
     labels = [f"tx{i}" for i in range(len(texts))]
     out += [
         rows("txrow", [t[0] for t in texts]),

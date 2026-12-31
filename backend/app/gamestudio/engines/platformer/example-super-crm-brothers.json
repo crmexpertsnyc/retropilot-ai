@@ -156,7 +156,7 @@
      "............K.......",
      "..........=====.....",
      "....o...............",
-     "...====.........o...",
+     "...====.........o.D.",
      "..............=====.",
      ".........w..........",
      "########....########",
@@ -166,7 +166,7 @@
      "....................",
      "....................",
      "....................",
-     "......ooo...........",
+     "......oooD..........",
      ".....=====..........",
      ".............o......",
      "............====....",
@@ -235,7 +235,21 @@
      "A BIGGER SPREADSHEET"
     ],
     "right": 1
-   }
+   },
+   "secrets": [
+    [
+     "SYSTEMS INTEGRATION",
+     "CRM EXPERTS ONLINE CONNECTS THE",
+     "TOOLS YOU HAVE, SO THEY SHARE",
+     "THEIR DATA."
+    ],
+    [
+     "MANAGED SERVICES",
+     "CRM EXPERTS ONLINE LOOKS AFTER YOUR",
+     "CRM AND ERP WHEN THE PROJECT",
+     "IS DONE."
+    ]
+   ]
   },
   {
    "name": "MANUAL ENTRY AVENUE",
@@ -274,7 +288,7 @@
      "....................",
      "....................",
      "....................",
-     ".....ooo............",
+     ".....oooD...........",
      "....=====H..........",
      ".........H.....o....",
      ".........H....====..",
@@ -287,7 +301,7 @@
      "....................",
      "....................",
      "....................",
-     "..........K.........",
+     "..........K.D.......",
      ".........====.......",
      "....oo..............",
      "...====..f..........",
@@ -363,7 +377,19 @@
      "IT AUTOMATES THE DAILY WORK"
     ],
     "right": 2
-   }
+   },
+   "secrets": [
+    [
+     "OFFLINE FOUNDER",
+     "IT KEEPS A BUSINESS WORKING WHEN",
+     "THE INTERNET OR THE CLOUD IS DOWN."
+    ],
+    [
+     "RETROPILOT",
+     "IT HELPS PEOPLE MAKE NEW GAMES IN",
+     "THE OLD STYLE. THIS IS ONE OF THEM."
+    ]
+   ]
   },
   {
    "name": "THE DUPLICATE DATA MINE",
@@ -389,7 +415,7 @@
      "....................",
      "....................",
      "....................",
-     ".......K............",
+     "......DK............",
      "......===H..........",
      ".........H..........",
      "..o......H......o...",
@@ -402,7 +428,7 @@
      "....................",
      "....................",
      "....................",
-     "........o.o.........",
+     "........o.oD........",
      ".......=====........",
      "....................",
      "...o.........m......",
@@ -471,7 +497,20 @@
      "MORE THINGS TO TYPE"
     ],
     "right": 0
-   }
+   },
+   "secrets": [
+    [
+     "SIGNAL STUDIO",
+     "A PART OF CRMCOPILOT. IT WATCHES FOR",
+     "BUYING SIGNALS AND SHOWS WHO MAY",
+     "NEED YOU NEXT."
+    ],
+    [
+     "DATACOPILOT",
+     "IN DEVELOPMENT: IT WILL CLEAN, CHECK",
+     "AND COMPLETE YOUR CUSTOMER DATA."
+    ]
+   ]
   },
   {
    "name": "PIVOT TABLE HEIGHTS",
@@ -513,7 +552,7 @@
      "..o.................",
      ".===......u.........",
      "....................",
-     "..............oo....",
+     "..............ooD...",
      ".............====...",
      ".....s..............",
      "########....########",
@@ -539,7 +578,7 @@
      "........o.o.........",
      ".......=====........",
      "....................",
-     "...o..........oo....",
+     "...o..........ooD...",
      "..===........====...",
      "........f.......E...",
      "####################",
@@ -599,7 +638,19 @@
      "SORTING PIVOT TABLES"
     ],
     "right": 1
-   }
+   },
+   "secrets": [
+    [
+     "ANSWER ENGINE OPTIMIZATION",
+     "PEOPLE ASK AI WHAT TO BUY. AEO HELPS",
+     "YOUR BUSINESS TO BE IN THE ANSWER."
+    ],
+    [
+     "FOUNDERS ON AIR",
+     "A PODCAST STUDIO AND A COMMUNITY FOR",
+     "FOUNDERS: FOUNDERSONAIR.CLUB"
+    ]
+   ]
   },
   {
    "name": "THE FORMULA FORTRESS",
@@ -625,7 +676,7 @@
      "....................",
      "....................",
      "....................",
-     ".....K..............",
+     "....DK..............",
      "....====H...........",
      "........H.....oo....",
      "........H....====...",
@@ -641,7 +692,7 @@
      "......ooo...........",
      ".....=====..........",
      ".............L......",
-     "...oo.......====....",
+     "..Doo.......====....",
      "..====..............",
      ".........j..........",
      "####################",
@@ -700,7 +751,20 @@
      "20 YEARS OF SPREADSHEETS"
     ],
     "right": 0
-   }
+   },
+   "secrets": [
+    [
+     "AI AGENT STUDIO",
+     "ELEVAIT IQ BUILDS AND RUNS AI AGENTS",
+     "FOR SALES, MARKETING, FINANCE, IT",
+     "AND MORE, WITH PEOPLE IN CHARGE."
+    ],
+    [
+     "ELEVAIT OS",
+     "IN DEVELOPMENT: ALL YOUR COMPUTERS",
+     "AND AI AGENTS ON ONE SCREEN."
+    ]
+   ]
   }
  ]
 }

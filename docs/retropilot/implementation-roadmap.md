@@ -36,7 +36,7 @@ picture model (C). A and most of B and C can be built without them.
 | Goal | State |
 |---|---|
 | **First-person maze shooter** as a kind of game in the Game Studio | [Prototype](prototype-first-person/README.md) runs at 25 pictures a second in VICE; the game itself is not built |
-| **Super CRM Brothers on the C64 Ultimate**, with its extra memory: secret rooms, special moves, larger levels, large pictures | Lessons and questions are in the C64 game since 0.37.0; the rest is not built. The smaller CRM Quest: Pipeline Run runs on every C64 and is one click away since 0.37.0 |
+| **Super CRM Brothers on the C64 Ultimate**, with its extra memory: special moves, larger levels, large pictures | Lessons, questions and secret rooms are in the C64 game since 0.37.0; the rest is not built. The smaller CRM Quest: Pipeline Run runs on every C64 and is one click away since 0.37.0 |
 | **Games for the C64 Ultimate** that use its speed and memory | Not built. First the limits have to be read on the owner's machine; it will be a separate choice, as such games don't run on a plain C64 |
 
 ## First milestone: how it is judged

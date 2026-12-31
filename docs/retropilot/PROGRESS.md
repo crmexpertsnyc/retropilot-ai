@@ -415,6 +415,8 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
   of its five levels. The level editor of the Game Studio changes, adds and removes them. This runs on every C64.
 - A platform game may now go on behind the BASIC ROM (up to $BFFF, as racing games do): twelve levels with twelve questions and twelve heroes did not
   fit before. Seen in VICE with the last question behind the ROM. The test player answers the questions too.
-- About 15 KB of ordinary memory are still free in CRM Quest, so secret rooms and more levels fit without the extra memory. It is meant for what does not:
-  large pictures between the levels, for example.
+- `secret.asm`: a hidden door (`D`) in a level that scrolls leads to a secret room with coins and a card. CRM Quest has two in each of its five levels,
+  with the ten cards of the browser game. The studio refuses a door that can't be reached. Doors are drawn in the level editor like any block.
+- All this fits into ordinary memory, with about 13 KB left in CRM Quest. The extra memory of the Ultimate is meant for what does not fit: large
+  pictures between the levels, for example.
 - **Open:** tried with the simulated C64 only. A larger version for the C64 Ultimate alone, with its extra memory, is asked for and not built.
