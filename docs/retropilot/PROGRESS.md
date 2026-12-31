@@ -366,3 +366,19 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
 - On in SUPER CRM BROTHERS and CAVERN KEYS and in new games from a sentence; a setting for all others. Off in designs that already exist, and those
   give the same bytes as before.
 - **Open:** played by the test player and in VICE only, not by people.
+
+## Previews, OMER and two names for two games (0.34.0)
+
+- **Previews of every kind of game** on the Game Studio page: a still picture on each card; a click opens a panel with a demo of 8 to 10 seconds, a
+  screenshot, what the player does, features and "Create this type of game". No video: `scripts/make_previews.py` lets the test player play a finished
+  example in the player of `webplayer.html` and keeps one moment of that machine and the joystick from there on (about 70 KB for each demo). The page
+  goes on from that moment and plays it again. A demo loads when it is opened and stops when it is closed; the picture stays with reduced motion or after an error.
+- **After a change** of an engine, an example or `webplayer.html`: run that script again. `test_previews.py` and `previews.test.ts` fail when the
+  player differs or a kind of game has no preview.
+- **Two games had one name.** The browser game stays Super CRM Brothers. The C64 example is now CRM QUEST: PIPELINE RUN; its id, file and
+  design are otherwise the same. Copies that people already opened keep the old title and their scores. Platform games can have titles of 24 letters.
+- **MICHAL** has no hat any more in the browser game. **OMER** is the twelfth hero in both games. The browser game's list of heroes can grow to
+  24; the choosing page shows twelve at a time. The C64 engine stays at twelve.
+- Checked: all twelve heroes finish the first level of the browser game in its rules, MICHAL and OMER also on the page from title to result; each preview
+  in Chromium on a desktop and a phone size.
+- **Open:** no person has looked at the previews on a real phone or in Safari.

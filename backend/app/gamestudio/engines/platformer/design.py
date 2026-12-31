@@ -191,7 +191,7 @@ class PlatformSpec(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     schema_version: Literal[1] = 1
-    title: str = Field("KEY QUEST", min_length=1, max_length=21)
+    title: str = Field("KEY QUEST", min_length=1, max_length=24)
     tagline: str = Field("RUN, JUMP, FIND THE KEYS", max_length=32)
     presents: str = Field("", max_length=38, description="a line above the title")
     author: str = Field("RETROPILOT STUDIOS", max_length=28)

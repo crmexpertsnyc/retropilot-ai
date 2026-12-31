@@ -73,11 +73,11 @@ export function WelcomePage() {
         {ready !== false && <section><h2>Jump in</h2><Tiles onGo={() => { introSeen(); tourDone() }} /></section>}
 
         <section className="intro-row">
-          <img src="/intro/ferry.webp" width={960} height={600} alt="Super CRM Brothers: eleven heroes on the Staten Island Ferry, in front of the Statue of Liberty" />
+          <img src="/intro/ferry.webp" width={960} height={600} alt="Super CRM Brothers: twelve heroes on the Staten Island Ferry, in front of the Statue of Liberty" />
           <div>
             <h2>Play</h2>
             <p>All your C64 games in one library, with covers and saved games. Start one on the real C64 Ultimate{BROWSER_PLAY ? ' or in the browser' : ''}.
-              Super CRM Brothers is included, with eleven heroes to choose from.</p>
+              Super CRM Brothers is included, with twelve heroes to choose from.</p>
             {go('/library', 'Open the library')}{' '}
             {ready !== false && <a href="/games/super-crm-brothers/index.html">Play Super CRM Brothers</a>}
           </div>

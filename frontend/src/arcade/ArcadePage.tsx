@@ -125,7 +125,7 @@ export function ArcadePage() {
         <TodaysGame />
         <a className="arcade-big" href="/games/super-crm-brothers/index.html">
           <img src="/intro/ferry.webp" width={960} height={600} alt="" />
-          <span><strong>Super CRM Brothers</strong> The big one: eleven heroes, New York, and a story. Opens on its own page.</span></a>
+          <span><strong>Super CRM Brothers</strong> The big one: twelve heroes, New York, and a story. Opens on its own page.</span></a>
         <div className="arcade-list">{GAMES.map((g) => { const m = medalOf(g.id, mine.best[g.id] ?? 0); return (
           <Link key={g.id} to={`?game=${g.id}`} className="arcade-game"><Still game={g} /><strong>{g.name}{m && <> <MedalSign medal={m} /></>}</strong>
             <span className="muted small">{g.text}{mine.best[g.id] ? ` Best: ${mine.best[g.id]}` : ''}</span></Link>) })}</div>

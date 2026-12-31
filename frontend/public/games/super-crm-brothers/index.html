@@ -62,13 +62,13 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
   "King Excelius has locked every",
   "customer in endless spreadsheets.",
   "",
-  "Eleven friends know the way out.",
+  "Twelve friends know the way out.",
   "Each level teaches one more tool",
   "to set the customers free."
  ],
  "harbor": {
   "sign": "STATEN ISLAND FERRY",
-  "lines": ["STATEN ISLAND, NEW YORK", "Eleven friends take the ferry", "to the city with one big idea."]
+  "lines": ["STATEN ISLAND, NEW YORK", "Twelve friends take the ferry", "to the city with one big idea."]
  },
  "heroes": [
   {
@@ -95,7 +95,7 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
    "role": "THE PIPELINE HUNTER",
    "sprite": "michal",
    "look": {
-    "head": ["......88888.....", ".....8888888....", ".....9999999....", "...88888888888..", "....77aaaaaa....", "....77aaaaaa....", "....77a0aa0a....", "....77aaaaaa....", ".....7aa22a.....", "......aaaa......"],
+    "head": [".......99999....", ".....99998899...", "....999889999...", "....98899999....", "....9999aaaa....", "....99aaaaaa....", "....9aa0aa0a....", "....aaaaaaaa....", ".....aaa22a.....", "......aaaa......"],
     "body": [".....d555d......", "....5d55d55.....", "....55dd555.....", "....55955a5.....", "....aa9955......", ".....55555......"],
     "build": "slim",
     "tall": 4,
@@ -279,6 +279,25 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
    "speed": 2.25,
    "lines": ["PAPER PLANES", "Steer toward the target", "SPECIAL: AI AGENTS", "Bring items to you"],
    "knows": "LEAD SCORING: THE BEST LEADS COME FIRST"
+  },
+  {
+   "name": "OMER",
+   "role": "THE SETUP WHIZ",
+   "sprite": "omer",
+   "look": {
+    "head": ["...00.0000.00...", "..000b0000b000..", ".0000000b000000.", ".00b00000000b00.", ".0000000888b000.", ".00b08888888000.", "..00810810800...", "...0888888800...", ".....888228.....", "......8888......"],
+    "body": ["......e1e.......", ".....ee1ee......", ".....ee1ee......", ".....ee1e8......", "......81ee......", ".....eeeee......"],
+    "build": "slim",
+    "tall": 0,
+    "sleeve": "e",
+    "hand": "8",
+    "trousers": "b"
+   },
+   "weapon": "blaster",
+   "special": "slow",
+   "speed": 2.1,
+   "lines": ["SETUP BLASTER", "Shoots straight and far", "SPECIAL: SLOW TIME", "Enemies at half speed"],
+   "knows": "CRM IMPLEMENTATION: SET UP FOR YOUR TEAM"
   }
  ],
  "banners": [
@@ -2343,9 +2362,10 @@ const PICTURE = {
   story() { box(0, 0, VIEW, 200, BLACK); box(10, 10, 300, 180, BLUE); box(14, 14, 292, 172, BLACK); D.story.forEach((s, i) => { const n = S.t * 1.2 - i * 18; if (n > 0) text(s.slice(0, Math.floor(n)), 40, 30 + i * 13, i ? WHITE : YELLOW) }); if (S.t > 150) { D.heroes.forEach((h, i) => stand(h.sprite, 296 - (D.heroes.length - 1 - i) * apart(32, 256), 178)); if (S.t & 32) mid('PRESS JUMP', 180, CYAN) } },
   select() {
     const n = S.run ? S.level : choice.level, L = D.levels[n]; box(0, 0, VIEW, 200, BLUE); mid(D.texts.choose, D.heroes.length > 4 ? 5 : 12, WHITE, 2)
-    const many = D.heroes.length, two = many > 4, inRow = two ? Math.ceil(many / 2) : many, gap = two ? 2 : 4, w = Math.floor(306 / inRow) - gap, me = D.heroes[choice.hero], tall = two ? 43 : 66
-    D.heroes.forEach((h, i) => {
-      const row = Math.floor(i / inRow), last = Math.min(inRow, many - row * inRow), x = 9 + i % inRow * (w + gap) + Math.floor((inRow - last) * (w + gap) / 2), y = (two ? 23 : 34) + row * 45, on = i === choice.hero, m = x + Math.floor(w / 2), size = two ? 1 : 2
+    const page = Math.floor(choice.hero / 12), team = D.heroes.slice(page * 12, page * 12 + 12), many = team.length, two = many > 4, inRow = two ? Math.ceil(many / 2) : many, gap = two ? 2 : 4, w = Math.floor(306 / inRow) - gap, me = D.heroes[choice.hero], tall = two ? 43 : 66
+    if (D.heroes.length > 12) text(`${page + 1}/${Math.ceil(D.heroes.length / 12)}`, 290, 8, LIGHT)   // twelve at a time
+    team.forEach((h, i) => {
+      const row = Math.floor(i / inRow), last = Math.min(inRow, many - row * inRow), x = 9 + i % inRow * (w + gap) + Math.floor((inRow - last) * (w + gap) / 2), y = (two ? 23 : 34) + row * 45, on = page * 12 + i === choice.hero, m = x + Math.floor(w / 2), size = two ? 1 : 2
       box(x, y, w, tall, on ? YELLOW : DARK); box(x + 2, y + 2, w - 4, tall - 4, on ? BLUE : GREY); if (on) dance(h.sprite, m, y + tall - (two ? 11 : 26), S.t); else stand(h.sprite, m, y + tall - (two ? 11 : 26))
       box(x + 1, y + tall - (two ? 10 : 24), w - 2, two ? 9 : 22, BLACK); text(h.name, m - h.name.length * 3 * size + 1, y + tall - (two ? 9 : 20), on ? YELLOW : LIGHT, size)
     })

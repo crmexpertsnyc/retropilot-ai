@@ -11,7 +11,7 @@ reaches the door. The screens change at the side, or the picture follows the pla
 | `scroll.asm`, `scroll.py` | What only a game that scrolls gets: the camera, two pictures, the copying loops |
 | `turns.asm` | Two players who take turns; only in games that want it |
 | `heroes.asm`, `skylines.txt` | Choosing who plays, and what stands far behind a level |
-| `example-super-crm-brothers.json` | A second finished game: Super CRM Brothers |
+| `example-super-crm-brothers.json` | A second finished game, CRM Quest: Pipeline Run. Until 0.33.0 it was called Super CRM Brothers; its id stays |
 | `__init__.py` | Turns a design into constants, tables, texts, pictures and tunes, and puts them behind the engine |
 | `design.py` | The design (`PlatformSpec`, `PlatformLevel`) and the words the studio understands |
 | `model.py` | The same movement in Python, and a search for a way through a screen |

@@ -26,7 +26,7 @@ const KINDS: Record<string, GameKind> = {
     hint: '“add 2 levels”, “make it easier” or “add a row of 5 weavers to level 2”', levels: 'Levels and waves',
   },
   'platformer': {
-    texts: [...TITLE, ['presents', 'Line above the title', 38]],
+    texts: [['title', 'Title', 24], ...TITLE.slice(1), ['presents', 'Line above the title', 38]],
     lists: [['heroes', (i) => i ? `Player ${i + 1} to choose` : 'Name of the player', 12, 12], ['win_lines', (i) => `When you win, line ${i + 1}`, 4, 38]],
     numbers: [
       ['levels', 'Levels', 1, 12], ['screens_per_level', 'Screens in a level', 1, 5], ['lives', 'Lives', 1, 9], ['enemies', 'Enemies %', 0, 200],
@@ -74,7 +74,7 @@ export const EXAMPLES: Record<string, string> = {
   'c64-platformer': 'A platform game with five levels of three screens in an old castle: run, jump, find the keys and reach the door. 4 lives.',
   'c64-puzzle': 'A puzzle game in a frozen warehouse with ten boards: slide over ice, push crates onto plates, find every gem and reach the way out.',
   'c64-racing': 'A racing game with five tracks through the desert, the snow and a city at night: three laps against five rivals, with oil and boosts.',
-  'c64-service-lanes': 'A lane game about running a small business: serve customers at four counters called Sales, Support, Success and Billing, and catch their contracts. Five levels and 3 lives.',
+  'c64-service-lanes': 'A lane game called "Front Desk" about running a small business: serve customers at four counters called Sales, Support, Success and Billing, and catch their contracts. Five levels and 3 lives.',
 }
 
 /** What to ask before a game is made, when a text does not fit the chosen studio or fits several. Empty: nothing. */

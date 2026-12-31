@@ -28,10 +28,10 @@ test('a gap of 5 and a climb of 4 are found, and a trap too', () => {
 })
 
 test('an own game keeps the levels and loses the names and brands of the first one', () => {
-  const mine = neutral(game, 'x1'); assert.deepEqual(mine.heroes.map((h) => h.name), ['ALEX', 'BO', 'CLEO', 'DREW', 'EVE', 'FINN', 'GIA', 'HUGO', 'IVY', 'JAY', 'KIT']); assert.equal(damage({ ...mine, heroes: mine.heroes.slice(0, 2), banners: undefined }), '')
+  const mine = neutral(game, 'x1'); assert.deepEqual(mine.heroes.map((h) => h.name), ['ALEX', 'BO', 'CLEO', 'DREW', 'EVE', 'FINN', 'GIA', 'HUGO', 'IVY', 'JAY', 'KIT', 'LEO']); assert.equal(damage({ ...mine, heroes: mine.heroes.slice(0, 2), banners: undefined }), '')
   const text = JSON.stringify(mine)
   assert.equal(damage(mine), ''); assert.deepEqual(mine.levels[2].parts, game.levels[2].parts)
-  assert.equal(/crm|elevait|retropilot\.ai|staten|excelius|spreadsheet|"JP"|michal"?,|daria"?,|copilot|outreach|revenue|founder|princess|hubspot|engagepro|linkedin|gwen"?,|nandini"?,|agustin"?,|hesham"?,|fernando"?,|julien"?,|liam"?,/i.test(text.replace(/"sprite":"\w+"/g, '')), false, text.match(/.{20}(crm|elevait|excelius|spreadsheet|founder|princess).{20}/i)?.[0])
+  assert.equal(/crm|elevait|retropilot\.ai|staten|excelius|spreadsheet|"JP"|michal"?,|daria"?,|copilot|outreach|revenue|founder|princess|hubspot|engagepro|linkedin|gwen"?,|nandini"?,|agustin"?,|hesham"?,|fernando"?,|julien"?,|liam"?,|omer"?,/i.test(text.replace(/"sprite":"\w+"/g, '')), false, text.match(/.{20}(crm|elevait|excelius|spreadsheet|founder|princess).{20}/i)?.[0])
 })
 
 test('texts can never become a program', () => {
@@ -78,7 +78,7 @@ test('the rules: never more than eight things move, and a new life begins on fir
   const R = rules()
   let seed = 11; const dice = () => (seed = seed * 48271 % 2147483647) / 2147483647
   for (let run = 0; run < 160; run++) {
-    R.loadLevel(R.newRun(run % 11), run % 5); const g = R.g(); g.run.lives = 99; let held = 0
+    R.loadLevel(R.newRun(run % 12), run % 5); const g = R.g(); g.run.lives = 99; let held = 0
     const spots: number[][] = []; for (let x = 3; x < g.w - 3; x++) for (let y = 1; y < 9; y++) if (R.free(x * 16 + 8, (y + 1) * 16, 6, 20) && R.solid(x, y + 1)) spots.push([x, y])
     const at = spots[Math.floor(dice() * spots.length)]; R.place(at); if (g.arena && at[0] >= 220) R.startBoss()
     for (let i = 0; i < 1500; i++) {
@@ -116,10 +116,11 @@ test('the package for the web is a real zip with the game in it, and the embed c
   const code = embedCode('https://a.b/"><script>', '"><script>'); assert.equal(code.includes('<script'), false); assert.match(code, /^<iframe [^<]*><\/iframe>$/)
 })
 
-test('eleven heroes: nobody has the weapon, the special and the speed of somebody else, and one can add and remove', () => {
-  assert.deepEqual(game.heroes.map((h) => h.name), ['JP', 'MICHAL', 'DARIA', 'GWEN', 'PRINCESS', 'NANDINI', 'AGUSTIN', 'HESHAM', 'FERNANDO', 'JULIEN', 'LIAM'])
-  assert.equal(new Set(game.heroes.map((h) => h.weapon + h.special + h.speed)).size, 11); assert.ok(game.heroes.every((h) => h.knows))
-  const more = { ...game, heroes: moreHeroes(game) }; assert.equal(more.heroes.length, 12); assert.equal(damage(more), ''); assert.notEqual(damage({ ...game, heroes: moreHeroes(more) }), '')
+test('twelve heroes: nobody has the weapon, the special and the speed of somebody else, and one can add and remove', () => {
+  assert.deepEqual(game.heroes.map((h) => h.name), ['JP', 'MICHAL', 'DARIA', 'GWEN', 'PRINCESS', 'NANDINI', 'AGUSTIN', 'HESHAM', 'FERNANDO', 'JULIEN', 'LIAM', 'OMER'])
+  assert.equal(new Set(game.heroes.map((h) => h.weapon + h.special + h.speed)).size, 12); assert.ok(game.heroes.every((h) => h.knows))
+  const more = { ...game }; while (more.heroes.length < 24) more.heroes = moreHeroes(more); assert.equal(damage(more), ''); assert.notEqual(damage({ ...game, heroes: moreHeroes(more) }), '')
+  assert.equal(game.heroes[1].look!.head.join('').includes('88888'), false); const omer = game.heroes[11].look!; assert.deepEqual([omer.build, omer.sleeve], ['slim', 'e']); assert.ok(game.heroes.every((h) => h.name === 'OMER' || h.look!.sleeve !== 'e'))
   for (const sprite of ['jp', 'captive', 'switch0', 'constructor']) assert.notEqual(damage({ ...game, heroes: [game.heroes[0], { ...game.heroes[1], sprite }] }), '', sprite)
 })
 
