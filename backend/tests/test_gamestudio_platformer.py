@@ -856,7 +856,7 @@ def test_the_city_in_words_and_a_copy_without_names():
     assert not any(x.signs or x.lesson for x in fresh.plan)
     assert fresh.sprites and build(fresh)
     text = ENGINE.studio.manual(crm())
-    assert "Jp" not in text and "JP, Michal, Daria" in text and "Julien or Liam" in text and "goes with you" in text
+    assert "Jp" not in text and "JP, Michal, Daria" in text and "Liam or Omer" in text and "goes with you" in text
     names, alone = ({p["id"] for p in ENGINE.studio.drawings(x)["pictures"]} for x in (crm(), PlatformSpec()))
     assert {"hero0", "hero0_2", "heroclimb_3"} <= names and "hero0_2" not in alone
     assert ENGINE.studio.cover(crm())[:4] == b"\x89PNG"
@@ -904,7 +904,8 @@ def test_the_largest_game_still_fits():
     for x in crm().plan[:4] * 3:
         rooms = [list(r) for r in x.rooms]
         plan.append({**x.model_dump(), "signs": [], "rooms": (rooms[:1] + rooms[1:-1] * 8)[:7] + rooms[-1:]})
-    d = {**crm().model_dump(), "plan": plan, "levels": 12, "heroes": [*CREW, "ONE MORE"]}
+    d = {**crm().model_dump(), "plan": plan, "levels": 12, "heroes": CREW}
+    assert len(CREW) == 12  # as many as the engine takes
     assert len(build(PlatformSpec(**d)).prg) < 0x9800
 
 
