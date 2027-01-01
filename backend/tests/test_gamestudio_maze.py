@@ -60,7 +60,7 @@ def tap(n):
 # ------------------------------------------------------------------ the engine and its rules
 @pytest.mark.parametrize("n", range(1, 6))
 def test_every_maze_of_the_example_can_be_finished(n):
-    spec = engines.load(ENGINE.example)
+    spec = engines.load(ENGINE.example).changed({"two_players": False})  # to try a maze, one player is enough
     symbols = build(spec).symbols
     m = logic.Machine(trial(spec, n), symbols, pal=n % 2 == 1)
     for _ in range(3):
@@ -410,7 +410,7 @@ def test_a_sentence_becomes_a_maze():
     assert (spec.enemies, spec.lives, spec.shots, spec.music, notes) == (["sentry", "crawler"], 5, 40, False, [])
     spec, notes = from_text("a 3d shooter like doom in a space station with two players and rocket launchers")
     assert (spec.genre, spec.look) == ("first-person-shooter", "station") and "DOOM" not in spec.title
-    assert any("more than one player" in n and "weapon" in n for n in notes) and any("own" in n for n in notes)
+    assert any("weapon" in n and "player" not in n for n in notes) and spec.two_players and any("own" in n for n in notes)
     for text, genre in (
         ("a space shooter in a maze of asteroids", "space-shooter"),
         ("a platform game in a dungeon", "platformer"),
@@ -477,7 +477,7 @@ def test_the_largest_game_fits_and_every_text_can_be_empty():
     text = "W" * 38
     full = drawn(FULL, "#P" + "w" * 13 + "#", "#" + "g" * 11 + "...E", name="N" * 24)
     words = {"title": "W" * 21, "tagline": "W" * 32, "presents": text, "author": "W" * 28}
-    big = MazeSpec(plan=[full] * 8, win_lines=[text] * 4, joystick_port=1, **words)
+    big = MazeSpec(plan=[full] * 8, two_players=True, win_lines=[text] * 4, joystick_port=1, **words)
     made = build(big)
     assert made.d64 and len(made.prg) <= ENGINE.studio.MOST_BYTES + 2
     small = MazeSpec(plan=[HALL], title="A", tagline="", author="", win_lines=[""], music=False, sound_effects=False)

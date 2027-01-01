@@ -1,4 +1,4 @@
-; RetroPilot engine: maze seen from inside, version 1.4.0. Copyright (c) the RetroPilot authors, MIT license.
+; RetroPilot engine: maze seen from inside, version 1.5.0. Copyright (c) the RetroPilot authors, MIT license.
 ; A maze of 16 by 16 cells on the Commodore 64: walk, shoot, find keys, open doors, reach the way out.
 ; One picture takes two to four pictures of the television. "tick" keeps the time, the music and the button in between.
 ; The part below "GENERATED" (settings, mazes, art, tables, music, texts) is written for each game from its design.
@@ -8,6 +8,11 @@
 screen  = $4000         ; two screens in turn; texts use the first
 screen2 = $4400
 chars   = $4000         ; the program ends before this
+; if two
+other   = $03A0
+twop    = $9E           ; two players
+who     = $9F           ; whose turn it is: 0 or 1
+; endif
 tele    = $0340         ; what the game tells a tester (see README.md)
 shx     = $0368         ; the sprites of the next picture
 shy     = $0370
@@ -633,7 +638,11 @@ tt3:    LDA hiscore,X
         BEQ tt4
         LDX #TFAST
         JSR print
-tt4:    LDX #0
+tt4:
+; if two
+        JSR howmany
+; endif
+        LDX #0
         JMP setsong
 
 dotitle:
@@ -664,7 +673,11 @@ dt3:    CMP #22
         BNE dt4
         LDX #TFIREROW
         JSR wiperow
-dt4:    JSR newfire
+dt4:
+; if two
+        JSR choose
+; endif
+        JSR newfire
         BNE newgame
         RTS
 
@@ -690,6 +703,9 @@ ng1:    STA score,X
         STA ammo
         LDX #1
         JSR setsong
+; if two
+        JSR second
+; endif
 goready:
         LDA #SREADY
         STA state
@@ -698,6 +714,10 @@ goready:
         JSR clear
         LDX #TREADY
         JSR print
+; if two
+        LDX #TTURN
+        JSR whose
+; endif
         LDX #TGOAL
         JSR print
         LDX level
@@ -854,6 +874,10 @@ be7:    JSR printall
         LDA lvname2,X
         TAX
         JSR print
+; if two
+        LDX #TTAG
+        JSR whose
+; endif
         JSR twice
         LDX #TGO
         JSR message
@@ -1046,7 +1070,11 @@ golost: LDA #7
         STA heavy
         LDA #FIRSTAMMO
         STA ammo
+; if two
+        JMP nextturn
+; else
         JMP goready
+; endif
 gl1:    LDA #SOVER
         STA state
         JSR clear
@@ -1205,7 +1233,11 @@ cl1:    INC level
         LDA level
         CMP #NLEVELS
         BEQ gowin
+; if two
+        JMP nextturn
+; else
         JMP goready
+; endif
 
 gowin:  DEC level
         LDA #SWIN
@@ -1228,6 +1260,9 @@ ge0:    LDA score,X
         STA screen+540,X
         DEX
         BPL ge0
+; if two
+        JSR bothends
+; endif
         LDX #0                  ; a new high score?
 ge1:    LDA score,X
         CMP hiscore,X
@@ -1280,14 +1315,22 @@ ov2:    JSR newfire
         BNE ov4
         LDA timer
         BNE ov3
+; if two
+        JSR waiting             ; the other one is asked with this page: it stays until fire
+        BNE ov3
+; endif
         LDA frame
         BNE ov3
         LDA frameh
         AND #1
         BNE ov3
+; if two
+ov4:    JMP afterend
+; else
 ov4:    LDA #0
         STA begin
         JMP gotitle
+; endif
 ov3:    RTS
 
 ; X: a digit of the score, 0 to 5, A: how much it grows, up to 9

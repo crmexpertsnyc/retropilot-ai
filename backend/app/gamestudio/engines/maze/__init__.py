@@ -150,6 +150,9 @@ def _pointers(name: str, labels: list[str]) -> str:
     return "".join(f"{name}{end}:\n" + "".join(f"        .byte {sign}{x}\n" for x in labels) for end, sign in half)
 
 
+PLAYERS = (3, 7)  # the colors of their names; while playing only 0 to 7 are possible
+
+
 def _maze(rows_: list[str]) -> list[int]:
     """256 cells, how many things there are, and the kind and the cell of each."""
     cells = "".join(rows_)
@@ -164,15 +167,17 @@ def generate(spec: MazeSpec, first: int = 0) -> str:
     logo, paint, lv, grey = PALETTES[spec.palette][1], colors(spec), levels(spec), 12
     sprites, pic = _sprites(assets.with_own(HERE / "art.txt", None, spec.sprites))
     many, boss = range(len(lv)), spec.boss_name or "THE KEEPER"
+    two = spec.two_players and not first  # to try a maze, one player is enough
+    help_ = ["UP AND DOWN: WALK", "LEFT AND RIGHT: TURN", "FIRE: SHOOT"]
+    if two:  # room for the choice below
+        help_ = ["UP, DOWN: WALK - LEFT, RIGHT: TURN", "FIRE: SHOOT"]
     # ---- texts: row, column (None: in the middle), color, text. While playing only the colors 0 to 7 are possible
     title = [
         (1, None, grey, spec.presents or " "),
         (8, None, logo[2], spec.tagline or " "),
         (10, 10, 1, "HIGH SCORE"),
-        (12, None, 15, "UP AND DOWN: WALK"),
-        (14, None, 15, "LEFT AND RIGHT: TURN"),
-        (16, None, 15, "FIRE: SHOOT"),
-        (18, None, grey, "WALK INTO DOORS, KEYS AND THINGS"),
+        *((12 + 2 * i, None, 15, x) for i, x in enumerate(help_)),
+        (12 + 2 * len(help_), None, grey, "WALK INTO DOORS, KEYS AND THINGS"),
         (24, None, grey, spec.author or " "),
     ]
     win = [3, 5, 7, 9][: len(spec.win_lines)]
@@ -208,6 +213,19 @@ def generate(spec: MazeSpec, first: int = 0) -> str:
         ("THIGH", 16, None, 7, "NEW HIGH SCORE!"),
         ("TSAVE", 18, None, grey, "SAVING"),
     ]
+    if two:
+        more += [
+            ("TONE", 18, None, 15, "1 PLAYER - UP OR DOWN FOR 2"),
+            ("TTWO", 18, None, 15, "2 TAKE TURNS - UP OR DOWN FOR 1"),
+            *(("TTURN" if n == 1 else "", 5, None, PLAYERS[n - 1], f"PLAYER {n} - GET READY") for n in (1, 2)),
+            *(("TTAG" if n == 1 else "", 20, 32, PLAYERS[n - 1], f"PLAYER {n}") for n in (1, 2)),
+            *(("TBOTH" if n == 1 else "", 12 + n, 11, PLAYERS[n - 1], f"PLAYER {n}") for n in (1, 2)),
+            ("TNEXT1", 21, None, 7, "FIRE: PLAYER 1 GOES ON"),
+            ("TNEXT2", 21, None, 7, "FIRE: PLAYER 2 GOES ON"),
+            ("TWON1", 21, None, 7, "PLAYER 1 WINS!"),
+            ("TWON2", 21, None, 7, "PLAYER 2 WINS!"),
+            ("TDRAW", 21, None, 5, "A DRAW!"),
+        ]
     names = [(11, None, 7, x["name"] or f"MAZE {i}") for i, x in enumerate(lv, 1)]
     below = [(23, None, 3, x["name"] or f"MAZE {i}") for i, x in enumerate(lv, 1)]
     hints = [(17, None, 15, spec_hint(x)) for x in lv]
@@ -247,7 +265,7 @@ def generate(spec: MazeSpec, first: int = 0) -> str:
         "NHUD": len(hud),
         "NCLEAR": 4,
         "NWIN": len(spec.win_lines),
-        "TFIREROW": 20,
+        "TFIREROW": 21,
         "TSAVEROW": 18,
         "SPBUF": BUFFERS,
         "SPGUN": pic["gun"],
@@ -256,7 +274,8 @@ def generate(spec: MazeSpec, first: int = 0) -> str:
         "SPCROSS": pic["cross"],
     }
     const |= {m[0]: len(title) + i for i, m in enumerate(more) if m[0]}
-    engine = source(HERE / "engine.asm").replace("; <DDA>\n", view.rays()).replace("; <DRAW>\n", view.columns())
+    engine = source(HERE / "engine.asm", "two" if two else "one")
+    engine = engine.replace("; <DDA>\n", view.rays()).replace("; <DRAW>\n", view.columns())
     look = [LOOK[x["look"]] for x in lv]
     songs = [music.compose(spec.music_seed, spec.mood, 8), music.compose(spec.music_seed + 1, spec.mood, 8)]
     labels = [f"tx{i}" for i in range(len(texts))]
@@ -337,6 +356,8 @@ def generate(spec: MazeSpec, first: int = 0) -> str:
         _pointers("tx", labels),
         *(rows(n, [*assets.codes(t[3]), 0]) for n, t in zip(labels, texts, strict=True)),
     ]
+    if two:
+        out.append(source(HERE / "turns.asm"))
     return "".join(out)
 
 

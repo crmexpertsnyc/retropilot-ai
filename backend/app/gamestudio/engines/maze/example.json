@@ -10,6 +10,7 @@
  "difficulty": "normal",
  "levels": 5,
  "lives": 3,
+ "two_players": true,
  "shots": 25,
  "pace": 13,
  "enemies": [

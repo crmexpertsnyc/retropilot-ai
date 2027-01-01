@@ -534,3 +534,12 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
 - FIVE ROADS HOME needs fuel on MIDNIGHT MILE. Games saved before stay as they were: without a tank nothing of it is in the program.
 - Checked: racing tests and page tests, VICE on PAL and NTSC (ten checks each), the picture looked at.
 - Not checked: whether the tank sizes feel right. That needs people.
+
+### Two players in the 3D Studio (after 0.40.0, not released)
+
+- Maze engine 1.5.0: up or down on the title page chooses two players. One joystick, handed over after a lost life and after each maze. Each has a maze,
+  lives, shots, the heavy blaster and points of their own. The name stands over the points while playing, and at the end both scores and who won.
+- On in new games and in NIGHT CIRCUIT; games saved before get it with "add a two player mode" or under All fields. Who touches nothing plays alone.
+- "PRESS FIRE" on the title page of these games now goes on and off as in all others; it stood still before.
+- Checked: maze tests, page tests, VICE on PAL and NTSC (ten checks each), the pages for two looked at in VICE.
+- Not checked: two people playing it.
