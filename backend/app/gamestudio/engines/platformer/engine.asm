@@ -1123,6 +1123,9 @@ ng1:    STA score,X
         JSR deal
 ; endif
 goready:
+; if moves
+        JSR moveready
+; endif
         LDA #SREADY
         STA state
         LDA #100
@@ -1277,6 +1280,9 @@ dp1:    JSR clock
         JMP dp3
 dp7:
 ; endif
+; if moves
+        JSR domove
+; endif
         JSR jump
         JSR climber
         BCS dp6
@@ -1290,8 +1296,14 @@ dp7:
         LDA #0
         STA climb
 dp5:    JSR updown
-dp6:    JSR movefoes
+dp6:
+; if moves
+        JSR halted
+        BCS dp8
+; endif
+        JSR movefoes
         JSR moveboss
+dp8:
 ; if scroll
         JSR locate
 ; endif
@@ -1416,6 +1428,14 @@ gc1:    LDA #5
         LDA #0
         STA qst
 ; endif
+; if pages
+        LDA #0
+        STA pgst
+; endif
+; if moves
+        LDA #0
+        STA mvd
+; endif
         JSR clear
         LDX #TCLEAR
         JSR printall
@@ -1460,6 +1480,12 @@ gc4:    LDA num+1,X
         RTS
 
 doclear:
+; if pages
+        LDA pgst
+        BEQ cl7
+        JMP dopage
+cl7:
+; endif
 ; if quiz
         LDA qst
         BEQ cl5
@@ -1480,6 +1506,13 @@ cl1:
         DEC timer
         BNE cl3
 cl2:
+; if pages
+        LDX level
+        LDA pghi,X
+        BEQ afterpage
+        JMP gopage
+afterpage:
+; endif
 ; if quiz
         LDX level
         LDA qzright,X           ; 255: nothing is asked here

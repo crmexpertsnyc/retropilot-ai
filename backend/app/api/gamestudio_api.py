@@ -235,6 +235,11 @@ class CopyBody(BaseModel):
     template: bool = False
 
 
+@router.post("/level-picture", summary="An image file (the body of the request) as a picture for after a level; stores nothing")
+async def level_picture(request: Request, s: GameStudio = Depends(person)):
+    return await s.level_picture(await _picture(request))
+
+
 @router.post("/games/{pid}/copy", summary="A new game that begins with the design of this one, or only with its rules and levels")
 async def copy(pid: str, body: CopyBody | None = None, s: GameStudio = Depends(person)):
     return await _run(s.copy(pid, bool(body and body.template)))

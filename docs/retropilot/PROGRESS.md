@@ -420,3 +420,17 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
 - All this fits into ordinary memory, with about 13 KB left in CRM Quest. The extra memory of the Ultimate is meant for what does not fit: large
   pictures between the levels, for example.
 - **Open:** tried with the simulated C64 only. A larger version for the C64 Ultimate alone, with its extra memory, is asked for and not built.
+
+## 0.38.0 (2027-01-01): large pictures after the levels
+
+- Platformer engine 1.9.0, `page.asm` and `pack.py`: a level can end with a picture of up to 304 by 144 dots. All five of CRM Quest: Pipeline
+  Run together take about 4 KB. They run on every C64 and need neither a disk nor extra memory, so they also come along with a start over the network.
+- Level editor: an image file becomes the picture of a level and is shown as the C64 shows it (`POST /api/gamestudio/level-picture`, stores
+  nothing). Never sent to a model; not in a template; named in the list of origins.
+- Special moves (`moves.asm`): down and fire. Slow time, discovery or helpers, one for each hero, the same as in the browser game. Chosen in
+  Game Studio under "All fields". At most 6,700 of 19,656 cycles in a step while one is used; seen in VICE, PAL and NTSC.
+- `scripts/make_postcards.py` draws the five pictures; original.
+- Checked: simulator (every character, color and shape; the tiles are the same bytes afterwards), VICE PAL and NTSC, turning pages and scrolling.
+- Extra memory (REU), tried in VICE with a small program that is not part of the app: found and measured right with none, 512 KB and 16 MB. Not
+  used by a game yet, and not tried on a real C64 Ultimate.
+- Not checked: a real C64 or C64 Ultimate; people playing.

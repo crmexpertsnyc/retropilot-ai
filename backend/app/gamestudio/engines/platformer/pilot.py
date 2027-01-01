@@ -140,6 +140,8 @@ def pilot(m: Machine) -> int:
     if "way" not in m.__dict__:
         m.__dict__["way"] = Way()
     me: Way = m.__dict__["way"]
+    if mem[y["state"]] == 3 and "pgst" in y and mem[y["pgst"]]:
+        return 0 if mem[y["joy"]] & 31 else FIRE  # seen enough of the picture
     if mem[y["state"]] == 3 and "qst" in y and mem[y["qst"]] == 1:
         return answer(mem, y)
     if mem[y["state"]] != 2 or mem[y["pdead"]]:

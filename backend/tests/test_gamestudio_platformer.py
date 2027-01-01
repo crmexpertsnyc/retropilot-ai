@@ -909,7 +909,7 @@ def test_the_largest_game_still_fits():
         for n in (0, 7):  # two hidden doors on the ground, beside the start and the exit
             at = rooms[n][8].index("P") + 1 if n == 0 else rooms[n][8].index("E") - 1
             rooms[n][8] = rooms[n][8][:at] + "D" + rooms[n][8][at + 1 :]
-        own = {"signs": [], "rooms": rooms, "lesson": ["A" * 38] * 3, "secrets": [["B" * 36] * 3] * 2}
+        own = {"signs": [], "rooms": rooms, "picture": "", "lesson": ["A" * 38] * 3, "secrets": [["B" * 36] * 3] * 2}
         plan.append({**x.model_dump(), **own})
     d = {**crm().model_dump(), "plan": plan, "levels": 12, "heroes": CREW, "two_players": True, "throwing": True}
     assert len(CREW) == 12  # as many as the engine takes
@@ -917,6 +917,10 @@ def test_the_largest_game_still_fits():
     assert 0x9800 < len(made.prg) < 0xB800  # it goes on behind the BASIC ROM
     texts = [k for k in made.symbols if re.fullmatch(r"tx\d+", k)]
     assert 200 < len(texts) <= 256  # a number of a text is one byte
+    shown = [{**x, "picture": y.picture} for x, y in zip(plan, crm().plan[:4] * 3, strict=True)]
+    assert build(PlatformSpec(**d | {"plan": shown[:2] + plan[2:]}))  # two pictures still fit
+    with pytest.raises(BuildError, match=r"need 8,\d{3} bytes, most of them the one after level 3\. Take one out"):
+        build(PlatformSpec(**d | {"plan": shown}))
 
 
 # ------------------------------------------------------------------ two players

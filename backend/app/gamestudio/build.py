@@ -67,9 +67,12 @@ def explain(problems: list[dict[str, Any]], source: str) -> list[dict[str, Any]]
     return out
 
 
-def assemble(source: str, engine: Engine | None = None) -> tuple[bytes, dict[str, int]]:
+def assemble(source: str, engine: Engine | None = None, spec: GameSpec | None = None) -> tuple[bytes, dict[str, int]]:
     got = asm6502.assemble(source, getattr(engine and engine.studio, "MOST_BYTES", asm6502.MAX_BYTES))
     if got["prg"] is None:
+        advice = getattr(engine and engine.studio, "too_large", None)  # what this game could do without
+        if spec and advice and "too large" in got["problems"][0]["message"] and (say := advice(spec)):
+            raise BuildError([{**got["problems"][0], "message": say}])
         raise BuildError(explain(got["problems"], source))
     return got["prg"], got["symbols"]
 
@@ -97,7 +100,7 @@ def _engine_hash(engine: Engine) -> str:
 def trial(spec: GameSpec, level: int, **more: Any) -> bytes:
     """A program that begins at this level (from 1), to try it. Not a build: it can't be released."""
     engine = choose(spec.platform, spec.genre)
-    return assemble(engine.generate(spec, first=level - 1, **more), engine)[0]
+    return assemble(engine.generate(spec, first=level - 1, **more), engine, spec)[0]
 
 
 def build(spec: GameSpec) -> Build:
@@ -108,7 +111,7 @@ def build(spec: GameSpec) -> Build:
         raise BuildError([{"row": 0, "message": f"{w}.", "warning": False} for w in wrong[:20]])
     source = engine.generate(spec)
     log.append(f"Source: {source.count(chr(10)):,} rows")
-    prg, symbols = assemble(source, engine)
+    prg, symbols = assemble(source, engine, spec)
     log.append(f"Assembled: {len(prg) - 2:,} bytes, ${prg[0] | prg[1] << 8:04X} to ${(prg[0] | prg[1] << 8) + len(prg) - 3:04X}")
     again, _ = assemble(engine.generate(load(spec.model_dump())), engine)
     if again != prg:
@@ -139,6 +142,17 @@ def build(spec: GameSpec) -> Build:
             *(
                 [{"what": "Logo", "origin": "from a picture of the maker of this game", "license": "not MIT, its owner's"}]
                 if getattr(spec, "logo", "")
+                else []
+            ),
+            *(
+                [
+                    {
+                        "what": "Pictures after levels",
+                        "origin": "supplied by the maker of this game; those of RetroPilot's examples: scripts/make_postcards.py",
+                        "license": "its owner's; those of the examples: MIT",
+                    }
+                ]
+                if any(getattr(x, "picture", "") for x in getattr(spec, "plan", []))
                 else []
             ),
             {"what": "Sound effects", "origin": "SID settings of the engine", "license": "MIT"},

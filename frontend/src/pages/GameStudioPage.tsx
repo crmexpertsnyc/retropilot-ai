@@ -14,6 +14,7 @@ import { PREVIEWS, still } from '../services/previews'
 import { EXAMPLES, gameKind, listWith, question } from '../services/gameKinds'
 import type { LaneLevel } from '../services/lanePlan'
 import type { Level } from '../services/levelPlan'
+import { HERO_MOVES, withMove } from '../services/platformPlan'
 import type { PlatformLevel } from '../services/platformPlan'
 import type { Board } from '../services/puzzlePlan'
 import type { Track } from '../services/trackPlan'
@@ -302,6 +303,10 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
               <label key={k} className="field">{label}<input value={String(s[k])} maxLength={max} onChange={(e) => setForm({ ...s, [k]: e.target.value })} /></label>))}
             {kind.lists.flatMap(([k, label, count, max]) => Array.from({ length: count }, (_, i) => (
               <label key={`${k}${i}`} className="field">{label(i)}<input value={(s[k] as string[])[i] ?? ''} maxLength={max} onChange={(e) => setForm({ ...s, [k]: listWith(s[k] as string[], i, e.target.value) })} /></label>)))}
+            {Array.isArray(s.moves) && s.scroll === true && Array.from({ length: Math.max(1, (s.heroes as string[]).length) }, (_, i) => (
+              <label key={`move${i}`} className="field">{(s.heroes as string[])[i] ? `${(s.heroes as string[])[i]}: special move` : 'Special move (down and fire)'}
+                <select value={(s.moves as string[])[i] ?? 'none'} onChange={(e) => setForm({ ...s, moves: withMove(s.moves as string[], i, e.target.value) })}>
+                  {HERO_MOVES.map(([k, name]) => <option key={k} value={k}>{name}</option>)}</select></label>))}
             {kind.numbers.map(([k, label, min, max]) => (
               <label key={k} className="field">{own && k === 'enemies_per_level' ? 'Enemies (changes all waves)' : own && k === 'customers_per_level' ? 'People (changes all levels)' : own && k === 'screens_per_level' ? 'Screens in a level (new ones only)' : label}<input type="number" min={min} max={max} value={String(s[k])} onChange={(e) => setForm({ ...s, [k]: e.target.value === '' ? '' : Number(e.target.value) })} /></label>))}
             {CHOICES.filter(([k]) => k in s).map(([k, label, options]) => (

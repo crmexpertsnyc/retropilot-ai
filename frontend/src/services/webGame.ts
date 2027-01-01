@@ -19,7 +19,7 @@ export const GAMES = [{
   c64: {
     example: 'super-crm-brothers', title: 'CRM Quest: Pipeline Run',
     about: 'A web page cannot run on a C64, so Super CRM Brothers has a C64 game of its own: the same twelve heroes, from the Staten Island Ferry across New York, in five levels with a boss. One or two players.',
-    differs: 'It is a smaller game: each level has a lesson, a question and two secret rooms, but the special moves are only in the browser. It runs on every C64, so it does not use the extra memory of the C64 Ultimate yet.',
+    differs: 'It is a smaller game: each level has a lesson, a question, a large picture and two secret rooms, and each hero has a special move. It runs on every C64, so it does not use the extra memory of the C64 Ultimate yet.',
   },
 }]
 export const onC64 = (id: string) => `/play-on-c64/${id}`

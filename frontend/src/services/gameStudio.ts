@@ -99,6 +99,7 @@ export const gameStudio = {
   tune: (seed: number, mood: string) => get<{ title: Tune; game: Tune }>(`/api/gamestudio/tunes?seed=${seed}&mood=${mood}`),
   copy: (id: string, template = false) => post<GameProject>(`${at(id)}/copy`, { template }),
   setLogo: (id: string, file: Blob, white: boolean) => send<GameProject>(`${at(id)}/logo?white=${white}`, file),
+  levelPicture: (file: Blob) => send<{ picture: string }>('/api/gamestudio/level-picture', file),
   covers: (id: string) => get<Covers>(`${at(id)}/covers`),
   /** ``stamp``: changes when the pictures may have changed, so an old one is never shown. */
   cover: (id: string, c: Cover, size: string, stamp: string) => `${at(id)}/cover.png?${new URLSearchParams({ picture: c.picture, layout: c.layout, line: c.line, size, v: stamp })}`,
