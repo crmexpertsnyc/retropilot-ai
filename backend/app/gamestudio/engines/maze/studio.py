@@ -275,6 +275,7 @@ def manual(spec: MazeSpec) -> str:
         if spec.two_players
         else ""
     )
+    aside = "- **Down together with left or right** steps to that side without turning.\n" if spec.sidestep else ""
     return f"""# {spec.title}
 
 {spec.tagline.capitalize().rstrip(".")}.
@@ -284,7 +285,7 @@ def manual(spec: MazeSpec) -> str:
 ## Play
 
 - **Up and down** walk, **left and right** turn. Turning begins slowly, so you can aim with short pushes.
-- **Fire** shoots at what is in the middle. The small cross turns red when a shot would hit.
+{aside}- **Fire** shoots at what is in the middle. The small cross turns red when a shot would hit.
 - You begin with {spec.shots} shots. When fewer than five are left, new ones come back slowly.
 - Walk into a door to open it. Locked doors need the key of their color.
 {secret}{boss}- Find the way out: a wall with a bright pattern. You have 100 points of health

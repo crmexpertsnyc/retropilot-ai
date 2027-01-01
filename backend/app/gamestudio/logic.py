@@ -242,11 +242,12 @@ class Machine:
             if name in ("STA", "STX", "STY"):
                 mem[addr] = a if name == "STA" else x if name == "STX" else y
                 own = self.symbols  # a game may draw some of its characters itself
-                if 0x080D <= addr < self.code_end and addr != own["sfxsave"] or (
-                    0x2000 <= addr < 0x4000
+                if (
+                    0x080D <= addr < self.code_end
+                    or 0x2000 <= addr < 0x4000
                     and not ("heroshow" in own and own["pics"] <= addr < own["pics"] + 0xC00)
                     and not 0 <= addr - own.get("backdrop", 0) < own.get("backdropsize", 128)
-                ):
+                ) and addr != own["sfxsave"]:  # the sounds' own byte among the code; in a large game it is above $2000
                     raise Crash(f"${pc:04X} wrote into the program itself, at ${addr:04X}.")
             elif mode == "re":
                 if {"BNE": not z, "BEQ": z, "BCC": not c, "BCS": c, "BPL": not n, "BMI": n, "BVC": not v, "BVS": v}[name]:

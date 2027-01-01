@@ -1,7 +1,7 @@
 {
   "id": "c64-maze-shooter",
   "name": "Maze from inside",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "platforms": ["c64"],
   "genres": ["first-person-shooter"],
   "studio": "maze",
@@ -15,8 +15,8 @@
   "tip": "A C64 Ultimate can show this game with a smoother picture. In its own menu, under U64 Specific Settings, set Turbo Control to U64 Turbo Registers; the title then says FULL SPEED. Not tried on a real one yet.",
   "features": ["up to 8 mazes of 16 by 16 cells", "a maze editor", "mazes made by lot", "every maze is solved by the studio before it is built", "walls, doors and floors in perspective",
     "three kinds of enemies in seven sizes, hidden behind walls", "red and blue keys", "hidden doors", "a boss that keeps the way out shut", "a heavy blaster to find", "crystals, health and charges", "a map in the pause", "five sets of colors",
-    "sound effects", "music", "pause", "high score, saved on the game's disk", "two players who take turns", "PAL and NTSC", "a smoother picture on a C64 Ultimate that lets programs choose the speed"],
-  "parameters": ["title", "tagline", "presents", "author", "difficulty", "levels", "lives", "two_players", "shots", "pace", "enemies", "locks", "hidden", "blaster", "boss", "boss_name", "boss_hits", "look", "palette", "joystick_port", "music",
+    "sound effects", "music", "pause", "high score, saved on the game's disk", "steps to the side", "two players who take turns", "PAL and NTSC", "a smoother picture on a C64 Ultimate that lets programs choose the speed"],
+  "parameters": ["title", "tagline", "presents", "author", "difficulty", "levels", "lives", "sidestep", "two_players", "shots", "pace", "enemies", "locks", "hidden", "blaster", "boss", "boss_name", "boss_hits", "look", "palette", "joystick_port", "music",
     "sound_effects", "mood", "music_seed", "layout_seed", "win_lines", "sprites", "colors", "plan"],
   "limitations": ["All floors have the same height; no stairs and no jumping", "40 columns of walls with plain patterns, no detailed pictures on them", "A maze has at most 24 enemies and things, and the nearest three are shown",
     "Two weapons: the blaster and a heavy one to find, no choosing between them", "Two players take turns, they never play at the same time", "The high score is saved only when the game was started from its own disk", "One SID chip"]

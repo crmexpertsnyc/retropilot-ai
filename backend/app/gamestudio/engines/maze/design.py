@@ -65,6 +65,7 @@ NAMES = {
     "ruins": ("THE SUNKEN GATE", "HALL OF DUST"),
     "lab": ("CLEAN ROOM", "ASSEMBLY HALL"),
 }
+SIDE_WORDS = r"\bstraf(?:e|es|ing)\b|\bside.?step(?:s|ping)?\b|\bsteps? (?:to the side|aside)\b"
 NOT_YET = (
     (r"co-?op\b|multiplayer|death.?match|split.?screen|at the same time", "two players at the same time (they take turns)"),
     (
@@ -76,7 +77,7 @@ NOT_YET = (
         r"\brockets?\b|\bgrenades?\b|\bshotguns?\b|\bknife\b|\bswords?\b",
         "more weapons than the blaster and the heavy blaster",
     ),
-    (r"\bstraf(?:e|ing)\b|\bmouse\b", "steps to the side and the mouse"),
+    (r"\bmouse\b", "the mouse"),
     (r"\boutdoors?\b|\bopen world\b|\blandscapes?\b", "places outdoors"),
     (r"leader.?boards?", "online leaderboards"),
 )
@@ -137,6 +138,7 @@ class MazeSpec(BaseModel):
     lives: int = Field(3, ge=1, le=9)
     shots: int = Field(25, ge=5, le=90, description="shots at the beginning")
     pace: int = Field(13, ge=8, le=18, description="how fast the player walks")
+    sidestep: bool = Field(False, description="joystick down with left or right steps to that side instead of turning")
     two_players: bool = Field(False, description="on the title, one can choose two players who take turns with one joystick")
     enemies: list[Kind] = Field(list(KINDS), min_length=1, max_length=3, description="who is in mazes made by the studio")
     locks: bool = Field(True, description="locked doors and their keys in mazes made by the studio")
@@ -329,6 +331,7 @@ def from_text(text: str) -> tuple[MazeSpec, list[str]]:
         v["locks"] = False
     alone = r"\b(?:no|without)(?: an?y?)? (?:two|2)[- ]player|\b(?:single|one|1)[- ]player only\b|\bonly (?:one|1) player\b"
     v["two_players"] = not re.search(alone, low)
+    v["sidestep"] = not re.search(rf"\b(?:no|without)(?: any)? (?:{SIDE_WORDS})", low)
     about = re.sub(r"[\"“][^\"”]*[\"”]", " ", low)
     if not long:
         v["enemies"] = _kinds(about)
@@ -534,6 +537,9 @@ def change(spec: MazeSpec, text: str) -> tuple[MazeSpec, list[str]]:
         w.put("boss", "Boss in the last maze", want)
     if m := re.search(r"\b(no|without|remove)?(?: the| a| an)* ?(?:two|2|second)[- ]players?\b", low):
         w.put("two_players", "Two players who take turns", not m[1])
+    if re.search(SIDE_WORDS, low):
+        none = re.search(rf"\b(?:no|without|remove|drop)(?: any| the)? (?:{SIDE_WORDS})", low)
+        w.put("sidestep", "Steps to the side", not none)
     if not named and re.search(rf"\b{_BLASTER}", low):
         want = not re.search(_NO_BLASTER, low)
         plan = v.get("plan") or [x.model_dump() for x in spec.plan]
