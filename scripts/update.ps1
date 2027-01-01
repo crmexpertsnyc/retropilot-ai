@@ -8,6 +8,8 @@
 
 param([string]$Repo = $(if ($env:C64_CONSOLE_REPO) { $env:C64_CONSOLE_REPO } else { 'crmexpertsnyc/retropilot-ai' }))
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'      # its progress bar makes a download in Windows PowerShell many times slower
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 $root = Split-Path -Parent $PSScriptRoot
 $backend = Join-Path $root 'backend'
 $frontend = Join-Path $root 'frontend'
@@ -15,6 +17,8 @@ $logDir = Join-Path $backend 'data\logs'
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 $log = Join-Path $logDir 'update.log'
 function Log($msg) { $line = "[$(Get-Date -Format s)] $msg"; Write-Host $line; Add-Content -Path $log -Value $line -Encoding utf8 }
+# The page reads the last lines of this log: whatever goes wrong has to be in it.
+trap { Log "FAILED: $($_.Exception.Message)"; exit 1 }
 
 Log "update started in $root"
 if (-not $Repo) {
@@ -41,20 +45,38 @@ if ($isGit) {
     $zip = Join-Path $env:TEMP 'c64console-update.zip'
     Invoke-WebRequest -UseBasicParsing $zipUrl -OutFile $zip
     $tmp = Join-Path $env:TEMP ('c64console-' + [guid]::NewGuid().ToString('N'))
+    Log "unpacking $($rel.tag_name)"
     Expand-Archive -Path $zip -DestinationPath $tmp
     $inner = (Get-ChildItem $tmp -Directory | Select-Object -First 1).FullName
     # copy everything except your data, virtual environment and node_modules
-    & robocopy $inner $root /E /NFL /NDL /NJH /NJS /NP /XD (Join-Path $inner 'backend\data') (Join-Path $inner 'backend\.venv') (Join-Path $inner 'frontend\node_modules') | Out-Null
+    & robocopy $inner $root /E /R:5 /W:2 /NFL /NDL /NJH /NJS /NP /XD (Join-Path $inner 'backend\data') (Join-Path $inner 'backend\.venv') (Join-Path $inner 'frontend\node_modules') | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Copying the new version failed (robocopy $LASTEXITCODE)." }
     Remove-Item -Recurse -Force $tmp, $zip
     Log "now at $($rel.tag_name)"
 }
 
+function Find-Console { Get-CimInstance Win32_Process -Filter "Name LIKE 'python%'" | Where-Object { $_.CommandLine -like '*uvicorn app.main:app*' } }
+function Stop-Console { Find-Console | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } }
+
 Log "installing Python packages"
 $venvPy = Join-Path $backend '.venv\Scripts\python.exe'
 Push-Location $backend
-try { & $venvPy -m pip install --quiet -e ".[mcp]" } finally { Pop-Location }
-if ($LASTEXITCODE -ne 0) { throw "Installing Python packages failed." }
+try {
+    # cmd writes the messages to a file: Windows PowerShell would take a mere warning on stderr for a failure
+    $pip = Join-Path $logDir 'update-pip.log'
+    $install = "`"`"$venvPy`" -m pip install --disable-pip-version-check -e `".[mcp]`" > `"$pip`" 2>&1`""
+    & cmd.exe /c $install
+    if ($LASTEXITCODE -ne 0) {                  # a running console can hold on to files that pip wants to replace
+        Log "stopping the console and installing the packages again"
+        Stop-Console
+        & cmd.exe /c $install
+    }
+    if ($LASTEXITCODE -ne 0) {
+        & $venvPy -c "import app.main"
+        if ($LASTEXITCODE -ne 0) { throw "Installing Python packages failed, see $pip" }
+        Log "pip failed (see $pip), but the new version has all it needs"
+    }
+} finally { Pop-Location }
 
 $node = Get-Command node -ErrorAction SilentlyContinue
 if ($node -and ($isGit -or -not (Test-Path (Join-Path $frontend 'dist\index.html')))) {
@@ -67,10 +89,23 @@ if ($node -and ($isGit -or -not (Test-Path (Join-Path $frontend 'dist\index.html
 }
 
 Log "restarting the console"
-$procs = Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.CommandLine -like '*uvicorn app.main:app*' }
-if ($procs) {
-    $procs | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }      # the watchdog starts it again
-} else {
-    try { Start-ScheduledTask -TaskName 'C64 AI Console' } catch { Log "start it with scripts\run-console.ps1" }
+$want = [regex]::Match((Get-Content (Join-Path $backend 'app\version.py') -Raw), 'VERSION = "([^"]+)"').Groups[1].Value
+function Wait-Console([int]$seconds) {
+    $until = (Get-Date).AddSeconds($seconds)
+    while ((Get-Date) -lt $until) {
+        try { if ((Invoke-RestMethod -UseBasicParsing 'http://127.0.0.1:8064/api/health' -TimeoutSec 3).ok -and (Find-Console)) { return $true } } catch { }
+        Start-Sleep -Seconds 2
+    }
+    return $false
 }
-Log "update finished"
+Stop-Console                                    # the watchdog starts it again after 10 seconds
+Start-Sleep -Seconds 3
+if (-not (Wait-Console 60)) {
+    Log "nothing started it again: starting it"
+    try { Start-ScheduledTask -TaskName 'C64 AI Console' } catch { Log "there is no scheduled task" }
+    if (-not (Wait-Console 30)) {
+        Start-Process powershell.exe -WindowStyle Hidden -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $root 'scripts\run-console.ps1')`""
+        if (-not (Wait-Console 60)) { throw "Version $want is installed, but it does not start. See $logDir\console.log" }
+    }
+}
+Log "update finished: version $want"

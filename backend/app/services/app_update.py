@@ -25,6 +25,11 @@ from app.version import PACKAGED
 
 ROOT = Path(__file__).resolve().parents[3]          # project root (backend/app/services → ../../..)
 
+ASKED = "update asked for"
+NO_ANSWER = 45                                       # seconds until the script has to have written its first line
+NOT_STARTED = "Windows did not start the update script. An antivirus program or a company policy may block it."
+STUCK = 15 * 60                                      # seconds without a new line in its log
+
 
 def _version_tuple(v: str) -> tuple[int, ...]:
     nums = re.findall(r"\d+", v or "")
@@ -51,11 +56,36 @@ class AppUpdate:
     def can_apply(self) -> bool:
         return not PACKAGED and sys.platform == "win32" and (ROOT / "scripts" / "update.ps1").is_file()
 
+    @property
+    def log(self) -> Path:
+        return ROOT / "backend" / "data" / "logs" / "update.log"          # where update.ps1 writes
+
+    def last_run(self) -> dict[str, Any] | None:
+        """How the last "Update now" goes or went, from its log: running, finished or failed, and its last line."""
+        try:
+            with self.log.open("rb") as f:
+                f.seek(max(0, self.log.stat().st_size - 8000))
+                lines = f.read().decode("utf-8", "replace").replace("\ufeff", "").splitlines()
+        except OSError:
+            return None
+        found = [m for x in lines if (m := re.match(r"\[(\d{4}-\d\d-\d\dT[\d:]+)\] (.+)", x.strip()))]
+        begin = max((i for i, m in enumerate(found) if m[2] == ASKED or m[2].startswith("update started")), default=None)
+        if begin is None:
+            return None
+        at, text = found[-1][1], found[-1][2]
+        state = "finished" if text.startswith("update finished") else "failed" if text.startswith("FAILED: ") else "running"
+        age = (datetime.now() - datetime.fromisoformat(at)).total_seconds()  # noqa: DTZ005 - the script writes local time
+        if text == ASKED and age > NO_ANSWER:
+            state, text = "failed", NOT_STARTED
+        elif state == "running" and age > STUCK:
+            state, text = "failed", f"The update stopped at: {text}"
+        return {"state": state, "text": text.removeprefix("FAILED: ")[:400], "at": at}
+
     def status(self) -> dict[str, Any]:
         how = (r"powershell -ExecutionPolicy Bypass -File scripts\update.ps1" if sys.platform == "win32"
                else "bash scripts/update.sh")
         return {"version": self.version, **self.state, "repo": self.repo, "git": self.is_git,
-                "canApply": self.can_apply(), "command": how, "packaged": PACKAGED}
+                "canApply": self.can_apply(), "command": how, "packaged": PACKAGED, "run": self.last_run()}
 
     async def _git(self, *args: str) -> str:
         proc = await asyncio.create_subprocess_exec("git", *args, cwd=str(ROOT), stdout=asyncio.subprocess.PIPE,
@@ -115,9 +145,17 @@ class AppUpdate:
             raise RuntimeError(f"Update from a terminal: {self.status()['command']}")
         if net.offline():
             raise RuntimeError(net.MESSAGE)
+        if (self.last_run() or {}).get("state") == "running":
+            raise RuntimeError("An update is being installed already.")
         script = ROOT / "scripts" / "update.ps1"
         flags = 0x08000000 | 0x00000200          # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP (DETACHED_PROCESS: never runs)
         env = {**os.environ, **({"C64_CONSOLE_REPO": self.repo} if self.repo else {})}
-        subprocess.Popen(["powershell.exe", "-NoProfile", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass",  # noqa: S603, S607
+        env.pop("PSModulePath", None)            # from PowerShell 7 it would hide the modules of Windows PowerShell
+        shell = Path(os.environ.get("SYSTEMROOT", r"C:\Windows"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+        self.log.parent.mkdir(parents=True, exist_ok=True)
+        with self.log.open("a", encoding="utf-8") as f:
+            f.write(f"[{datetime.now().isoformat(timespec='seconds')}] {ASKED}\n")  # noqa: DTZ005 - like the script
+        exe = str(shell) if shell.is_file() else "powershell.exe"
+        subprocess.Popen([exe, "-NoProfile", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass",  # noqa: S603
                           "-File", str(script)], cwd=str(ROOT), env=env, creationflags=flags, close_fds=True)
         return {"started": True, "log": "backend/data/logs/update.log"}

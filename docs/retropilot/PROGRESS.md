@@ -461,3 +461,12 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
   never ran. Both have a test now.
 - Limits: one height, one weapon, one player, at most 24 machines and things in a maze, and the nearest three are shown.
 - Not checked: a real C64 or C64 Ultimate, the sound by ear, people playing (how hard the mazes are is a guess).
+
+## 0.39.1 (2027-01-01): "Update now" says what it does
+
+- The owner's button did nothing that could be seen. On a clean Windows machine the released one works (41 seconds from 0.38.0 to 0.39.0). Under the
+  computer's network address it is refused, like on any other device, and only a short message said so; that is the likely reason, not a proven one.
+- Now: an explanation with the address that works, the question as a part of the page, each step while it installs, and the reason when it fails, with the
+  one command that always works. The script writes every failure to its log, tries again when files are in use, downloads without the slow progress
+  bar, and ends only when the new version answers.
+- `.github/workflows/windows-update.yml` installs 0.38.0 on a real Windows machine and presses the button, with the released updater and with this one.

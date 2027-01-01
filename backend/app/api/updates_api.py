@@ -80,13 +80,15 @@ async def run_now(key: str, c: Container = Depends(get_container)):
 
 # ------------------------------------------------------------------ ⬆ the console's own updates
 @router.get("/api/system/update", summary="This version, and whether a newer one is available (last check)")
-async def update_status(c: Container = Depends(get_container)):
-    return c.app_update.status()
+async def update_status(request: Request, c: Container = Depends(get_container)):
+    from app.api.bbs_api import is_admin
+    return c.app_update.status() | {"mayApply": is_admin(request.scope, c)}
 
 
 @router.post("/api/system/update/check", summary="Check for a newer version now")
-async def update_check(c: Container = Depends(get_container)):
-    return await c.app_update.check()
+async def update_check(request: Request, c: Container = Depends(get_container)):
+    from app.api.bbs_api import is_admin
+    return await c.app_update.check() | {"mayApply": is_admin(request.scope, c)}
 
 
 @router.post("/api/system/update/apply", summary="Install the newer version and restart (Windows; this computer or an admin)")

@@ -1,0 +1,23 @@
+# "Update now" on a real Windows machine: installs an older release, presses the button and waits for the newest release.
+name: windows-update
+on:
+  pull_request:
+    paths: [scripts/*.ps1, backend/app/services/app_update.py, backend/app/api/updates_api.py, .github/workflows/windows-update.yml]
+permissions:
+  contents: read
+jobs:
+  update:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        updater: [released, this-copy]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - name: Install the older version, press Update now, wait for the new one
+        shell: powershell
+        run: |
+          if ('${{ matrix.updater }}' -eq 'this-copy') { & scripts\test-update.ps1 -Overlay } else { & scripts\test-update.ps1 }
