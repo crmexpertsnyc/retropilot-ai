@@ -34,3 +34,12 @@ while (((Get-Date) - $began).TotalMinutes -lt $Minutes) {
 Write-Host "after $([int]((Get-Date) - $began).TotalSeconds) s: version $($now.version), wanted $($st.latest)"
 foreach ($l in 'update.log', 'console.log', 'console.old.log') { Write-Host "---- $l"; Get-Content (Join-Path $dir "backend\data\logs\$l") -Tail 40 -ErrorAction SilentlyContinue }
 if ("v$($now.version)" -ne $st.latest) { throw 'The update did not arrive.' }
+if ($Overlay) {
+    # an update that can't work has to say so, and the console has to go on
+    $log = Join-Path $dir 'backend\data\logs\update.log'
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'scripts\update.ps1') -Repo 'crmexpertsnyc/there-is-no-such-project' | Out-Null
+    $own = Join-Path $here 'backend\data\logs\update.log'          # the script writes beside itself
+    Get-Content $own, $log -ErrorAction SilentlyContinue | Select-Object -Last 12
+    if (-not (Select-String -Path $own -Pattern 'FAILED: ' -Quiet)) { throw 'A failed update did not say so.' }
+    if (-not (Invoke-RestMethod -UseBasicParsing 'http://localhost:8064/api/health').ok) { throw 'The console is gone.' }
+}

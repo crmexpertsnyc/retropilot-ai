@@ -21,6 +21,7 @@ param(
     [switch]$NoStart          # install only (used by tests)
 )
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'      # its progress bar makes a download in Windows PowerShell many times slower
 
 function Say($msg) { Write-Host "  $msg" }
 function Step($msg) { Write-Host ""; Write-Host "== $msg" -ForegroundColor Cyan }
