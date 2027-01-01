@@ -12,8 +12,8 @@ from functools import lru_cache
 COLS, CELL = 20, 16
 UP, DOWN, LEFT, RIGHT, FIRE = 1, 2, 4, 8, 16
 # the letters of a track, and their numbers in the C64
-TILES = {".": 0, "-": 1, "i": 2, "o": 3, "+": 4, "T": 5, "H": 6, "w": 7}
-GROUND, ROAD, ICE, OIL, PAD, TREE, HOUSE, WATER = range(8)
+TILES = {".": 0, "-": 1, "i": 2, "o": 3, "+": 4, "f": 5, "T": 6, "H": 7, "w": 8}
+GROUND, ROAD, ICE, OIL, PAD, FUEL, TREE, HOUSE, WATER = range(9)
 TOP, FAST, SLOW = 0x0400, 0x0560, 0x0180  # speeds in 256ths of a dot: on the road, on a boost, off the road
 ACC, PUSH, LESS, BRAKE, DRAG = 0x0A, 0x30, 0x28, 0x20, 0x06
 SIDE = (0x20, 0x70, 0xA8, 0xC8, 0xE0, 0xF8, 0x110, 0x128, 0x140, 0x140, 0x140)  # how fast it steers, for each half dot of speed
@@ -46,7 +46,7 @@ class Line:
 
 @lru_cache(maxsize=64)
 def line_of(rows: tuple[str, ...]) -> Line:
-    """The cheapest way around: three cells of road wide, few turns, no oil, a boost where it lies near."""
+    """The cheapest way around: three cells of road wide, few turns, no oil, a boost where it lies near, fuel always."""
     n = len(rows)
     price = []
     for r in rows:
@@ -58,7 +58,7 @@ def line_of(rows: tuple[str, ...]) -> Line:
                 mid = k == 1
                 cost += 4000 if x in "THw" else 400 if x == "." else (12 if mid else 5) if x == "o" else 1.0 if x == "i" else 0
             wide = r[max(0, c - 2)] in ".THw" or r[min(COLS - 1, c + 2)] in ".THw"
-            row.append(cost + (0.7 if wide else 0) - (2.5 if near[1] == "+" else 0))
+            row.append(cost + (0.7 if wide else 0) - {"+": 2.5, "f": 20.0}.get(near[1], 0))
         price.append(row)
     wide = COLS - 2
     best, back = list(price[0]), []
@@ -109,6 +109,7 @@ class Race:
     laps: int
     rivals: int
     pace: int
+    full: int = 0  # rows that a full tank lasts; 0: no fuel is needed
     x: int = 0  # 8.8
     vx: int = 0
     speed: int = 0
@@ -122,13 +123,15 @@ class Race:
     crash: int = 0
     safe: int = 0
     crashes: int = 0
+    tank: int = 0
+    dry: int = 0  # the row where it was empty for the first time, counted from 1
     steps: int = 0
     finished: bool = False
     cars: list[Rival] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         self.cells, self.line, self.n = cells_of(self.rows), line_of(self.rows).at, len(self.rows)
-        self.x = self.line[0] << 8
+        self.x, self.tank = self.line[0] << 8, self.full
         for i, v in enumerate(rival_speeds(self.pace, self.rivals)):
             d = GRID * (i + 1)
             row = d // CELL
@@ -176,9 +179,12 @@ class Race:
             self.spin = SPIN
         if on == PAD:
             self.boost = BOOST
+        if on == FUEL:
+            self.tank = self.full
         if self.boost:
             self.boost -= 1
-        top = SLOW if on == GROUND or on >= TREE else FAST if self.boost else TOP
+        empty = self.full and not self.tank and not self.boost
+        top = SLOW if on == GROUND or on >= TREE or empty else FAST if self.boost else TOP
         if self.spin:
             self.spin -= 1
             if self.speed >= 0x0100:
@@ -215,6 +221,10 @@ class Race:
                 self.row = 0
                 self.lap += 1
                 self.finished = self.lap == self.laps
+            if self.tank:
+                self.tank -= 1
+                if not self.tank and not self.dry:
+                    self.dry = self.row + 1
 
     def _rival(self, c: Rival) -> None:
         if c.lap == self.laps and c.row >= REST:
@@ -252,7 +262,8 @@ class Race:
 
 # ------------------------------------------------------------------ a driver
 def drive(r: Race) -> int:
-    """What a careful driver does now: follows the line, brakes for bends it can't take, and goes around cars and oil."""
+    """What a careful driver does now: follows the line, brakes for bends it can't take, and goes around cars and oil. With the
+    tank less than three quarters full it heads for the next pump."""
     if r.crash:
         return 0
     px, line, n = r.x >> 8, r.line, r.n
@@ -262,12 +273,19 @@ def drive(r: Race) -> int:
     for c in sorted(ahead, key=lambda c: c.dist):
         if abs(c.x - goal) < 11:
             row = c.row % n
-            sides = [s for s in (c.x - 12, c.x + 12) if all(8 <= s + k < 152 and 1 <= r.cell(row, s + k) <= 4 for k in (-4, 4))]
+            sides = [s for s in (c.x - 12, c.x + 12) if all(8 <= s + k < 152 and 1 <= r.cell(row, s + k) < TREE for k in (-4, 4))]
             others = [o for o in ahead if o is not c and abs(o.dist - c.dist) <= 30]
             sides = [s for s in sides if all(abs(o.x - s) >= 9 for o in others)] or sides
             if sides:
                 goal = min(sides, key=lambda s: abs(s - px))
             break
+    if r.tank * 4 < r.full * 3:
+        for j in range(8):
+            row = (r.row + j) % n
+            if pumps := [c * 8 + 4 for c in range(COLS) if r.cells[row * COLS + c] == FUEL]:
+                free = [p for p in pumps if all(abs(o.x - p) >= 9 for o in ahead)]
+                goal = min(free or pumps, key=lambda p: abs(p - px))
+                break
     joy = UP
     for j in range(2, 9):
         steps = (j * CELL - r.sub) / v
@@ -283,14 +301,15 @@ class Result:
     place: int
     steps: int
     crashes: int
+    dry: int = 0
 
 
 @lru_cache(maxsize=256)
-def race(rows: tuple[str, ...], laps: int, rivals: int, pace: int) -> Result:
+def race(rows: tuple[str, ...], laps: int, rivals: int, pace: int, tank: int = 0) -> Result:
     """The race as the driver above runs it. More than ten minutes: it does not get around."""
-    r = Race(rows, laps, rivals, pace)
+    r = Race(rows, laps, rivals, pace, tank)
     while not r.finished and r.steps < 30_000:
         r.step(drive(r))
         if r.crashes > 40:
             break
-    return Result(r.place if r.finished else rivals + 1, r.steps, r.crashes)
+    return Result(r.place if r.finished else rivals + 1, r.steps, r.crashes, r.dry)

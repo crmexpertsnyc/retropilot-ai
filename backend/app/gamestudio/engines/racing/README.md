@@ -1,6 +1,6 @@
 # Racing engine for the C64
 
-Version 1.1.0, MIT license, original code and art. A race seen from above: laps on a winding road against up to six rivals. The road scrolls
+Version 1.2.0, MIT license, original code and art. A race seen from above: laps on a winding road against up to six rivals. The road scrolls
 dot by dot over the whole picture while the cars drive up.
 
 ## Files
@@ -27,7 +27,7 @@ tests compare them: the program with the model step by step, the model and the p
 ## Tracks
 
 `plan` is a list of tracks: `name`, `look` (`auto`, `country`, `desert`, `snow`, `city`, `coast`), `laps` (1 to 5), `rivals` (1 to 6), `pace` (1 to 9), `goal`
-(the last place that goes on) and `rows`: 60 to 160 rows of 20 letters, 1,200 rows for all tracks together. The first row is the starting
+(the last place that goes on), `tank` (rows that a full tank lasts, 20 to 240; 0: no fuel is needed) and `rows`: 60 to 160 rows of 20 letters, 1,200 rows for all tracks together. The first row is the starting
 line, and after the last row comes the first again. A cell is 16 x 16 dots of the screen.
 
 | Letter | Cell | Letter | Cell |
@@ -36,6 +36,7 @@ line, and after the last row comes the first again. A cell is 16 x 16 dots of th
 | `.` | ground, slow | `T` | tree, stops the car |
 | `i` | slippery road | `H` | house, stops the car |
 | `o` | oil, the car spins | `w` | water, stops the car |
+| `f` | fuel, fills the tank | | |
 
 An empty `plan` means: tracks by lot, from `levels`, `laps`, `rivals`, `difficulty`, `pieces` and `layout_seed`. `problems(spec)` names every track
 without a road of three cells all the way around, and every track on which the studio's own driver misses the place that is needed. The
@@ -47,6 +48,8 @@ studio does not build such a game.
 - Up or fire speeds up, down brakes. Beside the road a car is slow. Bends at full speed need room, more so on a slippery road.
 - On oil the car spins and can't be steered for a moment. A boost makes it faster than the rivals for a moment.
 - A tree, a house or water costs a second. The car goes on from the middle of the road, and for a moment nothing can hit it.
+- With a tank each row costs one. `f` fills it. When it is empty the car is as slow as beside the road, except on a boost, so it can always get to
+  the next pump. Rivals need no fuel. The line leads over every pump, and the driver of the studio with it.
 - Rivals keep to the line that `line_of` finds, each a little beside it. Who drives into one from behind is slowed and pushed aside.
 - The place at the finish decides: good enough goes on, too late costs a try. Points: 3,000, 2,000, 1,000, then 500.
 

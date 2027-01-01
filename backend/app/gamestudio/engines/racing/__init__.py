@@ -56,7 +56,7 @@ def levels(spec: RacingSpec) -> list[dict[str, Any]]:
     """What each track asks of the player. Also used to describe the game in its design."""
     out = []
     for i, x in enumerate(spec.plan or auto_plan(spec)):
-        r = race(tuple(x.rows), x.laps, x.rivals, x.pace)
+        r = race(tuple(x.rows), x.laps, x.rivals, x.pace, x.tank)
         out.append(
             {
                 "name": x.name,
@@ -65,6 +65,7 @@ def levels(spec: RacingSpec) -> list[dict[str, Any]]:
                 "rivals": x.rivals,
                 "pace": x.pace,
                 "goal": x.goal,
+                "tank": x.tank,
                 "rows": x.rows,
                 "steps": r.steps,
                 "place": r.place,
@@ -185,6 +186,7 @@ def generate(spec: RacingSpec, first: int = 0) -> str:
             ("TWON2", 22, None, 7, "PLAYER 2 WINS!"),
             ("TDRAW", 22, None, 13, "A DRAW!"),
         ]
+    fuel = any(x["tank"] for x in lv)
     names = [(3, None, 1, x["name"] or f"TRACK {i}") for i, x in enumerate(lv, 1)]
     needs = [(18, None, 10, "ONLY THE WINNER GOES ON" if x["goal"] == 1 else f"THE FIRST {x['goal']} GO ON") for x in lv]
     texts = [*title, *(m[1:] for m in more), *names, *needs]
@@ -193,6 +195,7 @@ def generate(spec: RacingSpec, first: int = 0) -> str:
         *(("M3", "3"), ("", "2"), ("", "1"), ("MGO", "GO!")),
         *(("MLAST", "THE LAST LAP!"), ("MPAUSE", "PAUSE - FIRE: GO ON - DOWN: QUIT")),
         *((("MTURN1", "PLAYER 1 - GET READY"), ("", "PLAYER 2 - GET READY")) if two else ()),
+        *((("MLOW", "FUEL IS LOW!"), ("MDRY", "OUT OF FUEL")) if fuel else ()),
         *(("", f"{x['name'] or f'TRACK {i}'}: {x['goal']} OF {x['rivals'] + 1} GO ON") for i, x in enumerate(lv, 1)),
     ]
     const = {
@@ -202,6 +205,9 @@ def generate(spec: RacingSpec, first: int = 0) -> str:
         "MCOL2": paint["light"],
         "PCOL": paint["player"],
         **({"PCOL2": second_color(spec)} if two else {}),
+        "PTRIES": f"panel+{940 if fuel else 943}",
+        "PSPEED": f"panel+{957 if fuel else 955}",
+        **({"PFUEL": "panel+947"} if fuel else {}),
         "RIVALCOL": rival_colors(spec)[0],
         "INK": 1,
         "NLEVELS": len(lv),
@@ -242,7 +248,7 @@ def generate(spec: RacingSpec, first: int = 0) -> str:
     base = [rival_speeds(x["pace"], 1)[0] for x in lv]
     head = len(title) + len(more)
     out = [
-        source(HERE / "engine.asm", "two" if two else "one"),
+        source(HERE / "engine.asm", "two" if two else "one", "fuel" if fuel else ""),
         f"; {spec.title}: made from its design, see design.json\n",
         "".join(f"{k:<9} = {v}\n" for k, v in const.items()),
         split("scrlo", "scrhi", [0x400 + 40 * r for r in range(25)]),
@@ -268,6 +274,7 @@ def generate(spec: RacingSpec, first: int = 0) -> str:
         rows("lvlaps", [x["laps"] for x in lv]),
         rows("lvriv", [x["rivals"] for x in lv]),
         rows("lvgoal", [x["goal"] for x in lv]),
+        rows("lvtank", [x["tank"] for x in lv]) if fuel else "",
         split("lvspl", "lvsph", base),
         rows("lvback", [x[0] for x in look]),
         rows("lvroad", [x[1] for x in look]),
@@ -313,7 +320,8 @@ def generate(spec: RacingSpec, first: int = 0) -> str:
 
     many = range(len(lv))
     panel = [64] * 40
-    for line in ("  PLACE 1/6    LAP 1/3    TIME 0:00.0", " SCORE 000000    TRIES 3     SPEED 000"):  # where the engine writes
+    below = " SCORE 000000 TRIES 3 FUEL 000 SPEED 000" if fuel else " SCORE 000000    TRIES 3     SPEED 000"
+    for line in ("  PLACE 1/6    LAP 1/3    TIME 0:00.0", below):  # where the engine writes
         panel += assets.codes(line.ljust(40))
     labels = [f"tx{i}" for i in range(len(texts))]
     out += [

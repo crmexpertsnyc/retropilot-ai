@@ -11,7 +11,7 @@ from app.gamestudio import checks, engines, logic
 from app.gamestudio.build import BuildError, assemble, build, trial
 from app.gamestudio.engines import from_text, racing
 from app.gamestudio.engines.racing.design import ALL_ROWS, RacingSpec, Track, auto_plan, change, look_of, problem
-from app.gamestudio.engines.racing.layout import PIECES, make
+from app.gamestudio.engines.racing.layout import PIECES, make, with_fuel
 from app.gamestudio.engines.racing.model import COLS, Race, drive, line_of, race
 from app.gamestudio.engines.racing.pilot import Player, run, state_of
 from app.gamestudio.spec import Unsupported
@@ -65,7 +65,7 @@ def test_the_example_can_be_raced_to_its_end(pal):
     me = Player(spec, made.symbols)
     run(m, me, 5)
     t = until(m, 5, tap)
-    places = [race(tuple(x.rows), x.laps, x.rivals, x.pace).place for x in spec.plan]
+    places = [race(tuple(x.rows), x.laps, x.rivals, x.pace, x.tank).place for x in spec.plan]
     assert (me.wrong, t.state, t.kills, t.lives) == ([], "win", 5, spec.tries)
     assert t.score == sum(racing.POINTS[p - 1] * 100 for p in places)
     assert max(me.used) < (17000 if pal else 14400)
@@ -74,7 +74,7 @@ def test_the_example_can_be_raced_to_its_end(pal):
 @pytest.mark.parametrize("n", range(12))
 def test_the_program_keeps_the_rules_where_everything_is_next_to_everything(n):
     x = racing_rules.rules()[n]
-    m, me = machine(track(x["rows"], laps=x["laps"], rivals=x["rivals"], pace=x["pace"]))
+    m, me = machine(track(x["rows"], laps=x["laps"], rivals=x["rivals"], pace=x["pace"], tank=x["tank"]))
     r, y = me.read(m.memory), m.symbols
     for joy in racing_rules.sticks(n):
         was = m.memory[y["rtime"]]
@@ -170,6 +170,67 @@ def test_a_driver_who_brakes_and_steers_finishes_where_the_rules_say():
         r.step(drive(r))
     end = race(tuple(ROAD), 1, 6, 9)
     assert (r.place, r.steps, r.crashes) == (end.place, end.steps, end.crashes) and r.crashes == 0
+
+
+# ------------------------------------------------------------------ fuel
+PUMPS = [*ROAD[:30], *["......-fff----......"] * 2, *ROAD[32:]]
+
+
+@pytest.mark.parametrize("pal", [True, False])
+def test_a_car_needs_fuel_and_crawls_without_it(pal):
+    """Every step is compared by ``run``; here the tank is too small on purpose, so the car runs dry and is filled again."""
+    x = track(PUMPS, tank=20, laps=2, rivals=1, goal=1)
+    m, me = machine(x, pal=pal)
+    y, seen, low = m.symbols, set(), set()
+    r = me.read(m.memory)
+    assert r.tank == m.memory[y["tank"]] == 20
+    while m.memory[y["state"]] == 2:
+        was = m.memory[y["rtime"]]
+        stick = drive(r)
+        while m.memory[y["rtime"]] == was and m.memory[y["state"]] == 2:
+            m.frame(stick)
+        r.step(stick)
+        if not r.finished:
+            assert state_of(me.read(m.memory)) == state_of(r)
+        seen.add(r.tank)
+        low.add(bytes(m.memory[0x3000 + 920 : 0x3000 + 960]))
+    assert r.finished and seen == set(range(21)) and r.dry == 21
+    texts = {"".join(chr(c + 64) if 0 < c < 27 else chr(c) for c in row).strip() for row in low}
+    assert {"FUEL IS LOW!", "OUT OF FUEL"} <= texts
+    assert any("FUEL 012 SPEED" in t for t in texts), sorted(texts)[:9]
+
+
+def test_tracks_by_lot_with_fuel_can_be_raced():
+    for seed in (1, 2, 3):
+        plan = auto_plan(RacingSpec(fuel=True, levels=4, layout_seed=seed))
+        assert all(x.tank and any("fff" in r for r in x.rows) and not problem(x) for x in plan)
+        assert all(not race(tuple(x.rows), x.laps, x.rivals, x.pace, x.tank).dry for x in plan)
+    rows, tank = with_fuel(PUMPS)
+    assert rows == PUMPS and tank == 90
+    assert "ran out of fuel at row" in problem(track(PUMPS, tank=20, laps=3))
+
+
+def test_words_about_fuel():
+    assert from_text("a racing game with fuel")[0].fuel and from_text("a racing game with pit stops")[0].fuel
+    assert not from_text("a racing game")[0].fuel and not from_text("a racing game without fuel")[0].fuel
+    spec = engines.load(ENGINE.example)
+    full, said = change(spec, "add fuel")
+    assert full.fuel and all(x.tank for x in full.plan) and "Fuel: off to on" in said and not racing.problems(full)
+    none = change(full, "no fuel")[0]
+    assert not none.fuel and not any(x.tank or "f" in "".join(x.rows) for x in none.plan)
+    one = change(none, "add fuel to track 2")[0]
+    assert [bool(x.tank) for x in one.plan] == [False, True, False, False, False]
+    assert change(one, "a bigger tank on track 2")[0].plan[1].tank == one.plan[1].tank + 20
+    assert change(one, "make track 2 longer")[0].plan[1].tank
+    assert change(one, "no fuel on track 2")[0].plan == none.plan
+
+
+def test_a_game_without_fuel_has_nothing_of_it():
+    source = ENGINE.generate(RacingSpec(plan=[track()]))
+    assert "tank" not in source and "FUEL IS LOW" not in source
+    mixed = RacingSpec(plan=[track(), track(PUMPS, tank=90)])
+    assert checks.logic_test(build(mixed), mixed)["ok"]
+    assert "fill the tank" in ENGINE.studio.manual(mixed)
 
 
 # ------------------------------------------------------------------ words

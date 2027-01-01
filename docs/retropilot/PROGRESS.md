@@ -524,3 +524,13 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
   blaster to maze 2", "no second weapon".
 - Checked: maze tests and page tests, VICE on PAL and NTSC (picked up, used, maze finished, ten checks each).
 - Not checked: whether it makes the boss too easy. That needs people.
+
+### Fuel in racing games (after 0.40.0, not released)
+
+- Racing engine 1.2.0: letter `f`, pumps on the road, and for each track `tank`, the rows a full tank lasts (0: no fuel is needed). Every row costs one.
+  The gauge stands beside the speed; at a quarter the game says so. An empty tank makes the car as slow as beside the road, so it always gets on.
+- "With fuel", "add fuel to track 2", "a bigger tank on track 2", "no fuel". The track editor draws pumps, sets the tank and says where the studio's
+  driver runs dry. The line of the rivals leads over the pumps; the driver heads for one when the tank is less than three quarters full.
+- FIVE ROADS HOME needs fuel on MIDNIGHT MILE. Games saved before stay as they were: without a tank nothing of it is in the program.
+- Checked: racing tests and page tests, VICE on PAL and NTSC (ten checks each), the picture looked at.
+- Not checked: whether the tank sizes feel right. That needs people.

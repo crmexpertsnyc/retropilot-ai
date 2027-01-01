@@ -5,7 +5,7 @@ import { EXAMPLES, gameKind } from '../src/services/gameKinds.ts'
 import { Race, clock, dotsOf, lineOf, lookOf, mirrored, plainTrack, race, resized, tileOf, verdict, withPen } from '../src/services/trackPlan.ts'
 import type { Track } from '../src/services/trackPlan.ts'
 
-const track = (rows: string[], more: Partial<Track> = {}): Track => ({ name: '', look: 'auto', laps: 3, rivals: 5, pace: 4, goal: 3, rows, ...more })
+const track = (rows: string[], more: Partial<Track> = {}): Track => ({ name: '', look: 'auto', laps: 3, rivals: 5, pace: 4, goal: 3, tank: 0, rows, ...more })
 const read = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
 
 test('races go as in the studio, number for number', () => {
@@ -15,10 +15,10 @@ test('races go as in the studio, number for number', () => {
     const r = new Race(x)
     for (const [two] of (x.sticks as string).matchAll(/../g)) for (let i = 0; i < 5; i++) r.step(Number(two))
     const cars = r.cars.map((c) => [c.x & 255, c.row, c.sub, c.frac, c.dist, c.lane, c.lap, c.wait])
-    assert.deepEqual([r.x, r.vx, r.speed, r.frac, r.dist, r.row, r.sub, r.lap, r.boost, r.spin, r.crash, r.safe, ...cars], x.state)
+    assert.deepEqual([r.x, r.vx, r.speed, r.frac, r.dist, r.row, r.sub, r.lap, r.boost, r.spin, r.crash, r.safe, r.tank, ...cars], x.state)
     assert.equal(r.crashes, x.crashes)
     const end = race(x)
-    assert.deepEqual([end.place, end.steps, end.crashes], x.race)
+    assert.deepEqual([end.place, end.steps, end.crashes, end.dry], x.race)
   }
 })
 
@@ -50,6 +50,16 @@ test('a road that ends is found', () => {
   assert.match(verdict(track(rows)), /three cells.*row 21\./)
   assert.match(verdict(track(plainTrack(60), { pace: 9, goal: 1, laps: 1 })), /Too hard.*1st place/)
   assert.equal(clock(3 * 3000 + 7 * 50), '3:07')
+})
+
+test('a car without fuel crawls to the next pump', () => {
+  const pump = (at: number) => withPen(plainTrack(100), 9, at, 'f', 3)
+  assert.equal(race(track(pump(50), { tank: 110 })).dry, 0)
+  const thirsty = race(track(pump(50), { tank: 30 }))
+  assert.equal(thirsty.dry, 31)
+  assert.ok(thirsty.steps > race(track(pump(50), { tank: 110 })).steps)
+  assert.match(verdict(track(pump(50), { tank: 30 })), /ran out of fuel at row 31\./)
+  assert.equal(race(track(pump(50))).dry, 0)
 })
 
 test('pictures of cells, looks and words', () => {

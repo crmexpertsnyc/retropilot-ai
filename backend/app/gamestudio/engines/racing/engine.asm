@@ -1,4 +1,4 @@
-; RetroPilot engine: racing from above, version 1.0.0. Copyright (c) the RetroPilot authors, MIT license.
+; RetroPilot engine: racing from above, version 1.2.0. Copyright (c) the RetroPilot authors, MIT license.
 ; A road that scrolls down the whole picture on the Commodore 64: laps, up to six rivals, oil, ice, boosts, trees and water.
 ; "model.py" has the same rules, number for number: whoever changes one changes the other too.
 ; The part below "GENERATED" (settings, tracks, art, music, texts) is written for each game from its design.
@@ -16,6 +16,11 @@ sprptr  = $07F8
 other   = $03A0
 twop    = $72           ; two players
 who     = $73           ; whose turn it is: 0 or 1
+; endif
+; if fuel
+tank    = $74           ; rows the fuel still lasts, and how many a full tank does: 0 for a track without fuel
+full    = $75
+low     = $76
 ; endif
 tele    = $0340         ; what the game tells a tester (see README.md)
 shx     = $0368         ; the sprites of the next picture
@@ -140,8 +145,9 @@ ROAD    = 1
 ICE     = 2
 OIL     = 3
 PAD     = 4
-TREE    = 5
-WATER   = 7
+FUEL    = 5
+TREE    = 6
+WATER   = 8
 
 STITLE  = 0
 SREADY  = 1
@@ -625,7 +631,17 @@ pl2:    LDA score,X
         BPL pl2
         LDA lives
         ORA #48
-        STA panel+943
+        STA PTRIES
+; if fuel
+        LDA full                ; a track without fuel does not speak of it
+        BNE pl3
+        LDX #7
+        LDA #32
+pl4:    STA PFUEL-5,X
+        DEX
+        BPL pl4
+pl3:
+; endif
 ; if two
         JMP label
 ; else
@@ -704,9 +720,22 @@ nu4:    JSR digits
         LDX #2
 nu5:    LDA num,X
         ORA #48
-        STA panel+955,X
+        STA PSPEED,X
         DEX
         BPL nu5
+; if fuel
+        LDA full
+        BEQ nu9
+        LDA tank
+        LDY #0
+        JSR digits
+        LDX #2
+nu6:    LDA num,X
+        ORA #48
+        STA PFUEL,X
+        DEX
+        BPL nu6
+; endif
 nu9:    RTS
 
 ; how many are in front
@@ -972,6 +1001,14 @@ settrack:
         STA laps
         LDA lvriv,X
         STA nriv
+; if fuel
+        LDA lvtank,X
+        STA full
+        STA tank
+        LSR A
+        LSR A
+        STA low
+; endif
         LDA lvmaplo,X
         STA map
         STA rowp
@@ -1503,13 +1540,37 @@ dr1:    LDA on
         JSR sfx
 dr0:    LDA #NBOOST
         STA boost
-dr2:    LDA boost
+dr2:
+; if fuel
+        LDA on
+        CMP #FUEL
+        BNE dr2b
+        LDA tank                ; not much is missing: no sound
+        CLC
+        ADC #4
+        CMP full
+        BCS dr2a
+        LDA #2
+        JSR sfx
+dr2a:   LDA full
+        STA tank
+dr2b:
+; endif
+        LDA boost
         BEQ dr3
         DEC boost
 dr3:    LDA on                  ; how fast it can be here
         BEQ dr5
         CMP #TREE
         BCS dr5
+; if fuel
+        LDA full                ; an empty tank: it only crawls
+        BEQ dr4
+        LDA tank
+        ORA boost
+        BEQ dr5
+dr4:
+; endif
         LDX #<NTOP
         LDY #>NTOP
         LDA boost
@@ -1725,7 +1786,31 @@ fo3:    LDA row
         JSR say
 fo6:    PLA
         TAX
+; if fuel
+fo5:    LDA ended
+        BNE fo8
+        LDA tank                ; a row costs one
+        BEQ fo8
+        DEC tank
+        LDY #MDRY
+        LDA tank
+        BEQ fo7
+        CMP low                 ; a quarter is left
+        BNE fo8
+        LDY #MLOW
+fo7:    TXA
+        PHA
+        TYA
+        TAX
+        JSR say
+        LDA #1
+        JSR sfx
+        PLA
+        TAX
+fo8:    TXA
+; else
 fo5:    TXA
+; endif
 fo4:    STA sub
         RTS
 

@@ -32,7 +32,7 @@ from ...spec import (
     _which,
 )
 from ..common.words import fits, level_names, plain, sections_of, title_of
-from .layout import PIECES, make
+from .layout import FEWEST_TANK, MOST_TANK, PIECES, make, with_fuel
 from .model import COLS, MOST_RIVALS, TILES, line_of, race
 
 GENRE = "racing"
@@ -66,12 +66,13 @@ NAMES = {
     "city": ("MIDNIGHT MILE", "NEON LOOP"),
     "coast": ("PALM BAY", "LOW TIDE RUN"),
 }
+FUEL_WORDS = r"(?:fuel|petrol|gasoline|refuel\w*|pit.?stops?)\b"
 NOT_YET = (
     (r"co-?op\b|multiplayer|split.?screen|at the same time", "two players at the same time (they take turns)"),
     (r"\b3d\b|\bthree.dimensional\b|\bbehind the car\b|\bfirst.person\b|\bcockpit\b", "a view from behind the car"),
     (r"\bshoot\w*|\bweapons?\b|\bguns?\b|\bmissiles?\b", "weapons"),
     (r"\bupgrades?\b|\bgarage\b|\bbuy\b|\btuning\b", "buying parts for the car"),
-    (r"\bfuel\b|\bpit.?stops?\b", "fuel and pit stops"),
+    (r"\bpit.?stops?\b", "stopping in the pits (the tank is filled while driving over the pumps)"),
     (r"\bgears?\b|\bgear.?box\b", "changing gears"),
     (r"leader.?boards?", "online leaderboards"),
 )
@@ -86,12 +87,13 @@ class Track(BaseModel):
     rivals: int = Field(5, ge=1, le=MOST_RIVALS, description="other cars")
     pace: int = Field(4, ge=1, le=9, description="how fast the rivals are")
     goal: int = Field(3, ge=1, le=MOST_RIVALS, description="the last place that goes on to the next track")
+    tank: int = Field(0, ge=0, le=MOST_TANK, description="how many rows a full tank lasts; 0: the car needs no fuel")
     rows: list[str] = Field(
         min_length=FEWEST_ROWS,
         max_length=MOST_ROWS,
         description="the track as rows of 20 letters. The first row is the starting line, the cars drive to the next ones, "
         "and after the last row comes the first one again. - road, . ground that makes the car slow, i slippery road, o oil, "
-        "+ boost, T tree and H house, which stop the car, w water. The road has to be three cells wide everywhere.",
+        "+ boost, f fuel, T tree and H house, which stop the car, w water. The road has to be three cells wide everywhere.",
     )
 
     @field_validator("name")
@@ -137,6 +139,7 @@ class RacingSpec(BaseModel):
     rivals: int = Field(5, ge=1, le=MOST_RIVALS, description="other cars on each track")
     tries: int = Field(3, ge=1, le=5, description="races that can be lost before the game is over")
     two_players: bool = Field(False, description="on the title, one can choose two players who take turns with one joystick")
+    fuel: bool = Field(False, description="the car has a tank that is filled on the road; rivals need no fuel")
     pieces: list[Piece] = Field(list(PIECES), max_length=5, description="what tracks made by the studio are built from")
     look: Look = Field("auto", description="the landscape; auto: another one each time")
     palette: Palette = "ember"
@@ -213,6 +216,12 @@ class RacingSpec(BaseModel):
             if v[field] != old[field]:
                 for x in plan:
                     x[field] = v[field]
+        if v["fuel"] != old["fuel"]:
+            for x in plan:
+                if v["fuel"]:
+                    x |= fueled(Track(**x)).model_dump()
+                else:
+                    x |= {"tank": 0, "rows": [r.replace("f", "-") for r in x["rows"]]}
         if v["levels"] != self.levels:
             plan = plan[: v["levels"]] + [x.model_dump() for x in auto_plan(fresh)[len(plan) :]]
         return RacingSpec(**{**v, "plan": plan})
@@ -228,9 +237,20 @@ def look_of(spec: RacingSpec, track: Track, i: int) -> str:
 def with_pace(x: Track, pace: int) -> Track:
     """The track with rivals of this speed, or as fast as the studio's driver still beats with a place to spare."""
     for p in range(max(1, min(9, pace)), 1, -1):
-        if race(tuple(x.rows), x.laps, x.rivals, p).place <= max(1, x.goal - 1):
+        if race(tuple(x.rows), x.laps, x.rivals, p, x.tank).place <= max(1, x.goal - 1):
             return x.model_copy(update={"pace": p})
     return x.model_copy(update={"pace": 1})
+
+
+def fueled(x: Track) -> Track:
+    """The track with fuel on the road, and a tank the studio's driver gets along with."""
+    rows, tank = with_fuel(x.rows)
+    new = x.model_copy(update={"rows": rows, "tank": tank})
+    for more in range(tank, MOST_TANK + 1, 10):
+        new.tank = more
+        if line_of(tuple(rows)).bad or not race(tuple(rows), x.laps, x.rivals, x.pace, more).dry and not problem(new):
+            break
+    return with_pace(new, x.pace) if problem(new) else new
 
 
 def auto_track(spec: RacingSpec, i: int, seed: int | None = None, harder: float = 0, rows: int = 0) -> Track:
@@ -250,7 +270,8 @@ def auto_track(spec: RacingSpec, i: int, seed: int | None = None, harder: float 
         goal=max(1, round(spec.rivals * 0.6)),
         rows=list(make(spec.layout_seed if seed is None else seed, i, hard, size, tuple(use))),
     )
-    return with_pace(track, round(1 + 8 * hard))
+    track = with_pace(track, round(1 + 8 * hard))
+    return fueled(track) if spec.fuel else track
 
 
 def auto_plan(spec: RacingSpec) -> list[Track]:
@@ -262,7 +283,10 @@ def problem(x: Track) -> str:
     if bad := line_of(tuple(x.rows)).bad:
         at = ", ".join(str(n + 1) for n in bad[:4]) + (" and more" if len(bad) > 4 else "")
         return f"has no road of three cells all the way around: look at row {at}"
-    r = race(tuple(x.rows), x.laps, x.rivals, x.pace)
+    r = race(tuple(x.rows), x.laps, x.rivals, x.pace, x.tank)
+    if r.place > x.goal and r.dry:
+        seen = f"the studio's own driver ran out of fuel at row {r.dry}"
+        return f"is too hard: {seen}. A larger tank or more fuel on the road helps"
     if r.place > x.goal:
         seen = f"the studio's own driver came in {r.place} of {x.rivals + 1}, and place {x.goal} is needed"
         return f"is too hard: {seen}. Slower rivals help"
@@ -297,6 +321,13 @@ def _pieces(low: str) -> list[str]:
     gone = [p for p, w in PIECE_WORDS.items() if re.search(rf"\b(?:no|without)(?: any| the)? (?:{w})", low)]
     named = [p for p, w in PIECE_WORDS.items() if re.search(w, low) and p not in gone]
     return named or [p for p in PIECES if p not in gone]
+
+
+def wants_fuel(low: str) -> bool | None:
+    """Whether a sentence asks for fuel, or asks to leave it out. None: it says nothing about it."""
+    if not re.search(rf"\b{FUEL_WORDS}", low):
+        return None
+    return not re.search(rf"\b(?:no|without|remove|drop)(?: any| the| all| need for| need to)* {FUEL_WORDS}", low)
 
 
 def from_text(text: str) -> tuple[RacingSpec, list[str]]:
@@ -343,6 +374,7 @@ def from_text(text: str) -> tuple[RacingSpec, list[str]]:
     alone = r"\b(?:no|without)(?: an?y?)? (?:two|2)[- ]player|\b(?:single|one|1)[- ]player only\b|\bonly (?:one|1) player\b"
     v["two_players"] = not re.search(alone, low)
     about = re.sub(r"[\"“][^\"”]*[\"”]", " ", low)
+    v["fuel"] = bool(wants_fuel(about))
     v["pieces"] = _pieces(about) if not long else list(PIECES)
     if not long:
         if not re.search(_ABOUT, about) and (look := _look(about)):
@@ -387,8 +419,10 @@ def clock(steps: int) -> str:
 
 
 def describe(x: Track) -> str:
-    r = race(tuple(x.rows), x.laps, x.rivals, x.pace)
-    return f"{_s(x.laps, 'lap')} of {len(x.rows)} rows, {_s(x.rivals, 'rival')} of speed {x.pace}, about {clock(r.steps)}"
+    r = race(tuple(x.rows), x.laps, x.rivals, x.pace, x.tank)
+    return f"{_s(x.laps, 'lap')} of {len(x.rows)} rows, {_s(x.rivals, 'rival')} of speed {x.pace}, about {clock(r.steps)}" + (
+        f", fuel for {x.tank} rows" if x.tank else ""
+    )
 
 
 def level_changes(old: RacingSpec, new: RacingSpec) -> list[str]:
@@ -404,7 +438,13 @@ def level_changes(old: RacingSpec, new: RacingSpec) -> list[str]:
         else:
             more += [
                 f"{label}: {getattr(before, k)} to {getattr(x, k)}"
-                for k, label in (("laps", "laps"), ("rivals", "rivals"), ("pace", "speed of rivals"), ("goal", "place needed"))
+                for k, label in (
+                    ("laps", "laps"),
+                    ("rivals", "rivals"),
+                    ("pace", "speed of rivals"),
+                    ("goal", "place needed"),
+                    ("tank", "rows a tank lasts"),
+                )
                 if getattr(before, k) != getattr(x, k)
             ]
         if x.name and (before is None or x.name != before.name):
@@ -453,6 +493,12 @@ def level_wish(spec: RacingSpec, text: str) -> RacingSpec | None:
         for field, word in (("laps", "laps?"), ("rivals", "(?:rivals?|opponents?|other cars|cars)")):
             if n := re.search(rf"\b{_NUM} (?:\w+ )?{word}\b", about):
                 x[field], done = max(1, min(_most(field), _number(n[1]))), True
+        if (fuel := wants_fuel(about)) is not None:
+            x |= fueled(Track(**x)).model_dump() if fuel else {"tank": 0, "rows": [r.replace("f", "-") for r in x["rows"]]}
+            done = True
+        size = re.search(r"\b(?:(bigger|larger)|smaller)\b", about)
+        if x["tank"] and size and re.search(r"\btank\b", about):
+            x["tank"], done = max(FEWEST_TANK, min(MOST_TANK, x["tank"] + (20 if size[1] else -20))), True
         harder = re.search(r"\b(harder|tougher|faster|too easy)\b|\b(easier|slower|too hard)\b", about)
         length = re.search(r"\b(longer|too short)\b|\b(shorter|too long)\b", about)
         fresh = re.search(r"\b(new|another|different|other|redesign|change)\b(?! (?:name|color|look))", about)
@@ -460,8 +506,9 @@ def level_wish(spec: RacingSpec, text: str) -> RacingSpec | None:
             size = len(x["rows"]) + ((30 if length[1] else -30) if length else 0)
             others = sum(len(y["rows"]) for y in plan) - len(x["rows"])
             size = max(FEWEST_ROWS, min(MOST_ROWS, ALL_ROWS - others, size))
-            new = auto_track(spec, i, zlib.crc32(repr(x["rows"]).encode()), rows=size)
-            x |= {"rows": new.rows, "pace": new.pace}
+            like = spec.model_copy(update={"fuel": bool(x["tank"])})
+            new = auto_track(like, i, zlib.crc32(repr(x["rows"]).encode()), rows=size)
+            x |= {"rows": new.rows, "pace": new.pace, "tank": new.tank}
             done = True
         elif harder:
             _speed(x, i, 1 if harder[1] else -1)
@@ -524,6 +571,8 @@ def change(spec: RacingSpec, text: str) -> tuple[RacingSpec, list[str]]:
             w.done.append("The tracks you have stay as they are; this counts for new ones")
     if m := re.search(r"\b(no|without|remove)?(?: the| a| an)* ?(?:two|2|second)[- ]players?\b", low):
         w.put("two_players", "Two players who take turns", not m[1])
+    if not named and (fuel := wants_fuel(low)) is not None:
+        w.put("fuel", "Fuel", fuel)
     if not named and (look := _look(low)):
         w.put("look", "Landscape", look)
         w.low = re.sub(r"\blooks?\b", "", w.low)  # else "look" would mean the colors too

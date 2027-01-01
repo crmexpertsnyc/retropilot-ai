@@ -5,10 +5,12 @@ from __future__ import annotations
 import random
 from functools import lru_cache
 
-from .model import COLS
+from .model import COLS, line_of
 
 PIECES = ("oil", "boosts", "ice", "water", "islands")
 START = 14  # straight rows for the grid
+FEWEST_TANK, MOST_TANK = 20, 240
+APART = 45  # rows between two places with fuel, about
 
 
 def _middle(r: random.Random, n: int, hard: float, half: float) -> list[float]:
@@ -110,3 +112,28 @@ def make(seed: int, number: int, hard: float, rows: int, pieces: tuple[str, ...]
             if grid[i][c] == "." and set(near) <= set(".T") and r.random() < 0.16:
                 grid[i][c] = "H" if r.random() < 0.25 else "T"
     return tuple("".join(x) for x in grid)
+
+
+def with_fuel(rows: list[str] | tuple[str, ...]) -> tuple[list[str], int]:
+    """The track with fuel at both sides of the road in turn, and how many rows a tank has to last: one place can't be missed.
+    Fuel that is there already stays."""
+    out, n = list(rows), len(rows)
+    if not any("f" in r for r in out):
+        line, many = line_of(tuple(out)).at, max(1, round(n / APART))
+        for k in range(many):
+            want = round((k + 0.6) * n / many)
+            for d in sorted(range(-15, 16), key=abs):
+                at = want + d
+                if not START <= at < n - 2:
+                    continue
+                c = line[at] >> 3
+                near = range(max(1, c - 4), min(COLS - 3, c + 3))
+                free = [s for s in near if all(out[at + i][s : s + 3] == "---" for i in (0, 1))]
+                if free:
+                    s = free[0] if k % 2 else free[-1]
+                    for i in (0, 1):
+                        out[at + i] = out[at + i][:s] + "fff" + out[at + i][s + 3 :]
+                    break
+    at = [i for i, r in enumerate(out) if "f" in r]
+    gaps = [(b - a) % n or n for a, b in zip(at, [*at[1:], *at[:1]], strict=True)] or [n]
+    return out, min(MOST_TANK, max(FEWEST_TANK, 5 * round(max(gaps) * 0.3)))
