@@ -48,7 +48,7 @@ CLOCK += r"(?! ?(?:tower|maker|shop|work|face))"
 USUAL_SECONDS = 6
 Look = Literal["auto", "store", "frost", "garden", "ruins", "station"]
 LOOKS: tuple[Look, ...] = ("store", "frost", "garden", "ruins", "station")
-Piece = Literal["ice", "crates", "cracks", "gates", "arrows"]
+Piece = Literal["ice", "crates", "cracks", "gates", "arrows", "pads"]
 LOOK_WORDS = (
     ("frost", r"\bsnow\w*|\bicy\b|\bice (?:cave|palace|world|castle|land)s?\b|\bfrozen\b|\bfrost\w*|\bwinter\b|\bglacier\b"),
     ("garden", r"\bgardens?\b|\bhedges?\b|\bwoods?\b|\bforests?\b|\bjungle\b|\bparks?\b|\bmeadows?\b"),
@@ -62,8 +62,11 @@ PIECE_WORDS = {
     "cracks": r"\bcrack(?:s|ed)?\b|\bbreaking floors?\b|\bcrumbl\w+",
     "gates": r"\bgates?\b",
     "arrows": r"\barrows?\b|\bone.way\b",
+    "pads": r"\bteleport\w*|\bportals?\b|\bwarps?\b",
 }
-LABELS = {"ice": "Ice", "crates": "Crates", "cracks": "Cracked floor", "gates": "Gates", "arrows": "Arrows"}
+LABELS = {
+    "ice": "Ice", "crates": "Crates", "cracks": "Cracked floor", "gates": "Gates", "arrows": "Arrows", "pads": "Teleporters",
+}  # fmt: skip
 HINTS = {
     "": "FIND ALL GEMS, THEN THE WAY OUT",
     "ice": "ON ICE YOU SLIDE TO THE NEXT STOP",
@@ -71,6 +74,7 @@ HINTS = {
     "cracks": "CRACKED FLOOR BREAKS BEHIND YOU",
     "gates": "PLATES OPEN THE GATES",
     "arrows": "ARROWS CAN BE CROSSED ONE WAY ONLY",
+    "pads": "STEP ON A PAD, COME OUT AT THE OTHER",
 }
 NAMES = {
     "store": ("THE STOREROOM", "NIGHT DELIVERY", "TOO MANY CRATES", "THE BACK DOOR"),
@@ -99,7 +103,8 @@ class Board(BaseModel):
         description="11 rows of 20 letters: # wall, space nothing, . floor, P start (one), E way out (one), o gem, i ice: who "
         "steps on it slides on, * gem on ice, B crate, b crate on ice, X crate on a plate, T plate, O hole that a crate fills, "
         "x cracked floor that breaks behind the player, G gate, open while a crate stands on every plate, ^ v < > floor that "
-        "can only be entered this way. The outermost cells are # or space.",
+        "can only be entered this way, @ teleporter (none or two): who steps on one stands on the "
+        "other. The outermost cells are # or space.",
     )
 
     @field_validator("name", "hint")
@@ -119,6 +124,8 @@ class Board(BaseModel):
             raise ValueError("at the edge of a board there can only be walls or nothing")
         if line.count("P") != 1 or line.count("E") != 1:
             raise ValueError("a board needs one start and one way out")
+        if line.count("@") not in (0, 2):
+            raise ValueError("a board has two teleporters or none")
         if sum(line.count(c) for c in "o*") > MOST_GEMS:
             raise ValueError(f"a board has at most {MOST_GEMS} gems")
         return v
@@ -143,7 +150,7 @@ class PuzzleSpec(BaseModel):
     use: Literal["personal", "commercial"] = "personal"
     difficulty: Difficulty = "normal"
     levels: int = Field(10, ge=1, le=MAX_LEVELS, description="how many boards")
-    pieces: list[Piece] = Field(list(PIECES), max_length=5, description="what boards made by the studio are built from")
+    pieces: list[Piece] = Field(list(PIECES), max_length=6, description="what boards made by the studio are built from")
     look: Look = Field("auto", description="how the boards look; auto: another look each time")
     seconds: int = Field(0, ge=0, le=20, description="a clock: seconds for each move of the goal, and ten more; 0: no time limit")
     palette: Palette = "ocean"

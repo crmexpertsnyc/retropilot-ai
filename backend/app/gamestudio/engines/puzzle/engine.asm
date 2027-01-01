@@ -98,6 +98,7 @@ tmin    = $5A           ; the clock: minutes, tens of seconds, seconds
 tten    = $5B
 tone    = $5C
 tframe  = $5D           ; steps until the next second
+pads    = $5E           ; the cells of the two teleporters, EOR: with one of them it gives the other
 
 FLOOR   = 0
 WALL    = 1
@@ -111,10 +112,11 @@ ARROWS  = 8
 GEM     = 12
 ICEGEM  = 13
 VOID    = 14
-OPENGATE = 15           ; only for drawing
-OPENEXIT = 16
-CRATES  = 17
-INSIDE  = 18            ; a wall with a wall below it
+PAD     = 15
+OPENGATE = 16           ; only for drawing
+OPENEXIT = 17
+CRATES  = 18
+INSIDE  = 19            ; a wall with a wall below it
 
 STITLE  = 0
 SREADY  = 1
@@ -814,8 +816,19 @@ sb2:    JSR drawcell
 count:  LDX #0
         STX gems
         STX plates
+        STX pads
         LDY #220
 co1:    LDA cells-1,Y
+        CMP #PAD
+        BNE co0
+        TYA
+        TAX
+        DEX
+        TXA
+        EOR pads
+        STA pads
+        JMP co4
+co0:
         CMP #PLATE
         BEQ co3
         CMP #GEM
@@ -1232,7 +1245,7 @@ mo5:    JSR lamps
         LDY place
         LDA cells,Y
         CMP #ICE
-        BNE mo6
+        BNE mo8
         LDX way
         TYA
         CLC
@@ -1243,6 +1256,13 @@ mo5:    JSR lamps
         BCC mo6
         JSR playerstep
         JMP mo7
+mo8:    CMP #PAD                ; on a teleporter: now they stand on the other one
+        BNE mo6
+        TYA
+        EOR pads
+        STA place
+        LDA #4
+        JSR sfx
 mo6:    LDA #0
         STA pon
 mo7:    LDA #0
@@ -1651,7 +1671,7 @@ facex:  .byte 1,1,0,2
 facepic:
         .byte SPUP,SPDOWN,SPSIDE+NPICS,SPSIDE
 ; 0 can be entered, 1 not, 2 to 5 only this way, 255 when all plates are down
-enter:  .byte 0,1,0,0,1,0,255,0,2,3,4,5,0,0,1
+enter:  .byte 0,1,0,0,1,0,255,0,2,3,4,5,0,0,1,0
 hop:    .byte 0,252,249,247,246,247,249,252
 starch: .byte 90,91,92,93
 mark1:  .byte $52,$50,$47,$53,1

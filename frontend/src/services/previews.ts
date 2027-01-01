@@ -25,7 +25,7 @@ export const PREVIEWS: Record<string, Preview> = {
   },
   'c64-puzzle': {
     does: 'You slide over ice, push crates onto plates and find every gem in as few moves as you can.',
-    features: ['Boards the studio solves before you do', 'Ice, cracks, arrows, plates and gates', 'Take back moves or start the board again', 'Stars for short solutions'],
+    features: ['Boards the studio solves before you do', 'Ice, cracks, arrows, plates, gates and teleporters', 'Take back moves or start the board again', 'Stars for short solutions'],
     picture: 'A board with crates, plates and gates',
   },
   'c64-maze-shooter': {

@@ -40,6 +40,7 @@ picture model (C). A and most of B and C can be built without them.
 | **Fuel** in the Racing Studio | Built after 0.40.0, not released yet |
 | **Two players who take turns** in the 3D Studio | Built after 0.40.0, not released yet |
 | **A time limit** in puzzle games | Built after 0.40.0, not released yet |
+| **Teleporters** in puzzle games | Built after 0.40.0, not released yet |
 | **A boss** in the 3D Studio | Built after 0.40.0, not released yet |
 | **Hidden doors** in the 3D Studio | Built after 0.40.0, not released yet |
 | **Super CRM Brothers on the C64 Ultimate**, with its extra memory | Lessons, questions and secret rooms are in the C64 game since 0.37.0, large pictures after each level (packed, so they need no extra memory) and special moves since 0.38.0, levels of 7 and 8 screens since 0.39.0; the rest is not built. The smaller CRM Quest: Pipeline Run runs on every C64 and is one click away since 0.37.0 |

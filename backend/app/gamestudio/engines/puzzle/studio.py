@@ -105,7 +105,7 @@ def logic_checks(build: Any, spec: PuzzleSpec) -> tuple[list[dict[str, Any]], di
 
 
 # ------------------------------------------------------------------ pictures and texts
-_TILE = dict(zip((2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13), THINGS, strict=False))
+_TILE = dict(zip((2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15), THINGS, strict=False))
 
 
 def draw_board(c: Cover, rows: list[str], look: str, x: int, y: int, scale: int = 2) -> None:
@@ -189,6 +189,7 @@ def manual(spec: PuzzleSpec) -> str:
         ("x", "Cracked floor", "Holds you once, then it is a hole"),
         ("G", "Gate", "Open as long as a crate stands on every plate"),
         ("^v<>", "Arrow", "Can only be entered the way it points. Crates can't go there"),
+        ("@", "Teleporter", "Step on it and you stand on the other one. Crates can't go there"),
         ("E", "Way out", "Its door is open when it shines white"),
     )
     clock = (
@@ -233,7 +234,10 @@ def listing(spec: PuzzleSpec) -> dict[str, str]:
     """The parts of a store page that depend on the kind of game."""
     lv = levels(spec)
     cells = "".join("".join(x["rows"]) for x in lv)
-    kinds = (("i*b", "ice"), ("BbX", "crates"), ("x", "cracked floor"), ("G", "gates"), ("^v<>", "arrows"), ("o*", "gems"))
+    kinds = (
+        *(("i*b", "ice"), ("BbX", "crates"), ("x", "cracked floor"), ("G", "gates"), ("^v<>", "arrows"), ("@", "teleporters")),
+        ("o*", "gems"),
+    )
     things = [name for letters, name in kinds if any(c in cells for c in letters)] or ["walls"]
     moves = sorted(x["moves"] for x in lv)
     told = ", ".join(things[:-1]) + (" and " if len(things) > 1 else "") + things[-1]

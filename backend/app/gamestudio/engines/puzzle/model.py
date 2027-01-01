@@ -14,11 +14,11 @@ from typing import Any
 COLS, ROWS = 20, 11
 FLOOR, WALL, ICE, PLATE, HOLE, CRACK, GATE, EXIT = range(8)
 ARROWS = 8  # to 11: up, down, left, right
-GEM, ICEGEM, VOID = 12, 13, 14
+GEM, ICEGEM, VOID, PAD = 12, 13, 14, 15
 CRATE = 128
 KINDS = {
     ".": FLOOR, "#": WALL, "i": ICE, "T": PLATE, "O": HOLE, "x": CRACK, "G": GATE, "E": EXIT, "^": 8, "v": 9, "<": 10, ">": 11,
-    "o": GEM, "*": ICEGEM, " ": VOID, "P": FLOOR, "B": FLOOR | CRATE, "b": ICE | CRATE, "X": PLATE | CRATE,
+    "o": GEM, "*": ICEGEM, " ": VOID, "P": FLOOR, "B": FLOOR | CRATE, "b": ICE | CRATE, "X": PLATE | CRATE, "@": PAD,
 }  # fmt: skip
 TILES = "".join(KINDS)
 UP, DOWN, LEFT, RIGHT = range(4)
@@ -44,6 +44,12 @@ def walks(cells: bytes | bytearray, to: int, way: int) -> bool:
     if k == GATE:
         return PLATE not in cells
     return not ARROWS <= k < GEM or k - ARROWS == way
+
+
+def other(cells: bytes | bytearray, at: int) -> int:
+    """Where a teleporter leads to. A board has none or two."""
+    first = cells.index(PAD)
+    return first if first != at else max(cells.find(PAD, at + 1), at)
 
 
 def turn(cells: bytes, at: int, way: int) -> tuple[bytes, int] | None:
@@ -77,6 +83,8 @@ def turn(cells: bytes, at: int, way: int) -> tuple[bytes, int] | None:
             now[at] = FLOOR
         elif now[at] == ICEGEM:
             now[at] = ICE
+        elif now[at] == PAD:
+            return bytes(now), other(now, at)
         if now[at] != ICE or not walks(now, at + d, way):
             return bytes(now), at
 

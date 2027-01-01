@@ -5,9 +5,9 @@ from __future__ import annotations
 import random
 from functools import lru_cache
 
-from .model import COLS, ROWS, STEP, Found, cells_of, solve
+from .model import COLS, PAD, ROWS, STEP, Found, cells_of, solve, turn
 
-PIECES = ("ice", "crates", "cracks", "gates", "arrows")
+PIECES = ("ice", "crates", "cracks", "gates", "arrows", "pads")
 TRIES, LOOK = 70, 5000
 
 
@@ -30,6 +30,14 @@ def _draw(r: random.Random, wide: int, high: int, hard: float, use: tuple[str, .
         x = r.randint(wide // 2, wide - 2)
         grid |= {(x, y): "#" for y in range(high)}
         grid[x, r.randrange(high)] = "G"
+    if "pads" in use:  # a wall without an opening, and a teleporter on each side
+        x = r.randint(1, wide // 2 - 1) if "gates" in use else r.randint(2, wide - 3)
+        grid |= {(x, y): "#" for y in range(high)}
+        for side in (range(x), range(x + 1, wide)):
+            spots = [p for p, c in grid.items() if p[0] in side and c in ".i"]
+            if not spots:
+                return None
+            grid[r.choice(spots)] = "@"
     things = ["P", "E"]
     crates = 0
     if "crates" in use or "gates" in use:
@@ -67,10 +75,13 @@ def trimmed(rows: list[str]) -> list[str]:
     seen, todo = {flat.index("P")}, [flat.index("P")]
     while todo:
         at = todo.pop()
-        for d in STEP:
-            if at + d not in seen and flat[at + d] not in "# ":
-                seen.add(at + d)
-                todo.append(at + d)
+        near = [at + d for d in STEP]
+        if flat[at] == "@":
+            near += [i for i, c in enumerate(flat) if c == "@"]
+        for to in near:
+            if to not in seen and flat[to] not in "# ":
+                seen.add(to)
+                todo.append(to)
     out = []
     for i, c in enumerate(flat):
         x, y = i % COLS, i // COLS
@@ -84,6 +95,14 @@ def trimmed(rows: list[str]) -> list[str]:
 def _uses(rows: list[str], found: Found) -> bool:
     """Something in the board has to matter: a way that never turns or that needs no thought is not a puzzle."""
     moves = found.moves or ()
+    if "@" in "".join(rows):  # the way out needs the teleporters
+        cells, at = cells_of(rows)
+        through = False
+        for way in moves:
+            cells, at = turn(cells, at, way) or (cells, at)
+            through |= cells[at] == PAD
+        if not through:
+            return False
     return len(set(moves)) > 2 and sum(a != b for a, b in zip(moves, moves[1:], strict=False)) >= len(moves) // 4
 
 
@@ -112,7 +131,7 @@ def make(seed: int, number: int, hard: float, use: tuple[str, ...]) -> tuple[str
 
 
 def _needs(use: tuple[str, ...]) -> str:
-    return "".join({"ice": "i", "crates": "BT", "cracks": "x", "gates": "G", "arrows": ""}[p] for p in use)
+    return "".join({"ice": "i", "crates": "BT", "cracks": "x", "gates": "G", "arrows": "", "pads": "@"}[p] for p in use)
 
 
 # in the very unlikely case that the lot finds nothing
