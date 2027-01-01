@@ -134,7 +134,7 @@ class C64Dialer:
             gid = self.terminal_game_id()
             if gid is None:
                 raise DialError("CCGMS isn't in your library yet — press \"Add CCGMS\" first")
-            job = await self.c.launcher.launch(gid, source="ui", wait=True)
+            job = (await self.c.targets.c64u.start(gid, source="ui", wait=True)).job
             if job.status == "failed":
                 raise DialError(f"CCGMS didn't start: {job.error}")
             if await self._wait_for({"ready": r"IALER"}, 20) != "ready":

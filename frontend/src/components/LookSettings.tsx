@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { APP_NAME, BROWSER_PLAY } from '../edition'
+import { APP_NAME } from '../edition'
 import { COLORS, HOME_PARTS, MAX_PINS, PLAIN_LOOK, THEMES, setLook, useLook, wears } from '../services/look'
 import type { Look } from '../services/look'
 import { OPENINGS } from '../opening/draw'
@@ -78,7 +78,7 @@ function OpeningSettings() {
 /** Settings, Look: every change shows at once and is kept on this device. */
 export function LookSettings() {
   const look = useLook(), legacy = look.ui === 'legacy'
-  const pages = PAGES.filter((p) => BROWSER_PLAY || !p.browserPlay)
+  const pages = PAGES
   const flip = (list: string[], x: string) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x])
   const full = look.pins.length >= MAX_PINS
   return (

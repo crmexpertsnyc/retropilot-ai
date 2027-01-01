@@ -89,3 +89,4 @@
 .site-list li { min-width: 0; overflow-wrap: anywhere; }
 .shelf { margin: .8rem 0; max-height: 640px; overflow-y: auto; }
 .shelf .store-cover { cursor: default; }
+.shop-fits { color: var(--accent); }

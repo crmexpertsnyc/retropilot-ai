@@ -1,6 +1,6 @@
 {
  "version": "1",
- "updated": "2026-10-03",
+ "updated": "2026-12-25",
  "disclosure": "Links go to the sellers' own shops; the console doesn't sell anything. Links marked 🔗 are affiliate links: the seller may pay a small commission at no extra cost to you. Prices are a guide; the seller's page is what counts.",
  "sellers": [
   {
@@ -106,6 +106,27 @@
    "name": "Ray Carlsen",
    "url": "https://portcommodore.com/rcarlsen/",
    "country": "USA",
+   "affiliate": false
+  },
+  {
+   "id": "amigastore",
+   "name": "AMIGAstore.eu",
+   "url": "https://amigastore.eu/en/",
+   "country": "Spain",
+   "affiliate": false
+  },
+  {
+   "id": "retropassion",
+   "name": "RetroPassion",
+   "url": "https://www.retropassion.co.uk/",
+   "country": "UK",
+   "affiliate": false
+  },
+  {
+   "id": "retrogames",
+   "name": "Retro Games Ltd",
+   "url": "https://retrogames.biz/",
+   "country": "UK",
    "affiliate": false
   }
  ],
@@ -798,6 +819,332 @@
      "url": "https://www.protovision.games/shop/product_info.php?products_id=400",
      "price": 45,
      "currency": "EUR"
+    }
+   ]
+  },
+  {
+   "id": "thea1200",
+   "name": "THEA1200",
+   "category": "computers",
+   "systems": [
+    "amiga"
+   ],
+   "fits": "A computer of its own",
+   "description": "New full-size computer in the style of the A1200, with a working keyboard, HDMI, 25 built-in games, a mouse and a gamepad. It emulates an Amiga; it isn't original hardware.",
+   "tags": [
+    "computer",
+    "hdmi"
+   ],
+   "links": [
+    {
+     "seller": "retrogames",
+     "url": "https://retrogames.biz/products/thea1200/"
+    }
+   ]
+  },
+  {
+   "id": "ca-psu",
+   "name": "CA-PSU power supply",
+   "category": "power",
+   "systems": [
+    "amiga"
+   ],
+   "fits": "A500, A600, A1200",
+   "description": "New external power supply with a strong 5 V line for expanded machines.",
+   "tags": [
+    "psu"
+   ],
+   "links": [
+    {
+     "seller": "icomp",
+     "url": "https://shop.icomp.de/index.php/en/shop/product/ca-psu.html",
+     "price": 79.97,
+     "currency": "EUR"
+    }
+   ]
+  },
+  {
+   "id": "amiga-gotek",
+   "name": "Internal USB floppy emulator (Gotek)",
+   "category": "storage",
+   "systems": [
+    "amiga"
+   ],
+   "fits": "A500, A500+, A600, A1200",
+   "description": "Replaces the internal floppy drive and loads disk images from a USB stick.",
+   "tags": [
+    "floppy-emulator",
+    "disk-drive"
+   ],
+   "links": [
+    {
+     "seller": "amigastore",
+     "url": "https://amigastore.eu/en/676-internal-usb-floppy-emulator-gotek-for-amiga-500-600-and-1200.html",
+     "price": 39.7,
+     "currency": "EUR"
+    }
+   ]
+  },
+  {
+   "id": "hxc-rev-c",
+   "name": "HxC SD floppy emulator Rev C",
+   "category": "storage",
+   "systems": [
+    "amiga"
+   ],
+   "fits": "Machines with a 34-pin floppy connector",
+   "description": "SD-card floppy emulator with a 34-pin connector and on-screen disk selection on the Amiga.",
+   "tags": [
+    "floppy-emulator",
+    "sd-storage",
+    "disk-drive"
+   ],
+   "links": [
+    {
+     "seller": "lotharek",
+     "url": "https://lotharek.pl/productdetail.php?id=30",
+     "price": 290.83,
+     "currency": "PLN"
+    }
+   ]
+  },
+  {
+   "id": "amiga-cf-ide",
+   "name": "CF card adapter for the IDE port (buffered)",
+   "category": "storage",
+   "systems": [
+    "amiga"
+   ],
+   "fits": "A600, A1200",
+   "description": "Adds a CompactFlash slot as a silent hard disk, and keeps a 44-pin IDE connector.",
+   "tags": [
+    "cf-storage",
+    "hard-disk"
+   ],
+   "links": [
+    {
+     "seller": "amigastore",
+     "url": "https://amigastore.eu/en/891-a1200600-cf-ide-adapter-buffered.html",
+     "price": 29.95,
+     "currency": "EUR"
+    }
+   ]
+  },
+  {
+   "id": "aca1211",
+   "name": "ACA1211 memory card",
+   "category": "expansion",
+   "systems": [
+    "amiga"
+   ],
+   "fits": "A1200",
+   "description": "Adds about 11 MB of memory and speeds up the IDE port, without changing the processor.",
+   "tags": [
+    "memory",
+    "fast-ram"
+   ],
+   "links": [
+    {
+     "seller": "icomp",
+     "url": "https://shop.icomp.de/index.php/en/shop/product/aca1211.html",
+     "price": 99.96,
+     "currency": "EUR"
+    }
+   ]
+  },
+  {
+   "id": "aca1234",
+   "name": "ACA1234 accelerator",
+   "category": "expansion",
+   "systems": [
+    "amiga"
+   ],
+   "fits": "A1200, ACA500plus",
+   "description": "68030 accelerator with 127 MB of memory and a CF card slot. The price depends on the speed you choose.",
+   "tags": [
+    "accelerator",
+    "memory",
+    "cf-storage"
+   ],
+   "links": [
+    {
+     "seller": "icomp",
+     "url": "https://shop.icomp.de/index.php/en/shop/product/ACA1234.html",
+     "price": 232.26,
+     "currency": "EUR"
+    }
+   ]
+  },
+  {
+   "id": "aca1240-1260",
+   "name": "ACA1240/1260 accelerators",
+   "category": "expansion",
+   "systems": [
+    "amiga"
+   ],
+   "fits": "A1200, ACA500plus",
+   "description": "Accelerator with a 68040 or 68060 processor, its own memory and a fan. The price depends on the processor.",
+   "tags": [
+    "accelerator",
+    "memory"
+   ],
+   "links": [
+    {
+     "seller": "icomp",
+     "url": "https://shop.icomp.de/index.php/en/shop/product/ACA1240-1260.html",
+     "price": 423.27,
+     "currency": "EUR"
+    }
+   ]
+  },
+  {
+   "id": "tf1260",
+   "name": "Terrible Fire 1260, 128 MB + IDE",
+   "category": "expansion",
+   "systems": [
+    "amiga"
+   ],
+   "fits": "A1200",
+   "description": "Accelerator with 128 MB of memory and a fast IDE port. Check on the page whether the processor is included.",
+   "tags": [
+    "accelerator",
+    "memory"
+   ],
+   "links": [
+    {
+     "seller": "amigastore",
+     "url": "https://amigastore.eu/en/873-terrible-fire-1260-128mb-ide.html",
+     "price": 219.9,
+     "currency": "EUR"
+    }
+   ]
+  },
+  {
+   "id": "pistorm32-lite-cm4",
+   "name": "PiStorm32-Lite with Raspberry Pi CM4",
+   "category": "expansion",
+   "systems": [
+    "amiga"
+   ],
+   "fits": "A1200",
+   "description": "Raspberry Pi accelerator with HDMI, USB and Ethernet through the trapdoor.",
+   "tags": [
+    "accelerator",
+    "hdmi",
+    "network"
+   ],
+   "links": [
+    {
+     "seller": "amigastore",
+     "url": "https://amigastore.eu/en/967-pistorm32-lite-cm4-amiga-1200.html",
+     "price": 234.95,
+     "currency": "EUR"
+    }
+   ]
+  },
+  {
+   "id": "indivision-flickerfixer",
+   "name": "Flicker fixer / scan doubler",
+   "category": "video",
+   "systems": [
+    "amiga"
+   ],
+   "fits": "Versions for OCS/ECS, A1200/A4000T and A4000D/CD32",
+   "description": "Shows the Amiga's picture on a modern flat screen. Choose the version for your model; the price depends on it.",
+   "tags": [
+    "video-cable",
+    "flicker-fixer"
+   ],
+   "links": [
+    {
+     "seller": "icomp",
+     "url": "https://shop.icomp.de/index.php/en/shop/product/Flickerfixer_Scandoubler.html",
+     "price": 135.91,
+     "currency": "EUR"
+    }
+   ]
+  },
+  {
+   "id": "amiga-scart",
+   "name": "Amiga SCART cable HQ",
+   "category": "video",
+   "systems": [
+    "amiga"
+   ],
+   "fits": "Any Amiga",
+   "description": "2 m RGB SCART cable with stereo sound plugs, for a TV with a full SCART input.",
+   "tags": [
+    "video-cable"
+   ],
+   "links": [
+    {
+     "seller": "lotharek",
+     "url": "https://lotharek.pl/productdetail.php?id=343",
+     "price": 151.74,
+     "currency": "PLN"
+    }
+   ]
+  },
+  {
+   "id": "micromys-v5",
+   "name": "Micromys V5 mouse adapter",
+   "category": "input",
+   "systems": [
+    "amiga"
+   ],
+   "fits": "Amiga; the wide version doesn't fit the A600",
+   "description": "Connects a PS/2 mouse to the mouse port. Has an Amiga mode and supports other classic computers.",
+   "tags": [
+    "mouse"
+   ],
+   "links": [
+    {
+     "seller": "icomp",
+     "url": "https://shop.icomp.de/index.php/en/shop/product/micromys-v5.html",
+     "price": 34.07,
+     "currency": "EUR"
+    }
+   ]
+  },
+  {
+   "id": "a1200-mech-keyboard",
+   "name": "A1200 mechanical keyboard",
+   "category": "accessories",
+   "systems": [
+    "amiga"
+   ],
+   "fits": "A1200; A500 and A500+ with an adapter",
+   "description": "New mechanical keyboard that plugs into the main board. Keycaps are sold separately.",
+   "tags": [
+    "keyboard"
+   ],
+   "links": [
+    {
+     "seller": "retropassion",
+     "url": "https://www.retropassion.co.uk/product/amiga-a1200-mechanical-keyboard/",
+     "price": 64.16,
+     "currency": "GBP"
+    }
+   ]
+  },
+  {
+   "id": "a1200-case-black",
+   "name": "New A1200 case (black)",
+   "category": "accessories",
+   "systems": [
+    "amiga"
+   ],
+   "fits": "A1200",
+   "description": "Newly made replacement case with extra vents. Pre-order: the shop says it ships in spring 2027.",
+   "tags": [
+    "case"
+   ],
+   "links": [
+    {
+     "seller": "retropassion",
+     "url": "https://www.retropassion.co.uk/product/amiga-a1200-black-case/",
+     "price": 73.33,
+     "currency": "GBP"
     }
    ]
   }

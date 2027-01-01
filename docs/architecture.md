@@ -12,6 +12,9 @@
    │   (services/commands.py)   (rules → optional LLM)       scanner / repository
    │          │                                                     │
    │          ▼                                                     ▼
+   │   PlayTargets (services/play_targets.py: C64U, browser)
+   │          │
+   │          ▼
    │   Launcher / Session ──────────────────────────────▶ SQLite (Postgres‑ready)
    │          │
    │          ▼

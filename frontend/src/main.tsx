@@ -14,6 +14,7 @@ import { look } from './services/look'
 import { startSurface } from './services/surface'
 import { AuthGate } from './components/SignIn'
 import { BROWSER_PLAY } from './edition'
+import { BrowserPlaySetup } from './components/BrowserPlaySetup'
 import { api } from './services/api'
 import './services/install'
 import { startClicks } from './services/clicks'
@@ -64,7 +65,8 @@ const Assembly64Page = page(() => import('./pages/Assembly64Page'), 'Assembly64P
 const CatalogPage = page(() => import('./pages/CatalogPage'), 'CatalogPage')
 const SetupWizard = page(() => import('./pages/SetupWizard'), 'SetupWizard')
 const StreamView = page(() => import('./pages/StreamView'), 'StreamView')
-const EmulatorPage = page(() => import('./pages/EmulatorPage'), 'EmulatorPage')
+const PlayPage = page(() => import('./pages/AmigaPage'), 'PlayPage')
+const AmigaGamesPage = page(() => import('./pages/AmigaGamesPage'), 'AmigaGamesPage')
 const EmulatorPicker = page(() => import('./pages/EmulatorPicker'), 'EmulatorPicker')
 const GalleryPage = page(() => import('./pages/GalleryPage'), 'GalleryPage')
 
@@ -134,13 +136,14 @@ void startSurface().then(() => createRoot(document.getElementById('root')!).rend
                 <Route path="toys" element={<ToysPage />} />
                 <Route path="handbook" element={<HandbookPage />} />
                 <Route path="catalog" element={<CatalogPage />} />
-                <Route path="emulate" element={BROWSER_PLAY ? <EmulatorPicker /> : <Navigate to="/library" replace />} />
-                <Route path="emulate/:id" element={BROWSER_PLAY ? <EmulatorPage /> : <Navigate to="/library" replace />} />
+                <Route path="emulate" element={BROWSER_PLAY ? <EmulatorPicker /> : <BrowserPlaySetup />} />
+                <Route path="emulate/:id" element={<PlayPage />} />
                 <Route path="gallery" element={<GalleryPage />} />
                 <Route path="games/:id" element={<GameDetail />} />
                 <Route path="playlists" element={<PlaylistsPage />} />
                 <Route path="news" element={<NewsPage />} />
                 <Route path="shop" element={<ShopPage />} />
+                <Route path="amiga-games" element={<AmigaGamesPage />} />
                 <Route path="store" element={<StorePage />} />
                 <Route path="directory" element={<DirectoryPage />} />
                 <Route path="repair" element={<RepairPage />} />

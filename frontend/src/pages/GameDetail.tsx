@@ -22,7 +22,9 @@ import { VersionsCard } from '../components/VersionsCard'
 import { DiskEditor } from '../components/Disks'
 import { CompatCard } from '../components/CompatCard'
 import { Places } from '../components/Places'
-import { PlayChoice, canPlayInBrowser } from '../components/PlayChoice'
+import { RightsCard, TitleLabels } from '../components/Rights'
+import { WhereItRuns } from '../components/WhereItRuns'
+import { PlayChoice, canPlayInBrowser, isAmiga } from '../components/PlayChoice'
 import { ChallengesCard, ReviewsCard } from '../components/CommunityCards'
 
 const METHODS = ['auto', 'run_prg', 'load_prg', 'run_crt', 'mount_and_load', 'mount_only', 'dma_first_prg', 't64_extract', 'p00_extract', 'sid', 'mod']
@@ -111,6 +113,7 @@ export function GameDetail() {
           <h1>{game.title} {game.favorite && <span className="star">★</span>}</h1>
           <div className="muted">{[game.publisher, game.year, game.releaseYear && game.releaseYear !== game.year ? `this version ${game.releaseYear}` : null, game.genre, game.category].filter(Boolean).join(' · ')}</div>
           {game.alternateNames.length > 0 && <div className="muted small">Also known as: {game.alternateNames.join(', ')}</div>}
+          <TitleLabels platform={game.platform} rights={game.rights} />
           <Places places={game.places} />
           {game.details?.description && <p className="game-desc">{game.details.description}</p>}
           {BROWSER_PLAY && problems.length > 0 && (
@@ -142,10 +145,11 @@ export function GameDetail() {
             <PlayChoice size="lg"
               onC64={() => run(`Loading ${game.title} on your C64`, async () => { await api.play(game.id, disk); navigate('/stream') })}
               onBrowser={() => navigate(`/emulate/${game.id}`)} format={game.format} noFile={!!game.places && !game.places.some((p) => p.place === 'app')} browserOk={canPlayInBrowser(game.format, game.category)} />
+            <WhereItRuns gameId={game.id} />
             <button className="btn btn-lg" onClick={() => navigate(`/troubleshooting?game=${game.id}`)}>Fix</button>
             <button className="btn btn-lg" title="Ask about this game: controls, saving, what to do"
               onClick={() => document.querySelector<HTMLInputElement>('.detail [data-command-input]')?.focus()}>Ask</button>
-            {disks.length > 0 && (
+            {disks.length > 0 && !isAmiga(game.format) && (
               <button className="btn btn-lg" onClick={() => run(`Disk ${disk} mounted`, () => api.mountGame(game.id, disk))}>◉ Mount disk {disk}</button>
             )}
             {current && ['prg'].includes(current.format) && (
@@ -215,6 +219,7 @@ export function GameDetail() {
         <ControlsCard game={game} />
       </div>
 
+      <RightsCard game={game} onChange={(rights) => setGame({ ...game, rights })} />
       <QuickCard gameId={game.id} />
       <SavesCard game={game} />
       <CompatCard game={game} />
@@ -231,7 +236,7 @@ export function GameDetail() {
       <GearSuggestions context="game" gameId={game.id} title="Hardware for this game" />
 
       <div className="grid-2">
-        <Card title="Launch settings">
+        {!isAmiga(game.format) && <Card title="Launch settings">
           <dl className="kv">
             <dt>Method</dt><dd>{game.preferredLaunch.replace(/_/g, ' ')}</dd>
             <dt>Load command</dt><dd><code>{game.loadCommand || 'LOAD"*",8,1'}</code>{game.runAfterLoad ? ' then RUN' : ''}</dd>
@@ -241,7 +246,7 @@ export function GameDetail() {
             <dt>Played</dt><dd>{game.playCount}× {game.lastPlayed ? `· last ${new Date(game.lastPlayed).toLocaleString()}` : ''}</dd>
           </dl>
           {game.notes && <p className="notes">{game.notes}</p>}
-        </Card>
+        </Card>}
         <Card title={`Files (${media.length})`}>
           <ul className="file-list">
             {media.map((m) => (

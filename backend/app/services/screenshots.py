@@ -138,7 +138,7 @@ class ScreenshotService:
         best: tuple[bytes, dict[str, Any]] | None = None
         simulated = dev.simulator is not None
         if not simulated:
-            await dev.join_stream("video")
+            await dev.join_stream("video", quiet=True)
         try:
             deadline = time.monotonic() + window
             while time.monotonic() < deadline:
@@ -157,7 +157,7 @@ class ScreenshotService:
                     best = (png, q)
         finally:
             if not simulated:
-                await dev.leave_stream("video")
+                await dev.leave_stream("video", quiet=True)
         return best
 
     def save(self, png: bytes, title: str = "", game_id: int | None = None, auto: bool = False,

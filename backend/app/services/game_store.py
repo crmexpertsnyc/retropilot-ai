@@ -1,4 +1,4 @@
-"""🛍 Game store: Commodore 64 games on sale from publishers and developers around the world.
+"""🛍 Game store: Commodore 64 and Amiga games on sale from publishers and developers around the world.
 
 Prices, covers and stock come from each shop's public product list (Big Cartel and WooCommerce product APIs, itch.io's
 store feed, and two shops' category pages). The console never sells or takes payment: "Buy" opens the shop's own page.
@@ -34,7 +34,8 @@ UA = {"User-Agent": "C64UltimateAIConsole/1.0 (+game store)"}
 SHOPS: list[dict[str, Any]] = [
     {"key": "itch", "name": "itch.io developers", "country": "Worldwide", "kind": "itch",
      "home": "https://itch.io/games/store/tag-commodore-64", "url": "https://itch.io/games/store/tag-commodore-64.xml",
-     "top": "https://itch.io/games/top-sellers/store/tag-commodore-64.xml"},
+     "top": "https://itch.io/games/top-sellers/store/tag-commodore-64.xml",
+     "amiga": "https://itch.io/games/store/tag-amiga.xml"},
     {"key": "psytronik", "name": "Psytronik Software", "country": "United Kingdom", "kind": "bigcartel", "currency": "GBP",
      "home": "https://psytronik.bigcartel.com", "url": "https://psytronik.bigcartel.com/products.json"},
     {"key": "bitmapsoft", "name": "Bitmap Soft", "country": "United Kingdom", "kind": "woo",
@@ -63,6 +64,7 @@ LINKS = [
 LABELS = {f"store:{s['key']}": s["name"] for s in SHOPS}
 
 _C64 = re.compile(r"\b(?:c-?64|commodore\s*-?64|thec64)", re.I)
+_AMIGA = re.compile(r"\bamiga\b|\bcd32\b", re.I)
 _NOT_GAME = re.compile(r"\b(?:tee|t-?shirts?|hoodie|mugs?|posters?|prints?|stickers?|badges?|soundtrack|ost|vinyl|records?|"
                        r"audio cd|packaging|upgrade pack|books?|magazines?|fanzine|artbook|volume \d+|"
                        r"cables?|adapters?|pcbs?|(?:cartridge|tape|disk) cases?|"
@@ -112,7 +114,8 @@ def _iso(value: str | None) -> str | None:
 
 def _item(shop: dict[str, Any], *, title: str, url: str, price: float | None, currency: str | None, image: str | None,
           images: list[str] | None = None, tags: str = "", full: float | None = None, stock: str = "in", text: str = "",
-          released: str | None = None, maker: str | None = None, digital: bool = False) -> dict[str, Any] | None:
+          released: str | None = None, maker: str | None = None, digital: bool = False,
+          platform: str = "c64") -> dict[str, Any] | None:
     title, url = _plain(title, 200), html.unescape(url or "")
     if not title or not _https(url):
         return None
@@ -125,7 +128,11 @@ def _item(shop: dict[str, Any], *, title: str, url: str, price: float | None, cu
     return {"id": hashlib.sha1(url.encode()).hexdigest()[:12], "shop": shop["key"], "maker": maker or shop["name"],
             "title": title, "url": url, "price": price or None, "fullPrice": full if full and price and full > price else None,
             "currency": currency, "image": pics[0] if pics else None, "images": pics[:6], "formats": formats, "stock": stock,
-            "text": _plain(text), "released": released}
+            "text": _plain(text), "released": released, "platform": platform}
+
+
+def _platform(c64: object, amiga: object) -> str | None:
+    return "both" if c64 and amiga else "c64" if c64 else "amiga" if amiga else None
 
 
 def parse_bigcartel(shop: dict[str, Any], body: str) -> list[dict[str, Any] | None]:
@@ -133,7 +140,9 @@ def parse_bigcartel(shop: dict[str, Any], body: str) -> list[dict[str, Any] | No
     for p in json.loads(body):
         tags = " · ".join(str(c.get("name")) for c in p.get("categories") or [])
         name = str(p.get("name") or "")
-        if not _C64.search(name) and not re.search(r"(?:^|· )c-?64(?: disks| cartridges| tapes)?(?: ·|$)", tags, re.I):
+        c64 = _C64.search(name) or re.search(r"(?:^|· )c-?64(?: disks| cartridges| tapes)?(?: ·|$)", tags, re.I)
+        platform = _platform(c64, _AMIGA.search(f"{name} {tags}"))
+        if not platform:
             continue
         if _NOT_GAME.search(name) or re.search(r"vinyl|books|magazine|merch|clothing", tags, re.I):
             continue
@@ -142,7 +151,7 @@ def parse_bigcartel(shop: dict[str, Any], body: str) -> list[dict[str, Any] | No
                          currency=shop["currency"], full=_number(p.get("default_price")) if p.get("on_sale") else None,
                          image=pics[0] if pics else None, images=pics, text=p.get("description") or "",
                          stock={"active": "in", "coming-soon": "preorder"}.get(p.get("status"), "out"),
-                         released=_iso(p.get("created_at"))))
+                         released=_iso(p.get("created_at")), platform=platform))
     return out
 
 
@@ -151,7 +160,8 @@ def parse_woo(shop: dict[str, Any], body: str) -> list[dict[str, Any] | None]:
     for p in json.loads(body):
         cats = [html.unescape(str(c.get("name"))) for c in p.get("categories") or []]
         tags, name = " · ".join(cats), html.unescape(str(p.get("name") or ""))
-        if not _C64.search(f"{name} {tags}") or _NOT_GAME.search(name) or (shop.get("games") and "Games" not in cats):
+        platform = _platform(_C64.search(f"{name} {tags}"), _AMIGA.search(f"{name} {tags}"))
+        if not platform or _NOT_GAME.search(name) or (shop.get("games") and "Games" not in cats):
             continue
         pr = p.get("prices") or {}
         unit = 10 ** int(pr.get("currency_minor_unit", 2))
@@ -161,11 +171,11 @@ def parse_woo(shop: dict[str, Any], body: str) -> list[dict[str, Any] | None]:
                          currency=pr.get("currency_code"),
                          full=int(pr["regular_price"]) / unit if pr.get("regular_price") else None,
                          image=pics[0] if pics else None, images=pics, stock="in" if p.get("is_in_stock", True) else "out",
-                         text=p.get("short_description") or p.get("description") or ""))
+                         text=p.get("short_description") or p.get("description") or "", platform=platform))
     return out
 
 
-def parse_itch(shop: dict[str, Any], body: str) -> list[dict[str, Any] | None]:
+def parse_itch(shop: dict[str, Any], body: str, platform: str = "c64") -> list[dict[str, Any] | None]:
     out = []
     for it in ET.fromstring(body.encode()).iter("item"):
         def tag(name: str, it: ET.Element = it) -> str:
@@ -173,11 +183,15 @@ def parse_itch(shop: dict[str, Any], body: str) -> list[dict[str, Any] | None]:
         price = _number(tag("price"))
         if not price:                                    # free games are in What's new, not in the store
             continue
+        others = it.find("platforms")                    # made for Windows or the web, and it names no Amiga: only inspired
+        if platform == "amiga" and others is not None and len(others) \
+                and not _AMIGA.search(f"{tag('title')} {tag('description')}"):
+            continue
         link = tag("link")
         maker = (urlparse(link).hostname or "").split(".")[0].replace("-", " ").title()
         out.append(_item(shop, title=tag("plainTitle") or tag("title"), url=link, price=price, currency=tag("currency") or "USD",
                          full=_number(tag("fullPrice")), image=tag("imageurl"), text=tag("description"), digital=True,
-                         released=_iso(tag("pubDate")), maker=maker))
+                         released=_iso(tag("pubDate")), maker=maker, platform=platform))
     return out
 
 
@@ -273,7 +287,14 @@ class GameStore:
                 if not more:
                     break
                 await asyncio.sleep(self.gap)
-        items = list({i["id"]: i for i in out if i}.values())
+        if shop.get("amiga"):
+            await asyncio.sleep(self.gap)
+            out += parse_itch(shop, await self._get(client, shop["amiga"]), "amiga")
+        seen: dict[str, dict[str, Any]] = {}
+        for i in filter(None, out):
+            if (first := seen.setdefault(i["id"], i))["platform"] != i["platform"]:
+                first["platform"] = "both"
+        items = list(seen.values())
         if shop.get("top"):
             top = [i["id"] for i in parse_itch(shop, await self._get(client, shop["top"])) if i]
             for i in items:
@@ -299,11 +320,15 @@ class GameStore:
                     items += kept
                     shops[shop["key"]] = {**before, "count": len(kept), "error": error}
                     continue
+                # shops first read before the store knew the Amiga: what they already sell for it is no news either
+                knew = any("platform" in i for i in old.values() if i["shop"] == shop["key"])
                 for i in got:
                     prev = old.get(i["id"])
                     # the first look at a shop is its existing range, not news
                     i["seen"] = prev["seen"] if prev else now.isoformat() if before.get("checkedAt") else None
-                    if not prev and (i["seen"] or i["released"]):
+                    if not prev and before.get("count") and not knew and i["platform"] == "amiga":
+                        i["seen"] = None
+                    elif not prev and (i["seen"] or i["released"]):
                         fresh.append(i)
                 items += got
                 shops[shop["key"]] = {"count": len(got), "checkedAt": now.isoformat(), "error": None}
@@ -322,7 +347,8 @@ class GameStore:
             if i["shop"] == "itch" or when < now - timedelta(days=60):
                 continue
             price = f"{i['price']:.2f} {i['currency']}" if i["price"] else ""
-            rows.append({"guid": i["url"], "source": f"store:{i['shop']}", "kind": "release", "category": "game",
+            rows.append({"guid": i["url"], "source": f"store:{i['shop']}", "kind": "release",
+                         "category": "amiga" if i["platform"] == "amiga" else "game",
                          "title": i["title"], "url": i["url"], "image": i["image"], "summary": i["text"], "author": i["maker"],
                          "release_type": " · ".join(x for x in (price, "/".join(i["formats"])) if x)[:60] or None,
                          "published_at": when})
@@ -333,7 +359,8 @@ class GameStore:
         d = self.data
         shops = [{k: s[k] for k in ("key", "name", "country", "home")} | {"count": 0, "checkedAt": None, "error": None}
                  | (d["shops"].get(s["key"]) or {}) for s in SHOPS]
-        return {"items": sorted(d["items"], key=lambda i: i["released"] or i["seen"] or "", reverse=True),
+        items = [{"platform": "c64", **i} for i in d["items"]]
+        return {"items": sorted(items, key=lambda i: i["released"] or i["seen"] or "", reverse=True),
                 "shops": shops, "links": LINKS, "loading": self._lock.locked()}
 
 

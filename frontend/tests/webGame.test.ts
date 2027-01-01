@@ -107,7 +107,7 @@ test('the package for the web is a real zip with the game in it, and the embed c
   const { mkdtempSync, writeFileSync } = await import('node:fs'), { execFileSync } = await import('node:child_process'), { tmpdir } = await import('node:os')
   const file = `${mkdtempSync(`${tmpdir()}/rp`)}/a.zip`
   writeFileSync(file, Buffer.from(await zip(webPackage(page, game.title)).arrayBuffer()))
-  const out = execFileSync('python3', ['-c', "import sys,zipfile;z=zipfile.ZipFile(sys.argv[1]);assert z.testzip() is None;print(z.namelist());sys.stdout.write(z.read('index.html').decode())", file], { maxBuffer: 1e7 }).toString()
+  const out = execFileSync(process.platform === 'win32' ? 'python' : 'python3', ['-X', 'utf8', '-c', "import sys,zipfile;z=zipfile.ZipFile(sys.argv[1]);assert z.testzip() is None;print(z.namelist());sys.stdout.write(z.read('index.html').decode())", file], { maxBuffer: 1e7 }).toString().replaceAll('\r\n', '\n')
   assert.ok(out.startsWith("['index.html', 'manifest.webmanifest', 'sw.js', 'icon.svg', 'HOW TO PUT IT ON THE WEB.txt']\n"))
   const inside = out.slice(out.indexOf('\n') + 1)
   assert.deepEqual(readGame(inside), game); assert.equal(inside.replace(/<link rel="manifest".*\n/, ''), page)

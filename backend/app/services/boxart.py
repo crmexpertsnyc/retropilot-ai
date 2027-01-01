@@ -24,9 +24,7 @@ from app.library.scanner import normalize_key
 
 log = logging.getLogger("c64.boxart")
 
-REPO = "libretro-thumbnails/Commodore_-_64"
-TREES = f"https://api.github.com/repos/{REPO}/git/trees"
-IMAGES = f"https://raw.githubusercontent.com/{REPO}/master"
+REPOS = {"c64": "libretro-thumbnails/Commodore_-_64", "amiga": "libretro-thumbnails/Commodore_-_Amiga"}
 KINDS = {"boxart": "Named_Boxarts", "title": "Named_Titles"}
 INDEX_MAX_AGE = 7 * 86400
 RETRY_AFTER = 60                                    # seconds before a failed listing is asked for again
@@ -57,13 +55,17 @@ def variant_rank(filename: str) -> tuple[int, int, int]:
     return (variant, region, len(tags))
 
 
-def safe_art_name(kind: str, filename: str) -> str:
-    slug = re.sub(r"[^a-z0-9]+", "-", filename.lower().removesuffix(".png")).strip("-")[:90]
-    return f"libretro-{kind}-{slug}.png"
+def safe_art_name(kind: str, filename: str, mark: str = "") -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", filename.lower().removesuffix(".png")).strip("-")
+    return f"libretro-{kind}-{(mark + slug)[:90]}.png"
 
 
 class BoxArtService:
-    def __init__(self, data_dir_provider):  # noqa: ANN001
+    def __init__(self, data_dir_provider, platform: str = "c64"):  # noqa: ANN001
+        repo = REPOS[platform]
+        self.trees = f"https://api.github.com/repos/{repo}/git/trees"
+        self.images = f"https://raw.githubusercontent.com/{repo}/master"
+        self.mark = "" if platform == "c64" else f"{platform}-"
         self._data_dir = data_dir_provider
         self._index: dict[str, dict[str, list[str]]] | None = None
         self._failed_at: float | None = None
@@ -80,7 +82,7 @@ class BoxArtService:
         async with self._lock:
             if self._index:
                 return self._index
-            cache, old = self.folder / "libretro-index.json", {}
+            cache, old = self.folder / f"libretro-{self.mark}index.json", {}
             try:
                 old = json.loads(cache.read_text(encoding="utf-8"))
                 if old and time.time() - cache.stat().st_mtime < INDEX_MAX_AGE:
@@ -105,7 +107,7 @@ class BoxArtService:
         index: dict[str, dict[str, list[str]]] = {}
         async with httpx.AsyncClient(timeout=40, follow_redirects=True) as c:
             async def tree(ref: str) -> list[dict[str, Any]]:
-                r = await c.get(f"{TREES}/{ref}")
+                r = await c.get(f"{self.trees}/{ref}")
                 r.raise_for_status()
                 return r.json()["tree"]
             folders = {e["path"]: e["sha"] for e in await tree("master")}
@@ -141,10 +143,10 @@ class BoxArtService:
         return None
 
     async def fetch(self, kind: str, filename: str) -> Path | None:
-        target = self.folder / safe_art_name(kind, filename)
+        target = self.folder / safe_art_name(kind, filename, self.mark)
         if target.exists():
             return target
-        url = f"{IMAGES}/{KINDS[kind]}/{urllib.parse.quote(filename)}"
+        url = f"{self.images}/{KINDS[kind]}/{urllib.parse.quote(filename)}"
         try:
             async with httpx.AsyncClient(timeout=30, follow_redirects=True) as c:
                 r = await c.get(url)

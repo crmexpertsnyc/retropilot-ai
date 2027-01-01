@@ -11,9 +11,10 @@ from pydantic import BaseModel, Field
 
 from app import net
 from app.container import Container
-from app.library.formats import DISK_FORMATS, EMULATOR_FORMATS
+from app.library.formats import AMIGA_FORMATS, DISK_FORMATS, EMULATOR_FORMATS, platform_of
 from app.library.places import PlaceFilter, counts, places
 from app.library.repository import LibraryRepository, game_to_dict
+from app.library.rights import Platform, Rights
 from app.library.years import Sort
 
 from .deps import get_container, get_source
@@ -30,6 +31,7 @@ class PlayBody(BaseModel):
     disk: int | None = Field(None, ge=1, le=20)
     method: str | None = None
     wait: bool = False
+    target: Literal["c64u", "browser"] = Field("c64u", description="browser: answers with the page of this app that plays it")
 
 
 class MountGameBody(BaseModel):
@@ -43,6 +45,8 @@ async def library(
     multiplayer: bool | None = None, joystick_port: int | None = Query(None, ge=1, le=2),
     place: PlaceFilter | None = Query(None, description="Where the game is, as far as the console knows"),
     fits: Literal["c64u", "teensyrom", "browser"] | None = Query(None, description="Only file types this device can start"),
+    platform: Platform | None = Query(None, description="Games for this computer"),
+    rights: Rights | None = Query(None, description="Owned by me, freeware/licensed, to buy, or link only"),
     unplayed: bool = Query(False, description="Games that were never started from the console"),
     no_joystick: bool = Query(False, description="Only games known to work from the keyboard"),
     year_from: int | None = None, year_to: int | None = None,
@@ -54,7 +58,8 @@ async def library(
         games, total = LibraryRepository(s).search(
             q, favorites=favorites, recent=recent, fmt=format, publisher=publisher, year=year, genre=genre,
             category=category, multiplayer=multiplayer, joystick_port=joystick_port, place=place, unplayed=unplayed,
-            no_joystick=no_joystick, fits=fits, year_from=year_from, year_to=year_to, sort=sort, limit=limit, offset=offset)
+            no_joystick=no_joystick, fits=fits, platform=platform, rights=rights,
+            year_from=year_from, year_to=year_to, sort=sort, limit=limit, offset=offset)
         where = places(s, games, c.device.connected)
         return {"total": total, "items": [{**game_to_dict(g, include_media=True), "places": where[g.id]} for g in games]}
 
@@ -164,21 +169,35 @@ async def cancel_start(job_id: str, c: Container = Depends(get_container)):
         raise HTTPException(404, str(exc)) from exc
 
 
-@router.post("/api/games/{game_id}/play", summary="Launch a game (returns a launch job)")
+@router.get("/api/games/{game_id}/targets", summary="Where this game can run, whether that is ready now, and why not")
+async def play_targets(game_id: int, c: Container = Depends(get_container)):
+    with c.sf() as s:
+        g = LibraryRepository(s).get(game_id)
+        if not g:
+            raise HTTPException(404, "game not found")
+        return c.targets.for_game(g)
+
+
+@router.post("/api/games/{game_id}/play", summary="Launch a game (returns a launch job, or the page to open)")
 async def play(game_id: int, body: PlayBody | None = None, c: Container = Depends(get_container),
                source: str = Depends(get_source)):
     body = body or PlayBody()
-    if not c.device.connected:
-        raise HTTPException(503, f"C64 Ultimate not connected: {c.device.last_error or 'offline'}")
-    job = await c.launcher.launch(game_id, disk=body.disk, method=body.method, source=source, wait=body.wait)
-    return job.to_dict()
+    if body.target == "browser":
+        with c.sf() as s:
+            g = LibraryRepository(s).get(game_id)
+            if not g:
+                raise HTTPException(404, "game not found")
+            target = c.targets.browser_for(g)
+        started = await target.start(game_id, disk=body.disk, source=source)
+        return {"target": started.target, "open": started.open}
+    started = await c.targets.c64u.start(game_id, disk=body.disk, method=body.method, source=source, wait=body.wait)
+    return started.job.to_dict()
 
 
 @router.post("/api/games/{game_id}/mount", summary="Mount a disk of this game without launching")
 async def mount_game(game_id: int, body: MountGameBody, c: Container = Depends(get_container),
                      source: str = Depends(get_source)):
-    if not c.device.connected:
-        raise HTTPException(503, "C64 Ultimate not connected")
+    c.targets.c64u.need()
     job = await c.launcher.insert_only(game_id, body.disk, source)
     if job and job.status == "failed":
         raise HTTPException(409, job.error or "mount failed")
@@ -216,7 +235,7 @@ async def current_session(c: Container = Depends(get_container)):
 @router.post("/api/session/disk/{number}", summary="Insert disk N of the current game")
 async def session_disk(number: int, drive: Literal["a", "b"] | None = None, confirm: bool = False,
                        c: Container = Depends(get_container), source: str = Depends(get_source)):
-    return await c.launcher.mount_disk(number, source, drive=drive, confirm=confirm)
+    return await c.targets.c64u.insert_disk(number, source, drive=drive, confirm=confirm)
 
 
 class PrintedDisk(BaseModel):
@@ -229,16 +248,19 @@ class PrintedDisk(BaseModel):
 async def session_printed(body: PrintedDisk, c: Container = Depends(get_container), source: str = Depends(get_source)):
     if body.disk is None and body.side is None:
         raise HTTPException(422, "Say which disk or side.")
+    c.targets.c64u.need()
     return await c.launcher.mount_named(body.disk, body.side, source, confirm=body.confirm)
 
 
 @router.post("/api/session/next-disk")
 async def session_next(confirm: bool = False, c: Container = Depends(get_container), source: str = Depends(get_source)):
+    c.targets.c64u.need()
     return await c.launcher.next_disk(source, confirm=confirm)
 
 
 @router.post("/api/session/previous-disk")
 async def session_prev(confirm: bool = False, c: Container = Depends(get_container), source: str = Depends(get_source)):
+    c.targets.c64u.need()
     return await c.launcher.previous_disk(source, confirm=confirm)
 
 
@@ -295,10 +317,10 @@ async def emulator_files(game_id: int, c: Container = Depends(get_container)):
                   **dict(zip(("printedDisk", "side"), printed(m.label, m.disk_number), strict=True)),
                   "url": f"/api/media/{m.id}/file/{name(m)}"}
                  for m in g.media
-                 if m.storage == "local" and not m.missing and m.format.lower() in EMULATOR_FORMATS]
+                 if m.storage == "local" and not m.missing and m.format.lower() in EMULATOR_FORMATS | AMIGA_FORMATS]
         if not files:
             raise HTTPException(409, "this title has no file the browser emulator can run "
-                                     f"(formats: {', '.join(sorted(EMULATOR_FORMATS))})")
+                                     f"(formats: {', '.join(sorted(EMULATOR_FORMATS | AMIGA_FORMATS))})")
         files.sort(key=lambda f: (f["disk"], f["name"].lower()))
         roms = _own_roms(c)
         for f in files:
@@ -310,7 +332,8 @@ async def emulator_files(game_id: int, c: Container = Depends(get_container)):
         bundle = (f"/api/games/{g.id}/emulator.zip?v={BUNDLE_VERSION}-{stamp}"
                   if len([f for f in files if f["format"] in DISK_FORMATS]) > 1 else None)
         extra = g.extra or {}
-        out = {"id": g.id, "title": g.title, "category": g.category, "files": files, "bundleUrl": bundle,
+        out = {"id": g.id, "title": g.title, "category": g.category, "platform": platform_of(files[0]["format"]),
+               "files": files, "bundleUrl": bundle,
                "roms": {kind: f"/api/emulator/roms/{kind}.bin" for kind in roms},
                "joystickPort": g.joystick_port, "smartStart": extra.get("smartStart"), "guide": extra.get("guide"),
                "genre": g.genre, "styleTags": (extra.get("details") or {}).get("tags") or [],
@@ -368,7 +391,7 @@ async def media_file(media_id: int, name: str, c: Container = Depends(get_contai
 
     with c.sf() as s:
         m = s.get(Media, media_id)
-        if not m or m.storage != "local" or m.missing or m.format.lower() not in EMULATOR_FORMATS:
+        if not m or m.storage != "local" or m.missing or m.format.lower() not in EMULATOR_FORMATS | AMIGA_FORMATS:
             raise HTTPException(404, "not found")
         path, fmt = Path(m.path), m.format.lower()
     if not path.is_file():
@@ -513,7 +536,10 @@ async def import_file(request: Request, filename: str = Query(..., max_length=20
             rec.set_response({"gameId": game_id})
     except ImportError_ as exc:
         raise HTTPException(400, str(exc)) from exc
-    return {"gameId": game_id}
+    with c.sf() as s:
+        g = LibraryRepository(s).get(game_id)
+        left_out = ((g.extra or {}).get("import") or {}).get("leftOut", 0) if g else 0
+    return {"gameId": game_id, "leftOut": left_out}
 
 
 class ImportUrlBody(BaseModel):

@@ -232,7 +232,7 @@ class Native:
         self.last_start = time.monotonic()
         token = current_profile.set(person if self.c.profiles.valid(person) else 1)
         try:
-            job = await self.c.launcher.launch(gid, source="c64")
+            job = (await self.c.targets.c64u.start(gid, source="c64")).job
         except Exception as exc:  # noqa: BLE001 - shown next to the copy
             with self.c.sf() as s:
                 s.get(PairedDevice, copy_id).last_result = f"could not start: {exc}"[:200]

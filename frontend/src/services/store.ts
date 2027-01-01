@@ -2,6 +2,7 @@ export interface StoreItem {
   id: string; shop: string; maker: string; title: string; url: string
   price: number | null; fullPrice: number | null; currency: string | null
   image: string | null; images: string[]; formats: string[]; stock: 'in' | 'preorder' | 'out'
+  platform?: 'c64' | 'amiga' | 'both'
   text: string; released: string | null; seen?: string | null; rank?: number | null
 }
 export interface StoreData {
@@ -16,11 +17,11 @@ export type StoreSort = 'featured' | 'newest' | 'low' | 'high' | 'title'
 const USD: Record<string, number> = { USD: 1, EUR: 1.15, GBP: 1.33, CAD: 0.72, AUD: 0.66, PLN: 0.27, CHF: 1.25, SEK: 0.105, NOK: 0.1, DKK: 0.155, JPY: 0.0065 }
 export const roughUsd = (i: StoreItem): number | null => i.price === null ? null : i.price * (USD[i.currency ?? 'USD'] ?? 1)
 
-export function matchesFilters(i: StoreItem, f: { q: string; shop: string; format: string; soldOut: boolean; sale: boolean }): boolean {
+export function matchesFilters(i: StoreItem, f: { q: string; shop: string; format: string; soldOut: boolean; sale: boolean; platform?: string }): boolean {
   const words = f.q.toLowerCase().split(/\s+/).filter(Boolean)
   const text = `${i.title} ${i.maker}`.toLowerCase()
   return words.every((w) => text.includes(w)) && (!f.shop || i.shop === f.shop) && (!f.format || i.formats.includes(f.format))
-    && (f.soldOut || i.stock !== 'out') && (!f.sale || i.fullPrice !== null)
+    && (!f.platform || i.platform === f.platform || i.platform === 'both') && (f.soldOut || i.stock !== 'out') && (!f.sale || i.fullPrice !== null)
 }
 
 const when = (i: StoreItem) => i.released ?? i.seen ?? ''

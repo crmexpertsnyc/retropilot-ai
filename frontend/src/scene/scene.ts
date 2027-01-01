@@ -117,7 +117,7 @@ export function drawScene(g: Pen, area: Area, W: number, H: number, s: number, s
 
 /** The part of the menu a page belongs to. */
 const AREAS: [Area, string[]][] = [
-  ['play', ['/library', '/games', '/arcade', '/on-this-pc', '/tidy', '/catalog', '/assembly64', '/downloads', '/sync', '/emulate', '/playlists', '/compatibility', '/gallery']],
+  ['play', ['/library', '/games', '/arcade', '/on-this-pc', '/tidy', '/catalog', '/amiga-games', '/assembly64', '/downloads', '/sync', '/emulate', '/playlists', '/compatibility', '/gallery']],
   ['c64', ['/stream', '/controller', '/jukebox', '/menu', '/stick', '/files', '/devices', '/troubleshooting', '/settings', '/setup']],
   ['discover', ['/news', '/handbook', '/store', '/directory', '/events', '/magazines', '/bbs']],
   ['hobby', ['/studio', '/game-studio', '/toys', '/collection', '/shop', '/repair']],

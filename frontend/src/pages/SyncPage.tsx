@@ -122,6 +122,7 @@ function Connect({ act }: { act: Act }) {
             : !n.tooOld && <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => void go(n.url)}>Connect</button>}
         </div>))}
       <h3>On another computer at home</h3>
+      <p className="muted small">Connected copies that use the same C64 also share its screen: both show the picture and sound at the same time.</p>
       <p className="muted small">On the other computer, open Library sync there and press Show a code. Then type its address and the code here.</p>
       <form className="col-add" onSubmit={(e) => { e.preventDefault(); void go(url, code) }}>
         <input value={url} maxLength={300} onChange={(e) => setUrl(e.target.value)} placeholder="192.168.1.20:8064" aria-label="Address of the other RetroPilot" />

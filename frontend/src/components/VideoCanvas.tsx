@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { StreamNotice } from './StreamNotice'
+import type { Notice } from './StreamNotice'
 
 export interface VideoStats {
   srcFps: number          // frames/s arriving from the Ultimate
@@ -36,6 +38,8 @@ function p95(xs: number[]): number {
 export function VideoCanvas({ onStats, onError }: { onStats?: (s: VideoStats) => void; onError?: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [ready, setReady] = useState(false)
+  const [notice, setNotice] = useState<Notice | null>(null)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -50,6 +54,7 @@ export function VideoCanvas({ onStats, onError }: { onStats?: (s: VideoStats) =>
     let busy = false
     let skipped = 0
     let closed = false
+    let again: number | undefined
     const lat: number[] = []
     const del: number[] = []
     const draw: number[] = []
@@ -102,7 +107,7 @@ export function VideoCanvas({ onStats, onError }: { onStats?: (s: VideoStats) =>
       }
     }
 
-    ws.onopen = ping
+    ws.onopen = () => { setNotice(null); ping() }
     ws.onmessage = (ev) => {
       if (typeof ev.data === 'string') {
         const msg = JSON.parse(ev.data)
@@ -113,6 +118,12 @@ export function VideoCanvas({ onStats, onError }: { onStats?: (s: VideoStats) =>
             bestRtt = rtt
             offset = msg.server - (msg.t + rtt / 2)
           }
+        }
+        if (msg.type === 'notice') setNotice(msg.notice)
+        if (msg.type === 'error') {
+          setNotice(msg.notice ?? { reason: 'error', text: msg.detail, canTake: false, others: [] })
+          // The other program may stop, or the two copies get connected: look again by itself.
+          if (msg.notice?.reason === 'port') again = window.setTimeout(() => setAttempt((n) => n + 1), 5000)
         }
         return
       }
@@ -138,17 +149,19 @@ export function VideoCanvas({ onStats, onError }: { onStats?: (s: VideoStats) =>
 
     return () => {
       closed = true
+      window.clearTimeout(again)
       window.clearInterval(pingTimer)
       window.clearInterval(statsTimer)
       ws.close()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [attempt])
 
   return (
     <div className="video-wrap">
       <canvas ref={canvasRef} className="video" width={768} height={544} aria-label="C64 display" />
-      {!ready && <div className="video-wait muted small">Waiting for picture…</div>}
+      {notice ? <StreamNotice notice={notice} onAgain={() => setAttempt((n) => n + 1)} />
+        : !ready && <div className="video-wait muted small">Waiting for picture…</div>}
     </div>
   )
 }

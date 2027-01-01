@@ -81,7 +81,7 @@ export function ElsewhereLinks({ title, results }: { title: string; results: Els
       {lemon && <a className="btn btn-ghost btn-sm" href={lemon.url} target="_blank" rel="noopener noreferrer">Lemon64 ↗</a>}
       <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => picker.current?.click()}
         title="Downloaded the game (e.g. from itch.io)? Add the .prg / .d64 / .crt / .zip file to your library">Add downloaded file</button>
-      <input ref={picker} type="file" hidden accept=".prg,.d64,.d71,.d81,.g64,.t64,.tap,.crt,.p00,.x64,.sid,.zip"
+      <input ref={picker} type="file" hidden accept=".prg,.d64,.d71,.d81,.g64,.t64,.tap,.crt,.p00,.x64,.sid,.adf,.zip"
         onChange={(e) => onFile(e.target.files?.[0])} />
     </div>
   )

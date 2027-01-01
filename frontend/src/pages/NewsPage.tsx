@@ -300,8 +300,8 @@ export function NewsPage() {
                   <PlayChoice busy={busy === r.id} onC64={() => play(r, 'c64')} onBrowser={() => play(r, 'browser')} />
                 ) : r.source.startsWith('store:') ? (
                   <a className="btn btn-sm btn-primary" href={r.url} target="_blank" rel="noopener noreferrer" title={`Buy it from ${r.sourceLabel} (new tab)`}>Buy ↗</a>
-                ) : r.url.includes('.itch.io/') ? (r.source === 'itch-amiga' || r.stats?.webOnly ? (
-                  <a className="btn btn-sm" href={r.url} target="_blank" rel="noopener noreferrer" title="Play, download or support the developer on itch.io (new tab)">{r.stats?.webOnly ? '▶ Play on itch.io ↗' : '▶ On itch.io ↗'}</a>
+                ) : r.url.includes('.itch.io/') ? (r.stats?.webOnly ? (
+                  <a className="btn btn-sm" href={r.url} target="_blank" rel="noopener noreferrer" title="Play, download or support the developer on itch.io (new tab)">▶ Play on itch.io ↗</a>
                 ) : <GetOnItch title={r.title} url={r.url} newsId={r.id} />
                 ) : null}
                 {(r.playable || r.source === 'csdb' || r.source === 'pouet') && <a className="btn btn-ghost btn-sm" href={r.url} target="_blank" rel="noopener noreferrer">{r.source === 'pouet' ? 'Pouët' : 'CSDb'} ↗</a>}

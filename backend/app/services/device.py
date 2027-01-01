@@ -18,7 +18,7 @@ from app.ultimate.joybridge import JoyBridge
 from app.ultimate.menu import MenuController
 from app.ultimate.runners import RunnerService
 from app.ultimate.simulator import SimulatedUltimate
-from app.ultimate.streams import StreamService, detect_local_ip
+from app.ultimate.streams import SHARED, StreamService, detect_local_ip
 from app.ultimate.transport import HttpTransport, SimulatedTransport
 
 from .audit import AuditService
@@ -46,6 +46,11 @@ class DeviceService:
         self._viewers: dict[str, int] = {"video": 0, "audio": 0}
         self._stream_asked: dict[str, float] = {}       # when the device was last asked to send
         self._stoppers: dict[str, asyncio.Task] = {}
+        self._quiet: dict[str, int] = {"video": 0, "audio": 0}      # viewers that are only the console itself (covers)
+        self._held: dict[str, str] = {}                 # not asking any more: "taken" by another copy or "silent"; "left" for one
+        self._revived: dict[str, float] = {}            # when a running stream was last asked back
+        self._unanswered: dict[str, int] = {}           # how often it was asked without anything arriving
+        self.share = None                               # services/screen_share.py: copies that are connected
         self._connect_lock = asyncio.Lock()
         self.session_provider = None  # set by app wiring: returns current session dict
         self.coordinator = MachineCoordinator()     # one per physical machine; survives reconnects
@@ -118,6 +123,10 @@ class DeviceService:
                 matrix = await CapabilityProber(self.client, host=host).probe()
                 matrix.keep_learned(self.caps)
                 self.caps.__dict__.update(matrix.__dict__)
+                if not self.connected:                  # it was off or away: what happened before says nothing now
+                    self._revived.clear()
+                    self._unanswered.clear()
+                    self._held = {k: v for k, v in self._held.items() if v != "silent"}
                 self.connected = matrix.reachable and matrix.auth_ok
                 self.last_error = None if self.connected else "authentication failed (check password)"
                 if self.caps.usable("driveStatus"):
@@ -203,6 +212,8 @@ class DeviceService:
         if self.connected:
             await self.release_all_inputs(reason="shutdown")
             for kind in list(self.streams.active):
+                if not self._sends_here(kind):
+                    continue
                 try:
                     await self.client.stream_stop(kind)  # type: ignore[union-attr, arg-type]
                 except UltimateError:
@@ -231,12 +242,20 @@ class DeviceService:
     async def start_stream(self, kind: str) -> dict[str, Any]:
         if kind not in ("video", "audio"):
             raise ValueError("stream must be video or audio")
+        for memory in (self._held, self._revived, self._unanswered):
+            memory.pop(kind, None)
+        return await self._begin(kind)
+
+    async def _begin(self, kind: str) -> dict[str, Any]:
         cap = "videoStream" if kind == "video" else "audioStream"
         if self.simulator is not None:
             self.streams.active[kind] = "simulated"
             return self.streams.status()
         if not self.caps.usable(cap):
             raise UltimateError(f"streams.{kind}.start", 0, detail=f"{cap} not supported by this device")
+        if self.share is not None and self.share.borrow(kind):
+            self.borrowed(kind)
+            return self.streams.status()
         if not await self.streams.bind(kind):
             raise UltimateError(f"streams.{kind}.start", 0, detail=self.streams.errors.get(kind, "bind failed"))
         port = self.streams.video_port if kind == "video" else self.streams.audio_port
@@ -245,34 +264,111 @@ class DeviceService:
         self.streams.active[kind] = target
         self._stream_asked[kind] = time.time()
         self.caps.record_use(cap, True)
+        self._shared_changed()
         return self.streams.status()
 
     async def stop_stream(self, kind: str) -> dict[str, Any]:
         try:
-            if self.simulator is None and kind in self.streams.active:
+            if self._sends_here(kind):
                 await self.client.stream_stop(kind)  # type: ignore[union-attr, arg-type]
         finally:
             # Also when the device did not answer: it may well have stopped, and the next viewer must ask again.
             self.streams.active.pop(kind, None)
             self.streams.unbind(kind)
+            self._held.pop(kind, None)
+            if self.share is not None:
+                self.share.give_back(kind)
+            self._shared_changed()
         return self.streams.status()
+
+    # The Ultimate keeps one destination per stream: whoever asks last gets it, and a stop ends it for everybody. It
+    # cannot be asked where it is sending to. Copies that are connected share it (services/screen_share.py); between
+    # others the newest one that opens the picture gets it, and the older one says so instead of taking it back forever.
+    CONTEST_SECONDS = 60.0
+    MOST_UNANSWERED = 3
+
+    def owns(self, kind: str) -> bool:
+        """This copy asked the C64 for the stream, for itself."""
+        return self.simulator is None and self.streams.active.get(kind, SHARED) != SHARED
+
+    def _last_data(self, kind: str) -> float:
+        return self.streams.video.last_frame_at if kind == "video" else self.streams.audio.last_packet_at
+
+    def _sends_here(self, kind: str) -> bool:
+        """Is it ours to stop? One that was running and fell silent has stopped already, or goes to somebody else."""
+        last = self._last_data(kind)
+        return self.owns(kind) and not (last > self._stream_asked.get(kind, 0.0) and time.time() - last > 1.0)
+
+    def _shared_changed(self) -> None:
+        if self.share is not None:
+            self.share.changed()
+
+    def borrowed(self, kind: str) -> None:
+        """Another copy passes the stream on from now. The C64 is told nothing: it sends to that copy."""
+        self.streams.unbind(kind)
+        self.streams.active[kind] = SHARED
+        for memory in (self._held, self._revived, self._unanswered):
+            memory.pop(kind, None)
+        self._shared_changed()
+
+    def give_way(self, kind: str) -> None:
+        """Somebody else has the stream. Viewers stay and are told; the C64 is not told to stop."""
+        person = self._viewers[kind] > self._quiet[kind]
+        self.streams.active.pop(kind, None)
+        self.streams.unbind(kind)
+        self._held[kind] = "taken" if person else "left"
+        if kind == "video":
+            self.streams.video.frame = None             # an old picture must not pass for the current one
+        self._shared_changed()
+
+    async def share_ended(self, kind: str) -> None:
+        """The copy that passed the stream on stopped: get it from the C64 again if somebody is watching here."""
+        if self.streams.active.get(kind) != SHARED:
+            return
+        self.streams.active.pop(kind)
+        if self._viewers[kind]:
+            try:
+                await self.start_stream(kind)
+            except UltimateError as exc:
+                log.warning("restarting %s stream failed: %s", kind, exc)
+                self._held[kind] = "silent"
+
+    def held(self, kind: str) -> str | None:
+        if self._held.get(kind) == "silent" and self._last_data(kind) > self._stream_asked.get(kind, 0.0):
+            del self._held[kind]                        # it came after all
+        return self._held.get(kind)
 
     STREAM_STALL_SECONDS = 4.0
 
     def _stream_stalled(self, kind: str) -> bool:
         """The device was asked to send but nothing has arrived for a while (it was reset or switched off and on)."""
-        if self.simulator is not None or kind not in self.streams.active:
+        if not self.owns(kind):
             return False
-        last = self.streams.video.last_frame_at if kind == "video" else self.streams.audio.last_packet_at
-        return time.time() - max(last, self._stream_asked.get(kind, 0.0)) > self.STREAM_STALL_SECONDS
+        return time.time() - max(self._last_data(kind), self._stream_asked.get(kind, 0.0)) > self.STREAM_STALL_SECONDS
 
     async def revive_streams(self) -> None:
-        """Ask again for streams somebody is watching that went silent."""
+        """Ask again for streams somebody is watching that went silent: once if it was running (silent again soon after
+        means that another copy or program wants it too), a few times if nothing arrives at all."""
         for kind, viewers in self._viewers.items():
-            if viewers and self._stream_stalled(kind):
+            if viewers and self._stream_stalled(kind) and self.held(kind) is None:
+                now = time.time()
+                if self._last_data(kind) > self._stream_asked.get(kind, 0.0):
+                    self._unanswered.pop(kind, None)
+                    if viewers <= self._quiet[kind] or now - self._revived.get(kind, 0.0) < self.CONTEST_SECONDS:
+                        log.info("%s stream goes to another copy or program; leaving it there", kind)
+                        self.give_way(kind)
+                        continue
+                    self._revived[kind] = now
+                else:
+                    self._unanswered[kind] = self._unanswered.get(kind, 0) + 1
+                    if self._unanswered[kind] >= self.MOST_UNANSWERED:
+                        log.warning("%s stream: asked %d times, nothing arrives", kind, self.MOST_UNANSWERED)
+                        self._held[kind] = "silent"     # asking on could take it from a copy that does receive it
+                        self._shared_changed()
+                        continue
                 log.info("%s stream went silent; asking the device for it again", kind)
                 try:
-                    await self.start_stream(kind)
+                    await self._begin(kind)
                 except UltimateError as exc:
                     log.warning("restarting %s stream failed: %s", kind, exc)
 
@@ -281,21 +377,27 @@ class DeviceService:
     # a few seconds after the last one leaves (so page navigation doesn't flap it on and off).
     STREAM_LINGER_SECONDS = 5.0
 
-    async def join_stream(self, kind: str) -> None:
+    async def join_stream(self, kind: str, quiet: bool = False) -> None:
+        """``quiet``: the console itself looks (a cover); it never takes the picture back from a person elsewhere."""
         viewers, stoppers = self._viewers, self._stoppers
         viewers[kind] += 1
+        self._quiet[kind] += quiet
         pending = stoppers.pop(kind, None)
         if pending:
             pending.cancel()
+        if self._held.get(kind) == "taken":
+            return                                      # the person gets a button; a page that reconnects takes nothing
         if kind not in self.streams.active or self._stream_stalled(kind):
             try:
                 await self.start_stream(kind)
             except Exception:
                 viewers[kind] -= 1
+                self._quiet[kind] -= quiet
                 raise
 
-    async def leave_stream(self, kind: str) -> None:
+    async def leave_stream(self, kind: str, quiet: bool = False) -> None:
         viewers, stoppers = self._viewers, self._stoppers
+        self._quiet[kind] = max(0, self._quiet[kind] - quiet)
         viewers[kind] = max(0, viewers[kind] - 1)
         if viewers[kind] == 0 and kind not in stoppers:
             async def later() -> None:
@@ -315,6 +417,19 @@ class DeviceService:
         return dict(self._viewers)
 
     # ----------------------------------------------------------------- status
+    @property
+    def problem(self) -> str | None:
+        """Why the C64 can't be used now, for the person. None: it is connected. The exact error is ``last_error``."""
+        if self.connected:
+            return None
+        if not self.settings.device_configured:
+            return "No C64 Ultimate is set up yet. Settings has a setup wizard for it."
+        error = self.last_error or ""
+        if "403" in error or "authentication" in error:
+            return "The C64 refused: its network password is missing or wrong. Correct it in Settings."
+        return ("The C64 Ultimate is not connected. Check that it is on and on the same network. "
+                "RetroPilot connects by itself, within about half a minute.")
+
     def status(self) -> dict[str, Any]:
         s = self.settings
         return {
@@ -325,6 +440,7 @@ class DeviceService:
             "host": "simulator" if s.SIMULATE_C64 else s.C64_ULTIMATE_HOST,
             "baseUrl": self.client.transport.base_url if self.client else None,  # type: ignore[attr-defined]
             "lastError": self.last_error,
+            "problem": self.problem,
             "lastContact": self.last_contact or None,
             "apiVersion": self.api_version,
             "info": _info_dict(self.info) if self.info else None,

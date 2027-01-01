@@ -36,7 +36,7 @@ export function Dashboard() {
     api.library({ recent: true, limit: 8 }).then((r) => setRecent(r.items)).catch(() => {})
   }, [job?.status])
 
-  const [target, setTarget] = useState<'c64' | 'browser'>('c64')
+  const [target, setTarget] = useState<'c64' | 'browser'>('c64')      // what was chosen; see `where`
   useEffect(() => { if (BROWSER_PLAY && status && !status.connected) setTarget('browser') }, [status?.connected]) // eslint-disable-line react-hooks/exhaustive-deps
   const act = async (label: string, fn: () => Promise<unknown>) => {
     try {
@@ -57,6 +57,7 @@ export function Dashboard() {
   const drives = (status?.drives ?? []).filter((d) => d.id.length === 1)
   const caps = status?.capabilities
   const connected = !!status?.connected
+  const where = connected || !BROWSER_PLAY ? target : 'browser'      // the C64 is off: only the browser can play
 
   const sign = (s: string) => legacy && <span className="cbtn-icon" aria-hidden>{s}</span>
   const playing = (cur?.title || job || legacy) && <Card title="Now playing" className="home-now">
@@ -123,7 +124,7 @@ export function Dashboard() {
       )}
       {status?.configured && !connected && (
         <div className="banner banner-bad">
-          Can’t reach the C64 Ultimate: {status.lastError}.{' '}
+          <span title={status.lastError ?? undefined}>{status.problem ?? `Can’t reach the C64 Ultimate: ${status.lastError}.`}</span> Playing in the browser works without it.{' '}
           <button className="link" onClick={() => act('Reconnected', api.reconnect)}>Retry</button>
         </div>
       )}
@@ -131,7 +132,7 @@ export function Dashboard() {
       <CommandBar context={{ menuOpen }} />
 
       {!hide.includes('keys') && <div className="console-buttons">
-        <button className="cbtn cbtn-play" onClick={() => setModal('play')} disabled={!connected}>
+        <button className="cbtn cbtn-play" onClick={() => setModal('play')} disabled={!connected && !BROWSER_PLAY}>
           {sign('▶')}Play
         </button>
         <button className="cbtn cbtn-reset" onClick={() => act('C64 reset', api.reset)} disabled={!connected}>
@@ -206,18 +207,18 @@ export function Dashboard() {
 
       <Modal open={modal === 'play'} title="Play" onClose={() => setModal(null)}>
         <div className="seg play-target" role="radiogroup" aria-label="Where to play">
-          <button role="radio" aria-checked={target === 'c64'} className={`seg-btn ${target === 'c64' ? 'on' : ''}`}
+          <button role="radio" aria-checked={where === 'c64'} className={`seg-btn ${where === 'c64' ? 'on' : ''}`}
             disabled={!status?.connected} title={C64_TIP} onClick={() => setTarget('c64')}>On my C64</button>
-          {BROWSER_PLAY && <button role="radio" aria-checked={target === 'browser'} className={`seg-btn ${target === 'browser' ? 'on' : ''}`}
+          {BROWSER_PLAY && <button role="radio" aria-checked={where === 'browser'} className={`seg-btn ${where === 'browser' ? 'on' : ''}`}
             title={BROWSER_TIP} onClick={() => setTarget('browser')}>In browser</button>}
         </div>
         {recent.length ? (
           <div className="shelf">
             {recent.map((g) => (
-              <button key={g.id} className="shelf-item" disabled={target === 'browser' && !canPlayInBrowser(g.format, g.category)}
+              <button key={g.id} className="shelf-item" disabled={where === 'browser' && !canPlayInBrowser(g.format, g.category)}
                 onClick={() => {
                   setModal(null)
-                  if (target === 'browser') navigate(`/emulate/${g.id}`)
+                  if (where === 'browser') navigate(`/emulate/${g.id}`)
                   else act(`Loading ${g.title} on your C64`, async () => { await api.play(g.id); navigate('/stream') })
                 }}>
                 <CoverArt game={g} />

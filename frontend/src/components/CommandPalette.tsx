@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { BROWSER_PLAY } from '../edition'
 import { useDialog } from '../hooks/useDialog'
 import { useLive } from '../hooks/useLive'
 import { api, errorMessage } from '../services/api'
@@ -91,7 +90,7 @@ export function CommandPalette({ canInput }: { canInput: boolean }) {
     add('daily', 'Game of the day', 'arcade', go('/arcade?daily=1'))
     if (look().ui !== 'legacy') add('saver', 'Start the screen saver', 'any key ends it', () => { setOpen(false); window.setTimeout(startSaver) })
     add('keys', 'Keyboard shortcuts', '', show('keys'))
-    const pages: Entry[] = PAGES.filter((p) => (!p.needsInput || canInput) && (BROWSER_PLAY || !p.browserPlay))
+    const pages: Entry[] = PAGES.filter((p) => !p.needsInput || canInput)
       .map((p) => ({ id: p.to, label: p.label, hint: p.hint, kind: 'Page', run: go(p.to) }))
     const settings: Entry[] = q.trim() ? SECTIONS.map((x) => ({ id: `set-${x.id}`, label: `Settings: ${x.label}`, hint: x.hint, kind: 'Setting', run: go(`/settings#${x.id}`) })) : []
     // Only when something is typed: these would crowd the short list.

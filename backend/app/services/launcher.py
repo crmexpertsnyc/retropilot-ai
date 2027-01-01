@@ -26,9 +26,11 @@ from typing import Any
 
 from sqlalchemy.orm import sessionmaker
 
+from app.library.formats import AMIGA_FORMATS
 from app.library.media import DiskImage, p00_extract_prg, t64_extract_prg
 from app.library.repository import LibraryRepository, game_to_dict
 from app.models.db import Game, Media
+from app.ultimate.client import UltimateAuthError, UltimateConnectionError
 from app.ultimate.input import InputUnsupported
 
 from .audit import AuditService
@@ -147,6 +149,34 @@ def load_time(data: bytes, fmt: str | None) -> float:
     return 60.0
 
 
+def pick_media(game: Game, disk: int | None = None) -> Media:
+    """The file a C64 starts this game from. Says why when there is none."""
+    media_list = [m for m in game.media if not m.missing]
+    if not media_list:
+        raise LaunchError(f"{game.title} has no available media files")
+    startable = sorted((m for m in media_list if (m.info or {}).get("role") != "save"),
+                       key=lambda m: (m.disk_number, m.path))
+    if not startable:
+        raise LaunchError(f"{game.title} has only a save disk here. The game itself is missing.")
+    media = next((m for m in startable if m.disk_number == disk), None) if disk else startable[0]
+    if media is None:
+        raise LaunchError(f"{game.title} has no disk {disk} here (available: "
+                          f"{', '.join(str(m.disk_number) for m in startable)}).")
+    if media.format in AMIGA_FORMATS:
+        raise LaunchError(f"{game.title} is an Amiga game, so a C64 can't run it. Use Play in browser.")
+    return media
+
+
+def in_words(exc: Exception, title: str) -> str:
+    """What went wrong, for the person who pressed Play. The exact answer stays in the step and in the action log."""
+    if isinstance(exc, UltimateConnectionError):
+        return (f"The C64 stopped answering while {title} was being started. Check that it is on and connected to the network, "
+                "then start the game again.")
+    if isinstance(exc, UltimateAuthError):
+        return "The C64 refused: its network password is missing or wrong. Correct it in Settings."
+    return str(exc)
+
+
 def resolve_method(game: Game, media: Media) -> str:
     if game.preferred_launch and game.preferred_launch != "auto":
         return game.preferred_launch
@@ -197,17 +227,7 @@ class Launcher:
             game = repo.get(game_id)
             if game is None:
                 raise LaunchError(f"game {game_id} not found")
-            media_list = [m for m in game.media if not m.missing]
-            if not media_list:
-                raise LaunchError(f"{game.title} has no available media files")
-            startable = sorted((m for m in media_list if (m.info or {}).get("role") != "save"),
-                               key=lambda m: (m.disk_number, m.path))
-            if not startable:
-                raise LaunchError(f"{game.title} has only a save disk here. The game itself is missing.")
-            media = next((m for m in startable if m.disk_number == disk), None) if disk else startable[0]
-            if media is None:
-                raise LaunchError(f"{game.title} has no disk {disk} here (available: "
-                                  f"{', '.join(str(m.disk_number) for m in startable)}).")
+            media = pick_media(game, disk)
             chosen = method or resolve_method(game, media)
             snapshot = game_to_dict(game)
             media_snapshot = {"id": media.id, "path": media.path, "storage": media.storage, "format": media.format,
@@ -230,7 +250,7 @@ class Launcher:
     async def _begin(self, snapshot: dict[str, Any], media_snapshot: dict[str, Any], chosen: str, source: str,
                      user_command: str | None, wait: bool, played: bool) -> LaunchJob:
         if self.current_job():
-            raise LaunchError("another launch is in progress")
+            raise LaunchError("Another game is being started. Wait until it is done, or stop it first.")
         job = LaunchJob(id=uuid.uuid4().hex[:10], game_id=snapshot["id"], title=snapshot["title"], method=chosen)
         self.jobs[job.id] = job
         self._stops[job.id] = asyncio.Event()
@@ -429,7 +449,7 @@ class Launcher:
                 job.status, job.error = "canceled", str(exc)
                 await self.device.release_all_inputs(reason="start stopped")
             except Exception as exc:  # noqa: BLE001
-                job.status, job.error = "failed", str(exc)
+                job.status, job.error = "failed", in_words(exc, job.title)
                 log.warning("launch %s failed: %s", job.title, exc)
                 await self.device.release_all_inputs(reason="launch failure")
             finally:

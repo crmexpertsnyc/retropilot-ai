@@ -3,14 +3,16 @@
 
 from __future__ import annotations
 
+import contextlib
 from typing import Any
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, WebSocket
 from pydantic import BaseModel, Field
 
 from app.auth import is_local
 from app.container import Container
 from app.services.library_sync import LARGEST, PROTOCOL, SyncError
+from app.services.screen_share import Closed, Link
 
 from .bbs_api import is_admin
 from .deps import get_container
@@ -165,6 +167,29 @@ async def marks(body: Marks, c: Container = Depends(get_container), who: int = D
                             {k: r.model_dump() for k, r in body.ratings.items()})
     c.library_sync.visited(who)
     return {"ok": True}
+
+
+@router.websocket("/v1/screen")
+async def screen(ws: WebSocket):
+    """The C64's picture and sound for a connected copy that uses the same C64: app/services/screen_share.py."""
+    c: Container = ws.app.state.container
+    who = c.library_sync.known(ws.headers.get("authorization", "").removeprefix("Bearer ").strip())
+    if who is None:
+        await ws.close(4401)
+        return
+    await ws.accept()
+
+    async def receive() -> str | bytes:
+        m = await ws.receive()
+        if m["type"] != "websocket.receive":
+            raise Closed
+        return m["text"] if m.get("text") is not None else m["bytes"]
+
+    async def send(data: str | bytes) -> None:
+        await (ws.send_text(data) if isinstance(data, str) else ws.send_bytes(data))
+    await c.screen_share.run(Link(who, c.library_sync.peer_name(who), send, receive))
+    with contextlib.suppress(RuntimeError):
+        await ws.close()
 
 
 @router.delete("/v1/me", include_in_schema=False)

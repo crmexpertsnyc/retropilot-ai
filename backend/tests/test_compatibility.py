@@ -26,6 +26,8 @@ def _problems(old, new, where):
         return out + [f"{where}.{k} is now required" for k in new if k.endswith("*") and k not in old]
     if isinstance(old, list) and isinstance(new, list):
         def kept(x):        # a list of choices may have grown
+            if isinstance(x, dict):         # an object among the choices may have new optional fields
+                return any(isinstance(n, dict) and not _problems(x, n, where) for n in new)
             return x in new or (isinstance(x, list) and any(isinstance(n, list) and all(c in n for c in x) for n in new))
         return [f"{where}: {x} is gone" for x in old if not kept(x)]
     return [] if old == new else [f"{where}: {old} became {new}"]
@@ -39,6 +41,9 @@ def test_interfaces_only_grow(now, part):
 def test_a_removed_choice_is_still_noticed():
     assert _problems([["a", "b"]], [["a", "b", "c"]], "x") == []
     assert _problems([["a", "b"]], [["a", "c"]], "x") == ["x: ['a', 'b'] is gone"]
+    assert _problems([{"a": "b"}], [{"a": "b", "c": "d"}], "x") == []
+    for worse in ({"c": "d"}, {"a": "z"}, {"a": "b", "c*": "d"}):       # removed, retyped, newly required
+        assert len(_problems([{"a": "b"}], [worse], "x")) == 1
 
 
 def test_pages_and_tables_only_grow(now):

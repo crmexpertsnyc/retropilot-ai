@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Amiga player</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #dfe6ee; font: 15px system-ui, sans-serif; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #canvas { position: absolute; inset: 0; margin: auto; display: block; image-rendering: auto; outline: none; }
+  #canvas.sharp { image-rendering: pixelated; }
+  #start { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: #0b1017; z-index: 3; }
+  #start button { font: inherit; font-size: 20px; padding: 14px 28px; border-radius: 10px; border: 0; background: #3b82f6; color: #fff; cursor: pointer; }
+  #start button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+  #start p { margin: 14px auto 0; max-width: 34em; color: #9fb0c3; padding: 0 16px; }
+  #note { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; pointer-events: none; z-index: 2; }
+  #note span { background: rgba(0,0,0,.72); padding: 6px 12px; border-radius: 8px; }
+  #touch { display: none; }
+  body.touch #touch { display: block; }
+  #pad, #fire { position: absolute; bottom: 18px; border-radius: 50%; background: rgba(255,255,255,.13); border: 2px solid rgba(255,255,255,.35); z-index: 2; touch-action: none; }
+  #pad { left: 18px; width: 130px; height: 130px; }
+  #pad i { position: absolute; left: 40px; top: 40px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,.4); pointer-events: none; }
+  #fire { right: 26px; width: 92px; height: 92px; display: grid; place-items: center; }
+  #fire.on { background: rgba(239,68,68,.6); }
+</style>
+</head>
+<body>
+<canvas id="canvas" width="720" height="568" tabindex="0" aria-label="Amiga screen"></canvas>
+<div id="start"><div><button id="go" disabled>Loading…</button><p id="tip"></p></div></div>
+<div id="note" role="status" aria-live="polite"></div>
+<div id="touch"><div id="pad"><i></i></div><div id="fire">Fire</div></div>
+<script>
+/*
+ * Plays one Amiga title with vAmiga (GPL-3.0), which a person adds with one button (backend/app/services/amiga_play.py).
+ * It runs in its own page so nothing of it mixes with the app or the C64 emulator. Around it: window.amiga (see AmigaPage.tsx).
+ *
+ * The page talks to the app by postMessage {amiga: event, …} and never sends a Kickstart ROM anywhere: a person's own ROM is
+ * kept in this browser (IndexedDB) and is left out of saved states.
+ */
+// vAmiga's own script defines plain global names (run, out, …), so everything here stays inside this function.
+var Module = {}, use_ntsc_pixel = false
+;(() => {
+'use strict'
+const byId = (id) => document.getElementById(id)
+const tell = (event, more) => window.parent.postMessage({ amiga: event, ...more }, location.origin)
+const q = new URLSearchParams(location.search)
+const DATA = 'amiga/'                                   // served by the app once the emulator was added
+const canvas = byId('canvas')
+
+// ---------------------------------------------------------------- machines
+// AROS needs more memory than Commodore's own system, so with AROS every machine gets the roomy A500 Plus memory.
+const MACHINES = {
+  a500: { AGNUS_REVISION: 'OCS', DENISE_REVISION: 'OCS', CIA_REVISION: 'MOS_8520_DIP', CHIP_RAM: 512, SLOW_RAM: 512, FAST_RAM: 0, CPU_REVISION: 0, CPU_OVERCLOCKING: 0, MOBO_MODEL: 'A500' },
+  a500plus: { AGNUS_REVISION: 'ECS_2MB', DENISE_REVISION: 'ECS', CIA_REVISION: 'MOS_8520_DIP', CHIP_RAM: 2048, SLOW_RAM: 0, FAST_RAM: 2048, CPU_REVISION: 0, CPU_OVERCLOCKING: 0, MOBO_MODEL: 'A500P' },
+  a1200: { AGNUS_REVISION: 'AGA', DENISE_REVISION: 'AGA', CIA_REVISION: 'MOS_8520_PLCC', CHIP_RAM: 2048, SLOW_RAM: 0, FAST_RAM: 4096, CPU_REVISION: 2, CPU_OVERCLOCKING: 2, MOBO_MODEL: 'A1200' },
+}
+const opt = {
+  machine: Object.hasOwn(MACHINES, q.get('machine')) ? q.get('machine') : 'a500plus',
+  ntsc: q.get('video') === 'ntsc',
+  fast: q.get('fast') !== '0',                           // hurry while the disk is being read
+  port: q.get('port') === '1' ? 1 : 2,
+  rom: q.get('rom') === 'own' ? 'own' : 'aros',
+}
+
+// ---------------------------------------------------------------- a person's own Kickstart: this browser only
+function store(mode, work) {
+  return new Promise((ok, no) => {
+    const open = indexedDB.open('retropilot-amiga', 1)
+    open.onupgradeneeded = () => open.result.createObjectStore('rom')
+    open.onerror = () => no(open.error)
+    open.onsuccess = () => {
+      const tx = open.result.transaction('rom', mode)
+      const r = work(tx.objectStore('rom'))
+      tx.oncomplete = () => { open.result.close(); ok(r && r.result) }
+      tx.onerror = () => no(tx.error)
+    }
+  })
+}
+
+// ---------------------------------------------------------------- picture
+const LINE = 912 * 2, LINES = 313                        // vAmiga's picture memory, two dots per Amiga pixel, one row per line
+let view = { x: 252, y: 26, w: 1440, h: 284 }
+let ctx = null, image = null
+const NARROW = () => (opt.ntsc ? 52 / 44 : 1)
+
+window.js_set_display = (x, y, w, h) => {                // called by vAmiga: the visible part of the picture
+  view.x = Math.max(0, x * 2 - 0x12 * 2 * 4)
+  view.y = Math.max(0, y)
+  view.w = Math.min(w, LINE - view.x)
+  view.h = Math.min(h + (h % 2), LINES - view.y)
+  canvas.width = view.w
+  canvas.height = view.h
+}
+const fit = window.scaleVMCanvas = () => {
+  const ratio = (view.w / 2) / (view.h * 2 * NARROW()) * 1.03
+  const W = innerWidth, H = innerHeight
+  const w = Math.min(W, H * ratio)
+  canvas.style.width = Math.round(w) + 'px'
+  canvas.style.height = Math.round(w / ratio) + 'px'
+}
+function draw() {
+  ctx ??= canvas.getContext('2d', { alpha: false })
+  image ??= ctx.createImageData(LINE, LINES)
+  const from = Module._wasm_pixel_buffer() + view.y * LINE * 4
+  image.data.set(new Uint8Array(Module.HEAPU8.buffer, from, view.h * LINE * 4))
+  ctx.putImageData(image, -view.x, 0, view.x, 0, view.w, view.h)
+}
+
+// ---------------------------------------------------------------- run loop
+let running = false, looping = false, queued = 0, frames = 0
+function frame(now) {
+  if (!running) { looping = false; return }
+  requestAnimationFrame(frame)
+  gamepads()
+  const behind = Module._wasm_draw_one_frame(now)
+  if (behind < 0) return
+  draw(); frames++
+  while (behind > queued) { queued++; setTimeout(() => { queued--; if (running) Module._wasm_execute() }) }
+}
+function run() {
+  if (!Module._wasm_run) return
+  Module._wasm_run(); running = true
+  if (!looping) { looping = true; requestAnimationFrame(frame) }
+  if (audio) audio.resume().catch(() => {})
+}
+function pause() { running = false; Module._wasm_halt(); if (audio) audio.suspend().catch(() => {}) }
+
+// ---------------------------------------------------------------- sound (only after a click or tap)
+let audio = null, gain = null, volume = Math.min(1, Math.max(0, Number(q.get('volume') ?? 0.7)))
+const waiting = []                                       // blocks of 1024 left + 1024 right samples
+function pull() {
+  const base = Module._wasm_get_sound_buffer_address() >> 2
+  let n = Module._wasm_copy_into_sound_buffer()
+  for (let slot = 0; n >= 1024 && slot < 16; slot++, n -= 1024) waiting.push(Module.HEAPF32.slice(base + slot * 2048, base + (slot + 1) * 2048))
+  while (waiting.length > 16) waiting.shift()
+}
+async function sound() {
+  if (audio) return
+  audio = new AudioContext()
+  gain = audio.createGain(); gain.gain.value = volume; gain.connect(audio.destination)
+  Module._wasm_set_sample_rate(audio.sampleRate)
+  if (audio.audioWorklet) {
+    await audio.audioWorklet.addModule('amiga-sound.js')
+    const node = new AudioWorkletNode(audio, 'amiga-sound', { numberOfInputs: 0, outputChannelCount: [2] })
+    node.port.onmessage = () => { pull(); for (const b of waiting.splice(0)) node.port.postMessage(b, [b.buffer]) }
+    node.connect(gain)
+  } else {                                               // a phone on the home network over http has no worklets
+    const node = audio.createScriptProcessor(1024, 0, 2)
+    node.onaudioprocess = (e) => {
+      if (!waiting.length) pull()
+      const b = waiting.shift(), l = e.outputBuffer.getChannelData(0), r = e.outputBuffer.getChannelData(1)
+      if (b) { l.set(b.subarray(0, 1024)); r.set(b.subarray(1024)) } else { l.fill(0); r.fill(0) }
+    }
+    node.connect(gain); sound.keep = node
+  }
+}
+
+// ---------------------------------------------------------------- joystick, mouse, keyboard
+const joy = (cmd) => Module.ccall('wasm_joystick', null, ['string'], [opt.port + cmd])
+const held = {}                                          // source -> {x, y, f}
+let sent = { x: 0, y: 0, f: 0 }
+function stick(source, x, y, f) {
+  held[source] = { x, y, f }
+  const now = { x: 0, y: 0, f: 0 }
+  for (const h of Object.values(held)) { now.x ||= h.x; now.y ||= h.y; now.f ||= h.f }
+  if (!ready) return
+  if (now.x !== sent.x) joy(now.x < 0 ? 'PULL_LEFT' : now.x > 0 ? 'PULL_RIGHT' : 'RELEASE_X')
+  if (now.y !== sent.y) joy(now.y < 0 ? 'PULL_UP' : now.y > 0 ? 'PULL_DOWN' : 'RELEASE_Y')
+  if (now.f !== sent.f) joy(now.f ? 'PRESS_FIRE' : 'RELEASE_FIRE')
+  sent = now
+}
+let padSeen = false
+function gamepads() {
+  let x = 0, y = 0, f = 0, any = false
+  for (const p of navigator.getGamepads?.() ?? []) {
+    if (!p) continue
+    any = true
+    const b = (i) => p.buttons[i]?.pressed
+    x ||= b(14) || p.axes[0] < -0.5 ? -1 : b(15) || p.axes[0] > 0.5 ? 1 : 0
+    y ||= b(12) || p.axes[1] < -0.5 ? -1 : b(13) || p.axes[1] > 0.5 ? 1 : 0
+    f ||= b(0) || b(1) || b(2) || b(5) ? 1 : 0
+  }
+  if (any && !padSeen) { padSeen = true; tell('gamepad') }
+  if (any || held.pad) stick('pad', x, y, f)
+}
+// Amiga key numbers by the place of the key on a PC keyboard.
+const KEYS = {
+  Backquote: 0x00, Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4, Digit5: 5, Digit6: 6, Digit7: 7, Digit8: 8, Digit9: 9, Digit0: 10, Minus: 11, Equal: 12, Backslash: 13,
+  KeyQ: 0x10, KeyW: 0x11, KeyE: 0x12, KeyR: 0x13, KeyT: 0x14, KeyY: 0x15, KeyU: 0x16, KeyI: 0x17, KeyO: 0x18, KeyP: 0x19, BracketLeft: 0x1a, BracketRight: 0x1b,
+  KeyA: 0x20, KeyS: 0x21, KeyD: 0x22, KeyF: 0x23, KeyG: 0x24, KeyH: 0x25, KeyJ: 0x26, KeyK: 0x27, KeyL: 0x28, Semicolon: 0x29, Quote: 0x2a, IntlBackslash: 0x30,
+  KeyZ: 0x31, KeyX: 0x32, KeyC: 0x33, KeyV: 0x34, KeyB: 0x35, KeyN: 0x36, KeyM: 0x37, Comma: 0x38, Period: 0x39, Slash: 0x3a,
+  Space: 0x40, Backspace: 0x41, Tab: 0x42, NumpadEnter: 0x43, Enter: 0x44, Escape: 0x45, Delete: 0x46, ArrowUp: 0x4c, ArrowDown: 0x4d, ArrowRight: 0x4e, ArrowLeft: 0x4f,
+  F1: 0x50, F2: 0x51, F3: 0x52, F4: 0x53, F5: 0x54, F6: 0x55, F7: 0x56, F8: 0x57, F9: 0x58, F10: 0x59, End: 0x5f,
+  ShiftLeft: 0x60, ShiftRight: 0x61, CapsLock: 0x62, ControlLeft: 0x63, AltLeft: 0x64, AltRight: 0x65, MetaLeft: 0x66, MetaRight: 0x67,
+  Numpad0: 0x0f, Numpad1: 0x1d, Numpad2: 0x1e, Numpad3: 0x1f, Numpad4: 0x2d, Numpad5: 0x2e, Numpad6: 0x2f, Numpad7: 0x3d, Numpad8: 0x3e, Numpad9: 0x3f,
+  NumpadDecimal: 0x3c, NumpadSubtract: 0x4a, NumpadAdd: 0x5e, NumpadMultiply: 0x5d, NumpadDivide: 0x5c,
+}
+let typing = false
+const down = new Set()
+function keyboard(e) {
+  if (!ready || e.repeat && e.type === 'keydown') { if (ready && e.code in KEYS) e.preventDefault(); return }
+  const on = e.type === 'keydown'
+  if (e.shiftKey && e.code === 'Escape') { if (on) tell('leave'); e.preventDefault(); return }
+  if (on && e.ctrlKey && e.altKey) return
+  if (!typing && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ControlRight'].includes(e.code)) {
+    on ? down.add(e.code) : down.delete(e.code)
+    const d = (c) => down.has(c)
+    stick('keys', d('ArrowLeft') ? -1 : d('ArrowRight') ? 1 : 0, d('ArrowUp') ? -1 : d('ArrowDown') ? 1 : 0, d('Space') || d('ControlRight') ? 1 : 0)
+  } else if (e.code in KEYS) Module._wasm_key(KEYS[e.code], on ? 1 : 0)
+  else return
+  e.preventDefault()
+}
+function letGo() {                                       // the window lost the keyboard: nothing may stay pressed
+  if (!ready) return
+  down.clear(); stick('keys', 0, 0, 0)
+  for (const k of Object.values(KEYS)) if (k >= 0x60) Module._wasm_key(k, 0)
+}
+addEventListener('keydown', keyboard); addEventListener('keyup', keyboard); addEventListener('blur', letGo)
+
+const mousePort = () => 3 - opt.port
+let mouseOn = false
+canvas.addEventListener('mousedown', (e) => {
+  canvas.focus()
+  if (!mouseOn || !ready) return
+  if (document.pointerLockElement !== canvas) { canvas.requestPointerLock?.()?.catch?.(() => {}); return }
+  Module._wasm_mouse_button(mousePort(), e.button + 1, 1)
+})
+addEventListener('mouseup', (e) => { if (ready && document.pointerLockElement === canvas) Module._wasm_mouse_button(mousePort(), e.button + 1, 0) })
+addEventListener('mousemove', (e) => { if (ready && document.pointerLockElement === canvas) Module._wasm_mouse(mousePort(), e.movementX, e.movementY) })
+canvas.addEventListener('contextmenu', (e) => e.preventDefault())
+document.addEventListener('pointerlockchange', () => tell('mouse', { held: document.pointerLockElement === canvas }))
+
+if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch')
+const pad = byId('pad'), knob = pad.firstElementChild
+function thumb(e) {
+  const r = pad.getBoundingClientRect()
+  const x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1
+  const far = Math.hypot(x, y) || 1, k = Math.min(1, far) / far
+  knob.style.transform = `translate(${x * k * 40}px, ${y * k * 40}px)`
+  stick('thumb', x < -0.35 ? -1 : x > 0.35 ? 1 : 0, y < -0.35 ? -1 : y > 0.35 ? 1 : 0, 0)
+}
+pad.addEventListener('pointerdown', (e) => { pad.setPointerCapture(e.pointerId); thumb(e) })
+pad.addEventListener('pointermove', (e) => { if (pad.hasPointerCapture(e.pointerId)) thumb(e) })
+for (const ev of ['pointerup', 'pointercancel']) pad.addEventListener(ev, () => { knob.style.transform = ''; stick('thumb', 0, 0, 0) })
+const fire = (on) => { byId('fire').classList.toggle('on', on); stick('button', 0, 0, on ? 1 : 0) }
+byId('fire').addEventListener('pointerdown', (e) => { byId('fire').setPointerCapture(e.pointerId); fire(true) })
+for (const ev of ['pointerup', 'pointercancel']) byId('fire').addEventListener(ev, () => fire(false))
+
+// ---------------------------------------------------------------- what vAmiga tells and asks
+let ready = false, lastNote = 0, hurry = 0                // hurry: full speed until the disk is first read
+function calm() { clearTimeout(hurry); hurry = 0; configure('WARP_MODE', opt.fast ? 'AUTO' : 'NEVER') }
+function note(text, ms = 3000) {
+  const s = document.createElement('span'); s.textContent = text
+  byId('note').replaceChildren(...(text ? [s] : [])); const mine = ++lastNote
+  if (text) setTimeout(() => { if (mine === lastNote) byId('note').replaceChildren() }, ms)
+}
+window.alert = (text) => { note(String(text), 8000); tell('problem', { text: String(text).slice(0, 300) }) }
+window.$ = () => ({ html() {} })                          // vAmiga writes one number into its own page; this page has no place for it
+window.message_handler = (msg, a, b) => {
+  if (msg === 'MSG_VIDEO_FORMAT') fit()
+  else if (msg === 'MSG_DRIVE_STEP') {
+    if (hurry) calm()
+    if (frames < 1500 && opt.fast) note(`Loading… track ${b}`, 1500)
+    tell('drive', { drive: a, track: b })
+  }
+  else if (msg === 'MSG_SNAPSHOT_RESTORED') tell('restored')
+  else if (msg === 'MSG_CTRL_AMIGA_AMIGA') setTimeout(() => Module._wasm_reset())
+}
+
+// ---------------------------------------------------------------- start
+const bytes = async (url) => {
+  const r = await fetch(url, { cache: 'no-cache' })
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `“${decodeURIComponent(url.split('/').pop())}” could not be opened (${r.status}).`)
+  return new Uint8Array(await r.arrayBuffer())
+}
+function give(name, data, drive = 0) {
+  const at = Module._malloc(data.length)
+  Module.HEAPU8.set(data, at)
+  try { return Module.ccall('wasm_loadFile', 'string', ['string', 'number', 'number', 'number'], [name, at, data.length, drive]) } finally { Module._free(at) }
+}
+const configure = (k, v) => Module.ccall('wasm_configure', 'string', ['string', 'string'], [k, String(v)])
+const set = (all) => Module.ccall('wasm_configure_multi', 'string', ['string'], [Object.entries(all).map(([k, v]) => `${k}=${v}`).join('\n')])
+let disks = [], inserted = [null, null], romName = ''
+
+function insert(index, drive = 0) {
+  const d = disks[index]
+  if (!d || !ready) return false
+  give(d.name, d.data, drive)
+  inserted[drive] = index
+  tell('disk', { inserted }); note(`${d.label || d.name} is in the drive`)
+  return true
+}
+async function begin() {
+  byId('go').disabled = true; byId('go').textContent = 'Starting…'
+  try {
+    await sound()
+    ready = true
+    let own = null
+    if (opt.rom === 'own') {
+      own = await store('readonly', (s) => s.get('kick'))
+      if (!own) throw new Error('Your Kickstart file is not in this browser any more. Choose it again, or use the free AROS system.')
+    }
+    const problem = set(MACHINES[opt.machine])
+    if (problem) throw new Error(problem)
+    configure('MEM.SAVE_ROMS', 'false')                  // a saved state must never carry a person's own ROM to the app
+    give('kick.rom_file', own ? own.data : await bytes(DATA + 'aros-rom.bin'))
+    if (own?.ext) give('kick.rom_ext_file', own.ext)
+    else if (!own) give('kick.rom_ext_file', await bytes(DATA + 'aros-ext.bin'))
+    romName = own ? own.name : 'AROS'
+    Module.ccall('wasm_set_display', null, ['string'], [opt.ntsc ? 'ntsc' : 'pal'])
+    configure('VIDEO_FORMAT', opt.ntsc ? 'NTSC' : 'PAL')
+    calm()
+    if (opt.fast && disks.length && !state) { configure('WARP_MODE', 'ALWAYS'); hurry = setTimeout(calm, 10000) }
+    if (disks.length) insert(0)
+    if (disks[1] && !q.has('one')) insert(1, 1)          // many games look for disk 2 in the second drive
+    Module._wasm_reset()
+    run()
+    if (state) { restore(state); state = null }
+    byId('start').remove(); canvas.focus(); fit()
+    tell('started', { rom: romName })
+  } catch (e) {
+    byId('go').textContent = 'Could not start'; byId('tip').textContent = e.message
+    tell('problem', { text: e.message, fatal: true })
+  }
+}
+let state = null
+function restore(data) { give('save.vAmiga', data); sent = { x: 0, y: 0, f: 0 } }
+
+window.amiga = {
+  get ready() { return ready }, get frames() { return frames }, get disks() { return disks.map((d) => d.label || d.name) }, get inserted() { return inserted },
+  get sound() { return audio?.state ?? 'off' },
+  insert, eject(drive = 0) { Module.ccall('wasm_eject_disk', null, ['string'], ['df' + drive]); inserted[drive] = null; tell('disk', { inserted }) },
+  pause, run, reset() { Module._wasm_reset() },
+  save() {
+    const s = JSON.parse(Module.ccall('wasm_take_user_snapshot', 'string'))
+    const data = Module.HEAPU8.slice(s.address, s.address + s.size)
+    Module._wasm_delete_user_snapshot()
+    return data
+  },
+  picture: () => new Promise((ok) => { const c = document.createElement('canvas'); c.width = 320; c.height = 256; c.getContext('2d').drawImage(canvas, 0, 0, 320, 256); c.toBlob(ok, 'image/png') }),
+  restore, resumeWith(data) { state = data },
+  type(on) { letGo(); typing = on }, mouse(on) { mouseOn = on; if (!on) document.exitPointerLock?.() },
+  port(p) { stick('keys', 0, 0, 0); stick('pad', 0, 0, 0); opt.port = p },
+  fast(on) { opt.fast = on; calm() },
+  volume(v) { volume = v; if (gain) gain.gain.value = v },
+  sharp(on) { canvas.classList.toggle('sharp', on) }, focus() { canvas.focus() },
+}
+
+addEventListener('resize', fit)
+document.addEventListener('visibilitychange', () => { if (ready) document.hidden ? pause() : run() })
+byId('go').addEventListener('click', begin)
+
+Object.assign(Module, {
+  canvas, locateFile: (f) => DATA + f, print() {}, printErr() {},
+  onRuntimeInitialized() { setTimeout(load) },
+})
+async function load() {
+  try {
+    const list = JSON.parse(q.get('disks') || '[]')
+    disks = await Promise.all(list.map(async (d) => ({ ...d, data: await bytes(d.url) })))
+    byId('go').disabled = false; byId('go').textContent = '▶ Start'
+    byId('tip').textContent = q.get('tip') || ''
+    tell('loaded')
+  } catch (e) { byId('go').textContent = 'Could not load'; byId('tip').textContent = e.message; tell('problem', { text: e.message, fatal: true }) }
+}
+})()
+</script>
+<script src="amiga/vAmiga.js" onerror="document.getElementById('tip').textContent = 'The Amiga emulator is not added yet.'"></script>
+</body>
+</html>

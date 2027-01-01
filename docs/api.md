@@ -45,7 +45,8 @@ Conventions
 | GET | `/api/library/facets` · `/api/library/stats` | |
 | POST | `/api/library/scan` | `{"paths": ["/games"]}` (background; progress on `/ws` as `scan`) |
 | GET | `/api/games/{id}` · PATCH `/api/games/{id}` | editable: title, alternateNames, publisher, year, genre, category, joystickPort, players, preferredLaunch, loadCommand, runAfterLoad, resetBeforeLoad, startupDelay, loadTimeout, needsFire, notes, tags, coverUrl, favorite |
-| POST | `/api/games/{id}/play` | `{"disk": 1, "method": null, "wait": false}` → launch job |
+| GET | `/api/games/{id}/targets` | where the game can run, whether that is ready now, and why not ([play-targets.md](play-targets.md)) |
+| POST | `/api/games/{id}/play` | `{"disk": 1, "method": null, "wait": false}` → launch job. `"target": "browser"` → `{"target", "open"}`: the page that plays it. 503 with `kind: "not_ready"` when the C64 is off |
 | POST | `/api/games/{id}/mount` | `{"disk": 2}` mount without launching |
 | POST | `/api/games/{id}/favorite` | toggle |
 | GET | `/api/current-session` | current game, disks, current disk, last job |
@@ -67,7 +68,14 @@ the syncing. Only this computer or a signed-in device may use these; there is no
 | POST | `/api/sync/peers/{id}/run` | sync now |
 | PATCH, DELETE | `/api/sync/peers/{id}` | `{"auto": true}` once an hour, `{"bringBack": true}` · disconnect |
 
-`/api/sync/v1/…` is for the other copy and needs the key it got when the two were connected.
+`/api/sync/v1/…` is for the other copy and needs the key it got when the two were connected. `WS /api/sync/v1/screen` carries the
+picture and sound between connected copies that use the same C64: [streaming.md](streaming.md#two-copies-of-retropilot-and-one-c64).
+`GET /api/streams` gives `via` (the copy that passes a stream on) and `notice` (why there is no picture, and where it may be open).
+
+## Browser play (Windows app)
+
+`GET /api/browser-play` says whether the emulator is `included` in this build or `added` by a person. `POST` downloads and checks it,
+`DELETE` removes it (only on the computer RetroPilot runs on, or signed in). Games and saves are not touched. No MCP tool.
 
 ## Commands
 
@@ -91,6 +99,13 @@ the syncing. Only this computer or a signed-in device may use these; there is no
 `/api/machines*`, `/api/files*`, `/api/transfers*`, `/api/games/{id}/locations`, `/api/locations/{id}/{mount|play}`,
 `/api/disks*`, `/api/sync*`, `/api/hardware/*`, `/api/projects*`, `/api/nfc/cards*`, `/api/agent/requests*`. Bodies are in
 `/docs`. Calls labelled `X-C64-Source: mcp` can't change storage or hardware here; they file a request.
+
+Tidy my games (this computer or a signed-in device): `/api/tidy*` reads folders and reports; it never changes them.
+`GET /api/tidy/library` says which reported games the library has (by file contents, then by title) and which it lacks.
+`POST /api/tidy/library {"at", "ids"}` copies the picked version of those games into the library; `at` is the report's time, so an
+old page can't add the wrong game. Progress: `GET /api/tidy/library/job`; stop: `POST /api/tidy/library/cancel`.
+`POST /api/library/import` with a zip that holds one game in several forms adds the best one and answers `leftOut`, the number of
+files left out. When it is not clear which files belong together, all are kept.
 
 Complete workflows: `/api/games/{id}/compat*`, `/api/games/{id}/preflight`, `/api/compat/session*`, `/api/doctor*`,
 `/api/session/disk*`, `/api/games/{id}/vault*`, `/api/vault/*`, `/api/games/{id}/card`, `/api/course*`, `/api/archive*`,

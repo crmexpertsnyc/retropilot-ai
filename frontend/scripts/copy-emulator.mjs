@@ -37,7 +37,7 @@ cpSync(join(core, 'reports'), join(out, 'cores/reports'), { recursive: true })
   writeFileSync(report, JSON.stringify({ ...about, buildStart: `${about.buildStart} without ROMs` }))
 }
 
-// Fixes for EmulatorJS 4.2.3, applied to the copy. Each names what breaks without it.
+// Fixes for EmulatorJS 4.2.3, applied to the copy. Without one marked `must`, the build stops.
 function fix(file, what, edits, must = false) {
   const path = join(out, 'src', file)
   let src = readFileSync(path, 'utf8')
@@ -50,26 +50,10 @@ function fix(file, what, edits, must = false) {
   writeFileSync(path, src)
 }
 
-// Multi-disk games (.m3u) build the Disks menu before the settings store exists, so starting them fails with
-// "Cannot set properties of undefined (setting 'disk')".
-fix('emulator.js', 'disk-menu', [
-  ['setupDisksMenu() {', 'setupDisksMenu() { this.allSettings ||= {}; this.settings ||= {}; // c64-console fix'],
-])
-// e.gamepadIndex is the browser's number for the pad, not its place in the list: a pad numbered 1 or 2 with no pad 0
-// threw an error, and that stopped all gamepad input for the rest of the game.
-const padKey = 'this.gamepad.gamepads[e.gamepadIndex].id + "_" + this.gamepad.gamepads[e.gamepadIndex].index'
-fix('emulator.js', 'gamepad-number', [
-  [`this.gamepadSelection[i] = ${padKey};`, 'this.gamepadSelection[i] = this.gamepadKey(e.gamepadIndex);'],
-  [`this.gamepadSelection.indexOf(${padKey});`, 'this.gamepadSelection.indexOf(this.gamepadKey(e.gamepadIndex));'],
-  ['    gamepadEvent(e) {', `    gamepadKey(index) { // c64-console fix
-        const pad = this.gamepad.gamepads.find((p) => p && p.index === index);
-        return pad ? pad.id + "_" + pad.index : "";
-    }
-    gamepadEvent(e) {`],
-])
-fix('gamepad.js', 'gamepad-loop', [
-  ['        this.updateGamepadState();\n', '        try { this.updateGamepadState(); } catch (err) { console.warn("gamepad:", err); } // c64-console fix\n'],
-])
+// What breaks without each of these is in fixes.json. The Windows app uses the same list when it downloads the player
+// (backend/app/services/browser_play.py).
+for (const { file, what, edits } of JSON.parse(readFileSync(join(root, 'public/emulator/fixes.json'), 'utf8'))) fix(file, what, edits)
+// Only for this copy, whose core is empty. The Windows app downloads the original core, with its ROMs, and needs none of it.
 // The core has no ROMs: write them into its memory before the C64 is switched on. window.EJS_c64Roms = { kernal: url, … }
 // names ROM files of the console's owner. BASIC and KERNAL belong together: both from the owner, or both free.
 fix('emulator.js', 'c64-roms', [

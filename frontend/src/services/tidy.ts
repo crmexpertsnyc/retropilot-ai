@@ -20,7 +20,25 @@ export interface TidyStatus {
   report: TidyReport | null
 }
 
+/** A game of the report that is not in the library yet. `suggested` is false for another version or extra from the same zip. */
+export interface TidyMissing {
+  id: number; title: string; format: string; disks: number; size: number; from: string; suggested: boolean; why: string | null
+}
+export interface TidyPlan {
+  at: string | null; scanAgain: boolean
+  inLibrary: Record<string, { gameId: number; title: string; how: 'same' | 'title' }>
+  missing: TidyMissing[]
+}
+export interface TidyAddJob {
+  running: boolean; done: number; total: number; stopped: boolean
+  added: { id: number; title: string; gameId: number }[]; failed: { id: number; title: string; why: string }[]
+}
+
 export const tidy = {
+  plan: () => get<TidyPlan>('/api/tidy/library'),
+  add: (at: string, ids: number[]) => post<TidyAddJob>('/api/tidy/library', { at, ids }),
+  addJob: () => get<TidyAddJob>('/api/tidy/library/job'),
+  addStop: () => post('/api/tidy/library/cancel'),
   status: () => get<TidyStatus>('/api/tidy'),
   scan: (folders: string[], region: string | null) => post<TidyStatus>('/api/tidy/scan', { folders, region }),
   cancel: () => post('/api/tidy/cancel'),
