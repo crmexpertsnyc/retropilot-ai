@@ -4,6 +4,8 @@ import { BLOCKS, COLS, doors, FOE, LIFTS, LOOKS, MAX_PLATFORM_LEVELS, MAX_ROOMS,
 import type { PlatformLevel, Quiz, Sign } from '../services/platformPlan'
 import { COLOR_NAMES, line } from '../services/sprites'
 import type { Drawings } from '../services/sprites'
+import { gameStudio } from '../services/gameStudio'
+import { cells } from '../services/levelPicture'
 import { Levels, Num } from './LevelEditor'
 import type { LevelEditorProps } from './LevelEditor'
 
@@ -189,6 +191,45 @@ function Question({ quiz, put }: { quiz?: Quiz | null; put: (quiz: Quiz | null) 
 }
 
 /** Levels of a platform game, drawn block by block. */
+/** The picture after a level, as the C64 shows it, and a file to take another one from. */
+function Shown({ picture, palette, put }: { picture: string; palette: string[]; put: (picture: string) => void }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    let here = true
+    if (picture) cells(picture).then(({ wide, tall, ground, colors, shapes }) => {
+      const pen = canvas.current?.getContext('2d')
+      if (!here || !pen) return
+      pen.canvas.width = wide * 8
+      pen.canvas.height = tall * 8
+      pen.fillStyle = palette[ground]
+      pen.fillRect(0, 0, wide * 8, tall * 8)
+      colors.forEach((c, i) => {
+        pen.fillStyle = palette[c]
+        for (let d = 0; d < 64; d++) if (shapes[i * 8 + (d >> 3)] >> (7 - d % 8) & 1) pen.fillRect(i % wide * 8 + d % 8, Math.floor(i / wide) * 8 + (d >> 3), 1, 1)
+      })
+    }).catch(() => here && setError('This picture can\'t be shown here.'))
+    return () => { here = false }
+  }, [picture, palette])
+  const take = async (file: File) => {
+    setBusy(true)
+    setError('')
+    try { put((await gameStudio.levelPicture(file)).picture) } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
+  }
+  return <fieldset className="field"><legend>Picture after this level, like a postcard</legend>
+    {picture && <canvas ref={canvas} width={304} height={136} style={{ width: 304, maxWidth: '100%', imageRendering: 'pixelated' }} role="img" aria-label="The picture as the C64 shows it" />}
+    <div className="row-actions">
+      <label className="btn btn-sm">{busy ? 'Working…' : picture ? 'Take another picture' : 'Add a picture'}
+        <input type="file" hidden accept="image/png,image/jpeg,image/gif,image/webp,image/bmp" disabled={busy}
+          onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void take(file) }} /></label>
+      {picture && <button className="btn btn-sm" onClick={() => put('')}>Take it out</button>}
+    </div>
+    <p className="muted small">Use a picture that is yours. The C64 shows it on black, with one color for each 8 by 8 dots, so simple shapes look best. It is never sent to an AI model.</p>
+    {error && <p className="error" role="alert">{error}</p>}
+  </fieldset>
+}
+
 export function PlatformEditor({ art, theme, scroll, ...props }: LevelEditorProps<PlatformLevel> & { art: Drawings | null; theme: string; scroll: boolean }) {
   return (
     <Levels {...props} max={MAX_PLATFORM_LEVELS} time={() => 0} mark={() => ''} fresh={(l) => l} wrong={(l) => mistake(l, scroll)}>
@@ -212,6 +253,7 @@ export function PlatformEditor({ art, theme, scroll, ...props }: LevelEditorProp
               put({ secrets: [0, 1].map((k) => (k === i ? (v.some((s) => s.trim()) ? v : []) : level.secrets?.[k] ?? [])) })
             }} /></label>)}</div>}
           <Question key={`quiz ${n}`} quiz={level.quiz} put={(quiz) => put({ quiz })} />
+          {art && <Shown key={`picture ${n}`} picture={level.picture ?? ''} palette={art.palette} put={(picture) => put({ picture })} />}
           {art?.tiles ? <Rooms key={`${props.version} ${n}`} art={art} look={look} level={level} put={put} scroll={scroll} /> : <p className="muted">Loading…</p>}
         </>
       }}

@@ -14,6 +14,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
 from ... import assets
+from ...picture import MOST_TEXT, read
 from ...spec import (
     _ABOUT,
     _LEVEL,
@@ -159,6 +160,7 @@ class PlatformLevel(BaseModel):
     secrets: list[list[str]] = Field(
         [], max_length=MOST_SECRETS, description="what stands in the secret rooms behind the hidden doors (D), from left to right"
     )
+    picture: str = Field("", max_length=MOST_TEXT, description="shown after the level: made by the studio from an image")
     quiz: Quiz | None = Field(None, description="a question about what the player learned, asked after the level")
     rooms: list[list[str]] = Field(
         min_length=1,
@@ -182,6 +184,13 @@ class PlatformLevel(BaseModel):
         if any(len(x) > LESSON_WIDE for x in v):
             raise ValueError(f"a line of what the player learns has at most {LESSON_WIDE} letters")
         return v if any(v) else []
+
+    @field_validator("picture")
+    @classmethod
+    def _shown(cls, v: str) -> str:
+        if v and read(v).ground:
+            raise ValueError("the picture after a level stands on black")
+        return v
 
     @field_validator("secrets")
     @classmethod
@@ -557,6 +566,8 @@ def level_changes(old: PlatformSpec, new: PlatformSpec) -> list[str]:
             more.append(_s(len(x.signs), "sign"))
         if before and x.lesson != before.lesson:
             more.append("another lesson")
+        if before and x.picture != before.picture:
+            more.append("another picture after it" if x.picture else "no picture after it")
         if before and x.secrets != before.secrets:
             more.append("something else in the secret rooms")
         if before and x.quiz != before.quiz:
@@ -577,7 +588,7 @@ def level_changes(old: PlatformSpec, new: PlatformSpec) -> list[str]:
 
 def unnamed(spec: PlatformSpec) -> dict[str, Any]:
     """For a game that begins as a copy of this one: no names of heroes, no signs, no lessons, questions or secrets."""
-    none = {"signs": [], "lesson": [], "quiz": None, "secrets": []}
+    none = {"signs": [], "lesson": [], "quiz": None, "secrets": [], "picture": ""}
     plan = [{**x.model_dump(), "name": f"LEVEL {n}", **none} for n, x in enumerate(spec.plan, 1)]
     return {"heroes": [f"HERO {n}" for n in range(1, len(spec.heroes) + 1)], "plan": plan}
 

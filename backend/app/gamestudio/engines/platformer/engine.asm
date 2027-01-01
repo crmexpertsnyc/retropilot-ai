@@ -1416,6 +1416,10 @@ gc1:    LDA #5
         LDA #0
         STA qst
 ; endif
+; if pages
+        LDA #0
+        STA pgst
+; endif
         JSR clear
         LDX #TCLEAR
         JSR printall
@@ -1460,6 +1464,12 @@ gc4:    LDA num+1,X
         RTS
 
 doclear:
+; if pages
+        LDA pgst
+        BEQ cl7
+        JMP dopage
+cl7:
+; endif
 ; if quiz
         LDA qst
         BEQ cl5
@@ -1480,6 +1490,13 @@ cl1:
         DEC timer
         BNE cl3
 cl2:
+; if pages
+        LDX level
+        LDA pghi,X
+        BEQ afterpage
+        JMP gopage
+afterpage:
+; endif
 ; if quiz
         LDX level
         LDA qzright,X           ; 255: nothing is asked here

@@ -41,6 +41,7 @@ from .model import (
     explore_wide,
     numbers,
 )
+from .pack import page
 from .scroll import code as scroll_code
 
 HERE = Path(__file__).resolve().parent
@@ -122,6 +123,7 @@ def levels(spec: PlatformSpec) -> list[dict[str, Any]]:
                 "signs": level.signs,
                 "lesson": level.lesson,
                 "secrets": level.secrets,
+                "picture": level.picture,
                 "quiz": level.quiz.model_dump() if level.quiz else None,
                 "boss": boss_of(level.rooms[-1]),
                 "boss_hits": level.boss_hits,
@@ -347,6 +349,8 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
         kinds.append("lessons")
     if any(x["quiz"] for x in lv):
         kinds.append("quiz")
+    if any(x["picture"] for x in lv):
+        kinds.append("pages")
     if spec.scroll and any(doors_of(x["rooms"]) for x in lv):
         kinds.append("secrets")
     if two := spec.two_players and not first:
@@ -496,6 +500,8 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
     }
     if spec.scroll:
         const |= {"backdrop": "$3400", "backdropsize": 1024}  # the second picture, which the game draws itself
+    if "pages" in kinds:  # and the tiles, when a picture takes their place
+        const |= {"backdrop": "$3400" if spec.scroll else "$3800", "backdropsize": 3072 if spec.scroll else 2048}
     if "secrets" in kinds:
         const |= {"SECRET": 16 + max(1, len(sign_cells(spec.plan))), "SECCOL": SECRET_START}
         const |= {"SECDOOR": SECRET_DOOR[0] * ROWS + SECRET_DOOR[1]}
@@ -629,6 +635,15 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
             rows("qzend", [b for _, b in questions]),
             rows("qzmany", [len(x["quiz"]["answers"]) if x["quiz"] else 0 for x in lv]),
             rows("qzright", [x["quiz"]["right"] if x["quiz"] else 255 for x in lv]),
+        ]
+    if "pages" in kinds:
+        shown = [page(x["picture"]) if x["picture"] else (0, b"") for x in lv]
+        out += [
+            source(HERE / "page.asm", *kinds),
+            rows("pgrow", [r for r, _ in shown]),
+            "".join(f"{'' if i else 'pglo:'} .byte {f'<pg{i}s' if x else 0}\n" for i, (_, x) in enumerate(shown)),
+            "".join(f"{'' if i else 'pghi:'} .byte {f'>pg{i}s' if x else 0}\n" for i, (_, x) in enumerate(shown)),
+            *(rows(f"pg{i}s", x) for i, (_, x) in enumerate(shown) if x),
         ]
     if "secrets" in kinds:
         doors = [(doors_of(x["rooms"]) + [None, None])[:2] for x in lv]

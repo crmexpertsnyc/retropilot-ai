@@ -141,6 +141,17 @@ def build(spec: GameSpec) -> Build:
                 if getattr(spec, "logo", "")
                 else []
             ),
+            *(
+                [
+                    {
+                        "what": "Pictures after levels",
+                        "origin": "supplied by the maker of this game; those of RetroPilot's examples: scripts/make_postcards.py",
+                        "license": "its owner's; those of the examples: MIT",
+                    }
+                ]
+                if any(getattr(x, "picture", "") for x in getattr(spec, "plan", []))
+                else []
+            ),
             {"what": "Sound effects", "origin": "SID settings of the engine", "license": "MIT"},
         ],
         "contains_rom": False,

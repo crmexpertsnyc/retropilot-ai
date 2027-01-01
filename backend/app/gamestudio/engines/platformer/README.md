@@ -1,6 +1,6 @@
 # Platformer engine for the C64
 
-Version 1.8.0, MIT license, original code and art. One player runs and jumps through levels of up to five screens, finds the keys and
+Version 1.9.0, MIT license, original code and art. One player runs and jumps through levels of up to five screens, finds the keys and
 reaches the door. The screens change at the side, or the picture follows the player (`scroll`).
 
 ## Files
@@ -11,6 +11,7 @@ reaches the door. The screens change at the side, or the picture follows the pla
 | `scroll.asm`, `scroll.py` | What only a game that scrolls gets: the camera, two pictures, the copying loops |
 | `turns.asm` | Two players who take turns; only in games that want it |
 | `throw.asm` | Something to throw; only in games that want it |
+| `page.asm`, `pack.py` | A picture after a level, and how it is packed; only in games that have some |
 | `secret.asm` | Hidden doors and the rooms behind them; only in games that have some |
 | `quiz.asm` | A question after a level; only in games that ask |
 | `heroes.asm`, `skylines.txt` | Choosing who plays, and what stands far behind a level |
@@ -78,6 +79,14 @@ jump as before, so `model.py` and the check that a level can be finished stay as
 of 6 dots; it ends at ground, at the side of the picture and when it hits. It beats every enemy, also a spiky, for 100 points (a jump gives
 200), and is a hit for the boss. It uses a sprite nobody needs; when there is none, it and the boss are shown in turn. A game without it is the
 same, byte for byte, as with version 1.6.0.
+
+## Pictures after a level
+
+`picture` of a level is an image as characters (see `../../picture.py`, the same as the logo of a lane game): at most 38 by 18 cells, one
+color in each, on black. It is shown after the result of the level and before its question, for about ten seconds or until the button. Its
+shapes take the place of the tiles at $3800, which wait below the KERNAL at $F400 meanwhile. Packed by repeats within the last 255 bytes
+(`pack.py`), a drawing needs 500 to 1,200 bytes and the most detailed photo about 3,000; all levels share the memory below $C000. Those of CRM Quest:
+Pipeline Run come from `scripts/make_postcards.py`. Pictures never go to a model, and a template loses them.
 
 ## Secret rooms
 
