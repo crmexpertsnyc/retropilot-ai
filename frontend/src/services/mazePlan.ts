@@ -4,7 +4,7 @@ export interface Maze { name: string; look: string; rows: string[] }
 export const SIZE = 16, MAX_MAZES = 8, MOST_THINGS = 24
 export const CELLS: [letter: string, label: string][] = [
   ['.', 'Nothing'], ['#', 'Wall'], ['2', 'Second wall'], ['3', 'Third wall'], ['4', 'Fourth wall'], ['+', 'Door'], ['R', 'Red door'], ['B', 'Blue door'], ['S', 'Hidden door'],
-  ['E', 'Way out'], ['P', 'Start'], ['g', 'Sentry'], ['c', 'Crawler'], ['w', 'Warden'], ['K', 'Boss'], ['o', 'Crystal'], ['h', 'Health'], ['a', 'Charge'], ['r', 'Red key'], ['b', 'Blue key'],
+  ['E', 'Way out'], ['P', 'Start'], ['g', 'Sentry'], ['c', 'Crawler'], ['w', 'Warden'], ['K', 'Boss'], ['o', 'Crystal'], ['h', 'Health'], ['a', 'Charge'], ['H', 'Heavy blaster'], ['r', 'Red key'], ['b', 'Blue key'],
 ]
 export const LOOKS: [string, string][] = [
   ['auto', 'One that fits the name'], ['vault', 'Vault'], ['cellar', 'Cellar'], ['station', 'Space station'], ['ruins', 'Ruins'], ['lab', 'Laboratory'],
@@ -25,7 +25,7 @@ export function lookOf(maze: Maze, n: number, game: string): string {
 }
 
 /** What stands in the way, in the order of the engine: free, four walls, door, red, blue, way out, hidden door. */
-const SOLID = '.#234+RBES', THINGS = 'gcwoharbK', CLOSED = '#234E'
+const SOLID = '.#234+RBES', THINGS = 'gcwoharbKH', CLOSED = '#234E'
 export const solid = (letter: string) => Math.max(0, SOLID.indexOf(letter))
 const isThing = (letter: string) => THINGS.includes(letter)
 

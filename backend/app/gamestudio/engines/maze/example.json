@@ -17,7 +17,8 @@
   "crawler",
   "warden"
  ],
- "locks": true, "hidden": true, "boss": true,
+ "locks": true, "hidden": true, "blaster": true,
+ "boss": true,
  "look": "auto",
  "palette": "ocean",
  "joystick_port": 2,
@@ -92,7 +93,7 @@
     "#..w...#ao.#...#",
     "#......#333333+#",
     "#......+.....c.#",
-    "#22222+#......a#",
+    "#22222+#......H#",
     "#.c.o..#.o.....#",
     "#..c.a.#222222B#",
     "#.c....#...R...#",

@@ -32,8 +32,8 @@ from ...spec import (
     _which,
 )
 from ..common.words import fits, level_names, plain, sections_of, title_of
-from .layout import guard, hide, make
-from .model import BOSS, ENEMIES, MOST_THINGS, SIZE, THINGS, TILES, look
+from .layout import arm, guard, hide, make
+from .model import BLASTER, BOSS, ENEMIES, MOST_THINGS, SIZE, THINGS, TILES, look
 
 GENRE = "first-person-shooter"
 WORDS = r"\bfirst.person\b|\bfps\b|\b3.?d\b|\bthree.dimensional\b|\bmazes?\b|\blabyrinths?\b|\bcorridors?\b|\bfrom inside\b"
@@ -72,9 +72,9 @@ NOT_YET = (
         "floors of different height, stairs and jumping",
     ),
     (
-        r"\b(?:several|many|more|other|different|choose|switch) weapons?\b|"
+        r"\b(?:several|many|more|other|different|choose|switch|three|four|five) weapons?\b|"
         r"\brockets?\b|\bgrenades?\b|\bshotguns?\b|\bknife\b|\bswords?\b",
-        "more than one weapon",
+        "more weapons than the blaster and the heavy blaster",
     ),
     (r"\bstraf(?:e|ing)\b|\bmouse\b", "steps to the side and the mouse"),
     (r"\boutdoors?\b|\bopen world\b|\blandscapes?\b", "places outdoors"),
@@ -94,7 +94,7 @@ class Maze(BaseModel):
         "need the red or the blue key, r and b these keys, S a hidden door that looks like the wall beside it, "
         "E the way out (in place of a wall), P the start, g sentry, c crawler, "
         "w warden, K the boss, at most one, who keeps the way out shut, "
-        "o crystal, h health, a charge. The outside has to be closed.",
+        "o crystal, h health, a charge, H heavy blaster. The outside has to be closed.",
     )
 
     @field_validator("name")
@@ -140,6 +140,7 @@ class MazeSpec(BaseModel):
     enemies: list[Kind] = Field(list(KINDS), min_length=1, max_length=3, description="who is in mazes made by the studio")
     locks: bool = Field(True, description="locked doors and their keys in mazes made by the studio")
     hidden: bool = Field(False, description="rooms behind hidden doors in mazes made by the studio")
+    blaster: bool = Field(False, description="a heavy blaster, whose hits count twice, in the middle maze made by the studio")
     boss: bool = Field(False, description="a boss before the way out of the last maze made by the studio")
     boss_name: str = Field("THE KEEPER", max_length=16, description="what the boss is called")
     boss_hits: int = Field(12, ge=4, le=20, description="shots the boss takes")
@@ -238,6 +239,8 @@ def auto_maze(spec: MazeSpec, i: int, seed: int | None = None, harder: float = 0
     rows = make(spec.layout_seed if seed is None else seed, i, hard, who, spec.locks, spec.hidden)
     if spec.boss and i == spec.levels - 1:
         rows = guard(rows)
+    if spec.blaster and i == (spec.levels - 1) // 2:
+        rows = arm(rows)
     return Maze(name=NAMES[name][turn] if turn < 2 else "", look=name, rows=list(rows))
 
 
@@ -287,6 +290,7 @@ def from_text(text: str) -> tuple[MazeSpec, list[str]]:
     notes: list[str] = []
     seed = zlib.crc32(low.encode())
     v: dict[str, Any] = {"music_seed": seed, "layout_seed": seed, "hidden": not re.search(_NO_HIDDEN, low)}
+    v["blaster"] = not re.search(_NO_BLASTER, low)
     if re.search(_BOSS, low) and not re.search(_NO_BOSS, low):
         v["boss"] = True
         if m := re.search(_BOSS_NAME, text, re.I):
@@ -364,6 +368,8 @@ _BOSS = r"\bboss(?:es)?\b"
 _NO_BOSS = rf"\b(?:no|without|remove|delete)(?: the| all| any| a)* {_BOSS}"
 _BOSS_NAME = r"\bboss(?:,? (?:is |who is |that is )?(?:called|named)) "
 _BOSS_NAME += r"[\"“']?([A-Za-z][\w '-]{0,40}?)[\"”']?(?=[.,;!\n]|$| and | with | in )"
+_BLASTER = r"(?:(?:second|stronger|better|bigger|heavy|heavier|extra) (?:weapons?|guns?|blasters?)|blasters?)\b"
+_NO_BLASTER = rf"\b(?:no|without|remove|delete)(?: the| all| any| a)* {_BLASTER}"
 _HIDDEN = r"(?:hidden|secret) (?:doors?|rooms?|walls?)\b"
 _NO_HIDDEN = rf"\b(?:no|without|remove|delete)(?: the| all| any)* {_HIDDEN}"
 
@@ -384,6 +390,7 @@ def describe(x: Maze) -> str:
     who = [re.sub(r"^1 sentr$", "1 sentry", re.sub(r"sentrs$", "sentries", w)) for w in who]
     locks = " and ".join(n for c, n in (("R", "red"), ("B", "blue")) if c in cells)
     hidden = (", a hidden door" if "S" in cells else "") + (", the boss" if BOSS in cells else "")
+    hidden += ", a heavy blaster" if BLASTER in cells else ""
     parts = [", ".join(who) or "no enemies", f"{look(tuple(x.rows)).steps} steps to the way out"]
     return ", ".join(parts) + (f", a locked {locks} door" if locks else "") + hidden
 
@@ -443,6 +450,11 @@ def level_wish(spec: MazeSpec, text: str) -> MazeSpec | None:
         if re.search(_BOSS, about):
             had = x["rows"]
             x["rows"] = [r.replace(BOSS, "w") for r in had] if re.search(_NO_BOSS, about) else list(guard(tuple(had)))
+            done = True
+            continue
+        if re.search(rf"\b{_BLASTER}", about):
+            had = x["rows"]
+            x["rows"] = [r.replace(BLASTER, "a") for r in had] if re.search(_NO_BLASTER, about) else list(arm(tuple(had)))
             done = True
             continue
         up = r"\b(harder|tougher|longer|more enemies|too easy|too short)\b"
@@ -517,6 +529,19 @@ def change(spec: MazeSpec, text: str) -> tuple[MazeSpec, list[str]]:
                 v["plan"] = plan
                 w.done.append("A boss keeps the last way out shut" if want else "The boss was taken out")
         w.put("boss", "Boss in the last maze", want)
+    if not named and re.search(rf"\b{_BLASTER}", low):
+        want = not re.search(_NO_BLASTER, low)
+        plan = v.get("plan") or [x.model_dump() for x in spec.plan]
+        there = any(BLASTER in r for x in plan for r in x["rows"])
+        if plan and there != want:
+            if want:
+                middle = plan[(len(plan) - 1) // 2]
+                middle["rows"] = list(arm(tuple(middle["rows"])))
+            else:
+                plan = [{**x, "rows": [r.replace(BLASTER, "a") for r in x["rows"]]} for x in plan]
+            v["plan"] = plan
+            w.done.append("A heavy blaster lies in the middle maze" if want else "The heavy blaster was taken out")
+        w.put("blaster", "Heavy blaster", want)
     if not named and re.search(_HIDDEN, low):
         want = not re.search(_NO_HIDDEN, low)
         plan = [{**x, "rows": _hidden(x["rows"], want)} for x in v.get("plan") or [x.model_dump() for x in spec.plan]]

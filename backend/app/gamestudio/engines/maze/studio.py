@@ -8,7 +8,7 @@ from typing import Any
 from ... import assets, logic
 from ...logic import FIRE, LEFT, RIGHT
 from ..common.cover import Cover, Scene, about_score, start
-from . import BOSS_COLOR, ENEMIES, HERE, LOOK, PALETTES, WALLS, colors, drawings, levels, problems, view
+from . import BOSS_COLOR, ENEMIES, HEAVY_COLOR, HERE, LOOK, PALETTES, WALLS, colors, drawings, levels, problems, view
 from .design import LETTER, Maze, MazeSpec, auto_plan, change, from_text, level_changes, matches, short, unnamed
 from .model import CELLS, SIZE, THINGS, WAYS, cell_of, disguised, heading
 from .pilot import Player, run
@@ -207,7 +207,7 @@ def _scene(spec: MazeSpec, level: dict[str, Any], cell: int, way: int) -> Cover:
     art = assets.with_own(HERE / "art.txt", None, spec.sprites)
     own = {"g": ("sentry", paint["sentry"]), "c": ("crawler", paint["crawler"])}
     own |= {"w": ("warden", paint["warden"]), "K": ("warden", BOSS_COLOR)}
-    own |= {"o": ("gem", 13), "h": ("med", 10), "a": ("ammo", 7), "r": ("key", 10), "b": ("key", 14)}
+    own |= {"o": ("gem", 13), "h": ("med", 10), "a": ("ammo", 7), "r": ("key", 10), "b": ("key", 14), "H": ("heavy", HEAVY_COLOR)}
     seen = []
     for i, x in enumerate(cells):
         if x in own and i != cell:
@@ -254,6 +254,7 @@ def manual(spec: MazeSpec) -> str:
         ("o", "Crystal", "250 points"),
         ("h", "Health", "25 more, up to 100. It stays where it is as long as you need none"),
         ("a", "Charge", "10 more shots"),
+        ("H", "Heavy blaster", "Each of your hits counts twice until you lose a life. And 10 more shots"),
         ("rb", "Red and blue keys", "Each opens the doors of its color in this maze"),
     )
     things = "\n".join(f"| {n} | {what} |" for letters, n, what in known if any(c in cells for c in letters))
