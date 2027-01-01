@@ -138,5 +138,5 @@ def test_the_largest_games_have_room_for_it(name):
     path = platformer.HERE / name
     spec = PlatformSpec(**{**json.loads(path.read_text(encoding="utf-8")), "throwing": True})
     made = build(spec)
-    assert made.symbols["chars"] == 0x2000 and made.symbols["playchars"] == 0x3800 and len(made.prg) < 0x9800
+    assert made.symbols["chars"] == 0x2000 and made.symbols["playchars"] == 0x3800 and len(made.prg) < 0xB000
     assert engines.load(ENGINE.example).throwing

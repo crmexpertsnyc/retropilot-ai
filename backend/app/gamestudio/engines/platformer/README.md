@@ -1,6 +1,6 @@
 # Platformer engine for the C64
 
-Version 1.9.0, MIT license, original code and art. One player runs and jumps through levels of up to five screens, finds the keys and
+Version 1.9.1, MIT license, original code and art. One player runs and jumps through levels of up to five screens, finds the keys and
 reaches the door. The screens change at the side, or the picture follows the player (`scroll`).
 
 ## Files

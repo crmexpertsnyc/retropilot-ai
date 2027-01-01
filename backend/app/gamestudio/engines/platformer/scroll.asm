@@ -91,6 +91,12 @@ camera: JSR where
         STA steps
         LDA #0
         STA moved
+        LDA cam
+        ASL A
+        ASL A
+        ASL A
+        ORA camf
+        STA slot                ; where the picture was
 cm1:    LDA px
         SEC
         SBC camf
@@ -120,9 +126,8 @@ cml1:   LDA px
         CLC
         ADC #8
         STA px
-; if throws
-        JSR thwest
-; endif
+        LDA #8
+        JSR along
         LDA #8
         STA camf
 cml2:   DEC camf
@@ -154,22 +159,57 @@ cmr3:   LDA px
         SEC
         SBC #8
         STA px
-; if throws
-        JSR theast
-; endif
+        LDA #248
+        JSR along
 cm8:    INC moved
         DEC steps
-; if throws
         BEQ cm9
         JMP cm1
-; else
-        BNE cm1
-; endif
 cm9:    LDA moved
         BEQ cm10
         JSR setend
-        JMP locate
+        LDA cam                 ; only the sprites move along: to look for all enemies again takes too long
+        ASL A
+        ASL A
+        ASL A
+        ORA camf
+        EOR #$FF
+        SEC
+        ADC slot
+        STA slot
+        LDX #5
+cm11:   LDA sst,X
+        BEQ cm12
+        LDA sx,X
+        CLC
+        ADC slot
+        STA sx,X
+        CMP #181
+        BCC cm12
+        LDA #0                  ; out of the picture
+        STA sst,X
+cm12:   DEX
+        BPL cm11
+        JMP locboss
 cm10:   RTS
+
+; A: how much. Enemies and lifts move along with the player: the next step begins with the question what there is to stand on
+along:  STA tmp
+; if throws
+        CLC                     ; what was thrown stays where it is, too
+        ADC thx
+        STA thx
+; endif
+        LDX #NFOE-1
+al1:    LDA evis,X
+        BEQ al2
+        LDA elx,X
+        CLC
+        ADC tmp
+        STA elx,X
+al2:    DEX
+        BPL al1
+        RTS
 
 ; A: side. Carry: the picture one character further is ready, and it will be shown
 cross:  CMP pdir
@@ -830,7 +870,13 @@ la22:   LDA est,X
         BEQ la28
         LDA #0
         STA evis,X
-        LDY erm,X
+        LDA erm,X               ; two screens away it can't be seen: the player is in the middle of the picture
+        TAY
+        SBC rm                  ; one more or less, whatever the carry is, leaves the screens beside
+        CLC
+        ADC #2
+        CMP #4
+        BCS la28
         LDA ex,X
         JSR local
         BCC la28

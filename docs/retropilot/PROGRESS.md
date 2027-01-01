@@ -440,5 +440,8 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
 - The five levels have 7 or 8 screens instead of 4 or 5: 39 in all, 17 of them new. 40,296 of 47,103 bytes. Each level gives 250 seconds.
 - **Fixed:** about 20 coins were too high to jump to, so the bonus for all coins could not be had in any level. The studio's check only looks at
   keys, hidden doors and the exit. `test_gamestudio_platformer_reach.py` now checks every coin, key, heart and hidden door of this game.
+- **Fixed in the engine (1.9.1):** with so many enemies in a level, 24 of 10,712 pictures took longer than an NTSC machine has. Enemies two screens
+  away are left out when places on the screen are worked out, and after scrolling only the sprites move along. Now none, and 11 lines to spare. How
+  anything moves is unchanged.
 - Checked: the test player finished each level with enemies and without losing a life; every new screen seen in VICE (PAL).
 - Not checked: a real C64 or C64 Ultimate; people playing, so how hard the levels are is a guess.

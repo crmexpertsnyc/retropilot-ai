@@ -956,7 +956,12 @@ levelname:
         TAX
         JMP print
 
-hud:    LDX #5
+hud:
+; if scroll
+        LDA busy                ; the colors have just moved: the numbers can wait for the next picture
+        BNE hu5
+; endif
+        LDX #5
 hu1:    LDA score,X
         ORA #48
         STA screen+7,X
@@ -2202,16 +2207,17 @@ mf1:    LDA est,X
         BNE mf0
         DEC est,X
 mf0:    JMP mf8
-mf2:
-; if scroll
-        JSR foeroom
-; endif
-        LDY ek,X
+mf2:    LDY ek,X
         CPY #1
         BNE mf6
         JMP mfjump
 mf6:    CPY #LIFTS
         BCC mf7
+; if scroll
+        JSR foeroom
+        LDY ek,X
+        CPY #LIFTS
+; endif
         JMP mflift
 mf7:
         LDA level               ; how fast this kind is in this level
@@ -2247,6 +2253,9 @@ mf3:    LDA exf,X
         SBC #5
         BCC mfturn
 mf4:    STA probe
+; if scroll
+        JSR foeroom             ; only now: an enemy far away costs little
+; endif
         LDY eyb,X
         DEY
         JSR fcell
