@@ -470,3 +470,21 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
   one command that always works. The script writes every failure to its log, tries again when files are in use, downloads without the slow progress
   bar, and ends only when the new version answers.
 - `.github/workflows/windows-update.yml` installs 0.38.0 on a real Windows machine and presses the button, with the released updater and with this one.
+
+## 0.40.0: the C64 Ultimate's speed for games of the 3D Studio
+
+- Maze engine 1.1.0: where programs may choose the processor's speed (`$D031`, "U64 Turbo Registers"), a game takes the fastest and draws one picture for
+  each of the television, 50 or 60 a second instead of about 20. It plays at the same pace, and saves the high score at the usual speed. Every other C64
+  plays it as before. The title says FULL SPEED, and Game Studio and the manual say how to switch it on.
+- The facts about the register come from notes of other projects on the web; sources differ on whether the fastest is 48 or 64 MHz. The engine needs
+  neither number.
+- Checked: the quick check with a faster processor (PAL, NTSC, high score on the disk), VICE without one (PAL, NTSC: all ten checks each).
+- Not checked: a real C64 Ultimate. VICE has no such register.
+
+### The Broken CRM makes its own problems (0.40.0)
+
+- Lane engine 1.4.0: a boss can leave a problem behind when it goes to another lane. CRM: THE GAME uses it: duplicate records, corrupted data, unpaid
+  invoices. Other games with a boss stay as they were; "add boss problems" or "All fields" switches it on, and a new game with a boss has it.
+- Checked: each of the three, the last level won by the test player with four different lots on PAL and NTSC without needing more time for a picture,
+  and VICE (the last level on PAL with pictures, the whole game on NTSC).
+- Not checked: people playing. The level is meant to be harder now; whether it is too hard is a question for a playtest.

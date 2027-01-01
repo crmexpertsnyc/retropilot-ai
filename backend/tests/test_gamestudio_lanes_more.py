@@ -4,7 +4,7 @@ import pytest
 from test_gamestudio_lanes import EXAMPLE, machine, put
 
 from app.gamestudio import logic, release
-from app.gamestudio.build import build
+from app.gamestudio.build import build, trial
 from app.gamestudio.engines import from_text, service_lanes, studio
 from app.gamestudio.engines.service_lanes import generate, levels
 from app.gamestudio.engines.service_lanes.design import BASE, KINDS, MORE, LaneSpec, auto_plan, change
@@ -413,3 +413,90 @@ def test_one_player_games_and_trials_say_nothing_about_two():
     m, y = machine(LaneSpec(), build(LaneSpec()))
     assert not m.memory[y["twop"]] and row(m, 0).startswith("SCORE")
     assert any("same time" in n for n in from_text("A lane game in a shop where two people play at the same time")[1])
+
+
+# ------------------------------------------------------------------ what the boss leaves behind
+def boss_moves(trick, people=(), **more):
+    """A boss that goes to another lane now. Gives the machine, its symbols and the lane it was in."""
+    spec = LaneSpec(plan=[{"customers": 9, "gap": 250, "boss": True}], **{"boss_tricks": True, **more})
+    m, y = machine(spec, build(spec))
+    mem = m.memory
+    for i in range(16):
+        if mem[y["cst"] + i] == 1:
+            mem[y["cst"] + i] = 0
+    for i in range(12):
+        mem[y["ist"] + i] = 0
+    for place, kind in people:
+        mem[y["cst"] + place], mem[y["cty"] + place], mem[y["cneed"] + place], mem[y["cx"] + place] = 1, kind, 1, 90
+    mem[y["spawntm"]], mem[y["hztm"]], mem[y["botm"]] = 250, 250, 250
+    was = mem[y["bosslot"]]
+    mem[y["trick"]], mem[y["bosstm"]] = trick, 1
+    while mem[y["bosslot"]] == was:
+        mem[y["spawntm"]] = 250
+        m.frame()
+    return m, y, was // 4
+
+
+def test_the_boss_leaves_one_more_of_those_who_are_here():
+    m, y, lane = boss_moves(0, [(9, 1)])
+    new = [i for i in range(16) if m.memory[y["cst"] + i] == 1 and i != 9]
+    assert [(i // 4, m.memory[y["cty"] + i]) for i in new] == [(lane, 1)] and m.memory[y["trick"]] == 1
+    assert "COPY MACHINE: ONE MORE CUSTOMER" in row(m, 2)
+
+
+def test_the_boss_mixes_up_who_comes_but_not_those_with_ways_of_their_own():
+    m, y, _ = boss_moves(1, [(0, 0), (4, 3), (8, 6)])
+    assert [m.memory[y["cty"] + i] for i in (0, 4, 8)] == [1, 0, 6]
+    assert m.memory[y["cneed"]] == m.memory[y["tyneed"] + 1]
+
+
+def test_what_the_boss_throws_back_has_to_be_caught():
+    for stay in (True, False):
+        m, y, lane = boss_moves(2)
+        things = [i for i in range(12) if m.memory[y["ist"] + i] == 2]
+        assert [i // 3 for i in things] == [lane] and m.memory[y["trick"]] == 0
+        before = m.report()
+        m.memory[y["bosstm"]] = m.memory[y["spawntm"]] = 250
+        m.memory[y["lane"]] = lane if stay else (lane + 1) % 4
+        while m.memory[y["ist"] + things[0]] and not m.memory[y["pdead"]]:
+            t = m.frame()
+        assert (t.score > before.score) == stay and bool(m.memory[y["pdead"]]) != stay
+
+
+def test_the_line_about_it_goes_and_a_boss_without_it_leaves_nothing():
+    m, y, _ = boss_moves(0)
+    for _ in range(160):
+        m.memory[y["spawntm"]] = m.memory[y["hztm"]] = m.memory[y["botm"]] = m.memory[y["bosstm"]] = 200
+        m.memory[y["why"]] = 0
+        m.frame()
+    assert not row(m, 2).strip()
+    m, y, _ = boss_moves(0, boss_tricks=False)
+    assert not any(m.memory[y["cst"] + i] == 1 for i in range(16)) and m.memory[y["trick"]] == 0
+
+
+@pytest.mark.parametrize("pal", [True, False])
+def test_the_last_level_of_the_finished_game_can_be_won(pal):
+    spec = LaneSpec(**EXAMPLE)
+    assert spec.boss_tricks
+    b = build(spec)
+    m = logic.Machine(trial(spec, len(spec.plan)), b.symbols, pal=pal)
+    y, tricks, used = b.symbols, set(), []
+    t = m.frame()
+    for n in range(12_000):
+        t = m.frame(logic.FIRE if t.state in ("title", "ready") and n % 20 == 0 else studio(spec).pilot(m))
+        tricks.add(m.memory[y["trick"]])
+        if t.state == "play":
+            used.append(m.used[-1])
+        if t.state in ("win", "over", "clear"):
+            break
+    assert t.state in ("win", "clear") and tricks == {0, 1, 2}
+    assert sorted(used)[-8] < 15_000  # the television needs the rest of 17,095 on NTSC
+
+
+def test_words_for_what_the_boss_leaves():
+    spec, _ = from_text("A lane game about a diner with a boss called The Big Till")
+    assert spec.boss and spec.boss_tricks
+    spec, done = change(spec, "remove the boss problems")
+    assert spec.boss and not spec.boss_tricks and done
+    assert change(spec, "add boss problems")[0].boss_tricks
+    assert not LaneSpec().boss_tricks  # games that are there stay as they were

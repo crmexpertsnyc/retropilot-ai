@@ -7,7 +7,7 @@ import subprocess
 import pytest
 from pydantic import ValidationError
 
-from app.gamestudio import checks, engines, logic
+from app.gamestudio import assets, checks, engines, logic
 from app.gamestudio.build import BuildError, assemble, build, trial
 from app.gamestudio.engines import from_text, maze
 from app.gamestudio.engines.maze.design import Maze, MazeSpec, auto_plan, change, look_of, problem
@@ -317,3 +317,59 @@ def test_the_largest_game_fits_and_every_text_can_be_empty():
 def test_the_high_score_goes_onto_the_disk():
     spec = MazeSpec(plan=[HALL])
     assert "$CD00" in ENGINE.generate(spec) and ENGINE.disk_files(spec)[0][1]
+
+
+# ------------------------------------------------------------------ a processor whose speed can be chosen
+@pytest.mark.parametrize("pal", [True, False])
+def test_a_fast_processor_draws_one_picture_for_each_of_the_television(pal):
+    spec = MazeSpec(plan=[HALL])
+    made = build(spec)
+    done = {}
+    for turbo in (0, 6):
+        m = logic.Machine(made.prg, made.symbols, pal=pal, turbo=turbo)
+        for _ in range(3):
+            m.frame()
+        text = bytes(c & 127 for c in m.memory[0x4000 + 23 * 40 : 0x4000 + 24 * 40])
+        assert (bytes(assets.codes("FULL SPEED")) in text) == bool(turbo)
+        m.frame(logic.FIRE)
+        until(m, "play")
+        began, at_first = m.cycles / m.budget, m.frames
+        until(m, "clear", logic.UP)
+        done[turbo] = (m.cycles / m.budget - began, m.frames - at_first)
+        assert m.memory[m.symbols["fast"]] == bool(turbo)
+    (usual, pictures), (quick, more) = done[0], done[6]
+    assert abs(usual - quick) < usual * 0.05  # walking takes as long as before
+    assert more > quick * 0.95 and pictures < usual / 2
+
+
+def test_the_owners_half_of_the_speed_register_stays_and_the_drive_gets_the_usual_speed():
+    spec = MazeSpec(plan=[HALL], lives=1)
+    made = build(spec)
+    disk = dict(ENGINE.disk_files(spec))
+    before = dict(disk)
+    m = logic.Machine(made.prg, made.symbols, disk=disk, turbo=6)  # it stops if the drive is used at full speed
+    assert m.memory[0xD031] == 0x7F
+    for _ in range(3):
+        m.frame()
+    m.memory[m.symbols["hiscore"] : m.symbols["hiscore"] + 6] = bytes(6)
+    m.frame(logic.FIRE)
+    until(m, "play")
+    until(m, "win", lambda n: logic.UP if m.report().state == "play" else tap(n))
+    assert disk != before and m.memory[0xD031] == 0x7F
+
+
+def test_turning_gets_faster_at_the_same_pace_on_a_fast_processor():
+    far = {}
+    for turbo in (0, 6):
+        made = build(spec := MazeSpec(plan=[HALL]))
+        assert spec.plan
+        m = logic.Machine(made.prg, made.symbols, turbo=turbo)
+        for _ in range(3):
+            m.frame()
+        m.frame(logic.FIRE)
+        until(m, "play")
+        began, first = m.cycles / m.budget, m.report().x
+        while m.cycles / m.budget - began < 20:
+            m.frame(logic.RIGHT)
+        far[turbo] = (m.report().x - first) / (m.cycles / m.budget - began)
+    assert abs(far[0] - far[6]) < far[0] * 0.3

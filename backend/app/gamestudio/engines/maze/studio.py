@@ -272,6 +272,9 @@ def manual(spec: MazeSpec) -> str:
 - **RUN/STOP** stops the game and shows the map with walls and doors in their colors. Fire goes on,
   down goes back to the title.
 
+**C64 Ultimate:** the picture gets smoother when programs may choose the speed. In its menu, under U64 Specific
+Settings, set Turbo Control to U64 Turbo Registers. The title then says FULL SPEED. The game itself is as fast as before.
+
 Below the picture you see health, shots, keys, lives and score.
 
 | Machine | Hits it takes | Points | |

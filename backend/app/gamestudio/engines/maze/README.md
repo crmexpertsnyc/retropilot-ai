@@ -1,6 +1,6 @@
 # Maze engine for the C64: a shooter seen from inside
 
-Version 1.0.0, MIT license, original code and art. The player walks through mazes that are seen through their own eyes, shoots machines, finds
+Version 1.1.0, MIT license, original code and art. The player walks through mazes that are seen through their own eyes, shoots machines, finds
 keys and looks for the way out. Nothing in it comes from another game: no map, picture, name, tune or line of code.
 
 ## Files
@@ -42,6 +42,11 @@ names every maze that is open at the outside, has no start or no way out, or has
 - The nearest three are shown. Each third of a sprite that a wall hides is cut out, column by column, against the distances of the rays.
 - About 45,000 cycles a picture, so about 20 a second. The clock of the game counts pictures of the television, so a slow picture never slows
   the game down. NTSC leaves out every sixth step.
+
+- **Full speed:** a C64 Ultimate whose Turbo Control is set to "U64 Turbo Registers" has the speed in `$D031`. Where that reads `$FF`, as on every
+  other C64, nothing changes. Otherwise the engine chooses the fastest (`quick`), keeps the upper half of the register, and goes back to the usual speed
+  while it writes the high score (`slow`). Then there is one picture for each of the television. The quick check has such a processor
+  (`logic.Machine(turbo=6)`); it stops when the drive is used at full speed. Not tried on a real C64 Ultimate.
 
 ## Memory
 

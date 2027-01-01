@@ -1,6 +1,6 @@
 # Service lanes engine for the C64
 
-Version 1.3.0, MIT license, original code and art. (The names and the logo in `example.json` are trademarks of CRM Experts Online and not under this license.) One player behind up to four counters. Guests come closer from the right; the player
+Version 1.4.0, MIT license, original code and art. (The names and the logo in `example.json` are trademarks of CRM Experts Online and not under this license.) One player behind up to four counters. Guests come closer from the right; the player
 sends something down a lane, and whoever was served sends something back that has to be caught. What the people, things, counters,
 levels and ranks are called comes from the design, so the same engine makes an office, a diner or a shop.
 
@@ -100,6 +100,9 @@ A mistake ends the hazard. Names are `hazard_names`, up to 20 letters.
 A level with `boss` has a machine instead of an end of guests: `customers` is how many hits it takes. It uses the last of the four places for people in
 every lane (`cst` = 5 where it is, 4 where it is not), so sprite 7, twice as wide. It changes the lane after about 4 seconds, sooner after a hit, never
 while something flies to it. The power-up for a fresh start hits it too. When it is beaten all go home and it gives 10,000 points on top.
+
+With `boss_tricks` it leaves a problem in the lane it goes away from, in turn (`tricks.asm`): one more of those who are here, all who come turn into
+another kind, or something to catch. Never while a hazard or a power-up works. Names are `trick_names`, up to 18 letters.
 
 ## Bonus rounds
 

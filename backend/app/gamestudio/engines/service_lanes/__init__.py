@@ -346,6 +346,7 @@ def generate(spec: LaneSpec, first: int = 0) -> str:
     ]
     names = [x["name"] or " " for x in lv]
     does = effects(spec)
+    tricks = (f"ONE MORE {spec.guest}", "ALL OF THEM CHANGE", f"CATCH THE {spec.gets}")
     image = picture.read(spec.logo) if spec.logo else None
     people = [("TPEOPLE", 1, None, 7, "LOOK OUT FOR THESE")]
     for i, k in enumerate(others):
@@ -371,6 +372,7 @@ def generate(spec: LaneSpec, first: int = 0) -> str:
         *((f"TWARN{i or ''}", 2, None, 10, f"WARNING: {n}") for i, (n, _) in enumerate(haz)),
         *((f"THAZ{i or ''}", 2, None, 10, f"{n}: {d}") for i, (n, d) in enumerate(haz)),
         ("TBOSS", 2, None, 7, f"SEND {gives}S TO {spec.boss_name}"),
+        *((f"TTRICK{i or ''}", 2, None, 10, f"{n}: {d}") for i, (n, d) in enumerate(zip(spec.trick_names, tricks, strict=True))),
         ("TBOSSWIN", 2, None, 13, f"{spec.boss_name} IS BEATEN!"),
         ("THITS", 1, 35 - max(10, len(guest)), grey, "HITS TO GO".rjust(11)),
         ("TBNLEFT", 1, 35 - max(10, len(guest)), grey, "TO COME".rjust(11)),
@@ -425,6 +427,7 @@ def generate(spec: LaneSpec, first: int = 0) -> str:
         "SPGET": number["get0"],
         "SPBOSS": number["boss0"],
         "BOSSCOL": paint["boss"],
+        "TRICKSON": int(spec.boss_tricks),
         "SPBOOST": number["boost0"],
         "BOOSTSON": int(spec.boosts),
         "HASLOGO": int(image is not None and not first),
@@ -522,7 +525,7 @@ def generate(spec: LaneSpec, first: int = 0) -> str:
         rows("pplx", [16 + 80 * (i % 2) for i in range(max(1, len(others)))]),
         rows("pplen", [(1 << max(0, min(2, len(others) - 2 * band))) - 1 for band in range(3)]),
     ]
-    out += [(HERE / name).read_text(encoding="utf-8") for name in ("bonus.asm", "more.asm")]
+    out += [(HERE / name).read_text(encoding="utf-8") for name in ("bonus.asm", "more.asm", "tricks.asm")]
     # ---- texts can be long, so they stand at the very end
     labels = [f"tx{i}" for i in range(len(texts))]
     out += [

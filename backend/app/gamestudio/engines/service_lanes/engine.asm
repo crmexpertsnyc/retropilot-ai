@@ -1,4 +1,4 @@
-; RetroPilot engine: service lanes, version 1.3.0. Copyright (c) the RetroPilot authors, MIT license.
+; RetroPilot engine: service lanes, version 1.4.0. Copyright (c) the RetroPilot authors, MIT license.
 ; A counter game for the Commodore 64: guests come closer in four lanes, the player hands things over and catches what
 ; comes back. The eight sprites are used again in every lane, so there can be 32. No interrupts.
 ; The part below "GENERATED" (settings, levels, art, music, texts) is written for each game from its design.
@@ -135,6 +135,8 @@ numones = $79
 twop    = $7A           ; two players take turns
 who     = $7B           ; whose turn it is: 0 or 1
 resume  = $7C           ; 0: the level begins, else how many were left in it, plus 1
+trick   = $7D           ; what the boss leaves behind next: 0 one more guest, 1 a mix-up, 2 something to catch
+tricktm = $7E           ; how long that is written there
 LEAVER  = 4             ; kinds of people with ways of their own
 LOYAL   = 5
 GHOST   = 6
@@ -1477,6 +1479,7 @@ fsh1:   LDA #$80                ; sprite 7 is the boss: twice as wide
         STA $D01D
         LDA #0
         STA bosshit
+        STA tricktm
         LDA #4                  ; the last place in each lane is for it
         STA cst+3
         STA cst+7
@@ -1607,9 +1610,7 @@ bossin: STX bosslot
         STA bosstm
 bs9:    RTS
 
-boss:   LDA isboss
-        BEQ bs9
-        LDA left
+boss0:  LDA left
         BEQ bs9
         LDA bosshit
         BEQ bs1
@@ -1641,12 +1642,7 @@ bs3:    LDA ist,X
         CMP bosslot
         BEQ bs9
         TAY
-        LDX bosslot
-        LDA #4
-        STA cst,X
-        TYA
-        TAX
-        JMP bossin
+        JMP leave
 
 ; a package hit it. ii: the package
 hitboss:
