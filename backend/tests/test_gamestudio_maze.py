@@ -274,6 +274,81 @@ def test_hidden_rooms_by_lot_and_by_wish():
     assert not MazeSpec().hidden  # games saved before stay as they were
 
 
+def _against(m, hits):
+    """Shoots what is ahead until it took so many hits."""
+    y = m.symbols
+    was = m.memory[y["ohp"]]
+    for n in range(3000):
+        m.memory[y["health"]], m.memory[y["ammo"]] = 100, 50
+        m.frame(tap(n))
+        if was - m.memory[y["ohp"]] >= hits:
+            return
+    raise AssertionError("no hits")
+
+
+@pytest.mark.parametrize("pal", [True, False])
+def test_the_boss_keeps_the_way_out_shut_until_it_falls(pal):
+    hall = drawn("#####E##########", "#....P....K....#", "#..............#")
+    m, _ = playing(hall, pal=pal, boss_name="Big Bertha", boss_hits=8)
+    y, mem = m.symbols, m.memory
+
+    def line(row):
+        return "".join(chr(c + 64) if 0 < c < 27 else chr(c) for c in mem[0x4000 + 40 * row : 0x4000 + 40 * row + 40]).strip()
+
+    assert mem[y["chief"]] == 0 and mem[y["okind"]] == 3 and mem[y["ohp"]] == 8
+    seen = set()
+    for _ in range(60):
+        m.frame()
+        seen.add(line(0))
+    assert "BIG BERTHA IS AWAKE" in seen and line(24) == "*" * 8
+    _against(m, 3)
+    assert line(24) == "*" * 5
+    _against(m, 5)
+    m.frame()
+    assert mem[y["chief"]] == 255 and line(24) == "" and m.report().score == 2000 and line(0) == "THE WAY OUT IS FREE"
+    assert mem[y["lkills"]] == 1
+
+
+def test_the_way_out_says_who_keeps_it_shut():
+    m, _ = playing(drawn(FULL, "#P..E###########", "#.##############", "#......K.......#"))
+    for _ in range(200):
+        t = m.frame(logic.UP)
+    assert t.state == "play" and not m.memory[m.symbols["out"]] and at(m)[0] > 3
+    m.memory[m.symbols["chief"]] = 255
+    until(m, "clear", logic.UP)
+
+
+def test_at_half_of_its_strength_the_boss_wakes_the_others():
+    m, _ = playing(drawn(FULL, "#P....K.......E#", "#+##############", "#......g.......#"), boss_hits=4)
+    y = m.symbols
+    assert [m.memory[y["ost"] + i] for i in range(2)][1] == 1
+    _against(m, 1)
+    assert m.memory[y["ost"] + 1] == 1
+    _against(m, 1)
+    assert m.memory[y["ost"] + 1] == 2
+
+
+def test_a_boss_by_wish_and_what_is_wrong_with_one():
+    spec, notes = from_text('a first-person shooter called "Iron Cellar" with 3 mazes and a boss called The Warder')
+    assert (spec.title, spec.boss, spec.boss_name, notes) == ("IRON CELLAR", True, "THE WARDER", [])
+    assert ["K" in "".join(x.rows) for x in auto_plan(spec)] == [False, False, True]
+    assert not from_text("a 3d shooter without a boss")[0].boss and not MazeSpec().boss
+    for seed in range(8):
+        last = auto_plan(MazeSpec(levels=2, boss=True, hidden=True, layout_seed=seed))[-1]
+        assert "".join(last.rows).count("K") == 1 and not problem(last)
+        assert sum(c in THINGS for c in "".join(last.rows)) <= 24
+    old = engines.load(ENGINE.example)
+    without, _ = change(old, "no boss")
+    assert all("K" not in "".join(x.rows) for x in without.plan)
+    assert "K" in "".join(change(without, "add a boss")[0].plan[-1].rows)
+    assert "K" in "".join(change(without, "add a boss to maze 2")[0].plan[1].rows)
+    assert change(old, "the boss takes 8 hits")[0].boss_hits == 8
+    assert "one boss" in problem(drawn(FULL, "#P.K.K.........E"))
+    assert "get to the boss" in problem(drawn(FULL, "#P.............E", "#S#", "#K#"))
+    with_one = change(without, "add a boss")[0]
+    assert "The stars" in ENGINE.studio.manual(with_one) and "The stars" not in ENGINE.studio.manual(without)
+
+
 # ------------------------------------------------------------------ words
 def test_a_sentence_becomes_a_maze():
     text = 'A hard first-person shooter called "Iron Cellar" with 4 mazes, no wardens, 5 lives, 40 shots and no music'

@@ -21,7 +21,7 @@ def mazes() -> list[list[str]]:
         lot = random.Random(n)
         cells = list("".join(rows))
         for _ in range(3 + n):
-            cells[lot.randrange(SIZE * SIZE)] = lot.choice("####..RB+rbogES")
+            cells[lot.randrange(SIZE * SIZE)] = lot.choice("####..RB+rbogESK")
         out.append(["".join(cells[i * SIZE : (i + 1) * SIZE]) for i in range(SIZE)])
     return out
 

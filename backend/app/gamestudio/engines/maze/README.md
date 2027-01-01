@@ -1,6 +1,6 @@
 # Maze engine for the C64: a shooter seen from inside
 
-Version 1.2.0, MIT license, original code and art. The player walks through mazes that are seen through their own eyes, shoots machines, finds
+Version 1.3.0, MIT license, original code and art. The player walks through mazes that are seen through their own eyes, shoots machines, finds
 keys and looks for the way out. Nothing in it comes from another game: no map, picture, name, tune or line of code.
 
 ## Files
@@ -30,13 +30,17 @@ keys and looks for the way out. Nothing in it comes from another game: no map, p
 | `R` `B` | door that needs the red or blue key | `r` `b` | red, blue key |
 | `E` | the way out, in place of a wall | `o` | crystal, 250 points |
 | `P` | the start | `h` `a` | health, charge with 10 shots |
-| `S` | hidden door | | |
+| `S` | hidden door | `K` | the boss, at most one |
 
 A hidden door looks like the wall beside it, in the maze and on the map; walking against it opens it and gives 500 points. The way out and its keys
 may never need one. `hidden` puts a room behind one into mazes made by lot (`layout.hide`), where there is a room nobody has to go through.
 
 At most 24 enemies and things. An empty `plan` means: mazes by lot, from `levels`, `difficulty`, `enemies`, `locks` and `layout_seed`. `problems(spec)`
 names every maze that is open at the outside, has no start or no way out, or has something nobody can get to. The studio does not build such a game.
+
+The boss is a warden in another color that takes `boss_hits` shots (4 to 20), and nothing spoils its aim. The way out stays shut until it falls; that
+gives 2,000 points. At half of its strength it wakes everybody in the maze. Stars in the last line show what it still takes. `boss` puts it on
+the way out of the last maze made by lot (`layout.guard`).
 
 ## How the picture is made
 

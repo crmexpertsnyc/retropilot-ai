@@ -32,8 +32,8 @@ from ...spec import (
     _which,
 )
 from ..common.words import fits, level_names, plain, sections_of, title_of
-from .layout import hide, make
-from .model import ENEMIES, MOST_THINGS, SIZE, THINGS, TILES, look
+from .layout import guard, hide, make
+from .model import BOSS, ENEMIES, MOST_THINGS, SIZE, THINGS, TILES, look
 
 GENRE = "first-person-shooter"
 WORDS = r"\bfirst.person\b|\bfps\b|\b3.?d\b|\bthree.dimensional\b|\bmazes?\b|\blabyrinths?\b|\bcorridors?\b|\bfrom inside\b"
@@ -77,7 +77,6 @@ NOT_YET = (
         "more than one weapon",
     ),
     (r"\bstraf(?:e|ing)\b|\bmouse\b", "steps to the side and the mouse"),
-    (r"\bboss(?:es)?\b", "a boss of its own (a warden is the strongest enemy)"),
     (r"\boutdoors?\b|\bopen world\b|\blandscapes?\b", "places outdoors"),
     (r"leader.?boards?", "online leaderboards"),
 )
@@ -94,7 +93,8 @@ class Maze(BaseModel):
         description="16 rows of 16 letters, seen from above. # 2 3 4 walls of four colors, . free, + door, R and B doors that "
         "need the red or the blue key, r and b these keys, S a hidden door that looks like the wall beside it, "
         "E the way out (in place of a wall), P the start, g sentry, c crawler, "
-        "w warden, o crystal, h health, a charge. The outside has to be closed.",
+        "w warden, K the boss, at most one, who keeps the way out shut, "
+        "o crystal, h health, a charge. The outside has to be closed.",
     )
 
     @field_validator("name")
@@ -140,6 +140,9 @@ class MazeSpec(BaseModel):
     enemies: list[Kind] = Field(list(KINDS), min_length=1, max_length=3, description="who is in mazes made by the studio")
     locks: bool = Field(True, description="locked doors and their keys in mazes made by the studio")
     hidden: bool = Field(False, description="rooms behind hidden doors in mazes made by the studio")
+    boss: bool = Field(False, description="a boss before the way out of the last maze made by the studio")
+    boss_name: str = Field("THE KEEPER", max_length=16, description="what the boss is called")
+    boss_hits: int = Field(12, ge=4, le=20, description="shots the boss takes")
     look: LookName = Field("auto", description="colors of floor, ceiling and shade; auto: others each time")
     palette: Palette = "ocean"
     joystick_port: Literal[1, 2] = 2
@@ -154,7 +157,7 @@ class MazeSpec(BaseModel):
     colors: dict[str, int] = Field({}, description="colors chosen by a person instead of those of the palette")
     plan: list[Maze] = Field([], max_length=MAX_LEVELS, description="mazes made by hand; empty: from the numbers above")
 
-    @field_validator("title", "tagline", "presents", "author")
+    @field_validator("title", "tagline", "presents", "author", "boss_name")
     @classmethod
     def _letters(cls, v: str) -> str:
         return " ".join(assets.clean(v).split())
@@ -233,6 +236,8 @@ def auto_maze(spec: MazeSpec, i: int, seed: int | None = None, harder: float = 0
     turn = i // len(LOOKS) if spec.look == "auto" else i
     who = "".join(LETTER[k] for k in spec.enemies)
     rows = make(spec.layout_seed if seed is None else seed, i, hard, who, spec.locks, spec.hidden)
+    if spec.boss and i == spec.levels - 1:
+        rows = guard(rows)
     return Maze(name=NAMES[name][turn] if turn < 2 else "", look=name, rows=list(rows))
 
 
@@ -282,7 +287,11 @@ def from_text(text: str) -> tuple[MazeSpec, list[str]]:
     notes: list[str] = []
     seed = zlib.crc32(low.encode())
     v: dict[str, Any] = {"music_seed": seed, "layout_seed": seed, "hidden": not re.search(_NO_HIDDEN, low)}
-    title, full = title_of(text)
+    if re.search(_BOSS, low) and not re.search(_NO_BOSS, low):
+        v["boss"] = True
+        if m := re.search(_BOSS_NAME, text, re.I):
+            v["boss_name"] = fits(m[1], 16) or v.get("boss_name", "THE KEEPER")
+    title, full = title_of(re.sub(_BOSS_NAME, "boss", text, flags=re.I))
     if title:
         v["title"] = title
         if title != full:
@@ -351,6 +360,10 @@ def from_text(text: str) -> tuple[MazeSpec, list[str]]:
 
 
 _LOCKS = r"(?:keys?|locks?|locked doors?)\b"
+_BOSS = r"\bboss(?:es)?\b"
+_NO_BOSS = rf"\b(?:no|without|remove|delete)(?: the| all| any| a)* {_BOSS}"
+_BOSS_NAME = r"\bboss(?:,? (?:is |who is |that is )?(?:called|named)) "
+_BOSS_NAME += r"[\"“']?([A-Za-z][\w '-]{0,40}?)[\"”']?(?=[.,;!\n]|$| and | with | in )"
 _HIDDEN = r"(?:hidden|secret) (?:doors?|rooms?|walls?)\b"
 _NO_HIDDEN = rf"\b(?:no|without|remove|delete)(?: the| all| any)* {_HIDDEN}"
 
@@ -370,7 +383,7 @@ def describe(x: Maze) -> str:
     who = [_s(cells.count(c), {"sentry": "sentr"}.get(k, k)) for k, c in LETTER.items() if c in cells]
     who = [re.sub(r"^1 sentr$", "1 sentry", re.sub(r"sentrs$", "sentries", w)) for w in who]
     locks = " and ".join(n for c, n in (("R", "red"), ("B", "blue")) if c in cells)
-    hidden = ", a hidden door" if "S" in cells else ""
+    hidden = (", a hidden door" if "S" in cells else "") + (", the boss" if BOSS in cells else "")
     parts = [", ".join(who) or "no enemies", f"{look(tuple(x.rows)).steps} steps to the way out"]
     return ", ".join(parts) + (f", a locked {locks} door" if locks else "") + hidden
 
@@ -427,6 +440,11 @@ def level_wish(spec: MazeSpec, text: str) -> MazeSpec | None:
             x["name"], done = fits(name[1], 24) or name[1][:24], True
         if look := _look(about):
             x["look"], done = look, True
+        if re.search(_BOSS, about):
+            had = x["rows"]
+            x["rows"] = [r.replace(BOSS, "w") for r in had] if re.search(_NO_BOSS, about) else list(guard(tuple(had)))
+            done = True
+            continue
         up = r"\b(harder|tougher|longer|more enemies|too easy|too short)\b"
         down = r"\b(easier|shorter|fewer enemies|too hard|too long)\b"
         harder = re.search(f"{up}|{down}", about)
@@ -483,9 +501,25 @@ def change(spec: MazeSpec, text: str) -> tuple[MazeSpec, list[str]]:
         v["enemies"] = enemies
     if m := re.search(rf"\b(no|without|remove)?(?: the| all| any)* ?{_LOCKS}", low):
         w.put("locks", "Locked doors", not m[1])
+    if re.search(_BOSS, low):
+        want = not re.search(_NO_BOSS, low)
+        if m := re.search(_BOSS_NAME, text, re.I):
+            w.put("boss_name", "The boss", fits(m[1], 16) or spec.boss_name)
+        if m := re.search(rf"\bboss\b.*?\b{_NUM} (?:hits|shots)\b", low):
+            w.put("boss_hits", "Shots the boss takes", max(4, min(20, _number(m[1]))))
+        if spec.plan and (not want or not any(BOSS in r for x in spec.plan for r in x.rows)):
+            plan = [x.model_dump() for x in spec.plan]
+            if want:
+                plan[-1]["rows"] = list(guard(tuple(plan[-1]["rows"])))
+            else:
+                plan = [{**x, "rows": [r.replace(BOSS, "w") for r in x["rows"]]} for x in plan]
+            if any(a["rows"] != b.rows for a, b in zip(plan, spec.plan, strict=True)):
+                v["plan"] = plan
+                w.done.append("A boss keeps the last way out shut" if want else "The boss was taken out")
+        w.put("boss", "Boss in the last maze", want)
     if not named and re.search(_HIDDEN, low):
         want = not re.search(_NO_HIDDEN, low)
-        plan = [{**x.model_dump(), "rows": _hidden(x.rows, want)} for x in spec.plan]
+        plan = [{**x, "rows": _hidden(x["rows"], want)} for x in v.get("plan") or [x.model_dump() for x in spec.plan]]
         if many := sum(a["rows"] != b.rows for a, b in zip(plan, spec.plan, strict=True)):
             v["plan"] = plan
             w.done.append(f"{_s(many, 'maze')} {'got' if want else 'lost'} {'a hidden door' if many == 1 else 'hidden doors'}")

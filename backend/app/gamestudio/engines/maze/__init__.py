@@ -47,6 +47,7 @@ FIRST_PICTURE, BUFFERS = 108, 96  # sprites; before them twelve that are put tog
 LAST = 0xC000  # the engine's own memory begins here
 # for each enemy: hits, steps before it shoots, rest after that, speed, health a shot costs, and a touch; points in hundreds
 ENEMIES = {"g": (2, 35, 60, 4, 8, 6, 2), "c": (1, 15, 35, 7, 0, 9, 1), "w": (5, 40, 50, 3, 14, 15, 5)}
+BOSS_COLOR = 4
 HARM = {"easy": 0.6, "normal": 1.0, "hard": 1.5}
 
 
@@ -60,9 +61,10 @@ def levels(spec: MazeSpec) -> list[dict[str, Any]]:
                 "name": x.name,
                 "look": look_of(spec, x, i),
                 "rows": x.rows,
-                "enemies": sum(cells.count(c) for c in model.ENEMIES),
+                "enemies": sum(cells.count(c) for c in model.ENEMIES + model.BOSS),
                 "crystals": cells.count("o"),
                 "locks": [n for c, n in (("R", "red"), ("B", "blue")) if c in cells],
+                "boss": spec.boss_name or "THE KEEPER" if model.BOSS in cells else "",
                 "hidden": cells.count("S"),
                 "steps": model.look(tuple(x.rows)).steps,
             }
@@ -158,7 +160,7 @@ def generate(spec: MazeSpec, first: int = 0) -> str:
     """The whole source. ``first``: the maze a game begins with, only for trying it."""
     logo, paint, lv, grey = PALETTES[spec.palette][1], colors(spec), levels(spec), 12
     sprites, pic = _sprites(assets.with_own(HERE / "art.txt", None, spec.sprites))
-    many = range(len(lv))
+    many, boss = range(len(lv)), spec.boss_name or "THE KEEPER"
     # ---- texts: row, column (None: in the middle), color, text. While playing only the colors 0 to 7 are possible
     title = [
         (1, None, grey, spec.presents or " "),
@@ -185,6 +187,10 @@ def generate(spec: MazeSpec, first: int = 0) -> str:
         ("TGOTRED", 0, None, 2, "YOU HAVE THE RED KEY"),
         ("TGOTBLUE", 0, None, 6, "YOU HAVE THE BLUE KEY"),
         ("THIDDEN", 0, None, 7, "A HIDDEN DOOR: 500 POINTS"),
+        ("TBOSS", 0, None, 7, f"{boss} IS AWAKE"),
+        ("TCALL", 0, None, 2, f"{boss} CALLS THE OTHERS"),
+        ("TSHUT", 0, None, 7, f"SHUT UNTIL {boss} FALLS"),
+        ("TFREE", 0, None, 5, "THE WAY OUT IS FREE"),
         ("TPAUSE", 0, None, 7, "PAUSE - FIRE: GO ON - DOWN: QUIT"),
         ("TOVER", 8, None, 10, "GAME OVER"),
         *(
@@ -218,6 +224,9 @@ def generate(spec: MazeSpec, first: int = 0) -> str:
         "FIRSTAMMO": spec.shots,
         "LEASTAMMO": 10,
         "LOWAMMO": 5,
+        "BOSSHITS": spec.boss_hits,
+        "BOSSCOL": BOSS_COLOR,
+        "BARAT": 24 * 40 + 20 - spec.boss_hits // 2,
         "SHOTTIME": 14,
         "TOONEAR": view._log(0.3),
         "MUSICON": int(spec.music),
@@ -333,6 +342,8 @@ def _cos(i: int) -> float:
 
 def spec_hint(x: dict[str, Any]) -> str:
     """One line before a maze begins."""
+    if x["boss"]:
+        return f"{x['boss']} KEEPS THE WAY OUT SHUT"
     if x["hidden"] and x["locks"]:
         return f"{' AND '.join(x['locks']).upper()} KEY, AND A WALL THAT IS A DOOR"
     if x["hidden"]:

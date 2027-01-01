@@ -163,6 +163,7 @@ begin   = $97
 aimdep  = $9A
 way     = $98
 wh      = $99
+chief   = $9C           ; the boss of this maze, 255: none, or it is beaten
 fast    = $9B           ; not 0: a processor with a speed register, and it runs at full speed
 
 STITLE  = 0
@@ -748,11 +749,17 @@ be2:    STA ost,X
         LDA (tptr),Y
         STA nobj
         INY
+        LDA #255
+        STA chief
         LDX #0
 be3:    CPX nobj
         BEQ be5
         LDA (tptr),Y
-        STA okind,X
+        CMP #9                  ; the boss is a warden that takes more
+        BNE be8
+        STX chief
+        LDA #3
+be8:    STA okind,X
         INY
         LDA (tptr),Y
         STA ocell,X
@@ -778,7 +785,10 @@ be3:    CPX nobj
         STY tmp2
         TAY
         LDA ehits,Y
-        STA ohp,X
+        CPX chief
+        BNE be9
+        LDA #BOSSHITS
+be9:    STA ohp,X
         LDY tmp2
         LDA #1
         STA occ,Y
@@ -1473,7 +1483,10 @@ tc3:    LDA #0                  ; the door is open from now on
         STA cmap,X
         LDA #8
         JMP sfx
-tc4:    LDA #1
+tc4:    LDX #TSHUT
+        LDA chief
+        BPL tc5
+        LDA #1
         STA out
 tc9:    RTS
 tc6:    LDA #0                  ; it only looked like a wall
@@ -1560,11 +1573,11 @@ co9:    RTS
 
 ; ---------------------------------------------------------------- shooting
 shoot:  LDA cool
-        BNE sh9
+        BNE shno
         LDA joy
         ORA fireacc
         AND #$10
-        BEQ sh9
+        BEQ shno
         LDA #0
         STA fireacc
         LDA #SHOTTIME
@@ -1573,6 +1586,7 @@ shoot:  LDA cool
         BNE sh1
         LDA #2
         JMP sfx
+shno:   RTS
 sh1:    DEC ammo
         INC hud
         LDA #6
@@ -1580,14 +1594,22 @@ sh1:    DEC ammo
         LDA #1
         JSR sfx
         LDX aimed
-        BMI sh9
+        BMI shno
         LDA ost,X
-        BEQ sh9
+        BEQ shno
         CMP #4
-        BEQ sh9
+        BEQ shno
         LDA #6
         STA ofl,X
         DEC ohp,X
+        CPX chief
+        BNE sh3
+        JSR bosshit
+        LDA ohp,X
+        BEQ sh2
+        LDA #3                  ; nothing spoils its aim
+        JMP sfx
+sh3:    LDA ohp,X
         BEQ sh2
         LDA #2                  ; a hit spoils its aim
         STA ost,X
@@ -1605,14 +1627,65 @@ sh2:    LDA #4
         STA occ,Y
         INC kills
         INC lkills
-        LDA okind,X
+        CPX chief
+        BNE sh4
+        LDA #255                ; the way out is free
+        STA chief
+        LDX #2                  ; 2,000
+        LDA #2
+        JSR points
+        LDA #10
+        JSR sfx
+        LDX #TFREE
+        JMP message
+sh4:    LDA okind,X
         TAY
         LDA epoints,Y
         LDX #3
         JSR points
         LDA #9
         JMP sfx
-sh9:    RTS
+
+; the boss was hit. With half of its strength gone it wakes all others. X: the boss, before and after
+bosshit:
+        JSR bar
+        LDX aimed
+        LDA ohp,X
+        CMP #BOSSHITS/2
+        BNE bh9
+        LDX nobj
+bh1:    DEX
+        BMI bh3
+        LDA okind,X
+        CMP #4
+        BCS bh1
+        LDA ost,X
+        CMP #1
+        BNE bh1
+        LDA #2
+        STA ost,X
+        BNE bh1
+bh3:    LDX #TCALL
+        JSR message
+        LDX aimed
+bh9:    RTS
+
+; a star in the last line for each hit the boss still takes. X: the boss
+bar:    LDA ohp,X
+        STA tmp
+        LDX #BOSSHITS-1
+ba1:    LDY #32
+        CPX tmp
+        BCS ba2
+        LDY #42
+ba2:    TYA
+        STA screen+BARAT,X
+        STA screen2+BARAT,X
+        LDA #7
+        STA $D800+BARAT,X
+        DEX
+        BPL ba1
+        RTS
 
 ; ---------------------------------------------------------------- the enemies
 enemies:
@@ -1660,6 +1733,16 @@ eg1:    CMP #4
         BCS eg9
 wakes:  LDA #2
         STA ost,X
+        CPX chief
+        BNE wkn
+        JSR bar
+        LDX #TBOSS
+        JSR message
+        LDA #9
+        JSR sfx
+        LDX obj
+        LDY okind,X
+wkn:
         LDA eaim,Y
         STA otim,X
 eg9:    RTS
@@ -2399,7 +2482,10 @@ do6:    TAY
         STA obj
         LDY okind,X
 do7:    LDA ocol-1,Y
-        STA amt
+        CPX chief
+        BNE do11
+        LDA #BOSSCOL
+do11:   STA amt
         LDA ofl,X               ; hit: white
         BEQ do8
         LDA #1
