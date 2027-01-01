@@ -11,7 +11,7 @@ from ...logic import DOWN, FIRE, LEFT, RIGHT, UP, Machine
 from .model import CELLS, SIZE, THINGS, way
 
 TURN = 512
-LETTERS = {v: k for k, v in CELLS.items()}
+LETTERS = {v: k for k, v in CELLS.items()} | dict.fromkeys(range(9, 13), "S")
 KIND = {v: k for k, v in THINGS.items()}
 
 
@@ -65,7 +65,7 @@ class Player:
             self.wrong.append(f"maze {level + 1}: the player stands in a wall")
         if self.before and self.before[0] == (level, m[y["lives"]]):  # who loses a life finds the maze as it was
             for i, (a, b) in enumerate(zip(self.before[1], now, strict=True)):
-                if a != b and (b or a not in (5, 6, 7) or a == 6 and not keys & 1 or a == 7 and not keys & 2):
+                if a != b and (b or a not in (5, 6, 7, 9, 10, 11, 12) or a == 6 and not keys & 1 or a == 7 and not keys & 2):
                     self.wrong.append(f"maze {level + 1}, row {i // SIZE + 1}, column {i % SIZE + 1}: changed from {a} to {b}")
         self.before = ((level, m[y["lives"]]), now, keys)
 

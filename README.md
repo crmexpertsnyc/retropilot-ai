@@ -16,12 +16,21 @@ It is also the easiest way to enjoy the C64 Ultimate you have:
 
 *Eight C64 games that come with RetroPilot, played by its own test player. Open any of them and make it yours.*
 
-[Install](#install-one-command) · [Make a game](#from-a-sentence-to-your-c64) · [What you can make](#what-you-can-make) ·
+[What is new](#new-in-0400) · [Install](#install-one-command) · [Make a game](#from-a-sentence-to-your-c64) · [What you can make](#what-you-can-make) ·
 [How the AI works](#how-the-ai-works) ·
 [Your C64 on any screen](#your-c64-ultimate-on-any-screen) · [Discover](#discover-find-it-play-it-keep-it) · [What is tested](#what-is-tested-and-what-is-not)
 
 Runs on Windows, Linux and macOS, on your own computer. No account. No C64 yet? It has a simulated one, and the games play in the browser.
 Not affiliated with Commodore. *Formerly C64 Ultimate AI Console.*
+
+## New in 0.40.0
+
+| | |
+|---|---|
+| ![The Broken CRM on the last level of CRM: THE GAME, with the line CORRUPTED DATA: ALL OF THEM CHANGE](docs/images/screens/new-boss.png) | ![A machine at the end of a corridor in NIGHT CIRCUIT](docs/images/screens/new-3d.png) |
+| **A boss that makes trouble.** In CRM: THE GAME, The Broken CRM leaves duplicates, corrupted data and unpaid invoices behind. Your own lane games can have it: write "add boss problems". | **Smoother 3D on a C64 Ultimate.** Games of the 3D Studio use its full speed when its menu allows programs to choose it. Built and tested on a simulated fast processor, not yet on a real Ultimate. |
+
+Both pictures are from the VICE emulator. [All releases](https://github.com/crmexpertsnyc/retropilot-ai/releases)
 
 ## From a sentence to your C64
 
@@ -76,7 +85,7 @@ VICE emulator as a European (PAL) and an American (NTSC) C64 and keep the pictur
 | **Space shooter** | waves, power-ups, bosses, two players in turns | STAR PATROL |
 | **Racing** | tracks you draw, rivals, laps, seen from above | FIVE ROADS HOME |
 | **Board puzzle** | crates, ice, gates, arrows; each board is proven solvable | THE QUIET DEPOT |
-| **Lane game** | serve customers at counters, bonus rounds, a boss | CRM: THE GAME |
+| **Lane game** | serve customers at counters, bonus rounds, a boss that leaves trouble behind | CRM: THE GAME |
 
 All of these are real C64 programs with SID music, not pictures of them. Art, music, text and engine code are original, and each package says where everything
 comes from. There is also Super CRM Brothers, a larger platform game for the browser that you can turn into your own.

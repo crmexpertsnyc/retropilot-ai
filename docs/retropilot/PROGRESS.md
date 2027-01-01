@@ -488,3 +488,13 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
 - Checked: each of the three, the last level won by the test player with four different lots on PAL and NTSC without needing more time for a picture,
   and VICE (the last level on PAL with pictures, the whole game on NTSC).
 - Not checked: people playing. The level is meant to be harder now; whether it is too hard is a question for a playtest.
+
+## After 0.40.0, not released: hidden doors in the 3D Studio
+
+- Maze engine 1.2.0: letter `S`, a door that looks like the wall beside it, also on the map. Walking against it opens it: 500 points. One line before
+  the maze says that there is one.
+- The studio refuses a maze whose way out or key needs a hidden door, and the page says the same while drawing.
+- New games have them, NIGHT CIRCUIT has them in four of its five mazes, other saved games stay as they were. "Add hidden doors" and "no hidden doors"
+  change the mazes of a game.
+- Checked: maze tests, page tests, VICE on PAL and NTSC (the first maze to its way out, with all ten checks each). Opening a hidden door was checked
+  on the simulator, not by a person playing.

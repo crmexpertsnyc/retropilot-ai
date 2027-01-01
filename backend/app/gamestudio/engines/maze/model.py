@@ -7,7 +7,7 @@ from functools import lru_cache
 from typing import NamedTuple
 
 SIZE, MOST_THINGS = 16, 24
-CELLS = {"#": 1, "2": 2, "3": 3, "4": 4, "+": 5, "R": 6, "B": 7, "E": 8}  # what stands in a cell; anything else is free
+CELLS = {"#": 1, "2": 2, "3": 3, "4": 4, "+": 5, "R": 6, "B": 7, "E": 8, "S": 9}  # what stands in a cell; anything else is free
 THINGS = {"g": 1, "c": 2, "w": 3, "o": 4, "h": 5, "a": 6, "r": 7, "b": 8}  # enemies first
 ENEMIES = "gcw"
 TILES = {
@@ -20,6 +20,7 @@ TILES = {
     "R": "red door",
     "B": "blue door",
     "E": "the way out",
+    "S": "hidden door",
     "P": "the start",
     "g": "sentry",
     "c": "crawler",
@@ -45,13 +46,22 @@ def cell_of(rows: Rows, letter: str) -> int:
     return "".join(rows).find(letter)
 
 
-def _open(x: str, keys: int) -> bool:
-    return x not in "#234E" and (x != "R" or bool(keys & 1)) and (x != "B" or bool(keys & 2))
+def disguised(cells: str) -> str:
+    """Hidden doors as what they look like: the wall beside them."""
+    out = list(cells)
+    for i, x in enumerate(cells):
+        if x == "S":
+            out[i] = next((cells[i + d] for d in WAYS if 0 <= i + d < SIZE * SIZE and cells[i + d] in "#234"), "#")
+    return "".join(out)
+
+
+def _open(x: str, keys: int, hidden: bool = False) -> bool:
+    return x not in "#234E" and (x != "S" or hidden) and (x != "R" or bool(keys & 1)) and (x != "B" or bool(keys & 2))
 
 
 def way(cells: str, start: int, goal: str | set[int], keys: int = 0) -> list[int] | None:
     """The shortest way from ``start`` to the next cell with a letter of ``goal`` (or one of these cells), keys picked up
-    on the way. The cells after the start, the goal last."""
+    on the way. Hidden doors are walls here. The cells after the start, the goal last."""
     first = (start, keys)
     before: dict[tuple[int, int], tuple[int, int] | None] = {first: None}
     todo = deque([first])
@@ -79,7 +89,7 @@ def way(cells: str, start: int, goal: str | set[int], keys: int = 0) -> list[int
     return None
 
 
-def reached(cells: str, start: int) -> set[int]:
+def reached(cells: str, start: int, hidden: bool = False) -> set[int]:
     """Every free cell somebody can get to, with the keys that can be had."""
     keys = 0
     while True:
@@ -88,7 +98,7 @@ def reached(cells: str, start: int) -> set[int]:
             at = todo.pop()
             for d in WAYS:
                 to = at + d
-                if 0 <= to < SIZE * SIZE and to not in seen and _open(cells[to], keys):
+                if 0 <= to < SIZE * SIZE and to not in seen and _open(cells[to], keys, hidden):
                     seen.add(to)
                     todo.append(to)
                     more |= 1 if cells[to] == "r" else 2 if cells[to] == "b" else 0
@@ -112,9 +122,10 @@ def look(rows: Rows) -> Look:
         return Look(tuple(wrong), 0)
     start = cells.index("P")
     out = way(cells, start, "E")
+    seen = reached(cells, start, hidden=True)
     if out is None:
-        wrong.append("the way out can't be reached")
-    seen = reached(cells, start)
+        only = any(cells[i + d] == "E" for i in seen for d in WAYS if 0 <= i + d < SIZE * SIZE)
+        wrong.append("nobody may need a hidden door to get out" if only else "the way out can't be reached")
     for i, x in enumerate(cells):
         if x in THINGS and i not in seen:
             wrong.append(f"row {i // SIZE + 1}, column {i % SIZE + 1}: nobody can get to the {TILES[x]}")

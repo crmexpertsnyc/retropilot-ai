@@ -232,6 +232,48 @@ def test_what_does_not_fit_is_refused():
             MazeSpec(**bad)
 
 
+@pytest.mark.parametrize("wall", "#234")
+def test_a_hidden_door_looks_like_its_wall_and_opens(wall):
+    m, _ = playing(drawn(FULL, "#P......E#######", "#." + wall * 14, f"#S{wall * 14}", "#..............#"))
+    y = m.symbols
+    door = 3 * SIZE + 1
+    assert m.memory[y["cmap"] + door] == 8 + (1 if wall == "#" else int(wall))
+    for _ in range(20):
+        m.frame(logic.RIGHT)
+    while (m.memory[y["hdl"]] | m.memory[y["hdh"]] << 8) < 124:
+        m.frame(logic.RIGHT)
+    for _ in range(4):
+        m.frame()
+    for _ in range(120):
+        t = m.frame(logic.UP)
+    assert t.score == 500 and not m.memory[y["cmap"] + door] and at(m)[1] > 4
+
+
+def test_nobody_needs_a_hidden_door_to_get_out():
+    assert "hidden door" in problem(drawn(FULL, "#P.S...........E"))
+    assert "hidden door" in problem(drawn(FULL, "#P.R...........E", "#S#", "#r#"))
+    assert not problem(drawn(FULL, "#P.............E", "#S#", "#o#"))
+
+
+def test_hidden_rooms_by_lot_and_by_wish():
+    there = 0
+    for n in range(12):
+        plain, rows = (make(n, n % 8, n / 12, "gcw", True, h) for h in (False, True))
+        assert not look(rows).wrong and look(rows).steps == look(plain).steps
+        there += "S" in "".join(rows)
+        assert rows == plain or "S" in "".join(rows)
+    assert there >= 8
+    assert from_text("a first-person shooter with 3 mazes")[0].hidden
+    assert not from_text("a first-person shooter without secret rooms")[0].hidden
+    old = engines.load(ENGINE.example)
+    without, said = change(old, "no hidden doors")
+    assert said and not without.hidden and all("S" not in "".join(x.rows) for x in without.plan)
+    new, said = change(without, "add hidden doors")
+    assert new.hidden and any("S" in "".join(x.rows) for x in new.plan) and not any(problem(x) for x in new.plan)
+    assert "nobody can see" in ENGINE.studio.manual(new) and "nobody can see" not in ENGINE.studio.manual(without)
+    assert not MazeSpec().hidden  # games saved before stay as they were
+
+
 # ------------------------------------------------------------------ words
 def test_a_sentence_becomes_a_maze():
     text = 'A hard first-person shooter called "Iron Cellar" with 4 mazes, no wardens, 5 lives, 40 shots and no music'

@@ -16,7 +16,8 @@ shp     = $0380
 shc     = $0388
 shon    = $0390
 shex    = $0398         ; twice as large
-cmap    = $C000         ; the maze: 0 free, 1 to 4 walls, 5 to 7 doors, 8 the way out
+cmap    = $C000         ; the maze: 0 free, 1 to 4 walls, 5 to 7 doors, 8 the way out,
+                        ; 9 to 12 hidden doors that look like the walls 1 to 4
 occ     = $C100         ; cells an enemy stands in or walks to
 okind   = $C200         ; enemies and things: what it is, 1 to 3 enemies
 ost     = $C220         ; 0 gone, 1 waits, 2 is after you, 3 aims, 4 falls
@@ -1450,6 +1451,7 @@ touch:  CMP #5
         BEQ tc3
         CMP #8
         BEQ tc4
+        BCS tc6
         CMP #7
         BEQ tc2
         LDA keys
@@ -1474,6 +1476,17 @@ tc3:    LDA #0                  ; the door is open from now on
 tc4:    LDA #1
         STA out
 tc9:    RTS
+tc6:    LDA #0                  ; it only looked like a wall
+        STA cmap,X
+        LDX #3                  ; 500
+        LDA #5
+        JSR points
+        LDA #1
+        STA hud
+        LDA #5
+        JSR sfx
+        LDX #THIDDEN
+        JMP message
 
 ; what lies in the cell of the player
 collect:
@@ -1996,12 +2009,17 @@ hg4:    STA cold,X
         LDA wal
         CMP #5
         BCS hg6
-        CPY #14                 ; far away: darker
+hg3:    CPY #14                 ; far away: darker
         BCS hg7
         LDA bank
         ADC #32
         BNE hg8
-hg6:    CMP #8                  ; doors and the way out have their own pattern
+hg2:    SBC #8                  ; a hidden door looks like the wall it is in
+        STA wal
+        BNE hg3
+hg6:    CMP #9
+        BCS hg2
+        CMP #8                  ; doors and the way out have their own pattern
         LDA #160
         BCC hg8
         LDA #192

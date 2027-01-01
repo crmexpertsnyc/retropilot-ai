@@ -3,7 +3,7 @@ export interface Maze { name: string; look: string; rows: string[] }
 
 export const SIZE = 16, MAX_MAZES = 8, MOST_THINGS = 24
 export const CELLS: [letter: string, label: string][] = [
-  ['.', 'Nothing'], ['#', 'Wall'], ['2', 'Second wall'], ['3', 'Third wall'], ['4', 'Fourth wall'], ['+', 'Door'], ['R', 'Red door'], ['B', 'Blue door'],
+  ['.', 'Nothing'], ['#', 'Wall'], ['2', 'Second wall'], ['3', 'Third wall'], ['4', 'Fourth wall'], ['+', 'Door'], ['R', 'Red door'], ['B', 'Blue door'], ['S', 'Hidden door'],
   ['E', 'Way out'], ['P', 'Start'], ['g', 'Sentry'], ['c', 'Crawler'], ['w', 'Warden'], ['o', 'Crystal'], ['h', 'Health'], ['a', 'Charge'], ['r', 'Red key'], ['b', 'Blue key'],
 ]
 export const LOOKS: [string, string][] = [
@@ -24,8 +24,8 @@ export function lookOf(maze: Maze, n: number, game: string): string {
   return found[0]?.[1] ?? (game === 'auto' ? ORDER[n % ORDER.length] : game)
 }
 
-/** What stands in the way, in the order of the engine: free, four walls, door, red, blue, way out. */
-const SOLID = '.#234+RBE', THINGS = 'gcwoharb', CLOSED = '#234E'
+/** What stands in the way, in the order of the engine: free, four walls, door, red, blue, way out, hidden door. */
+const SOLID = '.#234+RBES', THINGS = 'gcwoharb', CLOSED = '#234E'
 export const solid = (letter: string) => Math.max(0, SOLID.indexOf(letter))
 const isThing = (letter: string) => THINGS.includes(letter)
 
@@ -45,7 +45,9 @@ export const plainMaze = (): string[] => Array.from({ length: SIZE }, (_, y) => 
   : y === 7 ? `#P${'.'.repeat(SIZE - 3)}E` : `#${'.'.repeat(SIZE - 2)}#`)
 
 const WAYS = [1, -1, SIZE, -SIZE]
-const open = (x: string, keys: number) => !CLOSED.includes(x) && (x !== 'R' || !!(keys & 1)) && (x !== 'B' || !!(keys & 2))
+/** Hidden doors as what they look like: the wall beside them. */
+export const disguised = (cells: string) => cells.replace(/S/g, (_, i: number) => WAYS.map((d) => cells[i + d]).find((x) => x && '#234'.includes(x)) ?? '#')
+const open = (x: string, keys: number, hidden = false) => !CLOSED.includes(x) && (x !== 'S' || hidden) && (x !== 'R' || !!(keys & 1)) && (x !== 'B' || !!(keys & 2))
 const keyOf = (x: string) => x === 'r' ? 1 : x === 'b' ? 2 : 0
 
 /** The cells of the shortest way out, keys picked up on the way; null: there is none. */
@@ -73,7 +75,7 @@ function reached(cells: string): Set<number> {
     let more = keys
     for (const at of seen) for (const d of WAYS) {
       const x = cells[at + d]
-      if (x === undefined || !open(x, keys)) continue
+      if (x === undefined || !open(x, keys, true)) continue
       seen.add(at + d)
       more |= keyOf(x)
     }
@@ -99,7 +101,7 @@ export function look(rows: string[]): Look {
   if (!wrong.length) {
     const found = wayOut(cells), seen = reached(cells)
     if (found) way = found
-    else wrong.push('the way out can’t be reached')
+    else wrong.push([...seen].some((i) => WAYS.some((d) => cells[i + d] === 'E')) ? 'nobody may need a hidden door to get out' : 'the way out can’t be reached')
     ;[...cells].forEach((x, i) => {
       if (!isThing(x) || seen.has(i)) return
       bad.push(i)
@@ -137,7 +139,7 @@ export function ray(cells: string, { x, y }: Eye, turn: number): { far: number; 
 }
 /** A step ahead or back: along a wall when it is in the way. Doors open when somebody walks against them, keys are not asked for. */
 export function walked(cells: string, eye: Eye, far: number): Eye {
-  const clear = (x: number, y: number) => { const c = cells[Math.floor(y) * SIZE + Math.floor(x)]; return c !== undefined && (!solid(c) || '+RB'.includes(c)) }
+  const clear = (x: number, y: number) => { const c = cells[Math.floor(y) * SIZE + Math.floor(x)]; return c !== undefined && (!solid(c) || '+RBS'.includes(c)) }
   const dx = Math.cos(eye.turn) * far, dy = Math.sin(eye.turn) * far, x = eye.x + dx, y = eye.y + dy, room = .3
   const to = { ...eye }
   if (clear(x + Math.sign(dx) * room, eye.y)) to.x = x

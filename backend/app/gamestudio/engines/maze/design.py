@@ -32,7 +32,7 @@ from ...spec import (
     _which,
 )
 from ..common.words import fits, level_names, plain, sections_of, title_of
-from .layout import make
+from .layout import hide, make
 from .model import ENEMIES, MOST_THINGS, SIZE, THINGS, TILES, look
 
 GENRE = "first-person-shooter"
@@ -92,7 +92,8 @@ class Maze(BaseModel):
         min_length=SIZE,
         max_length=SIZE,
         description="16 rows of 16 letters, seen from above. # 2 3 4 walls of four colors, . free, + door, R and B doors that "
-        "need the red or the blue key, r and b these keys, E the way out (in place of a wall), P the start, g sentry, c crawler, "
+        "need the red or the blue key, r and b these keys, S a hidden door that looks like the wall beside it, "
+        "E the way out (in place of a wall), P the start, g sentry, c crawler, "
         "w warden, o crystal, h health, a charge. The outside has to be closed.",
     )
 
@@ -138,6 +139,7 @@ class MazeSpec(BaseModel):
     pace: int = Field(13, ge=8, le=18, description="how fast the player walks")
     enemies: list[Kind] = Field(list(KINDS), min_length=1, max_length=3, description="who is in mazes made by the studio")
     locks: bool = Field(True, description="locked doors and their keys in mazes made by the studio")
+    hidden: bool = Field(False, description="rooms behind hidden doors in mazes made by the studio")
     look: LookName = Field("auto", description="colors of floor, ceiling and shade; auto: others each time")
     palette: Palette = "ocean"
     joystick_port: Literal[1, 2] = 2
@@ -229,7 +231,8 @@ def auto_maze(spec: MazeSpec, i: int, seed: int | None = None, harder: float = 0
     hard = round(min(1, max(0, hard)), 2)
     name = LOOKS[i % len(LOOKS)] if spec.look == "auto" else spec.look
     turn = i // len(LOOKS) if spec.look == "auto" else i
-    rows = make(spec.layout_seed if seed is None else seed, i, hard, "".join(LETTER[k] for k in spec.enemies), spec.locks)
+    who = "".join(LETTER[k] for k in spec.enemies)
+    rows = make(spec.layout_seed if seed is None else seed, i, hard, who, spec.locks, spec.hidden)
     return Maze(name=NAMES[name][turn] if turn < 2 else "", look=name, rows=list(rows))
 
 
@@ -278,7 +281,7 @@ def from_text(text: str) -> tuple[MazeSpec, list[str]]:
         raise Unsupported(f"Games for the {m[1]} can't be made yet. The Commodore 64 is the first platform.")
     notes: list[str] = []
     seed = zlib.crc32(low.encode())
-    v: dict[str, Any] = {"music_seed": seed, "layout_seed": seed}
+    v: dict[str, Any] = {"music_seed": seed, "layout_seed": seed, "hidden": not re.search(_NO_HIDDEN, low)}
     title, full = title_of(text)
     if title:
         v["title"] = title
@@ -348,6 +351,8 @@ def from_text(text: str) -> tuple[MazeSpec, list[str]]:
 
 
 _LOCKS = r"(?:keys?|locks?|locked doors?)\b"
+_HIDDEN = r"(?:hidden|secret) (?:doors?|rooms?|walls?)\b"
+_NO_HIDDEN = rf"\b(?:no|without|remove|delete)(?: the| all| any)* {_HIDDEN}"
 
 
 # ------------------------------------------------------------------ mazes in words
@@ -355,13 +360,19 @@ def _s(n: int, word: str) -> str:
     return f"{n} {word}{'' if n == 1 else 's'}"
 
 
+def _hidden(rows: list[str], want: bool) -> list[str]:
+    """With a room behind a hidden door, if the maze has one that suits; or with usual doors instead."""
+    return list(hide(tuple(rows))) if want else [r.replace("S", "+") for r in rows]
+
+
 def describe(x: Maze) -> str:
     cells = "".join(x.rows)
     who = [_s(cells.count(c), {"sentry": "sentr"}.get(k, k)) for k, c in LETTER.items() if c in cells]
     who = [re.sub(r"^1 sentr$", "1 sentry", re.sub(r"sentrs$", "sentries", w)) for w in who]
     locks = " and ".join(n for c, n in (("R", "red"), ("B", "blue")) if c in cells)
+    hidden = ", a hidden door" if "S" in cells else ""
     parts = [", ".join(who) or "no enemies", f"{look(tuple(x.rows)).steps} steps to the way out"]
-    return ", ".join(parts) + (f", a locked {locks} door" if locks else "")
+    return ", ".join(parts) + (f", a locked {locks} door" if locks else "") + hidden
 
 
 def level_changes(old: MazeSpec, new: MazeSpec) -> list[str]:
@@ -472,6 +483,13 @@ def change(spec: MazeSpec, text: str) -> tuple[MazeSpec, list[str]]:
         v["enemies"] = enemies
     if m := re.search(rf"\b(no|without|remove)?(?: the| all| any)* ?{_LOCKS}", low):
         w.put("locks", "Locked doors", not m[1])
+    if not named and re.search(_HIDDEN, low):
+        want = not re.search(_NO_HIDDEN, low)
+        plan = [{**x.model_dump(), "rows": _hidden(x.rows, want)} for x in spec.plan]
+        if many := sum(a["rows"] != b.rows for a, b in zip(plan, spec.plan, strict=True)):
+            v["plan"] = plan
+            w.done.append(f"{_s(many, 'maze')} {'got' if want else 'lost'} {'a hidden door' if many == 1 else 'hidden doors'}")
+        w.put("hidden", "Hidden doors", want)
     if not named and (look := _look(low)):
         w.put("look", "Colors of the mazes", look)
         w.low = re.sub(r"\blooks?\b", "", w.low)  # else "look" would mean the colors of the title too

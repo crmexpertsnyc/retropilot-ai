@@ -5,7 +5,7 @@ from __future__ import annotations
 import random
 from functools import lru_cache
 
-from .model import ENEMIES, MOST_THINGS, SIZE, WAYS, look, reached, way
+from .model import ENEMIES, MOST_THINGS, SIZE, THINGS, WAYS, look, reached, way
 
 LAST = SIZE - 1
 
@@ -107,9 +107,43 @@ def _try(r: random.Random, hard: float, enemies: str, locks: bool) -> tuple[str,
     return tuple("".join(x) for x in g)
 
 
+def hide(rows: tuple[str, ...]) -> tuple[str, ...]:
+    """The same maze with the smallest room nobody has to go through behind a hidden door, and crystals in it.
+    As it was, if it has a hidden door or no such room."""
+    flat = "".join(rows)
+    if "S" in flat:
+        return rows
+    start, best = flat.index("P"), (99, "", frozenset[int]())
+    for i, x in enumerate(flat):
+        if x not in ".+" or not any(flat[i - d] in "#234" and flat[i + d] in "#234" for d in (1, SIZE)):
+            continue
+        new = flat[:i] + "S" + flat[i + 1 :]
+        if look(_rows(new)).wrong:
+            continue
+        room = frozenset(reached(new, start, hidden=True) - reached(new, start) - {i})
+        if 2 <= len(room) < best[0]:
+            best = (len(room), new, room)
+    size, flat, room = best
+    if size > 40:
+        return rows
+    free = [i for i in sorted(room) if flat[i] == "." and not any(flat[i + d] in "S+RB" for d in WAYS)]
+    lot = random.Random(flat)
+    lot.shuffle(free)
+    for x in "ooha":
+        if free and sum(c in THINGS for c in flat) < MOST_THINGS:
+            at = free.pop()
+            flat = flat[:at] + x + flat[at + 1 :]
+    return _rows(flat)
+
+
+def _rows(flat: str) -> tuple[str, ...]:
+    return tuple(flat[i : i + SIZE] for i in range(0, SIZE * SIZE, SIZE))
+
+
 @lru_cache(maxsize=256)
-def make(seed: int, number: int, hard: float, enemies: str, locks: bool) -> tuple[str, ...]:
-    """``hard`` from 0 to 1: more enemies, a longer way, more locked doors."""
+def make(seed: int, number: int, hard: float, enemies: str, locks: bool, hidden: bool = False) -> tuple[str, ...]:
+    """``hard`` from 0 to 1: more enemies, a longer way, more locked doors.
+    ``hidden``: a room behind a door that looks like a wall, where there is one that suits."""
     r = random.Random(f"maze:{seed}:{number}:{hard}:{enemies}:{locks}")
     best: tuple[int, tuple[str, ...]] | None = None
     for _ in range(60):
@@ -121,4 +155,4 @@ def make(seed: int, number: int, hard: float, enemies: str, locks: bool) -> tupl
         if seen.steps >= 16 + 16 * hard:
             break
     assert best
-    return best[1]
+    return hide(best[1]) if hidden else best[1]

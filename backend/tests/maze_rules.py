@@ -16,12 +16,12 @@ def mazes() -> list[list[str]]:
     """Some by lot, and the same with cells changed at random: most of these have something wrong."""
     out = []
     for n in range(10):
-        rows = list(make(n, n % 8, n / 10, "gcw", n % 2 == 0))
+        rows = list(make(n, n % 8, n / 10, "gcw", n % 2 == 0, n > 4))
         out.append(rows)
         lot = random.Random(n)
         cells = list("".join(rows))
         for _ in range(3 + n):
-            cells[lot.randrange(SIZE * SIZE)] = lot.choice("####..RB+rbogE")
+            cells[lot.randrange(SIZE * SIZE)] = lot.choice("####..RB+rbogES")
         out.append(["".join(cells[i * SIZE : (i + 1) * SIZE]) for i in range(SIZE)])
     return out
 

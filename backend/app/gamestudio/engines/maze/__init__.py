@@ -63,6 +63,7 @@ def levels(spec: MazeSpec) -> list[dict[str, Any]]:
                 "enemies": sum(cells.count(c) for c in model.ENEMIES),
                 "crystals": cells.count("o"),
                 "locks": [n for c, n in (("R", "red"), ("B", "blue")) if c in cells],
+                "hidden": cells.count("S"),
                 "steps": model.look(tuple(x.rows)).steps,
             }
         )
@@ -147,8 +148,10 @@ def _pointers(name: str, labels: list[str]) -> str:
 def _maze(rows_: list[str]) -> list[int]:
     """256 cells, how many things there are, and the kind and the cell of each."""
     cells = "".join(rows_)
+    looks = model.disguised(cells)
     things = [(model.THINGS[x], i) for i, x in enumerate(cells) if x in model.THINGS]
-    return [model.CELLS.get(x, 0) for x in cells] + [len(things), *(v for t in things for v in t)]
+    seen = [model.CELLS[y] + 8 if x == "S" else model.CELLS.get(x, 0) for x, y in zip(cells, looks, strict=True)]
+    return seen + [len(things), *(v for t in things for v in t)]
 
 
 def generate(spec: MazeSpec, first: int = 0) -> str:
@@ -181,6 +184,7 @@ def generate(spec: MazeSpec, first: int = 0) -> str:
         ("TBLUE", 0, None, 6, "LOCKED: IT NEEDS THE BLUE KEY"),
         ("TGOTRED", 0, None, 2, "YOU HAVE THE RED KEY"),
         ("TGOTBLUE", 0, None, 6, "YOU HAVE THE BLUE KEY"),
+        ("THIDDEN", 0, None, 7, "A HIDDEN DOOR: 500 POINTS"),
         ("TPAUSE", 0, None, 7, "PAUSE - FIRE: GO ON - DOWN: QUIT"),
         ("TOVER", 8, None, 10, "GAME OVER"),
         *(
@@ -276,8 +280,8 @@ def generate(spec: MazeSpec, first: int = 0) -> str:
         rows("epoints", [e[6] for e in enemy]),
         # ---- pictures
         rows("wcol", [8 + c for c in WALLS]),
-        rows("mapcol", [0, *WALLS[1:]]),
-        rows("mapchr", [32, 0, 0, 0, 0, 43, 43, 43, 24]),
+        rows("mapcol", [0, *WALLS[1:], *WALLS[1:5]]),
+        rows("mapchr", [32, 0, 0, 0, 0, 43, 43, 43, 24, 0, 0, 0, 0]),
         rows("manpic", [0, pic["sentry"], pic["crawler"], pic["warden"]]),
         rows("runpic", [0, pic["sentry_step"], pic["crawler_step"], pic["warden_step"]]),
         rows("aimpic", [0, pic["sentry_aim"], pic["crawler_step"], pic["warden_aim"]]),
@@ -329,6 +333,10 @@ def _cos(i: int) -> float:
 
 def spec_hint(x: dict[str, Any]) -> str:
     """One line before a maze begins."""
+    if x["hidden"] and x["locks"]:
+        return f"{' AND '.join(x['locks']).upper()} KEY, AND A WALL THAT IS A DOOR"
+    if x["hidden"]:
+        return "ONE OF THE WALLS IS A DOOR"
     if x["locks"]:
         return f"THERE {'IS A' if len(x['locks']) == 1 else 'ARE A'} {' AND A '.join(x['locks']).upper()} KEY"
     return f"{x['enemies']} MACHINES ARE AWAKE" if x["enemies"] > 1 else "NOBODY IS HERE. OR IS THERE?"

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
-import { CELLS, LOOKS, MAX_MAZES, MOST_THINGS, SIZE, begin, look as lookAt, lookOf, plainMaze, ray, solid, walked, withCell } from '../services/mazePlan'
+import { CELLS, LOOKS, MAX_MAZES, MOST_THINGS, SIZE, begin, disguised, look as lookAt, lookOf, plainMaze, ray, solid, walked, withCell } from '../services/mazePlan'
 import type { Eye, Inside, Maze } from '../services/mazePlan'
 import { line } from '../services/sprites'
 import type { Drawings } from '../services/sprites'
@@ -32,11 +32,12 @@ function thing(pen: CanvasRenderingContext2D, art: Art, letter: string, x: numbe
 /** One cell from above. */
 function cell(pen: CanvasRenderingContext2D, art: Art, look: string, letter: string, x: number, y: number) {
   const [, floor, shade] = art.maze.looks[look], a = x * DOTS, b = y * DOTS, wall = solid(letter)
-  pen.fillStyle = art.palette[wall ? art.maze.walls[wall] : floor]
+  pen.fillStyle = art.palette[wall ? art.maze.walls[letter === 'S' ? 1 : wall] : floor]
   pen.fillRect(a, b, DOTS, DOTS)
   if (wall) {
     pen.fillStyle = art.palette[shade]
     if ('+RB'.includes(letter)) { pen.fillRect(a + 4, b + 4, DOTS - 8, DOTS - 8); pen.fillStyle = art.palette[art.maze.walls[wall]]; pen.fillRect(a + 10, b + 10, 4, 4) }
+    else if (letter === 'S') { pen.fillStyle = art.palette[1]; for (let i = 4; i < DOTS; i += 6) { pen.fillRect(a + i, b + 2, 3, 2); pen.fillRect(a + i, b + DOTS - 4, 3, 2); pen.fillRect(a + 2, b + i, 2, 3); pen.fillRect(a + DOTS - 4, b + i, 2, 3) } }
     else if (letter === 'E') for (let i = 0; i < DOTS; i += 8) pen.fillRect(a + i, b, 4, DOTS)
     else pen.fillRect(a, b + DOTS - 4, DOTS, 4)
   } else if (letter === 'P') {
@@ -52,7 +53,8 @@ function Cell({ art, look, letter }: { art: Art; look: string; letter: string })
 }
 
 /** What the player sees, with the patterns and colors of the engine. */
-function inside(pen: CanvasRenderingContext2D, art: Art, look: string, cells: string, eye: Eye) {
+function inside(pen: CanvasRenderingContext2D, art: Art, look: string, drawn: string, eye: Eye) {
+  const cells = disguised(drawn)
   const { looks, walls, patterns, focus, tall, man } = art.maze, [ceiling, floor, shade] = looks[look], mid = HIGH / 2, far: number[] = []
   pen.fillStyle = art.palette[ceiling]; pen.fillRect(0, 0, WIDE, mid)
   pen.fillStyle = art.palette[floor]; pen.fillRect(0, mid, WIDE, mid)
@@ -184,7 +186,7 @@ export function MazeEditor({ art, look: game, ...props }: LevelEditorProps<Maze>
       {(maze, n, put) => {
         const look = lookOf(maze, n, game)
         return <>
-          <p className="muted small">The outside is always closed. Locked doors need the key of their color somewhere in front of them. A way out stands in place of a wall.</p>
+          <p className="muted small">The outside is always closed. Locked doors need the key of their color somewhere in front of them. A way out stands in place of a wall. A hidden door looks like the wall beside it and opens when somebody walks against it; the way out may not need one.</p>
           <div className="gs-form" key={n}>
             <label className="field">Name<input value={maze.name} maxLength={24} onChange={(e) => put({ name: e.target.value })} /></label>
             <label className="field">Look<select value={maze.look} onChange={(e) => put({ look: e.target.value })}>{LOOKS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></label>
