@@ -16,21 +16,23 @@ It is also the easiest way to enjoy the C64 Ultimate you have:
 
 *Eight C64 games that come with RetroPilot, played by its own test player. Open any of them and make it yours.*
 
-[What is new](#new-in-0400) · [Install](#install-one-command) · [Make a game](#from-a-sentence-to-your-c64) · [What you can make](#what-you-can-make) ·
+[What is new](#new-in-0410) · [Install](#install-one-command) · [Make a game](#from-a-sentence-to-your-c64) · [What you can make](#what-you-can-make) ·
 [How the AI works](#how-the-ai-works) ·
 [Your C64 on any screen](#your-c64-ultimate-on-any-screen) · [Discover](#discover-find-it-play-it-keep-it) · [What is tested](#what-is-tested-and-what-is-not)
 
 Runs on Windows, Linux and macOS, on your own computer. No account. No C64 yet? It has a simulated one, and the games play in the browser.
 Not affiliated with Commodore. *Formerly C64 Ultimate AI Console.*
 
-## New in 0.40.0
+## New in 0.41.0
 
 | | |
 |---|---|
-| ![The Broken CRM on the last level of CRM: THE GAME, with the line CORRUPTED DATA: ALL OF THEM CHANGE](docs/images/screens/new-boss.png) | ![A machine at the end of a corridor in NIGHT CIRCUIT](docs/images/screens/new-3d.png) |
-| **A boss that makes trouble.** In CRM: THE GAME, The Broken CRM leaves duplicates, corrupted data and unpaid invoices behind. Your own lane games can have it: write "add boss problems". | **Smoother 3D on a C64 Ultimate.** Games of the 3D Studio use its full speed when its menu allows programs to choose it. Built and tested on a simulated fast processor, not yet on a real Ultimate. |
+| ![The keeper of the last gate is hit by a shot in a 3D maze, with stars for the hits it still takes](docs/images/screens/new-3d-boss.png) | ![A car in FIVE ROADS HOME shoots at the cars in front of it](docs/images/screens/new-racing.png) |
+| **3D Studio: a boss at the way out**, hidden doors, a heavy blaster, steps to the side, and two players who take turns. | **Racing: shots that make a rival spin**, and fuel with filling stations on the road. |
+| ![The puzzle board THE SHORT CUT with two teleporters](docs/images/screens/new-puzzle.png) | **Ask for it in a sentence.** "A first-person shooter with a boss, hidden doors and strafing", "a race with 5 shots and fuel", "a puzzle with teleporters and enemies". Games you saved before stay as they are until you ask for more. |
+| **Puzzles: teleporters, enemies that move when you move**, and a time limit if you want one. | |
 
-Both pictures are from the VICE emulator. [All releases](https://github.com/crmexpertsnyc/retropilot-ai/releases)
+The pictures are from the VICE emulator; the 3D one shows a small room made for it. [All releases](https://github.com/crmexpertsnyc/retropilot-ai/releases)
 
 ## From a sentence to your C64
 
@@ -79,12 +81,12 @@ VICE emulator as a European (PAL) and an American (NTSC) C64 and keep the pictur
 
 | Kind of game | What is in it | Example you can open |
 |---|---|---|
-| **First-person shooter** | mazes in perspective, three kinds of machines, keys and doors, a map | NIGHT CIRCUIT |
+| **First-person shooter** | mazes in perspective, three kinds of machines, a boss, keys, hidden doors, a second weapon, a map, two players in turns | NIGHT CIRCUIT |
 | **Platform game** | scrolling levels, ladders, lifts, hidden doors, throwing, bosses, two players in turns | CAVERN KEYS, CRM QUEST: PIPELINE RUN |
 | **Point-and-click adventure** | up to 12 rooms, verbs, an inventory, conversations, several endings, hints | NIGHT AT THE ARCHIVE, LAST FERRY AT MIDNIGHT |
 | **Space shooter** | waves, power-ups, bosses, two players in turns | STAR PATROL |
-| **Racing** | tracks you draw, rivals, laps, seen from above | FIVE ROADS HOME |
-| **Board puzzle** | crates, ice, gates, arrows, teleporters; each board is proven solvable | THE QUIET DEPOT |
+| **Racing** | tracks you draw, rivals, laps, fuel, shots, seen from above | FIVE ROADS HOME |
+| **Board puzzle** | crates, ice, gates, arrows, teleporters, enemies, a time limit; each board is proven solvable | THE QUIET DEPOT |
 | **Lane game** | serve customers at counters, bonus rounds, a boss that leaves trouble behind | CRM: THE GAME |
 
 All of these are real C64 programs with SID music, not pictures of them. Art, music, text and engine code are original, and each package says where everything

@@ -7,7 +7,7 @@ from functools import lru_cache
 
 from .model import COLS, PAD, ROWS, STEP, Found, cells_of, solve, turn
 
-PIECES = ("ice", "crates", "cracks", "gates", "arrows", "pads")
+PIECES = ("ice", "crates", "cracks", "gates", "arrows", "pads", "enemies")
 TRIES, LOOK = 70, 5000
 
 
@@ -55,6 +55,19 @@ def _draw(r: random.Random, wide: int, high: int, hard: float, use: tuple[str, .
         if spot is None:
             return None
         grid[spot] = t
+    if "enemies" in use:  # each where it has room to go to and fro
+        for _ in range(1 + (hard > 0.5)):
+            lanes = [
+                (p, t)
+                for p, c in grid.items()
+                if c == "."
+                for dx, dy, t in ((1, 0, "m"), (0, 1, "w"))
+                if sum(grid.get((p[0] + n * dx, p[1] + n * dy)) == "." for n in (-2, -1, 1, 2)) > 1
+            ]
+            if not lanes:
+                return None
+            p, t = r.choice(lanes)
+            grid[p] = t
     if "ice" in use:  # some gems lie on the ice
         for p, c in list(grid.items()):
             if c == "o" and r.random() < 0.8:
@@ -95,13 +108,19 @@ def trimmed(rows: list[str]) -> list[str]:
 def _uses(rows: list[str], found: Found) -> bool:
     """Something in the board has to matter: a way that never turns or that needs no thought is not a puzzle."""
     moves = found.moves or ()
-    if "@" in "".join(rows):  # the way out needs the teleporters
+    flat = "".join(rows)
+    if "@" in flat:  # the way out needs the teleporters
         cells, at = cells_of(rows)
         through = False
         for way in moves:
             cells, at = turn(cells, at, way) or (cells, at)
             through |= cells[at] == PAD
         if not through:
+            return False
+    if "m" in flat or "w" in flat:  # without them another way would be the shortest
+        free = [x.translate(str.maketrans("mw", "..")) for x in rows]
+        short = solve(*cells_of(free), LOOK).moves
+        if short is None or len(short) == len(moves):
             return False
     return len(set(moves)) > 2 and sum(a != b for a, b in zip(moves, moves[1:], strict=False)) >= len(moves) // 4
 
@@ -117,7 +136,8 @@ def make(seed: int, number: int, hard: float, use: tuple[str, ...]) -> tuple[str
             break
         wide, high = r.randint(6, 8 + round(5 * hard)), r.randint(4, 5 + round(3 * hard))
         rows = _draw(r, wide, high, hard, use)
-        if rows is None or "E" not in "".join(rows) or any("".join(rows).count(c) == 0 for c in _needs(use)):
+        flat = "".join(rows or ())
+        if "E" not in flat or "enemies" in use and not set("mw") & set(flat) or any(c not in flat for c in _needs(use)):
             continue
         found = solve(*cells_of(rows), LOOK)
         if found.moves is None or not _uses(rows, found):
@@ -131,7 +151,8 @@ def make(seed: int, number: int, hard: float, use: tuple[str, ...]) -> tuple[str
 
 
 def _needs(use: tuple[str, ...]) -> str:
-    return "".join({"ice": "i", "crates": "BT", "cracks": "x", "gates": "G", "arrows": "", "pads": "@"}[p] for p in use)
+    letters = {"ice": "i", "crates": "BT", "cracks": "x", "gates": "G", "arrows": "", "pads": "@", "enemies": ""}
+    return "".join(letters[p] for p in use)
 
 
 # in the very unlikely case that the lot finds nothing

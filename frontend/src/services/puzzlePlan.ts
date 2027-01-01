@@ -1,11 +1,12 @@
 /** Boards of a puzzle game, one letter for each cell. The rules are those of the engine's model.py and engine.asm: whoever changes one changes all three. */
 export interface Board { name: string; look: string; hint: string; rows: string[] }
 
-export const COLS = 20, ROWS = 11, MAX_BOARDS = 20, MOST_GEMS = 60, MOST_MOVES = 250, MOST_STATES = 200_000
+export const COLS = 20, ROWS = 11, MAX_BOARDS = 20, MOST_GEMS = 60, MOST_ENEMIES = 6, MOST_MOVES = 250, MOST_STATES = 200_000
 export const CELLS: [letter: string, label: string][] = [
   ['.', 'Floor'], ['#', 'Wall'], [' ', 'Nothing'], ['P', 'Start'], ['E', 'Way out'], ['o', 'Gem'], ['i', 'Ice'], ['*', 'Gem on ice'],
   ['B', 'Crate'], ['T', 'Plate'], ['X', 'Crate on a plate'], ['b', 'Crate on ice'], ['O', 'Hole'], ['x', 'Cracked floor'], ['G', 'Gate'],
   ['^', 'Only up'], ['v', 'Only down'], ['<', 'Only left'], ['>', 'Only right'], ['@', 'Teleporter'],
+  ['m', 'Enemy, right first'], ['M', 'Enemy, left first'], ['w', 'Enemy, down first'], ['W', 'Enemy, up first'],
 ]
 export const LOOKS: [string, string][] = [
   ['auto', 'One that fits the name'], ['store', 'Storeroom'], ['frost', 'Frost'], ['garden', 'Garden'], ['ruins', 'Ruins'], ['station', 'Space station'],
@@ -41,15 +42,17 @@ export const plainBoard = (): string[] => Array.from({ length: ROWS }, (_, y) =>
 export function mistake(b: Board): string {
   if (count(b.rows, 'o*') > MOST_GEMS) return `A board has at most ${MOST_GEMS} gems.`
   if (![0, 2].includes(count(b.rows, '@'))) return 'A board has two teleporters or none.'
+  if (count(b.rows, 'WwMm') > MOST_ENEMIES) return `A board has at most ${MOST_ENEMIES} enemies.`
   return ''
 }
 const some = (n: number, word: string) => `${n || 'no'} ${word}${n === 1 ? '' : 's'}`
-export const summary = (b: Board) => [some(count(b.rows, 'o*'), 'gem'), some(count(b.rows, 'BbX'), 'crate'), some(count(b.rows, 'TX'), 'plate')].join(', ').replace(/^n/, 'N')
+const foes = (b: Board) => count(b.rows, 'WwMm')
+export const summary = (b: Board) => [some(count(b.rows, 'o*'), 'gem'), some(count(b.rows, 'BbX'), 'crate'), some(count(b.rows, 'TX'), 'plate'), ...(foes(b) ? [foes(b) === 1 ? '1 enemy' : `${foes(b)} enemies`] : [])].join(', ').replace(/^n/, 'N')
 
 // ---------------------------------------------------------------- the rules
-const KIND: Record<string, number> = { '.': 0, '#': 1, i: 2, T: 3, O: 4, x: 5, G: 6, E: 7, '^': 8, v: 9, '<': 10, '>': 11, o: 12, '*': 13, ' ': 14, P: 0, B: 128, b: 130, X: 131, '@': 15 }
+const KIND: Record<string, number> = { '.': 0, '#': 1, i: 2, T: 3, O: 4, x: 5, G: 6, E: 7, '^': 8, v: 9, '<': 10, '>': 11, o: 12, '*': 13, ' ': 14, P: 0, B: 128, b: 130, X: 131, '@': 15, W: 16, w: 17, M: 18, m: 19 }
 const LETTER: Record<number, string> = Object.fromEntries(Object.entries(KIND).filter(([l]) => l !== 'P').map(([l, k]) => [k, l]))
-const FLOOR = 0, ICE = 2, PLATE = 3, HOLE = 4, CRACK = 5, GATE = 6, EXIT = 7, ARROWS = 8, GEM = 12, ICEGEM = 13, PAD = 15, CRATE = 128
+const FLOOR = 0, ICE = 2, PLATE = 3, HOLE = 4, CRACK = 5, GATE = 6, EXIT = 7, ARROWS = 8, GEM = 12, ICEGEM = 13, PAD = 15, ENEMY = 16, CRATE = 128
 const STEP = [-COLS, COLS, -1, 1]
 /** The board while it is played: what lies in each cell, 128 more with a crate on it, and where the player stands. */
 export interface Position { cells: Uint8Array; at: number }
@@ -62,12 +65,31 @@ const carries = (k: number) => k === FLOOR || k === ICE || k === PLATE || k === 
 function walks(cells: Uint8Array, to: number, way: number): boolean {
   const k = cells[to]
   if (k === FLOOR || k === ICE) return true
-  if (k >= CRATE || k === 1 || k === 14 || k === HOLE) return false
+  if (k === 1 || k === 14 || k === HOLE || k >= ENEMY) return false
   if (k === GATE) return !cells.includes(PLATE)
   return k < ARROWS || k >= GEM || k - ARROWS === way
 }
-/** One push of the joystick (0 up, 1 down, 2 left, 3 right), after everything has come to rest. null: nothing moved. */
-export function turn({ cells, at }: Position, way: number): Position | null {
+/** One push of the joystick (0 up, 1 down, 2 left, 3 right), after everything has come to rest. null: nothing moved, or an enemy got the player and
+ *  the game took the move back. */
+export function turn(p: Position, way: number): Position | null {
+  const now = go(p, way)
+  return now && !solvedAt(now) && now.cells.some(isEnemy) ? patrol(now) : now
+}
+const isEnemy = (k: number) => k >= ENEMY && k < ENEMY + 4
+/** Every enemy goes one cell on, over floor only, or turns round and goes the other way. null: one of them got the player. */
+function patrol({ cells, at }: Position): Position | null {
+  const now = cells.slice()
+  for (const [i, k] of cells.entries()) {
+    if (!isEnemy(k)) continue
+    const way = [k - ENEMY, (k - ENEMY) ^ 1].find((w) => now[i + STEP[w]] === FLOOR)
+    if (way === undefined) continue
+    now[i] = FLOOR
+    now[i + STEP[way]] = ENEMY + way
+    if (i + STEP[way] === at) return null
+  }
+  return { cells: now, at }
+}
+function go({ cells, at }: Position, way: number): Position | null {
   const d = STEP[way], to = at + d
   let now: Uint8Array
   if (cells[to] >= CRATE) {
