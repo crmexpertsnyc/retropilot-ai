@@ -26,11 +26,11 @@ LOOK = {"store": (11, 15, 2), "frost": (14, 1, 3), "garden": (13, 1, 5), "ruins"
 PICTURES = ("down0", "down1", "up0", "up1", "side0", "side1", "happy")
 # in the order of the numbers of model.py; then what only looks different
 THINGS = (
-    *("ice", "plate", "hole", "crack", "gate", "exit", "up", "down", "left", "right", "gem", "icegem"),
+    *("ice", "plate", "hole", "crack", "gate", "exit", "up", "down", "left", "right", "gem", "icegem", "pad"),
     *("gateopen", "exitopen", "crate"),
 )
-THING_COLORS = (3, 5, 1, 1, 7, 2, 1, 1, 1, 1, 2, 3, 7, 1, 7)
-AT = (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17)
+THING_COLORS = (3, 5, 1, 1, 7, 2, 1, 1, 1, 1, 2, 3, 4, 7, 1, 7)
+AT = (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18)
 FIRST_TILE = 96
 _STAR = (
     ".......##.......",
@@ -229,7 +229,7 @@ def generate(spec: PuzzleSpec, first: int = 0) -> str:
     const |= {m[0]: len(title) + i for i, m in enumerate(more)}
     art = assets.with_own(HERE / "art.txt", None, spec.sprites)
     first_thing = FIRST_TILE + 12 * len(LOOKS)
-    tile_at, tile_col = [32] * 19, [9] * 19
+    tile_at, tile_col = [32] * 20, [9] * 20
     for i, n in enumerate(AT):
         tile_at[n], tile_col[n] = first_thing + 4 * i, 8 + THING_COLORS[i]
     # nothing: four times the last character, which is empty

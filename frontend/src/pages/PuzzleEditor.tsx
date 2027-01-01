@@ -7,7 +7,7 @@ import type { Drawings } from '../services/sprites'
 import { Levels } from './LevelEditor'
 import type { LevelEditorProps } from './LevelEditor'
 
-const TILE: Record<string, string> = { i: 'ice', T: 'plate', O: 'hole', x: 'crack', G: 'gate', E: 'exit', '^': 'up', v: 'down', '<': 'left', '>': 'right', o: 'gem', '*': 'icegem', B: 'crate', b: 'crate', X: 'crate' }
+const TILE: Record<string, string> = { i: 'ice', T: 'plate', O: 'hole', x: 'crack', G: 'gate', E: 'exit', '^': 'up', v: 'down', '<': 'left', '>': 'right', o: 'gem', '*': 'icegem', B: 'crate', b: 'crate', X: 'crate', '@': 'pad' }
 
 /** Draws one cell, 16 by 16 dots, as the game shows it. */
 function cell(pen: CanvasRenderingContext2D, art: Drawings, look: string, rows: string[], x: number, y: number) {

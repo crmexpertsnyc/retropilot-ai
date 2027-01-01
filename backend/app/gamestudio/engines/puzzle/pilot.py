@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import Any
 
 from ...logic import DOWN, FIRE, LEFT, RIGHT, UP, Machine
-from .model import CRATE, EXIT, GEM, ICE, ICEGEM, PLATE, ROWS, STEP, cells_of, find, ready, solve, solved, turn
+from .model import CRATE, EXIT, GEM, ICE, ICEGEM, PAD, PLATE, ROWS, STEP, cells_of, find, other, ready, solve, solved, turn
 
 STICKS = (UP, DOWN, LEFT, RIGHT)
 WAYS = ("up", "down", "left", "right")
@@ -20,7 +20,8 @@ def steps_of(cells: bytes, at: int, way: int) -> int:
     if new is None:
         return 1
     d = STEP[way]
-    far = [abs(new[1] - at) // abs(d)]
+    to = other(cells, new[1]) if cells[new[1]] == PAD else new[1]  # the steps lead to the first of the two
+    far = [abs(to - at) // abs(d)]
     if cells[at + d] >= CRATE:
         c, n = at + 2 * d, 1
         while cells[c] == ICE and (cells[c + d] in (0, ICE, PLATE, 4)):

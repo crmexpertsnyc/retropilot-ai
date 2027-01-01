@@ -5,7 +5,7 @@ export const COLS = 20, ROWS = 11, MAX_BOARDS = 20, MOST_GEMS = 60, MOST_MOVES =
 export const CELLS: [letter: string, label: string][] = [
   ['.', 'Floor'], ['#', 'Wall'], [' ', 'Nothing'], ['P', 'Start'], ['E', 'Way out'], ['o', 'Gem'], ['i', 'Ice'], ['*', 'Gem on ice'],
   ['B', 'Crate'], ['T', 'Plate'], ['X', 'Crate on a plate'], ['b', 'Crate on ice'], ['O', 'Hole'], ['x', 'Cracked floor'], ['G', 'Gate'],
-  ['^', 'Only up'], ['v', 'Only down'], ['<', 'Only left'], ['>', 'Only right'],
+  ['^', 'Only up'], ['v', 'Only down'], ['<', 'Only left'], ['>', 'Only right'], ['@', 'Teleporter'],
 ]
 export const LOOKS: [string, string][] = [
   ['auto', 'One that fits the name'], ['store', 'Storeroom'], ['frost', 'Frost'], ['garden', 'Garden'], ['ruins', 'Ruins'], ['station', 'Space station'],
@@ -40,15 +40,16 @@ export const plainBoard = (): string[] => Array.from({ length: ROWS }, (_, y) =>
 /** What is wrong without looking for a way out. */
 export function mistake(b: Board): string {
   if (count(b.rows, 'o*') > MOST_GEMS) return `A board has at most ${MOST_GEMS} gems.`
+  if (![0, 2].includes(count(b.rows, '@'))) return 'A board has two teleporters or none.'
   return ''
 }
 const some = (n: number, word: string) => `${n || 'no'} ${word}${n === 1 ? '' : 's'}`
 export const summary = (b: Board) => [some(count(b.rows, 'o*'), 'gem'), some(count(b.rows, 'BbX'), 'crate'), some(count(b.rows, 'TX'), 'plate')].join(', ').replace(/^n/, 'N')
 
 // ---------------------------------------------------------------- the rules
-const KIND: Record<string, number> = { '.': 0, '#': 1, i: 2, T: 3, O: 4, x: 5, G: 6, E: 7, '^': 8, v: 9, '<': 10, '>': 11, o: 12, '*': 13, ' ': 14, P: 0, B: 128, b: 130, X: 131 }
+const KIND: Record<string, number> = { '.': 0, '#': 1, i: 2, T: 3, O: 4, x: 5, G: 6, E: 7, '^': 8, v: 9, '<': 10, '>': 11, o: 12, '*': 13, ' ': 14, P: 0, B: 128, b: 130, X: 131, '@': 15 }
 const LETTER: Record<number, string> = Object.fromEntries(Object.entries(KIND).filter(([l]) => l !== 'P').map(([l, k]) => [k, l]))
-const FLOOR = 0, ICE = 2, PLATE = 3, HOLE = 4, CRACK = 5, GATE = 6, EXIT = 7, ARROWS = 8, GEM = 12, ICEGEM = 13, CRATE = 128
+const FLOOR = 0, ICE = 2, PLATE = 3, HOLE = 4, CRACK = 5, GATE = 6, EXIT = 7, ARROWS = 8, GEM = 12, ICEGEM = 13, PAD = 15, CRATE = 128
 const STEP = [-COLS, COLS, -1, 1]
 /** The board while it is played: what lies in each cell, 128 more with a crate on it, and where the player stands. */
 export interface Position { cells: Uint8Array; at: number }
@@ -84,6 +85,7 @@ export function turn({ cells, at }: Position, way: number): Position | null {
     at += d
     if (now[at] === GEM) now[at] = FLOOR
     else if (now[at] === ICEGEM) now[at] = ICE
+    else if (now[at] === PAD) return { cells: now, at: now.findIndex((k, i) => k === PAD && i !== at) }
     if (now[at] !== ICE || !walks(now, at + d, way)) return { cells: now, at }
   }
 }

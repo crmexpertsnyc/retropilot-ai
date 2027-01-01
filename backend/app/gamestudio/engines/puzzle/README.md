@@ -1,6 +1,6 @@
 # Board puzzle engine for the C64
 
-Version 1.1.0, MIT license, original code and art. One player moves over boards of one screen, slides on ice, pushes crates onto plates,
+Version 1.2.0, MIT license, original code and art. One player moves over boards of one screen, slides on ice, pushes crates onto plates,
 finds every gem and reaches the way out. There are no lives, a time limit only if the design wants one, and each move can be taken back.
 
 ## Files
@@ -36,6 +36,7 @@ tests compare them: the program with the model on random walks, the model and th
 | `o` | gem | `x` | cracked floor |
 | `i` | ice | `G` | gate |
 | `*` | gem on ice | `^` `v` `<` `>` | arrow: can only be entered that way |
+| `@` | teleporter, none or two | | |
 
 An empty `plan` means: boards by lot, from `levels`, `difficulty`, `pieces` and `layout_seed`. `problems(spec)` names every drawn board
 that can't be finished; the studio does not build such a game.
@@ -48,6 +49,7 @@ that can't be finished; the studio does not build such a game.
 - The player who pushes a crate on ice slides after it, one cell behind until it stops.
 - Cracked floor becomes a hole when the player leaves it.
 - Gates are open while a crate stands on every plate. The way out is open when that is so and every gem is found.
+- Who steps or slides onto a teleporter stands on the other one and stops there. Crates can't go onto them. To go back, step off and on again.
 - The board is solved when the player comes to rest on the open way out. Three stars for the goal, the fewest moves, two up to a quarter more plus
   two, one for the rest. A star is 1,000 points.
 - `seconds` above 0 switches a clock on: that many seconds for each move of the goal and ten more, in steps of five, at most 9:55. It counts

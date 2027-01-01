@@ -2,7 +2,7 @@
  "genre": "puzzle",
  "title": "THE QUIET DEPOT",
  "tagline": "ONE ROBOT, TWELVE ROOMS",
- "levels": 12,
+ "levels": 13,
  "music_seed": 11,
  "mood": "calm",
  "win_lines": [
@@ -206,6 +206,24 @@
     "    #T...#B#        ",
     "    #x...#.#        ",
     "    ########        ",
+    "                    "
+   ]
+  },
+  {
+   "name": "THE SHORT CUT",
+   "look": "station",
+   "hint": "STEP ON A PAD, COME OUT AT THE OTHER",
+   "rows": [
+    "                    ",
+    "                    ",
+    "   ##### #######    ",
+    "   #...###.@#..#    ",
+    "   #.P#o#G...o.#    ",
+    "   #.B@.####TB.#    ",
+    "   #E...#  #..##    ",
+    "   ######  ####     ",
+    "                    ",
+    "                    ",
     "                    "
    ]
   },

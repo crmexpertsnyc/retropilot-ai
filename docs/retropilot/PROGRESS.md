@@ -543,3 +543,13 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
 - "PRESS FIRE" on the title page of these games now goes on and off as in all others; it stood still before.
 - Checked: maze tests, page tests, VICE on PAL and NTSC (ten checks each), the pages for two looked at in VICE.
 - Not checked: two people playing it.
+
+### Teleporters in puzzle games (after 0.40.0, not released)
+
+- Puzzle engine 1.2.0: a board can have two teleporters (letter `@`). Who steps or slides onto one stands on the other and stops there. Crates can't go
+  onto them. Taking a move back works across them.
+- In the board editor, in boards made by lot (a wall without an opening between the two, and the way out needs them) and as words: "add teleporters",
+  "without portals". The rules stand in the engine, in `model.py` and in `puzzlePlan.ts`; the same tests compare all three.
+- New games use them with the other pieces. Saved games keep their own list of pieces and their boards.
+- THE QUIET DEPOT has a thirteenth board, THE SHORT CUT.
+- Not checked: people playing it.

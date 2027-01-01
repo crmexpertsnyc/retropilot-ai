@@ -1,7 +1,7 @@
 {
   "id": "c64-puzzle",
   "name": "Board puzzle",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "platforms": ["c64"],
   "genres": ["puzzle"],
   "studio": "puzzle",
@@ -13,7 +13,7 @@
   "source": "original, written for RetroPilot",
   "summary": "One-player puzzle: slide over ice, push crates onto plates, find every gem and reach the way out, in as few moves as you can.",
   "features": ["up to 20 boards", "a board editor", "boards made by lot", "every board is solved by the studio before it is built", "taking moves back", "a time limit, if you like",
-    "ice", "crates, plates and holes", "cracked floor", "gates", "arrows", "gems", "five looks in four colors", "beginning at any board", "up to three stars for a board",
+    "ice", "crates, plates and holes", "cracked floor", "gates", "arrows", "teleporters", "gems", "five looks in four colors", "beginning at any board", "up to three stars for a board",
     "sound effects", "music", "pause", "high score, saved on the game's disk", "PAL and NTSC"],
   "parameters": ["title", "tagline", "presents", "author", "difficulty", "levels", "pieces", "look", "palette", "seconds", "joystick_port", "music", "sound_effects", "mood",
     "music_seed", "layout_seed", "win_lines", "sprites", "colors", "plan"],
