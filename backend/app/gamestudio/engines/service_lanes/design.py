@@ -173,6 +173,13 @@ class LaneSpec(BaseModel):
     demo: bool = Field(True, description="the game plays by itself between the title pages")
     boss: bool = Field(False, description="the last level is against a big machine")
     boss_name: str = Field("THE BROKEN MACHINE", min_length=1, max_length=18)
+    boss_tricks: bool = Field(False, description="each time the boss goes to another lane it leaves a problem behind")
+    trick_names: list[str] = _texts(
+        18,
+        3,
+        ["COPY MACHINE", "MIX-UP", "OPEN BILL"],
+        "what the boss leaves behind: one more of the people; all who come turn into another kind; something to catch",
+    )
     sprites: dict[str, str] = Field({}, description="pictures drawn again by a person")
     colors: dict[str, int] = Field({}, description="colors chosen by a person instead of those of the palette")
     logo: str = Field("", max_length=picture.MOST_TEXT, description="a picture made by the studio from an image file")
@@ -203,12 +210,12 @@ class LaneSpec(BaseModel):
 
     @field_validator(
         *("lane_names", "guest_names", "extra_names", "ranks", "win_lines", "end_lines"),
-        *("boost_names", "hazard_names", "extra_hazards"),
+        *("boost_names", "hazard_names", "extra_hazards", "trick_names"),
     )
     @classmethod
     def _list(cls, v: list[str], info: Any) -> list[str]:
         size = {"lane_names": 12, "guest_names": 10, "extra_names": 10, "ranks": 18, "boost_names": 18, "hazard_names": 20}
-        size["extra_hazards"] = 20
+        size |= {"extra_hazards": 20, "trick_names": 18}
         most = size.get(info.field_name, 38)
         v = [" ".join(assets.clean(x).split()) for x in v]
         if any(len(x) > most for x in v):
@@ -615,7 +622,7 @@ def from_text(text: str) -> tuple[LaneSpec, list[str]]:
             + (f". Left out: {', '.join(more)}." if more else ".")
         )
     if re.search(r"\bboss(es)?\b", low) and not re.search(r"\b(no|without)( an?y?)? boss(es)?\b", low):
-        v["boss"] = True
+        v["boss"] = v["boss_tricks"] = True
         if m := re.search(r"(?i)\bboss (?:is |battle |fight )?(?:called |named )[\"“*]*([^\n.,;\"”*]+)", text):
             v["boss_name"] = fits(m[1], 18) or LaneSpec.model_fields["boss_name"].default
         if re.search(r"\bbosses\b|\b(two|three|four|five|[2-9]) boss", low):
@@ -861,7 +868,8 @@ def change(spec: LaneSpec, text: str) -> tuple[LaneSpec, list[str]]:
     for field, label, word in (
         ("hazards", "Hazards", "hazards?"),
         ("bonus", "Bonus rounds", "bonus (?:rounds?|games?|levels?)"),
-        ("boss", "Boss in the last level", "boss"),
+        ("boss", "Boss in the last level", "boss(?! (?:tricks|problems))"),
+        ("boss_tricks", "Problems the boss leaves behind", "(?:boss )?(?:tricks|problems)(?: (?:of|from) the boss)?"),
         ("endless", "Endless play after the last level", "endless(?: play| mode)?"),
         ("demo", "Demonstration between the title pages", "(?:demo(?:nstration)?|attract mode)"),
         ("two_players", "Two players who take turns", "(?:two|2|second)[- ]players?(?: mode| game)?"),

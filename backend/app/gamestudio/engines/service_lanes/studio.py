@@ -143,6 +143,13 @@ def manual(spec: LaneSpec) -> str:
         f"\n## {spec.boss_name.title()}\n\nIt waits in the last level and goes from lane to lane. Send {gives}s to it, "
         "and look after the others who come.\n"
     )
+    if spec.boss_tricks:
+        copy, mix, bill = (n.title() for n in spec.trick_names)
+        boss += (
+            f"\nEach time it goes to another lane it leaves a problem where it was, in turn. **{copy}**: one more "
+            f"{spec.guest.lower()} comes. **{mix}**: all who come turn into another kind. **{bill}**: a {gets} comes back, and "
+            "you have to catch it. While a hazard or a power-up works it leaves nothing.\n"
+        )
     endless = (
         "\n## Without end\n\nWhen you have won the last level, press fire to play on. The levels begin again and "
         "everybody is an eighth faster in each round, up to the sixth. You keep your points and lives. "

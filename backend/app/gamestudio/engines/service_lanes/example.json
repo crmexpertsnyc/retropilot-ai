@@ -25,6 +25,8 @@
   "endless": true,
   "demo": true,
   "boss_name": "THE BROKEN CRM",
+  "boss_tricks": true,
+  "trick_names": ["DUPLICATE RECORD", "CORRUPTED DATA", "UNPAID INVOICE"],
   "plan": [
     {"name": "GARAGE STARTUP 1985", "speed": 80, "customers": 12, "gap": 125, "who": ["easy", "easy", "easy", "hurried"]},
     {"name": "SMALL BUSINESS 1990", "speed": 95, "customers": 14, "gap": 110, "who": ["easy", "easy", "hurried", "easy", "vip", "loyal", "hurried", "easy"], "hazards": ["slow"], "bonus": "find", "bonus_name": "DUPLICATE DATA CLEANUP"},

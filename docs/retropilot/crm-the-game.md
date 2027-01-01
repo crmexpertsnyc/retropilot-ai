@@ -55,8 +55,9 @@ Each one is announced with its name and a sound 3.6 seconds before it strikes. O
 ## The boss: The Broken CRM (built)
 
 It waits in the last level, Internet Apocalypse, moves from counter to counter and takes 16 packages. Customers keep coming until it is beaten, and
-hazards strike as in the other levels. The CRM Experts Online power-up repairs a part of it: one hit. Beating it gives 10,000 points. What the plan
-says it generates (duplicates, corrupted data, unpaid invoices) is so far only the hazards of that level.
+hazards strike as in the other levels. The CRM Experts Online power-up repairs a part of it: one hit. Beating it gives 10,000 points. Each time it goes
+to another counter it leaves a problem at the old one, in turn (since 0.40.0): **Duplicate Record**, one more of a customer who is there; **Corrupted
+Data**, all who come turn into another kind; **Unpaid Invoice**, a contract that has to be caught.
 
 ## Power-ups (built)
 

@@ -480,3 +480,11 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
   neither number.
 - Checked: the quick check with a faster processor (PAL, NTSC, high score on the disk), VICE without one (PAL, NTSC: all ten checks each).
 - Not checked: a real C64 Ultimate. VICE has no such register.
+
+### The Broken CRM makes its own problems (0.40.0)
+
+- Lane engine 1.4.0: a boss can leave a problem behind when it goes to another lane. CRM: THE GAME uses it: duplicate records, corrupted data, unpaid
+  invoices. Other games with a boss stay as they were; "add boss problems" or "All fields" switches it on, and a new game with a boss has it.
+- Checked: each of the three, the last level won by the test player with four different lots on PAL and NTSC without needing more time for a picture,
+  and VICE (the last level on PAL with pictures, the whole game on NTSC).
+- Not checked: people playing. The level is meant to be harder now; whether it is too hard is a question for a playtest.
