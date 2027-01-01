@@ -9,6 +9,7 @@ from ...logic import LEFT, RIGHT
 from ..common.cover import Cover, Scene, about_score, start
 from . import HERE, LOOKS, PALETTES, THING_COLORS, THINGS, colors, drawings, levels, problems, skylines, tile_set, tiles
 from .design import PlatformLevel, PlatformSpec, auto_plan, change, from_text, level_changes, matches, short, unnamed
+from .pack import page
 from .pilot import pilot, plan
 
 MOST_BYTES = 0xC000 - 0x0801  # its memory begins there; the program uses the RAM behind the BASIC ROM
@@ -242,3 +243,14 @@ __all__ = [
     "tile_set",
     "unnamed",
 ]
+
+
+def too_large(spec: PlatformSpec) -> str:
+    """What to do when a game does not fit any more: the pictures are what can take most and is missed least."""
+    need = {n: len(page(x.picture)[1]) for n, x in enumerate(spec.plan, 1) if x.picture}
+    if not need:
+        return ""
+    return (
+        f"The game does not fit into the C64's memory. Its pictures after levels need {sum(need.values()):,} bytes, "
+        f"most of them the one after level {max(need, key=need.get)}. Take one out, or use simpler ones."
+    )
