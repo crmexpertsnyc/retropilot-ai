@@ -1,19 +1,122 @@
 # RetroPilot AI
 
-*Formerly C64 Ultimate AI Console.* Not affiliated with Commodore; it works with the Commodore 64 Ultimate.
+**Describe a game. Get a real Commodore 64 program. Send it to your Commodore 64 Ultimate.**
 
-Turn a **Commodore 64 Ultimate** into a remotely controlled, AI‑assisted game console. Type (or speak)
-“Play Bruce Lee”, “Put disk 2 in”, “Press fire”, “Open the Ultimate menu” — the console turns that into a
-validated intent and calls the right **documented** Ultimate REST endpoints.
+RetroPilot is a free, open-source, AI-powered game studio for the Commodore 64. Write what you want in a sentence, change the levels, pictures
+and music in the browser, let it test the result, and start it on the C64 Ultimate in your home network with one button. It also
+looks after the C64 Ultimate itself: game library, remote control, live picture and sound, disks and files.
 
-* Runs on Windows, Linux, macOS or a DGX Spark; talks to the Ultimate over your LAN.
-* Uses only documented interfaces (REST, FTP, TCP probes, UDP streams). **Never** flashes firmware,
-  touches FPGA images, runs firmware updates, or deletes/renames your files. If you ask, it copies the unofficial
-  Spiffy-style SoftPatch to the C64's memory folder; you start it yourself, and a power cycle removes it.
-* Detects what *your* firmware supports by probing — works on Commodore firmware 1.1.0 / Spiffy and on
-  newer firmware with `machine:input` and `machine:menu_screen`.
-* Works without any AI. Optional LLMs (vLLM, Ollama, OpenWebUI, OpenAI‑compatible, Anthropic) only produce
-  **validated intents**; they can never issue HTTP calls or memory writes.
+![Eight games made with RetroPilot's Game Studio, all playing](docs/images/screens/games.gif)
+
+*Eight C64 games that come with RetroPilot, played by its own test player. Open any of them and make it yours.*
+
+[Install](#install-one-command) · [Make a game](#from-a-sentence-to-your-c64) · [What you can make](#what-you-can-make) ·
+[How the AI works](#how-the-ai-works) · [Control your C64 Ultimate](#the-rest-of-retropilot) · [What is tested](#what-is-tested-and-what-is-not)
+
+Runs on Windows, Linux and macOS, on your own computer. No account. No C64 yet? It has a simulated one, and the games play in the browser.
+Not affiliated with Commodore. *Formerly C64 Ultimate AI Console.*
+
+## From a sentence to your C64
+
+### 1. Describe it
+
+> A hard first-person shooter called "Iron Cellar" with 4 mazes in a dungeon, 5 lives and dark music.
+
+You get a design you can read and change: in words ("make maze 2 harder"), field by field, or by going back to an older version.
+Paste a long description with headings, and the studio lists what it left out.
+
+![The box for describing a new game, and the finished examples](docs/images/screens/describe.png)
+
+### 2. Draw it
+
+Each kind of game has its own editor. The editors check your work: the maze and the puzzle board are solved while you draw, and the studio names
+what a player could never reach.
+
+| | |
+|---|---|
+| ![Maze editor with the way out shown](docs/images/screens/maze-editor.png) | ![Adventure editor with a room](docs/images/screens/adventure-editor.png) |
+| **Mazes**, with the way out shown. You can walk through them in 3D on the page. | **Adventures**: map, rooms, conversations, and what happens when. |
+| ![Level editor for platform games](docs/images/screens/level-editor.png) | ![Picture editor](docs/images/screens/picture-editor.png) |
+| **Levels**, block by block, with enemies, lifts and bosses. | **Characters and colors**, within what the C64 can show. |
+
+### 3. Build and test it
+
+RetroPilot turns the design into 6502 machine code with its own assembler. A test player plays the game by its rules, and the studio can run it in the
+VICE emulator as a European (PAL) and an American (NTSC) C64 and keep the pictures as evidence (for VICE the computer needs Node.js and Playwright).
+
+![A build with its tests and the pictures from VICE](docs/images/screens/build-and-test.png)
+
+### 4. Send it to your Commodore 64 Ultimate
+
+* **Start on my C64** sends the program over your home network and runs it. No cable, no stick, no firmware change.
+* **Copy to my C64** puts it on the USB stick in the Ultimate, reads it back and compares it. It never replaces or deletes a file.
+* **Other ways out:** PRG, D64, D71, D81, T64, TAP and CRT files, or one web page that plays the game on a computer or phone.
+* **Ready to publish:** cover art made from the game's own pictures, a manual, a store text, and a package. Nothing is uploaded without you.
+
+| | |
+|---|---|
+| ![The dialog before a copy to the C64](docs/images/screens/copy-to-c64.png) | ![Cover suggestions for a game](docs/images/screens/covers.png) |
+
+## What you can make
+
+![The studios: adventure, arcade, 3D, platform, puzzle and racing](docs/images/screens/game-studio.png)
+
+| Kind of game | What is in it | Example you can open |
+|---|---|---|
+| **First-person shooter** | mazes in perspective, three kinds of machines, keys and doors, a map | NIGHT CIRCUIT |
+| **Platform game** | scrolling levels, ladders, lifts, hidden doors, throwing, bosses, two players in turns | CAVERN KEYS, CRM QUEST: PIPELINE RUN |
+| **Point-and-click adventure** | up to 12 rooms, verbs, an inventory, conversations, several endings, hints | NIGHT AT THE ARCHIVE, LAST FERRY AT MIDNIGHT |
+| **Space shooter** | waves, power-ups, bosses, two players in turns | STAR PATROL |
+| **Racing** | tracks you draw, rivals, laps, seen from above | FIVE ROADS HOME |
+| **Board puzzle** | crates, ice, gates, arrows; each board is proven solvable | THE QUIET DEPOT |
+| **Lane game** | serve customers at counters, bonus rounds, a boss | CRM: THE GAME |
+
+All of these are real C64 programs with SID music, not pictures of them. Art, music, text and engine code are original, and each package says where everything
+comes from. There is also Super CRM Brothers, a larger platform game for the browser that you can turn into your own.
+
+## How the AI works
+
+AI is a helper here, not a requirement.
+
+* **Without AI** the studio's own rules read your sentence, make the design, the levels and the music, and build the game. Free, and without internet.
+* **With AI** a model can design a game from a longer idea, and write whole adventures: story, rooms, people and puzzles. You see each
+  suggestion before it changes your game, and can take it back.
+* **The AI never writes machine code that runs.** It fills in a design, which is checked field by field; RetroPilot's engines do the rest.
+* **Your choice of model:** Claude with your own API key, or a model on your own computer (Ollama, vLLM, OpenWebUI, any OpenAI-compatible server).
+* **Your limits:** sending game text to a model on the internet is off until you allow it, and each game has a spending limit ($1 unless you change it).
+* **Agents:** programs like Claude Code can use RetroPilot through [MCP](docs/mcp.md), with 60 tools to play, look at the screen and manage disks and files.
+  Writing to the C64's storage waits for your yes.
+
+AI also answers questions about the C64, understands commands such as "put disk 2 in", and helps with programs in Byte School.
+
+## The rest of RetroPilot
+
+| | |
+|---|---|
+| ![Home](docs/images/screens/home.png) | ![Arcade](docs/images/screens/arcade.png) |
+
+* **Your C64 Ultimate from any device:** start games, change disks, type, use a joystick, open its menu, restart it.
+* **Live picture and sound** in the browser, with screenshots, recording and streaming.
+* **Game library** with cover art, disk sets, years, favorites and search, and play in the browser without a C64.
+* **Byte School:** learn BASIC and 6502 assembly in 30 short lessons, and run your programs.
+* **Discover:** online catalog, SID jukebox, BBS directory with a terminal, magazines, news, events.
+* **Arcade and toys:** twelve small browser games, a tune maker, a drawing pad.
+* **Offline mode:** one switch keeps the whole app off the internet.
+
+![RetroPilot on a phone: home, Game Studio and the joystick](docs/images/screens/phone.png)
+
+The full list is in [docs/features.md](docs/features.md). The screenshots were taken with the simulated C64, so they show "simulated" at the top.
+
+## What is tested, and what is not
+
+* **Games:** the included examples pass RetroPilot's own checks, and games have been run in VICE. **Game Studio's "Start on my C64" and "Copy to my C64" are built and were tried on the
+  simulated C64 only.** If you try them on a real Ultimate, please [tell us](https://github.com/crmexpertsnyc/retropilot-ai/issues) how it went.
+* **Remote control** uses the Ultimate's documented network interfaces and was used with a real C64 Ultimate; see
+  [what was seen on which firmware](docs/firmware-compatibility.md).
+* **AI adventures and publishing on itch.io or Vercel** are built and tested with stand-ins, not yet with a real model or a real upload.
+* RetroPilot **never** flashes firmware or touches FPGA images, and never deletes or renames your files on the C64.
+
+Details: [feature list with states](docs/retropilot/feature-inventory.md), [hardware](docs/retropilot/hardware-compatibility.md).
 
 ---
 
@@ -37,6 +140,8 @@ start it at sign-in, and open `http://localhost:8064`. From a copy of this proje
 (checked daily); "Update now" on Windows, or `scripts/update.ps1` / `scripts/update.sh`. Your settings,
 library and saves (`backend/data`) are kept. Releases are built by `.github/workflows/release.yml` when a
 new version number (`backend/app/version.py`) reaches `main`, or a `v*` tag is pushed.
+
+**Then make a game:** open **Game Studio** in the menu and press **Switch on** (it starts switched off because it is new).
 
 ## Quick start (Docker)
 
@@ -101,75 +206,6 @@ UI edits are stored in `DATA_DIR/settings.json` (created with owner‑only permi
 | `VISION_ENABLED` + limits | Experimental AI vision control (off) |
 | `DATABASE_URL` | SQLite by default; PostgreSQL via `postgresql+psycopg://…` + `pip install ".[postgres]"` |
 
-## Using it
-
-* **Console** — connection, firmware, current game/disk, drives, joystick mode, AI model, recent actions,
-  big PLAY / RESET / MENU / DISK / JOYSTICK / KEYBOARD / POWER buttons and the *Ask your C64…* bar (🎙 uses
-  the browser’s speech recognition where available; press `/` to focus).
-* **Catalog** — search the Assembly64 online catalog (Gamebase64, OneLoad64, CSDB, HVSC …) and play or
-  add titles; “Play <title>” uses it automatically when a title isn't in your library
-  (needs `ASSEMBLY64_CLIENT_ID`, see [docs/assembly64.md](docs/assembly64.md)).
-* **Library** — PC64 files (.p00) under their real C64 names; search, favorites, recently played, format/publisher/year/genre/players/port filters,
-  cover art (URL per title, or a generated tile). Title pages have Play, Mount, disk selector, Favorite,
-  metadata editing and the disk directory.
-* **Release years** — finds when each game first came out (the earliest release in CSDb, through the online catalog). You see every
-  year before anything changes. Every list of games can be sorted by year, oldest or newest first.
-* **Get it on itch.io** — download a game on its itch.io page, and the app unpacks it and adds it to the library by itself (in a browser
-  on the PC the app runs on).
-* **On my C64** — the games on the Ultimate's own USB stick: play them from there or add them to the library.
-* **Mouse** — firmware 1.2.1+: use your phone as a trackpad, or 🖱 on the live picture to use your own mouse on the C64.
-* **Desktop** — C64 Screen → 🖥 Desktop: the C64 fills your screen and your mouse and keyboard work on it (GEOS, C64 OS, paint programs).
-* **Controller** — joystick (true press/release, port 1/2, optional arrow keys + space), full C64 keyboard
-  with latching SHIFT/C=/CTRL and hold‑to‑hold keys, text typing. **RELEASE ALL** is always in the top bar.
-* **Menu** — the Ultimate's own menu over Telnet in a browser terminal (works on current C64U firmware);
-  on firmware with `menu_screen` also a live 40×25 view with closed‑loop navigation.
-* **Display** — the C64 at 50 fps with sound; Play buttons jump here and start picture + sound
-  automatically. **TV mode** (double‑click / F), **screenshots** (📷 / S), **⏱ latency readout**,
-  the Ultimate menu side panel, and **Go live** (Twitch/YouTube RTMP) / **⏺ Record** (MP4).
-* **Library sync** — two copies of RetroPilot at home (say, the Windows app and the browser version) share games, favorites and
-  ratings, both ways, without an account. Nothing is deleted, and nothing leaves your network.
-* **Look** — a hard 8-bit surface: pixel frames, an icon and a colour for every part of the menu, and moving pixel landscapes at the top
-  of the pages. Settings → Look has eight themes for one click, light and dark, seven colours, monitor lines, a still landscape or none,
-  seven fonts, a pet in the menu, button sounds and a screen saver. The **Look** button at the top of every page has the most used of these, and keeps the page
-  you are on at the top of the menu if you like.
-* **Legacy interface** — prefer the old one? The Look button, or Settings → Look → Interface, brings back how RetroPilot looked up to
-  version 0.21: rounded cards, the menu with all groups open, the old Home. Every newer page works in it, and one click brings the new look back.
-* **Quick to reach** — Search (Ctrl+K) finds pages, games, settings, arcade games and fonts, and starts with the pages you opened last;
-  Home shows those too. Chrome and Edge can install RetroPilot as an app with its own icon (Settings → Phones and password).
-* **Small in memory** — pages load when they are opened, the MCP server loads when a program first uses it, and unused memory is given
-  back every ten minutes. Settings → Memory shows what is in use.
-* **Opening** — a short film while the app loads: eight to choose from, a different one each time, or none. Settings → Look also sets
-  how often and how long it plays, music, and your own line in it. Any key or a tap skips it.
-* **Arcade** — twelve small games made for RetroPilot that run in the browser, on a keyboard or a phone, with your best scores,
-  medals, and a game of the day that is the same for everyone.
-* **Toy box** — a tune maker (saves a WAV), a PETSCII drawing pad and a title maker (save a PNG), and the one-line maze.
-* **C64 handbook** — BASIC commands, useful POKEs, keys, file types, colours, history, and a quiz.
-* **Gallery** — screenshots and recordings: view, share, download, use a screenshot as cover art.
-* **Cover art** — real box art and title screens from the libretro thumbnails collection (~2,800 C64
-  titles), CSDB screenshots that pass a quality check, and otherwise the best in‑game frame captured while
-  you play (loading/BASIC screens are skipped). Library → **🖼 Find cover art** fills in existing titles; a
-  cover you choose yourself is never replaced. Set `COVER_ART_ONLINE=false` to never look for covers online.
-* **Offline mode** — Settings → Internet: one switch that keeps the whole app off the internet, with a list of everything that
-  uses it. Your C64, your phones, and an AI model on your own computer keep working. (`OFFLINE_MODE=true` in `.env` does the same.)
-* **OBS** — add a Browser Source with `http://<host>:8064/stream-view` for a chrome‑free picture + sound.
-* **Gamepad** — a USB/Bluetooth controller navigates the app (D‑pad/stick, A select, B back, Start =
-  Display) and drives the remote Ultimate menu; on firmware with network input it's the C64 joystick.
-* **Logs** — full audit log (source, command, intent, REST calls, result, duration), recent REST calls,
-  hints, diagnostics download.
-* **Assembly64** — read `server.json` (FTP, read‑only), generate an entry for a Home Assembly 64 server,
-  browse such a server and import files into the library.
-
-### Natural‑language commands
-
-Rule‑based parsing handles (no AI needed): *Play/Load/Launch X*, *Search/Find X*, *Put disk 2 in*,
-*Next/Previous disk*, *Reset the C64*, *Reboot*, *Power off* (asks to confirm), *Pause/Resume*,
-*Open/Close the menu*, *What's on the menu?*, *Menu down*, *Press return/F1/run stop*, *Type SYS 49152
-[and press return]*, *Press fire on joystick 2*, *Hold up and fire*, *Use joystick port 1*, *Release all*,
-*Play the SID file Commando*, *Play the MOD Space Debris*, *Launch this PRG* (the title open in the UI),
-*What's mounted?*, *What's playing?*, *Show device info*. *Which games are only on my cartridge?*,
-*Prepare a save disk for this game*, *Why won't disk two mount?*, *Preview installing my favorites*,
-*Load my project without running it* (asks to confirm). Unknown phrasing falls through to the optional LLM.
-
 ## Developer API & MCP
 
 OpenAPI docs: `http://<host>:8064/docs` (Swagger) and `/redoc`. Highlights:
@@ -184,7 +220,7 @@ POST /api/intent                GET  /api/current-session      WS   /ws  (live e
 
 Send `X-C64-Source: <ui|api|mcp>` to label audit entries. See [docs/api.md](docs/api.md).
 
-**AI agents (MCP):** the console serves an MCP endpoint at `http://<host>:8064/mcp` with 51 tools
+**AI agents (MCP):** the console serves an MCP endpoint at `http://<host>:8064/mcp` with 60 tools
 (play, search, see the screen, disks, record, files, BASIC projects…). Anything that writes to the C64's storage
 waits for a person to approve it. **Settings → Connect AI agents** gives copy‑ready setup for
 Claude Code, Claude Desktop, VS Code, Cursor and MCP Inspector; full guide in [docs/mcp.md](docs/mcp.md).
@@ -197,6 +233,7 @@ scripts/check.sh      # ruff + pytest (backend), tsc + eslint + vite build (fron
 
 ## Documentation
 
+* [docs/features.md](docs/features.md) — everything besides the Game Studio, and the commands it understands
 * [docs/architecture.md](docs/architecture.md) — layers, safety model, data flow
 * [docs/firmware-compatibility.md](docs/firmware-compatibility.md) — capability probing, legacy mode
 * [docs/api.md](docs/api.md) — developer API
@@ -210,7 +247,7 @@ scripts/check.sh      # ruff + pytest (backend), tsc + eslint + vite build (fron
 * [docs/c64-program.md](docs/c64-program.md) — your game list as a program on the C64 itself
 * [docs/shared-results.md](docs/shared-results.md) — sharing "worked / did not work" results as a file
 * [docs/unified-platform/](docs/unified-platform/PROGRESS.md) — files, devices, blank disks, Byte School: state, API coverage, hardware test sheet, going back
-* [docs/retropilot/](docs/retropilot/PROGRESS.md) — Game Studio: make, build, test and pack your own C64 games (switched off at first)
+* [docs/retropilot/](docs/retropilot/PROGRESS.md) — Game Studio: how it is built, what was checked, and the plan
 * [docs/roadmap.md](docs/roadmap.md) — product direction, TeensyROM / multi-device plans
 
 ## License
