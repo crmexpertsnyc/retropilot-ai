@@ -8,7 +8,7 @@ from pathlib import Path
 from .model import COLS, TILES
 
 HERE = Path(__file__).resolve().parent
-NAMES = {"-": "road", "i": "ice", "o": "oil", "+": "pad", "w": "water"}
+NAMES = {"-": "road", "i": "ice", "o": "oil", "+": "pad", "f": "fuel", "w": "water"}
 FIRST, MOST = 96, 159  # characters; the last of the 256 stays empty: the VIC shows its last line between two pictures
 
 
@@ -26,7 +26,7 @@ def art() -> dict[str, list[str]]:
 
 
 def _paved(letter: str) -> bool:
-    return letter in "-io+"
+    return letter in "-io+f"
 
 
 def key(rows: tuple[str, ...], look: str, i: int, c: int) -> tuple[str, str]:

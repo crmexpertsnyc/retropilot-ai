@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
-import { CELL, CELLS, COLS, FEWEST, LOOKS, MAX_LAPS, MAX_RIVALS, MAX_TRACKS, MOST, MOST_TOGETHER, Race, clock, dotsOf, driver, lineOf, lookOf, mirrored, placeName, plainTrack, raced, resized, tileOf, verdict, withPen } from '../services/trackPlan'
+import { CELL, CELLS, COLS, FEWEST, FEWEST_TANK, LOOKS, MAX_LAPS, MAX_RIVALS, MAX_TRACKS, MOST, MOST_TANK, MOST_TOGETHER, Race, clock, dotsOf, driver, lineOf, lookOf, mirrored, placeName, plainTrack, raced, resized, tileOf, verdict, withPen } from '../services/trackPlan'
 import type { Track } from '../services/trackPlan'
 import { line } from '../services/sprites'
 import type { Drawings } from '../services/sprites'
@@ -59,7 +59,7 @@ function Overview({ art, look, rows, at, go }: { art: Drawings; look: string; ro
   useEffect(() => {
     const pen = ref.current?.getContext('2d')
     if (!pen) return
-    const { ground: g, one, own } = art.looks![look], color: Record<string, number> = { '.': g, '-': one, i: 1, o: 0, '+': 7, w: 6, T: own[0], H: own[0] }
+    const { ground: g, one, own } = art.looks![look], color: Record<string, number> = { '.': g, '-': one, i: 1, o: 0, '+': 7, f: 5, w: 6, T: own[0], H: own[0] }
     rows.forEach((r, i) => [...r].forEach((l, c) => { pen.fillStyle = art.palette[color[l]]; pen.fillRect(c, n - 1 - i, 1, 1) }))
     pen.fillStyle = 'rgba(255,255,255,.45)'
     pen.fillRect(0, n - at - VIEW, COLS, 1)
@@ -86,7 +86,7 @@ function Watch({ art, look, track, done }: { art: Drawings; look: string; track:
       const y = (dist: number) => HIGH - 56 - (dist - r.dist)
       r.cars.forEach((c, i) => { if (Math.abs(c.dist - r.dist) < HIGH) car(pen, art, 'rival', c.x, y(c.dist), colors[i]) })
       if (!r.crash || r.crash & 4) car(pen, art, 'car', r.x >> 8, y(r.dist))
-      setNow(`${r.finished ? 'Finished: ' : ''}${placeName(r.place)} of ${track.rivals + 1}, lap ${Math.min(r.lap + 1, track.laps)} of ${track.laps}, row ${r.row % n + 1}, ${clock(r.steps)}`)
+      setNow(`${r.finished ? 'Finished: ' : ''}${placeName(r.place)} of ${track.rivals + 1}, lap ${Math.min(r.lap + 1, track.laps)} of ${track.laps}, row ${r.row % n + 1}, ${clock(r.steps)}${r.full ? `, fuel for ${r.tank} rows` : ''}`)
       if (!r.finished) frame = requestAnimationFrame(draw)
     })
     return () => cancelAnimationFrame(frame)
@@ -152,7 +152,7 @@ function TrackDrawing({ art, look, track, put }: { art: Drawings; look: string; 
         onPointerUp={() => { last.current = null }} onPointerCancel={() => { last.current = null }} onKeyDown={key} />
     </div>
     <label className="field gs-part">Rows {from + 1} to {from + VIEW} of {n}. The cars drive up<input type="range" min={0} max={n - VIEW} value={from} onChange={(e) => go(Number(e.target.value))} /></label>
-    <p role="status" className={wrong ? 'gs-warn' : 'muted'}>{wrong || `Can be raced. The studio’s own driver comes in ${placeName(end!.place)} of ${track.rivals + 1} in ${clock(end!.steps)}.`}{bad.length > 0 && !(bad[0] >= from && bad[0] < from + VIEW) && <> <button type="button" className="btn btn-sm" onClick={() => go(bad[0] - VIEW / 2)}>Go there</button></>}</p>
+    <p role="status" className={wrong ? 'gs-warn' : 'muted'}>{wrong || `Can be raced. The studio’s own driver comes in ${placeName(end!.place)} of ${track.rivals + 1} in ${clock(end!.steps)}.${end!.dry ? ` It runs out of fuel at row ${end!.dry}.` : ''}`}{!track.tank && rows.some((r) => r.includes('f')) && ' The fuel on this road does nothing until the car needs fuel.'}{bad.length > 0 && !(bad[0] >= from && bad[0] < from + VIEW) && <> <button type="button" className="btn btn-sm" onClick={() => go(bad[0] - VIEW / 2)}>Go there</button></>}</p>
     <div className="gs-blocks" role="group" aria-label="Draw with">
       {CELLS.map(([l, label]) => <button key={l} type="button" className={l === letter ? 'on' : ''} aria-pressed={l === letter} onClick={() => setLetter(l)}><Cell art={art} look={look} letter={l} />{label}</button>)}
     </div>
@@ -185,6 +185,8 @@ export function TrackEditor({ art, look: game, ...props }: LevelEditorProps<Trac
             <Num label="Rivals" min={1} max={MAX_RIVALS} value={track.rivals} set={(rivals) => put({ rivals, goal: Math.min(track.goal, rivals) })} />
             <Num label="How fast the rivals are (1 to 9)" min={1} max={9} value={track.pace} set={(pace) => put({ pace })} />
             <label className="field">Needed for the next track<select value={track.goal} onChange={(e) => put({ goal: Number(e.target.value) })}>{Array.from({ length: track.rivals }, (_, i) => <option key={i} value={i + 1}>{i === 0 ? '1st place' : `${placeName(i + 1)} place or better`}</option>)}</select></label>
+            <label className="gs-check"><input type="checkbox" checked={!!track.tank} onChange={(e) => put({ tank: e.target.checked ? 80 : 0 })} />The car needs fuel</label>
+            {!!track.tank && <Num label={`Rows a full tank lasts (${FEWEST_TANK} to ${MOST_TANK})`} min={FEWEST_TANK} max={MOST_TANK} value={track.tank} set={(tank) => put({ tank })} />}
           </div>
           {all > MOST_TOGETHER && <p role="alert">All tracks together have {all} rows. {MOST_TOGETHER} fit on the C64: make some shorter.</p>}
           {art?.tiles ? <TrackDrawing key={`${props.version} ${n}`} art={art} look={look} track={track} put={put} /> : <p className="muted">Loading…</p>}

@@ -24,7 +24,7 @@ def _lane(v: int) -> int:
 def state_of(r: Race) -> tuple[Any, ...]:
     """What has to be the same in the C64 and in the rules."""
     cars = tuple((c.x & 255, c.row, c.sub, c.frac, c.dist, c.lane, c.lap, c.wait) for c in r.cars)
-    return (r.x, r.vx, r.speed, r.frac, r.dist, r.row, r.sub, r.lap, r.boost, r.spin, r.crash, r.safe, *cars)
+    return (r.x, r.vx, r.speed, r.frac, r.dist, r.row, r.sub, r.lap, r.boost, r.spin, r.crash, r.safe, r.tank, *cars)
 
 
 class Player:
@@ -47,7 +47,7 @@ class Player:
         from .model import race
 
         x = self.tracks[0]
-        return race(tuple(x.rows), x.laps, x.rivals, x.pace).steps // 40
+        return race(tuple(x.rows), x.laps, x.rivals, x.pace, x.tank).steps // 40
 
     def read(self, m: bytes | bytearray) -> Race:
         """The race as it is in the memory of the C64."""
@@ -56,11 +56,13 @@ class Player:
         def at(name: str, i: int = 0) -> int:
             return m[y[name] + i]
 
-        r = Race(tuple(x.rows), x.laps, x.rivals, x.pace)
+        r = Race(tuple(x.rows), x.laps, x.rivals, x.pace, x.tank)
         r.x, r.vx = at("px") << 8 | at("pxf"), _signed(at("vxl"), at("vxh"))
         r.speed, r.frac, r.dist = at("spl") | at("sph") << 8, at("frac"), at("distl") | at("disth") << 8
         for name in ("row", "sub", "lap", "boost", "spin", "crash", "safe"):
             setattr(r, name, at(name))
+        if "tank" in y:  # only a game with fuel has it
+            r.tank = at("tank")
         r.cars = [
             Rival(
                 at("rx", i),

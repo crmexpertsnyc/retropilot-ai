@@ -24,8 +24,8 @@ MOST_BYTES = 0xCC00 - 0x0801  # its memory begins there; the program uses the RA
 WORKS = "Every track was raced to a place that goes on, and all cars drove as the rules say"
 AI = "a racing game seen from above: laps on winding roads against up to six rivals, with oil, ice, boosts, trees and water"
 AI_LEVELS = (
-    " A level is a track. Change only name, look, laps, rivals, pace and goal; never send rows: the studio makes and drives "
-    "tracks itself."
+    " A level is a track. Change only name, look, laps, rivals, pace, goal and tank; never send rows: the studio makes and "
+    "drives tracks itself."
 )
 
 
@@ -170,6 +170,7 @@ def manual(spec: RacingSpec) -> str:
     known = (
         ("+", "Arrows on the road", "Drive over them for a moment of extra speed"),
         ("o", "Oil", "The car spins and can't be steered until it stops"),
+        ("f", "Pumps on the road", "Drive over them to fill the tank"),
         ("i", "Slippery road", "The car answers the joystick late. Steer early"),
         (".", "Beside the road", "You can drive there, but slowly"),
         ("TH", "Trees and houses", "The car crashes and is put back on the road"),
@@ -178,6 +179,13 @@ def manual(spec: RacingSpec) -> str:
     things = "\n".join(f"| {n} | {what} |" for letters, n, what in known if any(c in cells for c in letters))
     tracks = "\n".join(
         f"| {i} | {x['name'].title() or '-'} | {x['laps']} | {x['rivals']} | {x['goal']} |" for i, x in enumerate(lv, 1)
+    )
+    fuel = (
+        "- On some tracks the car needs fuel. The number below the road is what the tank still holds. Pumps on "
+        "the road fill it while you drive over them. With an empty tank the car only crawls, but it can still "
+        "reach the next pump.\n"
+        if any(x["tank"] for x in lv)
+        else ""
     )
     points = "\n".join(f"| {i} | {p * 100:,} |" for i, p in enumerate(POINTS[:4], 1))
     two = (
@@ -198,7 +206,7 @@ def manual(spec: RacingSpec) -> str:
 - **Up or fire** is the gas, **down** the brake. Left and right steer. The faster you are, the wider the bend: brake in time.
 - You start last. Finish well enough and you go on to the next track; if not, you lose one of {spec.tries} tries and race again.
 - Touching a car in front of you costs speed and pushes you aside. One that comes from behind has to wait.
-- RUN/STOP stops the game: fire goes on, down goes back to the title.
+{fuel}- RUN/STOP stops the game: fire goes on, down goes back to the title.
 - On the title, left and right choose the track you begin with. There are {spec.levels}.
 
 Below the road you see your place, the lap, the time, your score, the tries you have left, and your speed.
