@@ -1,17 +1,24 @@
 # RetroPilot AI
 
-**Describe a game. Get a real Commodore 64 program. Send it to your Commodore 64 Ultimate.**
+**Make C64 games with AI. Find and play the best ones. Use your Commodore 64 Ultimate from any browser or phone.**
 
 RetroPilot is a free, open-source, AI-powered game studio for the Commodore 64. Write what you want in a sentence, change the levels, pictures
-and music in the browser, let it test the result, and start it on the C64 Ultimate in your home network with one button. It also
-looks after the C64 Ultimate itself: game library, remote control, live picture and sound, disks and files.
+and music in the browser, let it test the result, and start it on the C64 Ultimate in your home network with one button.
+
+It is also the easiest way to enjoy the C64 Ultimate you have:
+
+* **Your C64 on any screen.** See, hear and control it live in a browser on your computer, tablet or phone. No separate monitor or TV needed, so it saves
+  the money and the desk space.
+* **New and popular games, one click away.** What's New and the rest of **Discover** show what the C64 world is releasing and playing. Play a title
+  on your real C64 or right in the browser, and it is in your library from then on.
 
 ![Eight games made with RetroPilot's Game Studio, all playing](docs/images/screens/games.gif)
 
 *Eight C64 games that come with RetroPilot, played by its own test player. Open any of them and make it yours.*
 
 [Install](#install-one-command) · [Make a game](#from-a-sentence-to-your-c64) · [What you can make](#what-you-can-make) ·
-[How the AI works](#how-the-ai-works) · [Control your C64 Ultimate](#the-rest-of-retropilot) · [What is tested](#what-is-tested-and-what-is-not)
+[How the AI works](#how-the-ai-works) ·
+[Your C64 on any screen](#your-c64-ultimate-on-any-screen) · [Discover](#discover-find-it-play-it-keep-it) · [What is tested](#what-is-tested-and-what-is-not)
 
 Runs on Windows, Linux and macOS, on your own computer. No account. No C64 yet? It has a simulated one, and the games play in the browser.
 Not affiliated with Commodore. *Formerly C64 Ultimate AI Console.*
@@ -89,21 +96,49 @@ AI is a helper here, not a requirement.
 
 AI also answers questions about the C64, understands commands such as "put disk 2 in", and helps with programs in Byte School.
 
+## Your C64 Ultimate on any screen
+
+The C64 Ultimate can stand on a shelf without a monitor. RetroPilot brings it to the screen you are looking at, over your home network.
+
+![RetroPilot on a phone: home, Game Studio and the joystick](docs/images/screens/phone.png)
+
+* **Live picture and sound** in the browser. On a real C64 Ultimate over a wired network we measured all 50 pictures a second, about 4 thousandths of a
+  second from a finished picture to the page (drawing it comes on top).
+* **Play from where you sit:** touch joystick, game controller, or your own keyboard and mouse. The joystick over the network needs C64 Ultimate firmware 1.2.0
+  or newer; older firmware needs a small [joystick bridge](docs/joystick-bridge.md).
+* **Nothing to plug in:** start games, change disks, type, open the Ultimate's menu and restart from the phone.
+* **Full screen:** TV mode for the sofa, Desktop mode for GEOS and paint programs.
+* **Keep and share it:** screenshots, recordings, and live streaming to Twitch or YouTube.
+* **C64 switched off?** Play in the browser with the built-in emulator instead.
+
+## Discover: find it, play it, keep it
+
+| | |
+|---|---|
+| **What's New** | New games, demos, music, videos and news from the C64 world, checked every 30 minutes, sorted by newest, **most popular** or **trending**. Releases on CSDb start with one click, **on your C64** or **in the browser**. Games on itch.io open on their page, and on RetroPilot's own computer the finished download goes into your library by itself. |
+| **Web directory** | More than 300 C64 and Amiga sites, communities, channels and archives. Includes the Internet Archive's most downloaded C64 titles, and a search across several archives: pick one, play it. |
+| **Game Store** | New games from publishers around the world in one list. You buy on the seller's own site. |
+| **Magazines** | Zzap!64, Compute!'s Gazette, Commodore Format and more: read the scans and search the pages. |
+| **BBS** | Public bulletin boards, with a terminal in the browser, or dialed from the real C64. |
+| **Events** | Expos, demoparties and meetups around the world, for your own calendar. |
+| **C64 handbook** | BASIC commands, POKEs, keys, colors, history and a quiz. |
+
+Under **More games** there is also the online catalog (Assembly64: CSDb, Gamebase64, OneLoad64 and others), a wish list that downloads by itself, and playlists
+for game nights. Titles you start this way are downloaded once, into your library.
+
+RetroPilot contains no commercial games. Many classics are still under copyright: check that you may use a title before you download it.
+
 ## The rest of RetroPilot
 
 | | |
 |---|---|
 | ![Home](docs/images/screens/home.png) | ![Arcade](docs/images/screens/arcade.png) |
 
-* **Your C64 Ultimate from any device:** start games, change disks, type, use a joystick, open its menu, restart it.
-* **Live picture and sound** in the browser, with screenshots, recording and streaming.
-* **Game library** with cover art, disk sets, years, favorites and search, and play in the browser without a C64.
+* **Game library** with cover art, disk sets, years, favorites and search, for games on your computer and on the C64's USB stick.
+* **Jukebox:** SID music on the real chip.
 * **Byte School:** learn BASIC and 6502 assembly in 30 short lessons, and run your programs.
-* **Discover:** online catalog, SID jukebox, BBS directory with a terminal, magazines, news, events.
 * **Arcade and toys:** twelve small browser games, a tune maker, a drawing pad.
 * **Offline mode:** one switch keeps the whole app off the internet.
-
-![RetroPilot on a phone: home, Game Studio and the joystick](docs/images/screens/phone.png)
 
 The full list is in [docs/features.md](docs/features.md). The screenshots were taken with the simulated C64, so they show "simulated" at the top.
 
@@ -137,7 +172,8 @@ curl -fsSL https://raw.githubusercontent.com/crmexpertsnyc/retropilot-ai/main/sc
 Both download the latest release (the web UI comes pre-built, so only Python 3.11+ is needed), install it,
 start it at sign-in, and open `http://localhost:8064`. From a copy of this project run `scripts/install.ps1` or
 `scripts/install.sh` instead. **Updates:** Settings → About & updates shows when a newer version is out
-(checked daily); "Update now" on Windows, or `scripts/update.ps1` / `scripts/update.sh`. Your settings,
+(checked daily); "Update now" on Windows (on the computer RetroPilot runs on, at
+`http://localhost:8064`; other devices need the password), or `scripts/update.ps1` / `scripts/update.sh`. Your settings,
 library and saves (`backend/data`) are kept. Releases are built by `.github/workflows/release.yml` when a
 new version number (`backend/app/version.py`) reaches `main`, or a `v*` tag is pushed.
 

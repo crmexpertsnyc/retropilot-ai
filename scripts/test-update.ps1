@@ -15,6 +15,7 @@ Expand-Archive $zip $tmp
 Move-Item (Get-ChildItem $tmp -Directory | Select-Object -First 1).FullName $dir
 if ($Overlay) {
     Copy-Item -Force (Join-Path $here 'scripts\*.ps1') (Join-Path $dir 'scripts')
+    Copy-Item (Join-Path $here 'scripts\update.ps1') (Join-Path $dir 'scripts\test-failure.ps1')     # the release brings its own update.ps1
     foreach ($f in 'services\app_update.py', 'api\updates_api.py') { Copy-Item -Force (Join-Path $here "backend\app\$f") (Join-Path $dir "backend\app\$f") }
 }
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir 'scripts\install.ps1') -NoAutostart -NoBrowser
@@ -35,11 +36,12 @@ Write-Host "after $([int]((Get-Date) - $began).TotalSeconds) s: version $($now.v
 foreach ($l in 'update.log', 'console.log', 'console.old.log') { Write-Host "---- $l"; Get-Content (Join-Path $dir "backend\data\logs\$l") -Tail 40 -ErrorAction SilentlyContinue }
 if ("v$($now.version)" -ne $st.latest) { throw 'The update did not arrive.' }
 if ($Overlay) {
-    # an update that can't work has to say so, and the console has to go on
     $log = Join-Path $dir 'backend\data\logs\update.log'
-    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'scripts\update.ps1') -Repo 'crmexpertsnyc/there-is-no-such-project' | Out-Null
-    $own = Join-Path $here 'backend\data\logs\update.log'          # the script writes beside itself
-    Get-Content $own, $log -ErrorAction SilentlyContinue | Select-Object -Last 12
-    if (-not (Select-String -Path $own -Pattern 'FAILED: ' -Quiet)) { throw 'A failed update did not say so.' }
+    foreach ($n in 1..30) { if (Select-String -Path $log -Pattern 'update finished' -Quiet) { break }; Start-Sleep -Seconds 2 }
+    if (-not (Select-String -Path $log -Pattern 'update finished' -Quiet)) { throw 'The script did not see the new version answer.' }
+    # an update that can't work has to say so, and the console has to go on
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir 'scripts\test-failure.ps1') -Repo 'crmexpertsnyc/there-is-no-such-project'
+    if (-not (Select-String -Path $log -Pattern 'FAILED: ' -Quiet)) { throw 'A failed update did not say so.' }
     if (-not (Invoke-RestMethod -UseBasicParsing 'http://localhost:8064/api/health').ok) { throw 'The console is gone.' }
+    Write-Host 'A failed update says so, and the console goes on.'
 }
