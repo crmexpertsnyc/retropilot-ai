@@ -10,7 +10,7 @@ from ...logic import FIRE, LEFT, RIGHT
 from ..common.cover import Cover, Scene, about_score, start
 from . import ENEMIES, HERE, LOOK, PALETTES, WALLS, colors, drawings, levels, problems, view
 from .design import LETTER, Maze, MazeSpec, auto_plan, change, from_text, level_changes, matches, short, unnamed
-from .model import CELLS, SIZE, THINGS, WAYS, cell_of, heading
+from .model import CELLS, SIZE, THINGS, WAYS, cell_of, disguised, heading
 from .pilot import Player, run
 
 Spec, Level = MazeSpec, Maze
@@ -183,7 +183,7 @@ def ray(cells: str, x: float, y: float, t: float) -> tuple[float, str, bool]:
 
 def _scene(spec: MazeSpec, level: dict[str, Any], cell: int, way: int) -> Cover:
     """The view as the C64 draws it, in its characters and sprites, four times as large."""
-    cells, paint = "".join(level["rows"]), colors(spec)
+    cells, paint = disguised("".join(level["rows"])), colors(spec)
     ceiling, floor, shade = LOOK[level["look"]]
     px, py, look = cell % SIZE + 0.5, cell // SIZE + 0.5, way * 2 * pi / 256
     c, scale, horizon = Cover((0, 0, 0)), 4, 310
@@ -255,6 +255,12 @@ def manual(spec: MazeSpec) -> str:
         f"| {i} | {x['name'].title() or '-'} | {x['enemies']} | {x['crystals']} | {' and '.join(x['locks']) or '-'} |"
         for i, x in enumerate(lv, 1)
     )
+    secret = ""
+    if "S" in cells:
+        secret = (
+            "- Some walls are doors that nobody can see. Walk against them: behind each is a room,\n"
+            "  and finding it gives 500 points.\n"
+        )
     return f"""# {spec.title}
 
 {spec.tagline.capitalize().rstrip(".")}.
@@ -267,7 +273,7 @@ def manual(spec: MazeSpec) -> str:
 - **Fire** shoots at what is in the middle. The small cross turns red when a shot would hit.
 - You begin with {spec.shots} shots. When fewer than five are left, new ones come back slowly.
 - Walk into a door to open it. Locked doors need the key of their color.
-- Find the way out: a wall with a bright pattern. You have 100 points of health
+{secret}- Find the way out: a wall with a bright pattern. You have 100 points of health
   and {spec.lives} lives; who loses one begins the maze again.
 - **RUN/STOP** stops the game and shows the map with walls and doors in their colors. Fire goes on,
   down goes back to the title.
