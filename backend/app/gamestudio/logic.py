@@ -86,6 +86,7 @@ class Machine:
     frames: int = 0
     disk: dict[str, bytes] | None = None  # files in drive 8; None: no drive
     used: list[int] = field(default_factory=list)  # cycles of work for each picture
+    turbo: int = 0  # a processor that can be so many times faster, chosen in $D031 as on a C64 Ultimate
 
     def __post_init__(self) -> None:
         at = self.prg[0] | self.prg[1] << 8
@@ -95,6 +96,8 @@ class Machine:
         self.memory[0xBA] = 0 if self.disk is None else 8
         self._name, self._open, self._status, self._file = "", {}, 0, (0, 0, 0)
         self.line_cycles, self.lines = (63, 312) if self.pal else (65, 263)
+        self._usual = self.line_cycles
+        self.memory[0xD031] = 0x70
         self.pc, self.a, self.x, self.y, self.sp = 2061, 0, 0, 0, 0xFF
         self.c = self.z = self.n = self.v = 0
         self.wait = self.symbols["wf1"]
@@ -115,6 +118,7 @@ class Machine:
     def frame(self, joystick: int = 0) -> Telemetry:
         """One picture: the work after the raster line the engine waits for, up to the next wait."""
         self.joystick = joystick
+        self._speed()
         line = self.symbols.get("frameline", 251) * self.line_cycles
         self.cycles += (line - self.cycles) % self.budget
         before = self.cycles
@@ -124,7 +128,16 @@ class Machine:
         self.frames += 1
         return self.report()
 
+    def _speed(self) -> None:
+        """As many cycles fit into a line as the speed register says. The place on the television stays."""
+        now = self._usual * (self.turbo if self.turbo and self.memory[0xD031] & 15 == 15 else 1)
+        if now != self.line_cycles:
+            self.cycles = self.cycles * now // self.line_cycles
+            self.line_cycles = now
+
     def _input(self, addr: int) -> int:
+        if addr == 0xD031:
+            return self.memory[addr] if self.turbo else 0xFF
         line = self.cycles // self.line_cycles % self.lines
         if addr == 0xD012:
             return line & 255
@@ -139,6 +152,8 @@ class Machine:
         """The few KERNAL routines for files, for a drive that does what it should. Gives A and carry."""
         if not self.memory[1] & 2:
             return None
+        if self.turbo and self.memory[0xD031] & 15:
+            raise Crash("The game uses the drive while the processor runs fast.")
         if pc == 0xFFBA:
             self._file = (a, x, y)
         elif pc == 0xFFBD:

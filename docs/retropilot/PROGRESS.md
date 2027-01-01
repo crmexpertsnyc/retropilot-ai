@@ -470,3 +470,13 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
   one command that always works. The script writes every failure to its log, tries again when files are in use, downloads without the slow progress
   bar, and ends only when the new version answers.
 - `.github/workflows/windows-update.yml` installs 0.38.0 on a real Windows machine and presses the button, with the released updater and with this one.
+
+## 0.40.0: the C64 Ultimate's speed for games of the 3D Studio
+
+- Maze engine 1.1.0: where programs may choose the processor's speed (`$D031`, "U64 Turbo Registers"), a game takes the fastest and draws one picture for
+  each of the television, 50 or 60 a second instead of about 20. It plays at the same pace, and saves the high score at the usual speed. Every other C64
+  plays it as before. The title says FULL SPEED, and Game Studio and the manual say how to switch it on.
+- The facts about the register come from notes of other projects on the web; sources differ on whether the fastest is 48 or 64 MHz. The engine needs
+  neither number.
+- Checked: the quick check with a faster processor (PAL, NTSC, high score on the disk), VICE without one (PAL, NTSC: all ten checks each).
+- Not checked: a real C64 Ultimate. VICE has no such register.

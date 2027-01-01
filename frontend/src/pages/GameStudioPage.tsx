@@ -447,6 +447,7 @@ function BuildCard({ g, b, studio, busy, act, run }: {
           {Array.isArray(g.spec.formats) && g.spec.formats.includes('d64') && <a className="btn" href={gameStudio.file(g.id, b.id, 'game.d64')} download>D64</a>}
           <button className="btn btn-ghost" disabled={!!busy} onClick={() => run('editor', async () => { await gameStudio.editor(g.id, b.id); navigate('/studio') })}>Copy the source to Byte School</button>
         </div>
+        {g.engine.tip && <p className="muted small">{g.engine.tip}</p>}
         <BuildFiles game={g.id} build={b.id} title={title} />
         <BuildWeb game={g.id} build={b.id} title={title} approved={!!b.approved} />
         {b.hardware.length > 0 && <p role="status">{(() => {

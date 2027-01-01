@@ -34,7 +34,7 @@ export interface GameProject {
 }
 /** From an engine's engine.json. `editor` and `actions` say which parts of the page a game gets. */
 export interface EngineInfo {
-  id: string; name: string; version: string; license: string; summary: string; limitations: string[]
+  id: string; name: string; version: string; license: string; summary: string; limitations: string[]; tip?: string
   studio: string; editor: 'waves' | 'lanes' | 'blocks' | 'world' | 'board' | 'track' | 'maze'; actions: string[]; input: string; ask: string
 }
 export interface Match { engine: string; name: string; studio: string; in: string }

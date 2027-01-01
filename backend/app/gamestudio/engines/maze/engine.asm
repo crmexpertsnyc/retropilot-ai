@@ -1,4 +1,4 @@
-; RetroPilot engine: maze seen from inside, version 1.0.0. Copyright (c) the RetroPilot authors, MIT license.
+; RetroPilot engine: maze seen from inside, version 1.1.0. Copyright (c) the RetroPilot authors, MIT license.
 ; A maze of 16 by 16 cells on the Commodore 64: walk, shoot, find keys, open doors, reach the way out.
 ; One picture takes two to four pictures of the television. "tick" keeps the time, the music and the button in between.
 ; The part below "GENERATED" (settings, mazes, art, tables, music, texts) is written for each game from its design.
@@ -162,6 +162,7 @@ begin   = $97
 aimdep  = $9A
 way     = $98
 wh      = $99
+fast    = $9B           ; not 0: a processor with a speed register, and it runs at full speed
 
 STITLE  = 0
 SREADY  = 1
@@ -219,6 +220,7 @@ clrtel: STA tele-1,X
 clrsid: STA $D400,X
         DEX
         BPL clrsid
+        JSR quick
         LDA #$0F
         STA $D418
 ; the last raster line tells the television standard: 311 for PAL, 262 or 261 for NTSC
@@ -624,7 +626,11 @@ tt3:    LDA hiscore,X
         STA screen+421,X
         DEX
         BPL tt3
-        LDX #0
+        LDA fast
+        BEQ tt4
+        LDX #TFAST
+        JSR print
+tt4:    LDX #0
         JMP setsong
 
 dotitle:
@@ -1220,7 +1226,32 @@ ge4:    LDA score,X
         BPL ge4
         LDX #THIGH
         JSR print
-        JMP hssave
+        JSR slow
+        JSR hssave
+; A C64 Ultimate whose menu lets programs choose the speed has it in $D031: 0 to 15 in the low half, 15 the fastest.
+; Every other C64 reads $FF there, and nothing changes. The time of the game comes from the television, so only
+; the picture gets smoother. The upper half belongs to the owner's settings and stays.
+quick:  LDA $D031
+        CMP #$FF
+        BEQ qu1
+        ORA #$0F
+        STA $D031
+        LDA $D031               ; only if it can be read again
+        CMP #$FF
+        BEQ qu2                 ; 15 and everything else set as well: that is the register too
+        AND #$0F
+        CMP #$0F
+        BNE qu1
+qu2:    LDA #1
+        STA fast
+qu1:    RTS
+; the cable to the drive needs the usual speed
+slow:   LDA fast
+        BEQ qu1
+        LDA $D031
+        AND #$F0
+        STA $D031
+        RTS
 
 doend:  LDA timer
         BEQ ov2
@@ -1267,7 +1298,13 @@ walk:   LDA el
 wk1:    LDA turn
         CMP #4
         BEQ wk2
-        INC turn
+        LDA el                  ; with 50 pictures a second, only at every second one
+        CMP #2
+        BCS wk4
+        LDA frame
+        LSR A
+        BCS wk2
+wk4:    INC turn
 wk2:    LDA joy
 wk3:    LDA steps
         BEQ wk9

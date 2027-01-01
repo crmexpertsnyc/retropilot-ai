@@ -172,6 +172,7 @@ def generate(spec: MazeSpec, first: int = 0) -> str:
     hud += [(21, 16, 0, "RED"), (21, 20, 0, "BLUE")]
     more: list[tuple[str, int, int | None, int, str]] = [
         ("TFIRE", 21, None, 7, f"PRESS FIRE IN PORT {spec.joystick_port}"),
+        ("TFAST", 23, None, 13, "FULL SPEED"),
         ("TREADY", 8, 16, 1, "MAZE"),
         ("TGOAL", 14, None, 13, "FIND THE WAY OUT"),
         *(("THUD" if not i else "", *x) for i, x in enumerate(hud)),
