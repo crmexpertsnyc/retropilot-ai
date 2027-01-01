@@ -5,7 +5,7 @@ from __future__ import annotations
 import random
 from functools import lru_cache
 
-from .model import ENEMIES, MOST_THINGS, SIZE, THINGS, WAYS, look, reached, way
+from .model import BOSS, ENEMIES, MOST_THINGS, SIZE, THINGS, WAYS, look, reached, way
 
 LAST = SIZE - 1
 
@@ -133,6 +133,24 @@ def hide(rows: tuple[str, ...]) -> tuple[str, ...]:
         if free and sum(c in THINGS for c in flat) < MOST_THINGS:
             at = free.pop()
             flat = flat[:at] + x + flat[at + 1 :]
+    return _rows(flat)
+
+
+def guard(rows: tuple[str, ...]) -> tuple[str, ...]:
+    """The same maze with a boss on the way out, as near to it as there is room."""
+    flat = "".join(rows)
+    if BOSS in flat:
+        return rows
+    start = flat.index("P")
+    path = way(flat, start, "E") or []
+    rest = [i for i in sorted(reached(flat, start)) if i not in path]
+    free = [i for i in [*path[-3::-1], *rest] if flat[i] in ".ogcw" and not any(flat[i + d] in "S+RBP" for d in WAYS)]
+    if not free:
+        return rows
+    flat = flat[: free[0]] + BOSS + flat[free[0] + 1 :]
+    if sum(c in THINGS for c in flat) > MOST_THINGS:
+        at = next(i for i, c in enumerate(flat) if c in ENEMIES + "oha")
+        flat = flat[:at] + "." + flat[at + 1 :]
     return _rows(flat)
 
 

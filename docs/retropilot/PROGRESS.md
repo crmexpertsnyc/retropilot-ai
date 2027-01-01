@@ -498,3 +498,12 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
   change the mazes of a game.
 - Checked: maze tests, page tests, VICE on PAL and NTSC (the first maze to its way out, with all ten checks each). Opening a hidden door was checked
   on the simulator, not by a person playing.
+
+### A boss in the 3D Studio (after 0.40.0, not released)
+
+- Maze engine 1.3.0: letter `K`, a warden in another color that takes 4 to 20 shots and keeps the way out shut. At half of its strength it wakes
+  everybody; stars in the last line show what it still takes; 2,000 points.
+- "Add a boss", "add a boss called Big Bertha", "the boss takes 8 hits", "add a boss to maze 2", "no boss". Games saved before stay as they were.
+- The studio and the page refuse two bosses in a maze, and a boss behind a hidden door.
+- NIGHT CIRCUIT has one in its last maze. The test player beats it and gets out.
+- Not checked: whether it is fun or too hard. That needs people.

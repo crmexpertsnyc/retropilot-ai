@@ -91,7 +91,9 @@ class Player:
                 return (RIGHT if turn > 0 else LEFT, 1 if abs(turn) < 12 else 3)
         cells, here = self.cells(m), m[y["my"]] * SIZE + m[y["mx"]]
         path = way(cells, here, "h", m[y["keys"]]) if m[y["health"]] < 45 and "h" in cells else None
-        path = path or way(cells, here, "E", m[y["keys"]])
+        boss = m[y["chief"]]  # the way out stays shut until it is beaten
+        goal: str | set[int] = "E" if boss > 127 else {m[y["ocell"] + boss]}
+        path = path or way(cells, here, goal, m[y["keys"]])
         if not path:
             return 0, 5
         # once in a while it does not get on: an enemy stands in the way

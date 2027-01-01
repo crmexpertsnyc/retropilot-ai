@@ -11,15 +11,15 @@ const DOTS = 24, WIDE = 320, HIGH = 144
 type Art = Drawings & { maze: Inside }
 /** Pictures of what stands in a maze, the upper half first. */
 const PARTS: Record<string, string[]> = {
-  g: ['sentry_top', 'sentry_low'], c: ['crawler'], w: ['warden_top', 'warden_low'], o: ['gem'], h: ['med'], a: ['ammo'], r: ['key'], b: ['key'],
+  g: ['sentry_top', 'sentry_low'], c: ['crawler'], w: ['warden_top', 'warden_low'], K: ['warden_top', 'warden_low'], o: ['gem'], h: ['med'], a: ['ammo'], r: ['key'], b: ['key'],
 }
-const BLUE = 14
+const OWN: Record<string, number> = { b: 14, K: 4 }
 
 /** A thing with its lower middle at a place; `unit` is how high one of its lines is. `shown` says which columns are free. */
 function thing(pen: CanvasRenderingContext2D, art: Art, letter: string, x: number, feet: number, unit: number, shown: (x: number) => boolean = () => true) {
   const parts = PARTS[letter].map((id) => art.pictures.find((p) => p.id === id)!), rows = parts.flatMap((p) => p.rows)
   const paint = (id: string) => art.colors.find((c) => c.id === id)!.color
-  const colors: Record<string, number> = { 1: paint(art.shared[0]), 2: letter === 'b' ? BLUE : paint(parts[0].color), 3: paint(art.shared[1]) }
+  const colors: Record<string, number> = { 1: paint(art.shared[0]), 2: OWN[letter] ?? paint(parts[0].color), 3: paint(art.shared[1]) }
   rows.forEach((r, i) => [...r].forEach((dot, j) => {
     const left = x + (j - 6) * 2 * unit
     if (dot === '.' || !shown(left + unit)) return
@@ -186,7 +186,7 @@ export function MazeEditor({ art, look: game, ...props }: LevelEditorProps<Maze>
       {(maze, n, put) => {
         const look = lookOf(maze, n, game)
         return <>
-          <p className="muted small">The outside is always closed. Locked doors need the key of their color somewhere in front of them. A way out stands in place of a wall. A hidden door looks like the wall beside it and opens when somebody walks against it; the way out may not need one.</p>
+          <p className="muted small">The outside is always closed. Locked doors need the key of their color somewhere in front of them. A way out stands in place of a wall. A hidden door looks like the wall beside it and opens when somebody walks against it; the way out may not need one. A boss keeps the way out shut until it falls.</p>
           <div className="gs-form" key={n}>
             <label className="field">Name<input value={maze.name} maxLength={24} onChange={(e) => put({ name: e.target.value })} /></label>
             <label className="field">Look<select value={maze.look} onChange={(e) => put({ look: e.target.value })}>{LOOKS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></label>

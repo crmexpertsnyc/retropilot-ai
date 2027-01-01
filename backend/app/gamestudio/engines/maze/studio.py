@@ -8,7 +8,7 @@ from typing import Any
 from ... import assets, logic
 from ...logic import FIRE, LEFT, RIGHT
 from ..common.cover import Cover, Scene, about_score, start
-from . import ENEMIES, HERE, LOOK, PALETTES, WALLS, colors, drawings, levels, problems, view
+from . import BOSS_COLOR, ENEMIES, HERE, LOOK, PALETTES, WALLS, colors, drawings, levels, problems, view
 from .design import LETTER, Maze, MazeSpec, auto_plan, change, from_text, level_changes, matches, short, unnamed
 from .model import CELLS, SIZE, THINGS, WAYS, cell_of, disguised, heading
 from .pilot import Player, run
@@ -147,7 +147,7 @@ def _best(rows: list[str]) -> tuple[int, int]:
     cells = "".join(rows)
     best = (-1, cell_of(tuple(rows), "P"), heading(tuple(rows)))
     for i, c in enumerate(cells):
-        if c in CELLS or c in "gcw":
+        if c in CELLS or c in "gcwK":
             continue
         for d, way in zip(WAYS, (0, 128, 64, 192), strict=True):
             worth, at, side = 0, i, SIZE if abs(d) == 1 else 1
@@ -159,7 +159,7 @@ def _best(rows: list[str]) -> tuple[int, int]:
                 for s in (0, -side, side):
                     x = cells[at + s] if 0 <= at + s < SIZE * SIZE else "#"
                     if x in THINGS and far > 1:
-                        worth += (9 if x in "gcw" else 3) - far
+                        worth += (12 if x == "K" else 9 if x in "gcw" else 3) - far
                     worth += x in "RB+"
             if worth > best[0]:
                 best = (worth, i, way)
@@ -205,7 +205,8 @@ def _scene(spec: MazeSpec, level: dict[str, Any], cell: int, way: int) -> Cover:
                 x = left + (col * 4 + d) * scale
                 c.box(x, horizon + r * 2, x + scale - 1, horizon + r * 2 + 1, ink[line >> (6 - 2 * d) & 3])
     art = assets.with_own(HERE / "art.txt", None, spec.sprites)
-    own = {"g": ("sentry", paint["sentry"]), "c": ("crawler", paint["crawler"]), "w": ("warden", paint["warden"])}
+    own = {"g": ("sentry", paint["sentry"]), "c": ("crawler", paint["crawler"])}
+    own |= {"w": ("warden", paint["warden"]), "K": ("warden", BOSS_COLOR)}
     own |= {"o": ("gem", 13), "h": ("med", 10), "a": ("ammo", 7), "r": ("key", 10), "b": ("key", 14)}
     seen = []
     for i, x in enumerate(cells):
@@ -244,6 +245,11 @@ def manual(spec: MazeSpec) -> str:
     foes = "\n".join(
         f"| {n} | {ENEMIES[c][0]} | {ENEMIES[c][6] * 100} | {what} |" for c, (n, what) in about.items() if c in cells
     )
+    boss = ""
+    if any(x["boss"] for x in lv):
+        name = spec.boss_name.title() or "The Keeper"
+        foes += f"\n| {name} | {spec.boss_hits} | 2000 | Keeps the way out shut until it falls |"
+        boss = "- One machine keeps the way out shut. The stars in the last line are the shots it still takes.\n"
     known = (
         ("o", "Crystal", "250 points"),
         ("h", "Health", "25 more, up to 100. It stays where it is as long as you need none"),
@@ -273,7 +279,7 @@ def manual(spec: MazeSpec) -> str:
 - **Fire** shoots at what is in the middle. The small cross turns red when a shot would hit.
 - You begin with {spec.shots} shots. When fewer than five are left, new ones come back slowly.
 - Walk into a door to open it. Locked doors need the key of their color.
-{secret}- Find the way out: a wall with a bright pattern. You have 100 points of health
+{secret}{boss}- Find the way out: a wall with a bright pattern. You have 100 points of health
   and {spec.lives} lives; who loses one begins the maze again.
 - **RUN/STOP** stops the game and shows the map with walls and doors in their colors. Fire goes on,
   down goes back to the title.

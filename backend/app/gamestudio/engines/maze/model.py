@@ -8,8 +8,9 @@ from typing import NamedTuple
 
 SIZE, MOST_THINGS = 16, 24
 CELLS = {"#": 1, "2": 2, "3": 3, "4": 4, "+": 5, "R": 6, "B": 7, "E": 8, "S": 9}  # what stands in a cell; anything else is free
-THINGS = {"g": 1, "c": 2, "w": 3, "o": 4, "h": 5, "a": 6, "r": 7, "b": 8}  # enemies first
+THINGS = {"g": 1, "c": 2, "w": 3, "o": 4, "h": 5, "a": 6, "r": 7, "b": 8, "K": 9}  # enemies first
 ENEMIES = "gcw"
+BOSS = "K"
 TILES = {
     ".": "nothing",
     "#": "wall",
@@ -25,6 +26,7 @@ TILES = {
     "g": "sentry",
     "c": "crawler",
     "w": "warden",
+    "K": "boss",
     "o": "crystal",
     "h": "health",
     "a": "charge",
@@ -126,6 +128,10 @@ def look(rows: Rows) -> Look:
     if out is None:
         only = any(cells[i + d] == "E" for i in seen for d in WAYS if 0 <= i + d < SIZE * SIZE)
         wrong.append("nobody may need a hidden door to get out" if only else "the way out can't be reached")
+    if cells.count(BOSS) > 1:
+        wrong.append("it has room for one boss")
+    elif BOSS in cells and cells.index(BOSS) in seen - reached(cells, start):
+        wrong.append("nobody may need a hidden door to get to the boss")
     for i, x in enumerate(cells):
         if x in THINGS and i not in seen:
             wrong.append(f"row {i // SIZE + 1}, column {i % SIZE + 1}: nobody can get to the {TILES[x]}")

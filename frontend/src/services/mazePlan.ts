@@ -4,7 +4,7 @@ export interface Maze { name: string; look: string; rows: string[] }
 export const SIZE = 16, MAX_MAZES = 8, MOST_THINGS = 24
 export const CELLS: [letter: string, label: string][] = [
   ['.', 'Nothing'], ['#', 'Wall'], ['2', 'Second wall'], ['3', 'Third wall'], ['4', 'Fourth wall'], ['+', 'Door'], ['R', 'Red door'], ['B', 'Blue door'], ['S', 'Hidden door'],
-  ['E', 'Way out'], ['P', 'Start'], ['g', 'Sentry'], ['c', 'Crawler'], ['w', 'Warden'], ['o', 'Crystal'], ['h', 'Health'], ['a', 'Charge'], ['r', 'Red key'], ['b', 'Blue key'],
+  ['E', 'Way out'], ['P', 'Start'], ['g', 'Sentry'], ['c', 'Crawler'], ['w', 'Warden'], ['K', 'Boss'], ['o', 'Crystal'], ['h', 'Health'], ['a', 'Charge'], ['r', 'Red key'], ['b', 'Blue key'],
 ]
 export const LOOKS: [string, string][] = [
   ['auto', 'One that fits the name'], ['vault', 'Vault'], ['cellar', 'Cellar'], ['station', 'Space station'], ['ruins', 'Ruins'], ['lab', 'Laboratory'],
@@ -25,7 +25,7 @@ export function lookOf(maze: Maze, n: number, game: string): string {
 }
 
 /** What stands in the way, in the order of the engine: free, four walls, door, red, blue, way out, hidden door. */
-const SOLID = '.#234+RBES', THINGS = 'gcwoharb', CLOSED = '#234E'
+const SOLID = '.#234+RBES', THINGS = 'gcwoharbK', CLOSED = '#234E'
 export const solid = (letter: string) => Math.max(0, SOLID.indexOf(letter))
 const isThing = (letter: string) => THINGS.includes(letter)
 
@@ -37,7 +37,7 @@ export function withCell(rows: string[], x: number, y: number, letter: string): 
   if (rows[y][x] === 'P') return rows // put the start somewhere else first
   if (isThing(letter) && !isThing(rows[y][x]) && [...rows.join('')].filter(isThing).length >= MOST_THINGS) return rows
   return rows.map((r, i) => {
-    const now = letter === 'P' ? r.replace('P', '.') : r
+    const now = 'PK'.includes(letter) ? r.replace(letter, '.') : r
     return i === y ? now.slice(0, x) + letter + now.slice(x + 1) : now
   })
 }
@@ -69,13 +69,13 @@ export function wayOut(cells: string): number[] | null {
   }
   return null
 }
-function reached(cells: string): Set<number> {
+function reached(cells: string, hidden = true): Set<number> {
   for (let keys = 0; ;) {
     const seen = new Set([cells.indexOf('P')])
     let more = keys
     for (const at of seen) for (const d of WAYS) {
       const x = cells[at + d]
-      if (x === undefined || !open(x, keys, true)) continue
+      if (x === undefined || !open(x, keys, hidden)) continue
       seen.add(at + d)
       more |= keyOf(x)
     }
@@ -102,6 +102,9 @@ export function look(rows: string[]): Look {
     const found = wayOut(cells), seen = reached(cells)
     if (found) way = found
     else wrong.push([...seen].some((i) => WAYS.some((d) => cells[i + d] === 'E')) ? 'nobody may need a hidden door to get out' : 'the way out can’t be reached')
+    const bosses = [...cells].flatMap((x, i) => x === 'K' ? [i] : [])
+    if (bosses.length > 1) { bad.push(...bosses); wrong.push('it has room for one boss') }
+    else if (bosses.length && seen.has(bosses[0]) && !reached(cells, false).has(bosses[0])) { bad.push(...bosses); wrong.push('nobody may need a hidden door to get to the boss') }
     ;[...cells].forEach((x, i) => {
       if (!isThing(x) || seen.has(i)) return
       bad.push(i)

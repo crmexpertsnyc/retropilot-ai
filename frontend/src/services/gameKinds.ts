@@ -47,10 +47,10 @@ const KINDS: Record<string, GameKind> = {
     hint: '“add 2 tracks”, “make track 3 harder”, “another track 4”, “4 laps”, “without oil” or “make track 2 look like a desert”', levels: 'Tracks',
   },
   'first-person-shooter': {
-    texts: [...TITLE, ['presents', 'Line above the title', 38]], lists: [['win_lines', (i) => `When you win, line ${i + 1}`, 4, 38]],
-    numbers: [['levels', 'Mazes', 1, 8], ['lives', 'Lives', 1, 9], ['shots', 'Shots at the beginning', 5, 90], ['pace', 'Walking speed', 8, 18]], extraLife: '',
+    texts: [...TITLE, ['presents', 'Line above the title', 38], ['boss_name', 'The boss is called', 16]], lists: [['win_lines', (i) => `When you win, line ${i + 1}`, 4, 38]],
+    numbers: [['levels', 'Mazes', 1, 8], ['lives', 'Lives', 1, 9], ['shots', 'Shots at the beginning', 5, 90], ['pace', 'Walking speed', 8, 18], ['boss_hits', 'Shots the boss takes', 4, 20]], extraLife: '',
     wish: 'Maze 2 should be harder',
-    hint: '“add 2 mazes”, “make maze 3 harder”, “another maze 4”, “more shots”, “without locked doors”, “add hidden doors” or “make maze 2 look like ruins”', levels: 'Mazes',
+    hint: '“add 2 mazes”, “make maze 3 harder”, “another maze 4”, “more shots”, “without locked doors”, “add hidden doors”, “add a boss” or “make maze 2 look like ruins”', levels: 'Mazes',
   },
   'point-and-click-adventure': {
     texts: [['title', 'Title', 22], ...TITLE.slice(1), ['presents', 'Line above the title', 38]], lists: [], numbers: [], extraLife: '',
