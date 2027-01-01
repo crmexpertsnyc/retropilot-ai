@@ -1,6 +1,6 @@
 # Maze engine for the C64: a shooter seen from inside
 
-Version 1.4.0, MIT license, original code and art. The player walks through mazes that are seen through their own eyes, shoots machines, finds
+Version 1.5.0, MIT license, original code and art. The player walks through mazes that are seen through their own eyes, shoots machines, finds
 keys and looks for the way out. Nothing in it comes from another game: no map, picture, name, tune or line of code.
 
 ## Files
@@ -8,6 +8,7 @@ keys and looks for the way out. Nothing in it comes from another game: no map, p
 | File | What it is |
 |---|---|
 | `engine.asm` | The fixed engine. `; include name` takes a part from `../common/` |
+| `turns.asm` | Two players who take turns; only in games that want it |
 | `view.py` | Tables and unrolled loops for the picture: squares, rays, columns, wall patterns, sizes |
 | `__init__.py` | Turns a design into constants, tables, texts, pictures and tunes, and puts them behind the engine |
 | `design.py` | The design (`MazeSpec`, `Maze`) and the words the studio understands |
@@ -45,6 +46,12 @@ the way out of the last maze made by lot (`layout.guard`).
 
 The heavy blaster (`H`) makes every hit count twice, also on the boss, and gives 10 shots. It is kept from maze to maze until a life is lost. `blaster`
 puts one into the middle maze made by lot (`layout.arm`), always where nobody needs a hidden door.
+
+## Two players
+
+With `two_players` up and down on the title page choose one or two. They take turns with one joystick, after each lost life and each maze. `turnat` lists
+what belongs to a player; `swap` exchanges it with `other` at `$03A0`. A maze begins anew with every turn, so nothing of it has to be kept. `waiting`
+is not 0 while the other one still has lives. A trial of one maze has one player.
 
 ## How the picture is made
 

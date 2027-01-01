@@ -23,7 +23,7 @@ something from outside). The state is the one after this phase.
 | Engine Registry, space shooter engine, lane game engine, platformer engine, puzzle engine, racing engine, maze engine (first person) | Implemented | `gamestudio/engines` |
 | Finished example games with one click | Implemented | `POST /api/gamestudio/examples/{engine}` |
 | Bonus rounds and backdrops in lane games | Implemented | engine `service-lanes` 1.2.0 |
-| Two players who take turns | Built | engines `service-lanes` 1.3.0, `platformer` 1.6.0, `space-shooter` 1.4.0 and `racing` 1.1.0; not yet played by people |
+| Two players who take turns | Built | engines `service-lanes` 1.3.0, `platformer` 1.6.0, `space-shooter` 1.4.0, `racing` 1.1.0 and `c64-maze-shooter` 1.5.0; not yet played by people |
 | Something to throw in platform games | Built | engine `platformer` 1.7.0, `throw.asm`; not yet played by people |
 | Hazards and a boss in lane games | Implemented | engine `service-lanes` 1.2.0 |
 | Five more kinds of people, endless play and a demonstration in lane games | Implemented | engine `service-lanes` 1.3.0 |

@@ -66,7 +66,7 @@ NAMES = {
     "lab": ("CLEAN ROOM", "ASSEMBLY HALL"),
 }
 NOT_YET = (
-    (r"\b(?:two|2)[- ]players?\b|co-?op\b|multiplayer|death.?match|split.?screen", "more than one player"),
+    (r"co-?op\b|multiplayer|death.?match|split.?screen|at the same time", "two players at the same time (they take turns)"),
     (
         r"\bstairs?\b|\blifts?\b|\belevators?\b|\bjump(?:s|ing)?\b|\bledges?\b|\bheights?\b",
         "floors of different height, stairs and jumping",
@@ -137,6 +137,7 @@ class MazeSpec(BaseModel):
     lives: int = Field(3, ge=1, le=9)
     shots: int = Field(25, ge=5, le=90, description="shots at the beginning")
     pace: int = Field(13, ge=8, le=18, description="how fast the player walks")
+    two_players: bool = Field(False, description="on the title, one can choose two players who take turns with one joystick")
     enemies: list[Kind] = Field(list(KINDS), min_length=1, max_length=3, description="who is in mazes made by the studio")
     locks: bool = Field(True, description="locked doors and their keys in mazes made by the studio")
     hidden: bool = Field(False, description="rooms behind hidden doors in mazes made by the studio")
@@ -326,6 +327,8 @@ def from_text(text: str) -> tuple[MazeSpec, list[str]]:
         v["sound_effects"] = False
     if re.search(rf"\b(?:no|without)(?: any)? {_LOCKS}", low):
         v["locks"] = False
+    alone = r"\b(?:no|without)(?: an?y?)? (?:two|2)[- ]player|\b(?:single|one|1)[- ]player only\b|\bonly (?:one|1) player\b"
+    v["two_players"] = not re.search(alone, low)
     about = re.sub(r"[\"“][^\"”]*[\"”]", " ", low)
     if not long:
         v["enemies"] = _kinds(about)
@@ -529,6 +532,8 @@ def change(spec: MazeSpec, text: str) -> tuple[MazeSpec, list[str]]:
                 v["plan"] = plan
                 w.done.append("A boss keeps the last way out shut" if want else "The boss was taken out")
         w.put("boss", "Boss in the last maze", want)
+    if m := re.search(r"\b(no|without|remove)?(?: the| a| an)* ?(?:two|2|second)[- ]players?\b", low):
+        w.put("two_players", "Two players who take turns", not m[1])
     if not named and re.search(rf"\b{_BLASTER}", low):
         want = not re.search(_NO_BLASTER, low)
         plan = v.get("plan") or [x.model_dump() for x in spec.plan]

@@ -35,7 +35,7 @@ class Player:
         self.used: list[int] = []  # cycles of each picture of a maze, on the quick check
         self.last: tuple[float, float, int] = (0, 0, 0)
         self.still = 0
-        self.before: tuple[tuple[int, int], bytes, int] | None = None
+        self.before: tuple[tuple[int, int, int], bytes, int] | None = None
 
     least = 1
 
@@ -60,14 +60,15 @@ class Player:
         """Compares with the rules: nobody walks through walls, and a locked door only opens for its key."""
         y = self.y
         level, keys = m[y["level"]], m[y["keys"]]
+        turn = (level, m[y["lives"]], m[y["who"]] if "who" in y else 0)
         now = bytes(m[y["cmap"] : y["cmap"] + SIZE * SIZE])
         if now[m[y["my"]] * SIZE + m[y["mx"]]]:
             self.wrong.append(f"maze {level + 1}: the player stands in a wall")
-        if self.before and self.before[0] == (level, m[y["lives"]]):  # who loses a life finds the maze as it was
+        if self.before and self.before[0] == turn:  # who loses a life finds the maze as it was
             for i, (a, b) in enumerate(zip(self.before[1], now, strict=True)):
                 if a != b and (b or a not in (5, 6, 7, 9, 10, 11, 12) or a == 6 and not keys & 1 or a == 7 and not keys & 2):
                     self.wrong.append(f"maze {level + 1}, row {i // SIZE + 1}, column {i % SIZE + 1}: changed from {a} to {b}")
-        self.before = ((level, m[y["lives"]]), now, keys)
+        self.before = (turn, now, keys)
 
     def stick(self, m: bytes | bytearray) -> tuple[int, int]:
         """The joystick now, and for how many pictures of the television."""

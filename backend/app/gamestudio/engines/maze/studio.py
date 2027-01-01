@@ -268,6 +268,13 @@ def manual(spec: MazeSpec) -> str:
             "- Some walls are doors that nobody can see. Walk against them: behind each is a room,\n"
             "  and finding it gives 500 points.\n"
         )
+    two = (
+        "\n## Two players\n\nOn the title, push the joystick up or down to choose two players. You take turns with the same "
+        "joystick: after a lost life and after each maze. Everybody has lives, a maze, shots and points of their own. When one "
+        "is out, the other goes on alone.\n"
+        if spec.two_players
+        else ""
+    )
     return f"""# {spec.title}
 
 {spec.tagline.capitalize().rstrip(".")}.
@@ -303,7 +310,7 @@ Below the picture you see health, shots, keys, lives and score.
 {mazes}
 
 A maze gives 1,000 points, and 10 more for each point of health you have left.
-
+{two}
 {about_score("d64" in spec.formats)}
 """
 
