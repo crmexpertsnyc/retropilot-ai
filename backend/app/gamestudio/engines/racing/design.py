@@ -66,11 +66,13 @@ NAMES = {
     "city": ("MIDNIGHT MILE", "NEON LOOP"),
     "coast": ("PALM BAY", "LOW TIDE RUN"),
 }
+SHOT_WORDS = r"(?:shoot\w*|shots?|weapons?|guns?|missiles?|cannons?)\b"
+MOST_SHOTS, USUAL_SHOTS = 9, 3
 FUEL_WORDS = r"(?:fuel|petrol|gasoline|refuel\w*|pit.?stops?)\b"
 NOT_YET = (
     (r"co-?op\b|multiplayer|split.?screen|at the same time", "two players at the same time (they take turns)"),
     (r"\b3d\b|\bthree.dimensional\b|\bbehind the car\b|\bfirst.person\b|\bcockpit\b", "a view from behind the car"),
-    (r"\bshoot\w*|\bweapons?\b|\bguns?\b|\bmissiles?\b", "weapons"),
+    (r"\b(?:rivals?|cars|opponents?) (?:can |that |which |who )*(?:also )?shoot\w*", "rivals that shoot"),
     (r"\bupgrades?\b|\bgarage\b|\bbuy\b|\btuning\b", "buying parts for the car"),
     (r"\bpit.?stops?\b", "stopping in the pits (the tank is filled while driving over the pumps)"),
     (r"\bgears?\b|\bgear.?box\b", "changing gears"),
@@ -140,6 +142,7 @@ class RacingSpec(BaseModel):
     tries: int = Field(3, ge=1, le=5, description="races that can be lost before the game is over")
     two_players: bool = Field(False, description="on the title, one can choose two players who take turns with one joystick")
     fuel: bool = Field(False, description="the car has a tank that is filled on the road; rivals need no fuel")
+    shots: int = Field(0, ge=0, le=MOST_SHOTS, description="for each race, fired with the button; 0: none, the button is gas")
     pieces: list[Piece] = Field(list(PIECES), max_length=5, description="what tracks made by the studio are built from")
     look: Look = Field("auto", description="the landscape; auto: another one each time")
     palette: Palette = "ember"
@@ -330,6 +333,19 @@ def wants_fuel(low: str) -> bool | None:
     return not re.search(rf"\b(?:no|without|remove|drop)(?: any| the| all| need for| need to)* {FUEL_WORDS}", low)
 
 
+def wants_shots(low: str, now: int = 0) -> int | None:
+    """How many shots a race has in a sentence. None: it says nothing about them."""
+    if not re.search(rf"\b{SHOT_WORDS}", low):
+        return None
+    if re.search(rf"\b(?:no|without|remove|drop)(?: any| the| all| more)* {SHOT_WORDS}", low):
+        return 0
+    if m := re.search(rf"\b{_NUM} (?:more )?{SHOT_WORDS}", low):
+        return min(MOST_SHOTS, _number(m[1]) + (now if " more " in m[0] else 0))
+    if m := re.search(rf"\b(more|fewer|less) {SHOT_WORDS}", low):
+        return max(1, min(MOST_SHOTS, now + 1 if m[1] == "more" else now - 1)) if now else USUAL_SHOTS
+    return now or USUAL_SHOTS
+
+
 def from_text(text: str) -> tuple[RacingSpec, list[str]]:
     """A design from a sentence or a long description, and remarks about what was left out."""
     text = plain(text)
@@ -375,6 +391,7 @@ def from_text(text: str) -> tuple[RacingSpec, list[str]]:
     v["two_players"] = not re.search(alone, low)
     about = re.sub(r"[\"“][^\"”]*[\"”]", " ", low)
     v["fuel"] = bool(wants_fuel(about))
+    v["shots"] = wants_shots(about) or 0
     v["pieces"] = _pieces(about) if not long else list(PIECES)
     if not long:
         if not re.search(_ABOUT, about) and (look := _look(about)):
@@ -573,6 +590,8 @@ def change(spec: RacingSpec, text: str) -> tuple[RacingSpec, list[str]]:
         w.put("two_players", "Two players who take turns", not m[1])
     if not named and (fuel := wants_fuel(low)) is not None:
         w.put("fuel", "Fuel", fuel)
+    if not named and (shots := wants_shots(low, spec.shots)) is not None:
+        w.put("shots", "Shots for each race (0: none)", shots)
     if not named and (look := _look(low)):
         w.put("look", "Landscape", look)
         w.low = re.sub(r"\blooks?\b", "", w.low)  # else "look" would mean the colors too

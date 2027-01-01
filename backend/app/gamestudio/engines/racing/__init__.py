@@ -34,8 +34,10 @@ PICTURES = {
     "smoke1": "Smoke, a moment later",
     "splash": "In the water",
     "flame": "Boost",
+    "shot": "A shot",
 }
 RIVAL_COLORS = (2, 7, 5, 4, 3, 8, 10)
+HIT, FLY = 80, 5  # how many steps a car stands that was hit, and how much faster than the player a shot is
 POINTS = (30, 20, 10, 5, 5, 5, 5)  # hundreds for each place
 PLACES = ("1ST", "2ND", "3RD", "4TH", "5TH", "6TH", "7TH")
 LAST = 0xCC00  # the engine's own memory begins here
@@ -155,7 +157,7 @@ def generate(spec: RacingSpec, first: int = 0) -> str:
         (1, None, grey, spec.presents or " "),
         (8, None, logo[2], spec.tagline or " "),
         (10, 10, 1, "HIGH SCORE"),
-        (12, None, 15, "UP OR FIRE: GAS - DOWN: BRAKE"),
+        (12, None, 15, "UP: GAS - DOWN: BRAKE - FIRE: SHOOT" if spec.shots else "UP OR FIRE: GAS - DOWN: BRAKE"),
         (14, 10, 7, "BEGIN TRACK"),
         (20, None, 11, "LEFT, RIGHT: ANOTHER TRACK"),
         (24, None, grey, spec.author or " "),
@@ -198,6 +200,7 @@ def generate(spec: RacingSpec, first: int = 0) -> str:
         *((("MLOW", "FUEL IS LOW!"), ("MDRY", "OUT OF FUEL")) if fuel else ()),
         *(("", f"{x['name'] or f'TRACK {i}'}: {x['goal']} OF {x['rivals'] + 1} GO ON") for i, x in enumerate(lv, 1)),
     ]
+    shooting = {"PSHOTS": "panel+917", "NSHOTS": spec.shots, "SPSHOT": pic["shot"], "NHIT": HIT, "NFLY": FLY}
     const = {
         "JOYPORT": "$DC00" if spec.joystick_port == 2 else "$DC01",
         "FRAMELINE": FRAMELINE,
@@ -208,6 +211,10 @@ def generate(spec: RacingSpec, first: int = 0) -> str:
         "PTRIES": f"panel+{940 if fuel else 943}",
         "PSPEED": f"panel+{957 if fuel else 955}",
         **({"PFUEL": "panel+947"} if fuel else {}),
+        "PPLACE": f"panel+{887 if spec.shots else 888}",
+        "PLAP": f"panel+{895 if spec.shots else 899}",
+        "PTIME": f"panel+{904 if spec.shots else 911}",
+        **(shooting if spec.shots else {}),
         "RIVALCOL": rival_colors(spec)[0],
         "INK": 1,
         "NLEVELS": len(lv),
@@ -248,20 +255,25 @@ def generate(spec: RacingSpec, first: int = 0) -> str:
     base = [rival_speeds(x["pace"], 1)[0] for x in lv]
     head = len(title) + len(more)
     out = [
-        source(HERE / "engine.asm", "two" if two else "one", "fuel" if fuel else ""),
+        source(HERE / "engine.asm", "two" if two else "one", "fuel" if fuel else "", "shots" if spec.shots else ""),
         f"; {spec.title}: made from its design, see design.json\n",
         "".join(f"{k:<9} = {v}\n" for k, v in const.items()),
         split("scrlo", "scrhi", [0x400 + 40 * r for r in range(25)]),
         rows("logocol", [logo[i] for i in (0, 1, 2, 3, 3, 2, 1, 0, 0, 1, 2)]),
         rows("hidef", FIRST_SCORE),
         rows("hsid", score_id(spec.title)),
-        # ---- effects: bump, oil, boost, crash, go, finish, countdown
-        rows("sflen", (5, 30, 24, 34, 24, 40, 8)),
-        rows("sfstart", (0x0A, 0x28, 0x10, 0x20, 0x30, 0x20, 0x18)),
-        rows("sfstep", (-1, -1, 2, -1, 0, 1, 0)),
-        rows("sfwave", (0x80, 0x10, 0x20, 0x80, 0x10, 0x10, 0x10)),
-        rows("sfad", (0x05, 0x0A, 0x09, 0x0B, 0x0A, 0x0B, 0x06)),
-        rows("sfsr", (0x00,) * 7),
+        # ---- effects: bump, oil, boost, crash, go, finish, countdown, a shot
+        *(
+            rows(n, x if spec.shots else x[:7])
+            for n, x in (
+                ("sflen", (5, 30, 24, 34, 24, 40, 8, 12)),
+                ("sfstart", (0x0A, 0x28, 0x10, 0x20, 0x30, 0x20, 0x18, 0x40)),
+                ("sfstep", (-1, -1, 2, -1, 0, 1, 0, -4)),
+                ("sfwave", (0x80, 0x10, 0x20, 0x80, 0x10, 0x10, 0x10, 0x20)),
+                ("sfad", (0x05, 0x0A, 0x09, 0x0B, 0x0A, 0x0B, 0x06, 0x08)),
+                ("sfsr", (0x00,) * 8),
+            )
+        ),
         # ---- rules
         rows("sidel", [x & 255 for x in model.SIDE]),
         rows("sideh", [x >> 8 for x in model.SIDE]),
@@ -321,7 +333,8 @@ def generate(spec: RacingSpec, first: int = 0) -> str:
     many = range(len(lv))
     panel = [64] * 40
     below = " SCORE 000000 TRIES 3 FUEL 000 SPEED 000" if fuel else " SCORE 000000    TRIES 3     SPEED 000"
-    for line in ("  PLACE 1/6    LAP 1/3    TIME 0:00.0", below):  # where the engine writes
+    above = " PLACE 1/6 LAP 1/3 TIME 0:00.0 SHOTS 3" if spec.shots else "  PLACE 1/6    LAP 1/3    TIME 0:00.0"
+    for line in (above, below):  # where the engine writes
         panel += assets.codes(line.ljust(40))
     labels = [f"tx{i}" for i in range(len(texts))]
     out += [

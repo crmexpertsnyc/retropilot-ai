@@ -553,3 +553,12 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
 - New games use them with the other pieces. Saved games keep their own list of pieces and their boards.
 - THE QUIET DEPOT has a thirteenth board, THE SHORT CUT.
 - Not checked: people playing it.
+
+### Shots in the Racing Studio (after 0.40.0, not released)
+
+- Racing engine 1.3.0: `shots` from 0 to 9 for each race. With shots the button fires and only up is gas. A rival that is hit spins and stands for 80
+  steps. One shot flies at a time; nobody shoots while spinning or after a crash. Rivals don't shoot.
+- New games have them when the sentence asks ("with weapons", "5 shots"); saved games get them with "add weapons" or under All fields. FIVE ROADS HOME
+  has three for each race. A game without shots plays as before, with fire as gas.
+- The studio's own driver never shoots, so every track can still be finished well enough without a hit.
+- Not checked: people playing it, and how strong a hit should be.
