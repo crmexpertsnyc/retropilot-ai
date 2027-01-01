@@ -507,3 +507,11 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
 - The studio and the page refuse two bosses in a maze, and a boss behind a hidden door.
 - NIGHT CIRCUIT has one in its last maze. The test player beats it and gets out.
 - Not checked: whether it is fun or too hard. That needs people.
+
+### A time limit in puzzle games (after 0.40.0, not released)
+
+- Puzzle engine 1.1.0: the field `seconds` (0: no clock, else 3 to 20 for each move of the goal, and ten more for the board). The clock is at the top
+  right, turns red and can be heard in the last ten seconds, and stands still in a pause. At 0:00 the board begins again; nothing else is lost.
+- "With a time limit", "against the clock", "8 seconds per move", "more time", "no time limit". Games saved before have no clock.
+- Checked: puzzle tests on PAL and NTSC (time up, pause, four boards won with 3 seconds for each move), and VICE on both.
+- Not checked: whether the usual six seconds feel right. That needs people.

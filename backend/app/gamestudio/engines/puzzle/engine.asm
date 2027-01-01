@@ -1,4 +1,4 @@
-; RetroPilot engine: board puzzle, version 1.0.0. Copyright (c) the RetroPilot authors, MIT license.
+; RetroPilot engine: board puzzle, version 1.1.0. Copyright (c) the RetroPilot authors, MIT license.
 ; Boards of 20 by 11 cells on the Commodore 64: slide over ice, push crates onto plates, find every gem, reach the way out.
 ; Each move can be taken back. "model.py" has the same rules: whoever changes one changes the other too.
 ; The part below "GENERATED" (settings, boards, art, music, texts) is written for each game from its design.
@@ -94,6 +94,10 @@ score   = $4A           ; 6 digits
 hiscore = $50           ; 6 digits
 num     = $56           ; 3 digits
 opos    = $59           ; how far a sprite is from its cell
+tmin    = $5A           ; the clock: minutes, tens of seconds, seconds
+tten    = $5B
+tone    = $5C
+tframe  = $5D           ; steps until the next second
 
 FLOOR   = 0
 WALL    = 1
@@ -116,6 +120,7 @@ STITLE  = 0
 SREADY  = 1
 SPLAY   = 2
 SCLEAR  = 3
+STIMEUP = 4
 SWIN    = 5
 SPAUSE  = 6
 
@@ -277,8 +282,8 @@ runstate:
         LDA sthi,X
         STA tptr+1
         JMP (tptr)
-stlo:   .byte <dotitle,<doready,<doplay,<doclear,<dowin,<dowin,<dopause
-sthi:   .byte >dotitle,>doready,>doplay,>doclear,>dowin,>dowin,>dopause
+stlo:   .byte <dotitle,<doready,<doplay,<doclear,<dotimeup,<dowin,<dopause
+sthi:   .byte >dotitle,>doready,>doplay,>doclear,>dotimeup,>dowin,>dopause
 
 ; include input
 
@@ -772,6 +777,15 @@ sb1:    LDA (tptr),Y
         BNE sb1
         LDA lvstart,X
         STA place
+        LDA lvmin,X
+        STA tmin
+        LDA lvten,X
+        STA tten
+        LDA lvsec,X
+        STA tone
+        LDA #50
+        STA tframe
+        JSR showclock
         LDA #0
         STA busy
         STA pon
@@ -881,6 +895,10 @@ doplay: JSR newstop
         LDX #TPAUSE
         JMP print
 dp0:    INC rtime
+        JSR ticking
+        LDA state
+        CMP #SPLAY
+        BNE dp10
         LDA busy
         BEQ dp1
         JSR moving
@@ -922,6 +940,7 @@ dp7:    STX way
 dp9:    JSR setsprites
         JMP hud
 dp8:    RTS
+dp10:   RTS
 
 dopause:
         JSR newstop
@@ -947,10 +966,83 @@ dz1:    LDA #SPLAY
         LDX level
         LDA lvname,X
         TAX
-        JMP print
+        JSR print
+        JMP showclock
 dz2:    JMP goready
 dz3:    JSR record
         JMP gotitle
+
+; ---------------------------------------------------------------- the clock
+; 50 steps are a second, also in NTSC
+ticking:
+        LDA #CLOCK
+        BEQ ti9
+        DEC tframe
+        BNE ti9
+        LDA #50
+        STA tframe
+        DEC tone
+        BPL ti1
+        LDA #9
+        STA tone
+        DEC tten
+        BPL ti1
+        LDA #5
+        STA tten
+        DEC tmin
+ti1:    LDA tmin
+        ORA tten
+        BNE showclock
+        LDA tone
+        BEQ timeup
+        LDA #0                  ; the last ten seconds can be heard
+        JSR sfx
+showclock:
+        LDA #CLOCK
+        BEQ ti9
+        LDA tmin
+        ORA #48
+        STA screen+75
+        LDA #58
+        STA screen+76
+        LDA tten
+        ORA #48
+        STA screen+77
+        LDA tone
+        ORA #48
+        STA screen+78
+        LDX #7
+        LDA tmin
+        ORA tten
+        BNE sh1
+        LDX #2
+sh1:    STX $D800+75
+        STX $D800+76
+        STX $D800+77
+        STX $D800+78
+ti9:    RTS
+
+timeup: LDA #STIMEUP
+        STA state
+        LDA #120
+        STA timer
+        LDX #1
+        JSR wipeall
+        LDX #TTIME
+        JSR print
+        LDA #6
+        JMP sfx
+
+; the board from its beginning. Nothing else is lost
+dotimeup:
+        LDA timer
+        CMP #100                ; not at once: somebody may still be hitting the button
+        BCS tu1
+        JSR newfire
+        BNE tu2
+tu1:    DEC timer
+        BNE ti9
+tu2:    JMP goready
 
 ; ---------------------------------------------------------------- the rules
 ; the player wants to go to the next cell this way

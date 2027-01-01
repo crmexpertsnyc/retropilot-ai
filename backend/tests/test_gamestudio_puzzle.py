@@ -217,6 +217,76 @@ def test_what_does_not_fit_is_refused():
         PuzzleSpec(shell="x")
 
 
+# ------------------------------------------------------------------ the clock
+def clock(m):
+    return "".join(chr(c) for c in m.memory[0x0400 + 75 : 0x0400 + 79])
+
+
+@pytest.mark.parametrize("pal", [True, False])
+def test_when_the_time_is_up_the_board_begins_again(pal):
+    m = machine(board("P.....E"), pal=pal, seconds=3)  # six moves: 28 seconds, in steps of five 30
+    assert clock(m) == "0:30"
+    begun = push(m, logic.RIGHT)
+    assert begun.state == "play"
+    frames = 1
+    while (t := m.frame()).state == "play":
+        frames += 1
+    hz = 50 if pal else 60
+    assert t.state == "over" and abs(frames - 30 * hz) < hz
+    for _ in range(300):
+        t = m.frame()
+    assert t.state == "play" and clock(m) in ("0:30", "0:29", "0:28", "0:27")
+    assert seen(m)[1] == cells_of(list(board("P.....E").rows))[1]
+
+
+def test_the_clock_stands_still_in_a_pause_and_turns_red_at_the_end():
+    m = machine(board("P.....E"), seconds=3)
+    push(m, logic.RIGHT)
+    m.memory[m.symbols["tone"]], m.memory[m.symbols["tten"]] = 5, 1
+    for _ in range(50):
+        m.frame()
+    assert clock(m) == "0:14" and m.memory[0xD800 + 78] & 15 == 7
+    m.memory[m.symbols["state"]] = 6
+    for _ in range(500):
+        m.frame()
+    m.frame(logic.FIRE)
+    assert clock(m) == "0:14"
+    for _ in range(260):
+        m.frame()
+    assert clock(m) == "0:09" and m.memory[0xD800 + 78] & 15 == 2
+
+
+def test_a_game_without_a_clock_shows_none_and_never_ends():
+    m = machine(board("P.....E"))
+    push(m, logic.RIGHT)
+    for _ in range(3000):
+        t = m.frame()
+    assert t.state == "play" and clock(m) == "    "
+
+
+def test_a_game_with_a_clock_can_be_won_in_time():
+    spec = PuzzleSpec(plan=engines.load(ENGINE.example).plan[:4], seconds=3)
+    found = checks.logic_test(build(spec), spec)
+    assert found["ok"], [c for c in found["checks"] if not c["ok"]]
+
+
+def test_words_about_time():
+    assert from_text("a puzzle game with crates and a time limit")[0].seconds == 6
+    assert from_text("a puzzle game against the clock, 10 seconds for each move")[0].seconds == 10
+    assert from_text("a puzzle game with ice and no time limit")[0].seconds == 0
+    assert from_text('a puzzle game called "The Old Clock" with ice')[0].seconds == 0
+    assert from_text("a puzzle game in the clock tower, with an old clock and crates")[0].seconds == 0
+    spec = engines.load(ENGINE.example)
+    assert spec.seconds == 0
+    timed, said = change(spec, "add a time limit")
+    assert timed.seconds == 6 and len(said) == 1 and timed.plan == spec.plan
+    assert change(timed, "give me more time")[0].seconds == 8
+    assert change(timed, "4 seconds per move")[0].seconds == 4
+    assert change(timed, "no time limit")[0].seconds == change(timed, "remove the clock")[0].seconds == 0
+    assert PuzzleSpec(seconds=1).seconds == 3
+    assert "the board begins again" in ENGINE.studio.manual(timed) and "no time limit" in ENGINE.studio.manual(spec)
+
+
 # ------------------------------------------------------------------ words
 def test_a_sentence_becomes_a_puzzle():
     text = 'A hard puzzle game called "Cold Crates" with 6 boards in a frozen palace: ice and crates, no music'

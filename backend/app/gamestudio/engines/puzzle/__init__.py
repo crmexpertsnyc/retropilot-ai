@@ -57,6 +57,11 @@ def stars(par: int) -> int:
     return min(255, par + par // 4 + 2)
 
 
+def seconds_for(spec: PuzzleSpec, moves: int) -> int:
+    """How long a board may take, in steps of five seconds. 0: as long as they like."""
+    return min(595, -(-(10 + spec.seconds * moves) // 5) * 5) if spec.seconds else 0
+
+
 def levels(spec: PuzzleSpec) -> list[dict[str, Any]]:
     """What each board asks of the player. Also used to describe the game in its design."""
     out = []
@@ -69,6 +74,7 @@ def levels(spec: PuzzleSpec) -> list[dict[str, Any]]:
                 "hint": board.hint,
                 "rows": board.rows,
                 "moves": len(moves) if moves else 0,
+                "seconds": seconds_for(spec, len(moves or ())),
                 "gems": sum("".join(board.rows).count(c) for c in "o*"),
                 "crates": sum("".join(board.rows).count(c) for c in "BbX"),
             }
@@ -178,6 +184,7 @@ def generate(spec: PuzzleSpec, first: int = 0) -> str:
         ("THUD3", 0, 22, 3, "GOAL"),
         ("THUD4", 0, 32, 3, "LEFT"),
         ("TPAUSE", 1, None, 7, "FIRE GO ON - UP AGAIN - DOWN QUIT"),
+        ("TTIME", 1, None, 2, "TIME IS UP - ONCE MORE"),
         ("TCLEAR", 3, None, 5, "SOLVED!"),
         ("TMOVES", 12, 12, grey, "YOUR MOVES"),
         ("TBEST", 14, 12, grey, "GOAL"),
@@ -198,6 +205,7 @@ def generate(spec: PuzzleSpec, first: int = 0) -> str:
         "PCOL": player,
         "NLEVELS": len(lv),
         "FIRSTLEVEL": first,
+        "CLOCK": int(spec.seconds > 0),
         "MUSICON": int(spec.music),
         "SOUNDON": int(spec.sound_effects),
         "LEADAD": "$09",
@@ -253,6 +261,9 @@ def generate(spec: PuzzleSpec, first: int = 0) -> str:
         rows("lvfloor", [x[0] for x in look]),
         rows("lvlight", [x[1] for x in look]),
         rows("lvwall", [8 + x[2] for x in look]),
+        rows("lvmin", [x["seconds"] // 60 for x in lv]),
+        rows("lvten", [x["seconds"] % 60 // 10 for x in lv]),
+        rows("lvsec", [x["seconds"] % 10 for x in lv]),
         rows("lvtens", [48 + (i + 1) // 10 for i in range(len(lv))]),
         rows("lvones", [48 + (i + 1) % 10 for i in range(len(lv))]),
         rows("lvname", [len(title) + len(more) + i for i in range(len(lv))]),

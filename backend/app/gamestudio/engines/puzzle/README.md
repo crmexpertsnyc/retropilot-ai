@@ -1,7 +1,7 @@
 # Board puzzle engine for the C64
 
-Version 1.0.0, MIT license, original code and art. One player moves over boards of one screen, slides on ice, pushes crates onto plates,
-finds every gem and reaches the way out. There are no lives and no time limit, and each move can be taken back.
+Version 1.1.0, MIT license, original code and art. One player moves over boards of one screen, slides on ice, pushes crates onto plates,
+finds every gem and reaches the way out. There are no lives, a time limit only if the design wants one, and each move can be taken back.
 
 ## Files
 
@@ -50,6 +50,9 @@ that can't be finished; the studio does not build such a game.
 - Gates are open while a crate stands on every plate. The way out is open when that is so and every gem is found.
 - The board is solved when the player comes to rest on the open way out. Three stars for the goal, the fewest moves, two up to a quarter more plus
   two, one for the rest. A star is 1,000 points.
+- `seconds` above 0 switches a clock on: that many seconds for each move of the goal and ten more, in steps of five, at most 9:55. It counts
+  while the board is played, not in a pause. Taking moves back gives no time back. At 0:00 the board begins again, nothing else is lost.
+  A design without `seconds` has no clock.
 - Fire takes back a move, held it goes on. The program notes each changed cell (1,024 notes, the oldest are forgotten all at once when
   fewer than about 100 are free).
 

@@ -41,6 +41,11 @@ WORDS = r"\bpuzzles?\b|\bpuzzlers?\b|\bcrates?\b|\bboxes\b|\bplates?\b|\bslid(?:
 WORDS += r"|\bgems?\b|\bmazes?\b|\bpush(?:es|ing)?\b|\bboards?\b"
 SURE = r"\bpuzzle (?:game|with|about|of|in|on)\b|\b(?:a|board|logic|sliding|ice|crate) puzzle\b|\bpuzzler\b|\bbrain.?teaser\b"
 MAX_LEVELS, MOST_GEMS, HINT = 20, 60, 38
+CLOCK = r"\b(?:time.?limits?|timers?|timed|countdowns?|against time)\b"
+# a clock tower is a place, not a time limit
+CLOCK += r"|(?:(?<=with a )|(?<=add a )|(?<=no )|(?<=without )|(?<=without a )|(?<=the ))\bclock\b"
+CLOCK += r"(?! ?(?:tower|maker|shop|work|face))"
+USUAL_SECONDS = 6
 Look = Literal["auto", "store", "frost", "garden", "ruins", "station"]
 LOOKS: tuple[Look, ...] = ("store", "frost", "garden", "ruins", "station")
 Piece = Literal["ice", "crates", "cracks", "gates", "arrows"]
@@ -76,7 +81,6 @@ NAMES = {
 }
 NOT_YET = (
     (r"\benem\w+|\bmonsters?\b|\bghosts?\b", "enemies"),
-    (r"\btime limits?\b|\btimers?\b|\bagainst the clock\b", "a time limit"),
     (r"\btetris\b|\bfalling (?:block|piece)s?\b|\bmatch.?(?:3|three)\b", "falling blocks and matching colors"),
     (r"two.?player|2.?player|co-?op\b|multiplayer", "two players"),
     (r"leader.?boards?", "online leaderboards"),
@@ -141,6 +145,7 @@ class PuzzleSpec(BaseModel):
     levels: int = Field(10, ge=1, le=MAX_LEVELS, description="how many boards")
     pieces: list[Piece] = Field(list(PIECES), max_length=5, description="what boards made by the studio are built from")
     look: Look = Field("auto", description="how the boards look; auto: another look each time")
+    seconds: int = Field(0, ge=0, le=20, description="a clock: seconds for each move of the goal, and ten more; 0: no time limit")
     palette: Palette = "ocean"
     joystick_port: Literal[1, 2] = 2
     music: bool = True
@@ -165,6 +170,11 @@ class PuzzleSpec(BaseModel):
         if not v:
             raise ValueError("this needs letters or digits")
         return v
+
+    @field_validator("seconds")
+    @classmethod
+    def _enough(cls, v: int) -> int:
+        return max(v, 3) if v else 0  # a long slide takes more than a second
 
     @field_validator("win_lines")
     @classmethod
@@ -273,6 +283,19 @@ def _levels(text: str) -> str:
     return re.sub(one, "level", text, flags=re.I)
 
 
+def _clock(low: str, now: int) -> int | None:
+    """Seconds for each move that a sentence asks for. None: it says nothing about time."""
+    if m := re.search(rf"\b{_NUM} seconds? (?:for|per|a|each|every)(?: each| every| one)? moves?\b", low):
+        return max(3, min(20, _number(m[1]))) if _number(m[1]) else 0
+    if re.search(rf"\b(?:no|without|remove|drop|turn off|switch off)(?: any| an?| the)? (?:{CLOCK})", low):
+        return 0
+    if now and re.search(r"\b(?:more|longer) time\b|\btoo little time\b", low):
+        return min(20, now + 2)
+    if now and re.search(r"\b(?:less|shorter) time\b|\btoo much time\b", low):
+        return max(3, now - 2)
+    return now or USUAL_SECONDS if re.search(CLOCK, low) else None
+
+
 def _pieces(low: str) -> list[str]:
     """What a sentence wants its boards to be made of. Everything, if it names nothing."""
     gone = [p for p, w in PIECE_WORDS.items() if re.search(rf"\b(?:no|without)(?: any| the)? (?:{w})", low)]
@@ -311,6 +334,8 @@ def from_text(text: str) -> tuple[PuzzleSpec, list[str]]:
         v["difficulty"] = "easy" if m[1] == "easy" else "hard"
     if m := re.search(r"(?:joystick )?port (1|2|one|two)\b", low):
         v["joystick_port"] = _number(m[1])
+    if (clock := _clock(re.sub(r"[\"“][^\"”]*[\"”]", " ", low), 0)) is not None:
+        v["seconds"] = clock
     if re.search(r"\b(no|without)( any)? (music|soundtrack)", low):
         v["music"] = False
     if re.search(r"\b(no|without)( any)? (sound|sfx|effects)", low):
@@ -481,6 +506,8 @@ def change(spec: PuzzleSpec, text: str) -> tuple[PuzzleSpec, list[str]]:
     if not named and (look := _look(low)):
         w.put("look", "Look of the boards", look)
         w.low = re.sub(r"\blooks?\b", "", w.low)  # else "look" would mean the colors too
+    if not named and (clock := _clock(low, spec.seconds)) is not None:
+        w.put("seconds", "Seconds for each move (0: no time limit)", clock)
     w.basics(text)
     if spec.plan and "plan" not in v and v["difficulty"] != spec.difficulty:
         w.done.append("The boards you have stay as they are; this counts for new ones")
