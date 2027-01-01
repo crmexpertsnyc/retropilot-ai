@@ -1,6 +1,6 @@
 # Prototype: a first-person view on the C64
 
-Not part of RetroPilot yet, and not offered anywhere. It answers one question: how fast can a C64 without extras show a maze from inside?
+Not part of RetroPilot. The engine that came from it is `backend/app/gamestudio/engines/maze` (0.39.0). It answers one question: how fast can a C64 without extras show a maze from inside?
 
 **25 pictures a second** on a PAL C64 in VICE (41 pictures in 1.6 s while turning, 52 in 2.1 s while walking). NTSC and a real C64 were not tried.
 Everything is original: own program, map and patterns; nothing comes from another game.

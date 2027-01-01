@@ -768,7 +768,7 @@ def test_the_crm_quest_is_played_to_its_end(pal, who):
         run(m, 0, 3)
     assert mem[y["hero"]] == who
     run(m, logic.FIRE, 2)
-    for _ in range(12000):
+    for _ in range(20000):
         t = m.frame(ENGINE.studio.pilot(m))
         assert t.lives >= spec.lives
         if t.state == "win":

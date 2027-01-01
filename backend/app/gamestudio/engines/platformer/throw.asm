@@ -138,20 +138,6 @@ th6:    DEX
 th8:    JMP thend
 th9:    JMP meet
 
-; if scroll
-; the picture went on by a character: what was thrown stays where it is
-thwest: LDA thx
-        CLC
-        ADC #8
-        STA thx
-        RTS
-theast:   LDA thx
-        SEC
-        SBC #8
-        STA thx
-        RTS
-
-; endif
 ; A: x. Gives how far from it the thrown thing is
 thnear: SEC
         SBC thx

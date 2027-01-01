@@ -14,6 +14,7 @@ from test_gamestudio import URL, ok
 from app.gamestudio import logic, web
 from app.gamestudio.build import build
 from app.gamestudio.engines import ENGINES, choose, load
+from app.gamestudio.engines.maze.design import MazeSpec
 from app.gamestudio.spec import GameSpec
 
 HERE = Path(__file__).parent
@@ -36,8 +37,9 @@ def _play(tmp_path, page, joystick, poke=None):
     return json.loads(done.stdout)
 
 
+# The maze needs two or three pictures of the television for one of its own, so a joystick for each means something else there.
 @node
-@pytest.mark.parametrize("engine", FIRST)
+@pytest.mark.parametrize("engine", [e for e in FIRST if e != "c64-maze-shooter"])
 def test_the_same_joystick_gives_the_same_game(tmp_path, engine):
     page, b, files = _page(load(FIRST[engine]))
     ways = [logic.RIGHT, logic.FIRE, logic.UP, logic.RIGHT, logic.DOWN, logic.FIRE, logic.LEFT, logic.RIGHT]
@@ -50,6 +52,21 @@ def test_the_same_joystick_gives_the_same_game(tmp_path, engine):
     assert got["seen"][-1] == want[-1]
     changes = [[s for i, s in enumerate(x) if not i or s != x[i - 1]] for x in (got["seen"][5:], want[5:])]
     assert changes[0] == changes[1] and len(changes[0]) > 1
+
+
+@node
+def test_a_maze_goes_the_same_way_on_the_page_whatever_the_speed(tmp_path):
+    """Straight ahead: a crystal, a key, its door, and the way out. Both machines see the same in the same order."""
+    rows = ["#" * 16, "#P.o.r..R......E", *["#" * 16] * 14]
+    page, b, files = _page(MazeSpec(plan=[{"rows": rows}]))
+    joystick = [0] * 60 + [logic.FIRE] * 6 + [0] * 150 + [logic.UP] * 900
+    m = logic.Machine(b.prg, b.symbols, disk=dict(files))
+    want = [[logic.STATES.index(t.state), t.level, t.lives, t.score] for t in map(m.frame, joystick)]
+    got = _play(tmp_path, page, joystick)
+    assert not got["dead"] and got["loud"] > 0.02 and got["colors"] > 3
+    changes = [[s for i, s in enumerate(x) if not i or s != x[i - 1]] for x in (got["seen"][5:], want[5:])]
+    assert changes[0] == changes[1]
+    assert {logic.STATES[s[0]] for s in changes[0]} >= {"title", "ready", "play", "clear", "win"} and changes[0][-1][3] == 2250
 
 
 @node

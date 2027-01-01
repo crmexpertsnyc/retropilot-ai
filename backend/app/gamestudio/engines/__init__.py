@@ -27,11 +27,12 @@ HERE = Path(__file__).resolve().parent
 STUDIOS = {
     "adventure": ("Adventure Studio", "Explore rooms, talk to people and solve puzzles with verbs and things."),
     "arcade": ("Arcade Studio", "Fast games in levels: shoot, serve, catch, and beat the high score."),
+    "maze": ("3D Studio", "Walk through a maze you see with your own eyes: shoot, find keys, get out."),
     "platform": ("Platform Studio", "Run and jump through screens that you draw block by block."),
     "puzzle": ("Puzzle Studio", "Slide, push and think: boards that the studio solves before you do."),
     "racing": ("Racing Studio", "Draw a road, choose the rivals and drive for the first place."),
 }
-EDITORS = {"waves", "lanes", "blocks", "world", "board", "track"}  # one component of the page each; a design can't name another
+EDITORS = {"waves", "lanes", "blocks", "world", "board", "track", "maze"}  # one component of the page each
 ACTIONS = {"levels", "try", "pictures", "music", "logo", "world"}
 INPUTS = {"joystick", "pointer"}
 

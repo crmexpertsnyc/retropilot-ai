@@ -20,7 +20,7 @@ something from outside). The state is the one after this phase.
 | Feature | State | Where or why |
 |---|---|---|
 | Sentence to design, wishes, versions, going back | Implemented | `gamestudio/spec.py`, `services/gamestudio.py` |
-| Engine Registry, space shooter engine, lane game engine, platformer engine, puzzle engine, racing engine | Implemented | `gamestudio/engines` |
+| Engine Registry, space shooter engine, lane game engine, platformer engine, puzzle engine, racing engine, maze engine (first person) | Implemented | `gamestudio/engines` |
 | Finished example games with one click | Implemented | `POST /api/gamestudio/examples/{engine}` |
 | Bonus rounds and backdrops in lane games | Implemented | engine `service-lanes` 1.2.0 |
 | Two players who take turns | Built | engines `service-lanes` 1.3.0, `platformer` 1.6.0, `space-shooter` 1.4.0 and `racing` 1.1.0; not yet played by people |
@@ -49,6 +49,7 @@ something from outside). The state is the one after this phase.
 | Writing adventures with AI | Built, **no real model tried** | 53 tests and a browser run with a stand-in |
 | Scrolling in platform games | Built | Platform engine 1.3.0; never tried on a real C64 |
 | Puzzle, adventure, racing engines | Built | Never tried on a real C64 |
+| First-person mazes: engine, editor, a walk through the maze on the page | Built (0.39.0) | `engines/maze`, `MazeEditor.tsx`; never tried on a real C64, not yet played by people |
 | Build: PRG, D64 | Implemented | Own assembler, compared with 64tass |
 | CRT, TAP, T64, D71, D81 | Built | Made from a finished build; started in VICE. Not on real drives, a tape or a real cartridge |
 | Copy a build to the C64 Ultimate with one button | Built, **no real C64 yet** | Chooses format, storage and folder; compares the copy; never replaces a file. Tried on the simulator |

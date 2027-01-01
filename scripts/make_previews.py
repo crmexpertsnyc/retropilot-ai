@@ -33,6 +33,7 @@ SCENES: dict[str, tuple[str, int, int, int, int, int]] = {
     "c64-adventure": ("c64-adventure", 1260, 155, 500, 345, 1200),
     "c64-platformer": ("c64-platformer", 2400, 400, 440, 480, 2340),
     "c64-puzzle": ("c64-puzzle", 1600, 620, 450, 660, 1560),
+    "c64-maze-shooter": ("c64-maze-shooter", 1500, 330, 450, 480, 1380),
     "c64-racing": ("c64-racing", 2100, 270, 450, 540, 2040),
     "c64-service-lanes": ("c64-service-lanes", 2200, 600, 450, 660, 2160),
 }
@@ -127,7 +128,7 @@ def play(m: Recorder, kind: Any, spec: Any) -> None:
             t = telemetry(m.memory[0x340:0x358])
             m.frame(kind.pilot(m) if t and t.state in ("play", "bonus") else 0)
     who = kind.player(spec, m.symbols, True) if spec.genre != "point-and-click-adventure" else Reader(spec, m.symbols, STORY)
-    if spec.genre == "racing" or spec.genre == "puzzle":
+    if spec.genre in ("racing", "puzzle", "first-person-shooter"):
         kind.run(m, who, 99)
     else:
         kind.run(m, who)

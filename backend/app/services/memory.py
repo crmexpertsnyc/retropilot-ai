@@ -27,7 +27,8 @@ CACHES = (("app.services.releases", "_key"), ("app.gamestudio.engines.platformer
           ("app.gamestudio.engines.platformer.layout", "make"), ("app.gamestudio.engines.platformer.layout", "make_wide"),
           ("app.gamestudio.engines.puzzle.layout", "make"), ("app.gamestudio.engines.puzzle.model", "solved"),
           ("app.gamestudio.engines.racing.layout", "make"), ("app.gamestudio.engines.racing.model", "line_of"),
-          ("app.gamestudio.engines.racing.model", "race"))
+          ("app.gamestudio.engines.racing.model", "race"),
+          ("app.gamestudio.engines.maze.model", "look"))
 
 
 def _windows() -> tuple[int, int] | None:

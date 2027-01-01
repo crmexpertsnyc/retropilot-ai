@@ -434,3 +434,30 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
 - Extra memory (REU), tried in VICE with a small program that is not part of the app: found and measured right with none, 512 KB and 16 MB. Not
   used by a game yet, and not tried on a real C64 Ultimate.
 - Not checked: a real C64 or C64 Ultimate; people playing.
+
+## 0.39.0 (2027-01-01): larger levels for CRM Quest: Pipeline Run
+
+- The five levels have 7 or 8 screens instead of 4 or 5: 39 in all, 17 of them new. 40,296 of 47,103 bytes. Each level gives 250 seconds.
+- **Fixed:** about 20 coins were too high to jump to, so the bonus for all coins could not be had in any level. The studio's check only looks at
+  keys, hidden doors and the exit. `test_gamestudio_platformer_reach.py` now checks every coin, key, heart and hidden door of this game.
+- **Fixed in the engine (1.9.1):** with so many enemies in a level, 24 of 10,712 pictures took longer than an NTSC machine has. Enemies two screens
+  away are left out when places on the screen are worked out, and after scrolling only the sprites move along. Now none, and 11 lines to spare. How
+  anything moves is unchanged.
+- Checked: the test player finished each level with enemies and without losing a life; every new screen seen in VICE (PAL).
+- Not checked: a real C64 or C64 Ultimate; people playing, so how hard the levels are is a guess.
+
+### 3D Studio: first-person shooters in a maze (0.39.0)
+
+- New engine `c64-maze-shooter` and example game "NIGHT CIRCUIT": five mazes seen through the player's own eyes, with three kinds of machines that
+  shoot or chase, red and blue keys, locked doors, crystals, health, charges, a map in the pause, five sets of colors, music and a saved high score.
+  All of it is original; a text that names a known game gets a remark that nothing of that game is used.
+- The studio solves every maze before it builds a game and names what nobody can get to. Mazes come by lot, by words ("make maze 2 harder") or from
+  the new editor, which solves the maze while it is drawn, shows the way out, and lets a person walk through it in 3D on the page.
+- About 45,000 cycles a picture: around 20 pictures a second on PAL and NTSC. The clock counts pictures of the television, so a full room does not
+  slow the game down. The checks of a build ask for at least ten.
+- VICE (EmulatorJS core), PAL and NTSC: all ten checks each, the first maze walked through to its way out with the joystick alone. Quick check: all
+  five mazes of the example, and 16 of 18 other mazes by lot finished at the first try; in the other two the test player lost a life.
+- Found in VICE, not by the quick check: the map in the pause wrote into the game's variables (score, pause), and on NTSC the clock of the title
+  never ran. Both have a test now.
+- Limits: one height, one weapon, one player, at most 24 machines and things in a maze, and the nearest three are shown.
+- Not checked: a real C64 or C64 Ultimate, the sound by ear, people playing (how hard the mazes are is a guess).
