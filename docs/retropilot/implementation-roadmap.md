@@ -36,15 +36,15 @@ picture model (C). A and most of B and C can be built without them.
 | Goal | State |
 |---|---|
 | **First-person maze shooter** as a kind of game in the Game Studio | Built in 0.39.0 (`engines/maze`), about 20 pictures a second; the [prototype](prototype-first-person/README.md) stays as a record |
-| **A second weapon** in the 3D Studio | Built after 0.40.0, not released yet |
-| **Shots** in the Racing Studio | Built after 0.40.0, not released yet |
-| **Fuel** in the Racing Studio | Built after 0.40.0, not released yet |
-| **Steps to the side** in the 3D Studio | Built after 0.40.0, not released yet |
-| **Two players who take turns** in the 3D Studio | Built after 0.40.0, not released yet |
-| **A time limit** in puzzle games | Built after 0.40.0, not released yet |
-| **Teleporters** in puzzle games | Built after 0.40.0, not released yet |
-| **A boss** in the 3D Studio | Built after 0.40.0, not released yet |
-| **Hidden doors** in the 3D Studio | Built after 0.40.0, not released yet |
+| **A second weapon** in the 3D Studio | Built in 0.41.0 |
+| **Shots** in the Racing Studio | Built in 0.41.0 |
+| **Fuel** in the Racing Studio | Built in 0.41.0 |
+| **Steps to the side** in the 3D Studio | Built in 0.41.0 |
+| **Two players who take turns** in the 3D Studio | Built in 0.41.0 |
+| **A time limit** in puzzle games | Built in 0.41.0 |
+| **Teleporters** in puzzle games | Built in 0.41.0 |
+| **A boss** in the 3D Studio | Built in 0.41.0 |
+| **Hidden doors** in the 3D Studio | Built in 0.41.0 |
 | **Super CRM Brothers on the C64 Ultimate**, with its extra memory | Lessons, questions and secret rooms are in the C64 game since 0.37.0, large pictures after each level (packed, so they need no extra memory) and special moves since 0.38.0, levels of 7 and 8 screens since 0.39.0; the rest is not built. The smaller CRM Quest: Pipeline Run runs on every C64 and is one click away since 0.37.0 |
 | **Games for the C64 Ultimate** that use its speed and memory | Speed: built for the 3D Studio in 0.40.0, not tried on a real one. Memory: not built. First the limits have to be read on the owner's machine; it will be a separate choice, as such games don't run on a plain C64 |
 

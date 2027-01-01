@@ -489,7 +489,7 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
   and VICE (the last level on PAL with pictures, the whole game on NTSC).
 - Not checked: people playing. The level is meant to be harder now; whether it is too hard is a question for a playtest.
 
-## After 0.40.0, not released: hidden doors in the 3D Studio
+## 0.41.0: hidden doors in the 3D Studio
 
 - Maze engine 1.2.0: letter `S`, a door that looks like the wall beside it, also on the map. Walking against it opens it: 500 points. One line before
   the maze says that there is one.
@@ -499,7 +499,7 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
 - Checked: maze tests, page tests, VICE on PAL and NTSC (the first maze to its way out, with all ten checks each). Opening a hidden door was checked
   on the simulator, not by a person playing.
 
-### A boss in the 3D Studio (after 0.40.0, not released)
+### A boss in the 3D Studio (0.41.0)
 
 - Maze engine 1.3.0: letter `K`, a warden in another color that takes 4 to 20 shots and keeps the way out shut. At half of its strength it wakes
   everybody; stars in the last line show what it still takes; 2,000 points.
@@ -508,7 +508,7 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
 - NIGHT CIRCUIT has one in its last maze. The test player beats it and gets out.
 - Not checked: whether it is fun or too hard. That needs people.
 
-### A time limit in puzzle games (after 0.40.0, not released)
+### A time limit in puzzle games (0.41.0)
 
 - Puzzle engine 1.1.0: the field `seconds` (0: no clock, else 3 to 20 for each move of the goal, and ten more for the board). The clock is at the top
   right, turns red and can be heard in the last ten seconds, and stands still in a pause. At 0:00 the board begins again; nothing else is lost.
@@ -516,7 +516,7 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
 - Checked: puzzle tests on PAL and NTSC (time up, pause, four boards won with 3 seconds for each move), and VICE on both.
 - Not checked: whether the usual six seconds feel right. That needs people.
 
-### A second weapon in the 3D Studio (after 0.40.0, not released)
+### A second weapon in the 3D Studio (0.41.0)
 
 - Maze engine 1.4.0: letter `H`, a heavy blaster. Every hit counts twice, also on the boss; it is kept from maze to maze until a life is lost, and gives
   10 shots. In the hand it has two barrels and its own color. Both pictures are original and can be drawn again.
@@ -525,7 +525,7 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
 - Checked: maze tests and page tests, VICE on PAL and NTSC (picked up, used, maze finished, ten checks each).
 - Not checked: whether it makes the boss too easy. That needs people.
 
-### Fuel in racing games (after 0.40.0, not released)
+### Fuel in racing games (0.41.0)
 
 - Racing engine 1.2.0: letter `f`, pumps on the road, and for each track `tank`, the rows a full tank lasts (0: no fuel is needed). Every row costs one.
   The gauge stands beside the speed; at a quarter the game says so. An empty tank makes the car as slow as beside the road, so it always gets on.
@@ -535,7 +535,7 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
 - Checked: racing tests and page tests, VICE on PAL and NTSC (ten checks each), the picture looked at.
 - Not checked: whether the tank sizes feel right. That needs people.
 
-### Two players in the 3D Studio (after 0.40.0, not released)
+### Two players in the 3D Studio (0.41.0)
 
 - Maze engine 1.5.0: up or down on the title page chooses two players. One joystick, handed over after a lost life and after each maze. Each has a maze,
   lives, shots, the heavy blaster and points of their own. The name stands over the points while playing, and at the end both scores and who won.
@@ -544,7 +544,7 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
 - Checked: maze tests, page tests, VICE on PAL and NTSC (ten checks each), the pages for two looked at in VICE.
 - Not checked: two people playing it.
 
-### Teleporters in puzzle games (after 0.40.0, not released)
+### Teleporters in puzzle games (0.41.0)
 
 - Puzzle engine 1.2.0: a board can have two teleporters (letter `@`). Who steps or slides onto one stands on the other and stops there. Crates can't go
   onto them. Taking a move back works across them.
@@ -554,7 +554,7 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
 - THE QUIET DEPOT has a thirteenth board, THE SHORT CUT.
 - Not checked: people playing it.
 
-### Shots in the Racing Studio (after 0.40.0, not released)
+### Shots in the Racing Studio (0.41.0)
 
 - Racing engine 1.3.0: `shots` from 0 to 9 for each race. With shots the button fires and only up is gas. A rival that is hit spins and stands for 80
   steps. One shot flies at a time; nobody shoots while spinning or after a crash. Rivals don't shoot.
@@ -563,7 +563,7 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
 - The studio's own driver never shoots, so every track can still be finished well enough without a hit.
 - Not checked: people playing it, and how strong a hit should be.
 
-### Steps to the side in the 3D Studio (after 0.40.0, not released)
+### Steps to the side in the 3D Studio (0.41.0)
 
 - Maze engine 1.6.0: the joystick down together with left or right steps to that side. Fire with left or right still turns, because that is how one aims.
 - On in new games and in NIGHT CIRCUIT. Saved games keep walking back in a curve until somebody asks ("add sidesteps") or ticks the box.
