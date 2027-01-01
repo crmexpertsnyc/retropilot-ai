@@ -45,3 +45,4 @@ if ($Overlay) {
     if (-not (Invoke-RestMethod -UseBasicParsing 'http://localhost:8064/api/health').ok) { throw 'The console is gone.' }
     Write-Host 'A failed update says so, and the console goes on.'
 }
+exit 0                                          # not the code of the failure that was wanted
