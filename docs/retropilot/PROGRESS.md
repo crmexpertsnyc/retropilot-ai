@@ -570,3 +570,13 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
 - Not checked: people playing it.
 - Fixed on the way: the quick check could call a sound 3D game broken ("wrote into the program itself") when the one byte the sounds keep among the
   code stood above `$2000`. That depended only on how large the game was. The game itself was fine.
+
+### Enemies in puzzle games (after 0.41.0, not released)
+
+- Puzzle engine 1.3.0: after each move of the player every enemy goes one cell over floor, or turns round. They stand in the way like a wall. When one
+  gets the player, the game says so and takes that move back. At most six on a board.
+- They are part of the board (`W` `w` `M` `m`), so the solver, taking back and the page's "Show me the way out" know them without anything more. The same
+  rules stand in `engine.asm`, `model.py` and `puzzlePlan.ts`; random walks over 40 boards compare all three, 20 of them with enemies.
+- Only in games that ask for them ("add enemies") or where somebody draws them. Example: the board THE NIGHT WATCH.
+- Seen in VICE, PAL and NTSC: the board solved in its goal, 33 of 33 moves as the rules say; the message and the move taken back.
+- Not checked: people playing it, real hardware.

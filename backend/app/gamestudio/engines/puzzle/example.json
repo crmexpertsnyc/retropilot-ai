@@ -1,8 +1,8 @@
 {
  "genre": "puzzle",
  "title": "THE QUIET DEPOT",
- "tagline": "ONE ROBOT, TWELVE ROOMS",
- "levels": 13,
+ "tagline": "ONE ROBOT, FOURTEEN ROOMS",
+ "levels": 14,
  "music_seed": 11,
  "mood": "calm",
  "win_lines": [
@@ -223,6 +223,24 @@
     "   #E...#  #..##    ",
     "   ######  ####     ",
     "                    ",
+    "                    ",
+    "                    "
+   ]
+  },
+  {
+   "name": "THE NIGHT WATCH",
+   "look": "ruins",
+   "hint": "WHEN YOU MOVE, IT MOVES",
+   "rows": [
+    "                    ",
+    "                    ",
+    "       #####        ",
+    "       #.o.###      ",
+    "      ##PB.#.#      ",
+    "      #..Bw#.#      ",
+    "      #.T..G.#      ",
+    "      #E..T###      ",
+    "      ######        ",
     "                    ",
     "                    "
    ]

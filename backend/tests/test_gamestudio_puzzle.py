@@ -66,7 +66,7 @@ def test_the_example_can_be_played_to_its_end_with_all_stars(pal):
     m.frame()
     m.frame(logic.FIRE)
     me = Player(spec, made.symbols)
-    run(m, me, 13)
+    run(m, me, 14)
     for _ in range(20):
         m.frame()
     m.memory[m.symbols["timer"]] = 5
@@ -74,15 +74,15 @@ def test_the_example_can_be_played_to_its_end_with_all_stars(pal):
         t = m.frame(logic.FIRE if n % 4 == 0 else 0)
         if t.state == "win":
             break
-    assert (t.state, t.kills, t.score, me.wrong) == ("win", 13, 39000, [])
-    assert len(me.trace) == sum(len(solved(tuple(b.rows)).moves) for b in spec.plan) - 13
+    assert (t.state, t.kills, t.score, me.wrong) == ("win", 14, 42000, [])
+    assert len(me.trace) == sum(len(solved(tuple(b.rows)).moves) for b in spec.plan) - 14
 
 
 @pytest.mark.parametrize("part", range(4))
 def test_the_program_keeps_the_rules_where_everything_is_next_to_everything(part):
     for n, rows in list(enumerate(puzzle_rules.boards()))[part::4]:
         # such a board often can't be finished, so it is put in place of a good one
-        m = machine(board("P..E"))
+        m = machine(board("P..E", "#.m."))  # with an enemy, so the program has what they need
         cells, at = cells_of(rows)
         y = m.symbols
         m.memory[y["ld0"] : y["ld0"] + 220] = cells
@@ -201,6 +201,77 @@ def test_boards_by_lot_need_their_teleporters():
     assert not any("@" in "".join(b.rows) for b in auto_plan(old))
 
 
+@pytest.mark.parametrize("pal", [True, False])
+def test_an_enemy_goes_to_and_fro_and_who_is_caught_gets_the_move_back(pal):
+    x = board("P..m.#", "E#####")
+    m = machine(x, pal=pal)
+    y, (cells, at) = m.symbols, cells_of(x.rows)
+    foe = "".join(x.rows).index("m")
+    push(m, logic.RIGHT)
+    now = seen(m)
+    assert now[1] == at + 1 and now[0][foe] == 0 and now[0][foe + 1] == 19 and turn(cells, at, 3) == now
+    push(m, logic.RIGHT)  # it turned at the wall, came back, and now they meet
+    before = seen(m)
+    assert before[0][foe] == 18 and turn(*before, 3) is None  # it stands there like a wall
+    push(m, logic.RIGHT)
+    assert seen(m) == before
+    moves = m.memory[y["movesl"]]
+    assert turn(*turn(*before, 2), 3) is None  # it follows
+    push(m, logic.LEFT)
+    between = seen(m)
+    push(m, logic.RIGHT)
+    assert seen(m) == between and m.memory[y["movesl"]] == moves + 1
+    for _ in range(4):
+        push(m, logic.FIRE)
+    assert seen(m) == (cells, at)
+
+
+def test_being_caught_is_told_and_the_move_comes_back():
+    x = board("P.M###", "E#####")
+    m = machine(x, seconds=5)
+    y, start = m.symbols, seen(m)
+    assert turn(*start, 3) is None  # both want the same cell
+    m.frame(logic.RIGHT)
+    for _ in range(60):
+        m.frame()
+        if m.memory[y["caught"]]:
+            break
+    shown = bytes(m.memory[0x400 + 40 : 0x400 + 80])
+    assert m.memory[y["caught"]] and seen(m)[0][start[1] + 1] == 18
+    for _ in range(70):
+        m.frame(logic.FIRE)  # a button that is still held takes nothing more back
+    assert seen(m) == start and not m.memory[y["busy"]] and m.memory[y["movesl"]] == 0
+    assert bytes(m.memory[0x400 + 40 : 0x400 + 80]) != shown and m.memory[0x400 + 76] == 58
+
+
+def test_an_enemy_goes_over_floor_only_and_the_way_out_is_safe():
+    for row, to in (("m.", 1), ("mi", 0), ("mo", 0), ("mB", 0), ("m>", 0), ("mx", 0)):
+        cells, at = cells_of(board("P...E", "#####", f"#{row}#").rows)
+        foe = cells.index(19)
+        now = turn(cells, at, 3)[0]
+        assert now[foe + to] in (18, 19) and sum(16 <= k < 20 for k in now) == 1
+    cells, at = cells_of(board("P.", "#E", "#m").rows)  # shut in on all sides, it waits
+    assert turn(*turn(cells, at, 3), 1)[1] == at + 1 + COLS
+    with pytest.raises(ValidationError, match="at most 6 enemies"):
+        board("PE", "mmmmmmm")
+
+
+def test_boards_by_lot_with_enemies():
+    for seed in range(3):
+        rows = make(seed, 3, 0.4, ("crates", "enemies"))
+        flat = "".join(rows)
+        assert set(flat) & set("mw")
+        without = solved(tuple(r.replace("m", ".").replace("w", ".") for r in rows)).moves
+        assert len(solved(rows).moves) != len(without)  # they matter
+    assert "enemies" not in PuzzleSpec().pieces  # only in games that ask for them
+    spec = change(PuzzleSpec(levels=12, pieces=["ice"]), "add enemies")[0]
+    assert spec.pieces == ["ice", "enemies"] and any("m" in "".join(b.rows) or "w" in "".join(b.rows) for b in auto_plan(spec))
+    assert change(spec, "without enemies")[0].pieces == ["ice"]
+    assert from_text("a puzzle game with enemies")[0].pieces == list(PIECES)
+    assert from_text("a puzzle game with crates and ghosts")[0].pieces == ["crates", "enemies"]
+    assert "Goes one cell" in ENGINE.studio.manual(PuzzleSpec(plan=[board("P..E", "#.m.")]))
+
+
 # ------------------------------------------------------------------ boards
 @pytest.mark.parametrize("use", [(), *((p,) for p in PIECES), PIECES])
 def test_boards_by_lot_can_be_solved_and_use_what_they_should(use):
@@ -209,7 +280,7 @@ def test_boards_by_lot_can_be_solved_and_use_what_they_should(use):
         x = Board(rows=list(rows))
         moves = solved(tuple(rows)).moves
         assert 5 <= len(moves) <= 60
-        letters = {"ice": "ib*", "crates": "BbXTO", "cracks": "x", "gates": "G", "arrows": "^v<>", "pads": "@"}
+        letters = {"ice": "ib*", "crates": "BbXTO", "cracks": "x", "gates": "G", "arrows": "^v<>", "pads": "@", "enemies": "WwMm"}
         for p, some in letters.items():
             if p not in use and not (p == "crates" and "gates" in use):
                 assert not set("".join(x.rows)) & set(some)
@@ -333,7 +404,8 @@ def test_a_sentence_becomes_a_puzzle():
     assert spec.pieces == ["ice", "crates"]
     assert (spec.difficulty, spec.music, notes) == ("hard", False, [])
     assert from_text("push crates onto plates in a puzzle without ice")[0].pieces == ["crates"]
-    assert "enemies" in from_text("a puzzle game with monsters")[1][0]
+    assert "enemies" in from_text("a puzzle game with monsters")[0].pieces
+    assert "avoided" in from_text("a puzzle game where I shoot monsters")[1][0]
     assert from_text("a platform game with crates")[0].genre == "platformer"
     assert from_text("a space shooter with ice")[0].genre == "space-shooter"
     for text in ("a tetris game", "a puzzle game for the Amiga"):
@@ -352,8 +424,8 @@ def test_wishes_change_boards():
     new, _ = change(spec, "board 6 is too hard")
     assert moves(new, 6) < moves(spec, 6)
     assert change(spec, "rename board 1 to WARM FEET")[0].plan[0].name == "WARM FEET"
-    assert len(change(spec, "remove the last board")[0].plan) == 12
-    assert len(change(spec, "add 2 boards")[0].plan) == 15
+    assert len(change(spec, "remove the last board")[0].plan) == 13
+    assert len(change(spec, "add 2 boards")[0].plan) == 16
     new, said = change(spec, "make it look like a garden")
     assert {look_of(new, b, i) for i, b in enumerate(new.plan)} == {"garden"} and len(said) == 1
     assert change(spec, "without cracks")[0].pieces == ["ice", "crates", "gates", "arrows", "pads"]
@@ -368,7 +440,7 @@ def test_the_texts_of_a_release_give_nothing_away():
     assert "Crate" in text and "Arrow" in text and "solution" not in text.lower()
     small = ENGINE.studio.manual(PuzzleSpec(plan=[board("P.o.E")]))
     assert "Gem" in small and "Crate" not in small and "| Ice" not in small
-    assert "13 boards" in ENGINE.studio.listing(spec)["content"]
+    assert "14 boards" in ENGINE.studio.listing(spec)["content"]
 
 
 @pytest.mark.parametrize("rows", ["PiE", "PE", "P.E"])

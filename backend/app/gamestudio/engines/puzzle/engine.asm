@@ -1,4 +1,4 @@
-; RetroPilot engine: board puzzle, version 1.1.0. Copyright (c) the RetroPilot authors, MIT license.
+; RetroPilot engine: board puzzle, version 1.3.0. Copyright (c) the RetroPilot authors, MIT license.
 ; Boards of 20 by 11 cells on the Commodore 64: slide over ice, push crates onto plates, find every gem, reach the way out.
 ; Each move can be taken back. "model.py" has the same rules: whoever changes one changes the other too.
 ; The part below "GENERATED" (settings, boards, art, music, texts) is written for each game from its design.
@@ -98,6 +98,12 @@ tmin    = $5A           ; the clock: minutes, tens of seconds, seconds
 tten    = $5B
 tone    = $5C
 tframe  = $5D           ; steps until the next second
+foes    = $5F           ; enemies that still have to go
+fcell   = $60
+fto     = $61
+fway    = $62
+caught  = $63           ; pictures until the move is taken back
+foeat   = $03A0         ; their cells
 pads    = $5E           ; the cells of the two teleporters, EOR: with one of them it gives the other
 
 FLOOR   = 0
@@ -113,10 +119,11 @@ GEM     = 12
 ICEGEM  = 13
 VOID    = 14
 PAD     = 15
-OPENGATE = 16           ; only for drawing
-OPENEXIT = 17
-CRATES  = 18
-INSIDE  = 19            ; a wall with a wall below it
+ENEMY   = 16            ; to 19: one that goes up, down, left, right next
+OPENGATE = 20           ; only for drawing
+OPENEXIT = 21
+CRATES  = 22
+INSIDE  = 23            ; a wall with a wall below it
 
 STITLE  = 0
 SREADY  = 1
@@ -790,6 +797,7 @@ sb1:    LDA (tptr),Y
         JSR showclock
         LDA #0
         STA busy
+        STA caught
         STA pon
         STA con
         STA movesl
@@ -908,6 +916,12 @@ doplay: JSR newstop
         LDX #TPAUSE
         JMP print
 dp0:    INC rtime
+        LDA caught
+        BEQ dp11
+        DEC caught
+        BNE dp10
+        JMP freed
+dp11:
         JSR ticking
         LDA state
         CMP #SPLAY
@@ -1276,12 +1290,101 @@ mo7:    LDA #0
         LDY place
         LDA cells,Y
         CMP #WAYOUT
-        BNE mo9
+        BNE mo10
         LDA plates
         ORA gems
-        BNE mo9
+        BNE mo10
         JMP goclear
+mo10:   LDA #ENEMIES
+        BNE patrol
 mo9:    RTS
+
+; everything has come to rest: now each enemy goes one cell on, over floor only. Where it can't, it turns round and goes the
+; other way, if it can. The first cell of the board comes first, as in model.py
+patrol: LDX #0
+        LDY #219
+pa1:    LDA cells,Y
+        CMP #ENEMY
+        BCC pa2
+        CMP #ENEMY+4
+        BCS pa2
+        TYA
+        STA foeat,X
+        INX
+pa2:    DEY
+        CPY #255
+        BNE pa1
+        STX foes
+pa3:    DEC foes
+        BMI pa4
+        LDX foes
+        LDY foeat,X
+        STY fcell
+        LDA cells,Y
+        AND #3
+        JSR foestep
+        BCS pa3
+        LDA fway
+        EOR #1
+        JSR foestep
+        JMP pa3
+pa4:    LDY place
+        LDA cells,Y
+        CMP #ENEMY
+        BCC pa5
+        CMP #ENEMY+4
+        BCS pa5
+        LDA #60                 ; it got the player
+        STA caught
+        STA busy
+        LDX #1
+        JSR wipeall
+        LDX #TCAUGHT
+        JSR print
+        LDA #6
+        JSR sfx
+pa5:    RTS
+
+; A: the way. Carry: it went there
+foestep:
+        STA fway
+        TAX
+        LDA fcell
+        CLC
+        ADC delta,X
+        TAY
+        LDA cells,Y
+        BNE fs1                 ; only floor is 0
+        STY fto
+        LDY fcell
+        LDA #FLOOR
+        JSR setcell
+        JSR drawcell
+        LDY fto
+        LDA fway
+        ORA #ENEMY
+        JSR setcell
+        JSR drawcell
+        SEC
+        RTS
+fs1:    CLC
+        RTS
+
+; the move that went wrong is taken back
+freed:  LDA #0
+        STA busy
+        LDA #50                 ; the button, if it is held, takes back no more
+        STA rept
+        LDX #1
+        JSR wipeall
+        LDX level
+        LDA lvname,X
+        TAX
+        JSR print
+        JSR showclock
+        JSR undo
+        JSR setsprites
+        JMP hud
 
 ; ---------------------------------------------------------------- taking back
 ; A: new, Y: cell. Notes what was there. Keeps Y
@@ -1671,7 +1774,7 @@ facex:  .byte 1,1,0,2
 facepic:
         .byte SPUP,SPDOWN,SPSIDE+NPICS,SPSIDE
 ; 0 can be entered, 1 not, 2 to 5 only this way, 255 when all plates are down
-enter:  .byte 0,1,0,0,1,0,255,0,2,3,4,5,0,0,1,0
+enter:  .byte 0,1,0,0,1,0,255,0,2,3,4,5,0,0,1,0,1,1,1,1
 hop:    .byte 0,252,249,247,246,247,249,252
 starch: .byte 90,91,92,93
 mark1:  .byte $52,$50,$47,$53,1

@@ -86,7 +86,7 @@ VICE emulator as a European (PAL) and an American (NTSC) C64 and keep the pictur
 | **Point-and-click adventure** | up to 12 rooms, verbs, an inventory, conversations, several endings, hints | NIGHT AT THE ARCHIVE, LAST FERRY AT MIDNIGHT |
 | **Space shooter** | waves, power-ups, bosses, two players in turns | STAR PATROL |
 | **Racing** | tracks you draw, rivals, laps, fuel, shots, seen from above | FIVE ROADS HOME |
-| **Board puzzle** | crates, ice, gates, arrows, teleporters, a time limit; each board is proven solvable | THE QUIET DEPOT |
+| **Board puzzle** | crates, ice, gates, arrows, teleporters, enemies, a time limit; each board is proven solvable | THE QUIET DEPOT |
 | **Lane game** | serve customers at counters, bonus rounds, a boss that leaves trouble behind | CRM: THE GAME |
 
 All of these are real C64 programs with SID music, not pictures of them. Art, music, text and engine code are original, and each package says where everything

@@ -7,7 +7,7 @@ import type { Drawings } from '../services/sprites'
 import { Levels } from './LevelEditor'
 import type { LevelEditorProps } from './LevelEditor'
 
-const TILE: Record<string, string> = { i: 'ice', T: 'plate', O: 'hole', x: 'crack', G: 'gate', E: 'exit', '^': 'up', v: 'down', '<': 'left', '>': 'right', o: 'gem', '*': 'icegem', B: 'crate', b: 'crate', X: 'crate', '@': 'pad' }
+const TILE: Record<string, string> = { i: 'ice', T: 'plate', O: 'hole', x: 'crack', G: 'gate', E: 'exit', '^': 'up', v: 'down', '<': 'left', '>': 'right', o: 'gem', '*': 'icegem', B: 'crate', b: 'crate', X: 'crate', '@': 'pad', W: 'enemyup', w: 'enemydown', M: 'enemyleft', m: 'enemyright' }
 
 /** Draws one cell, 16 by 16 dots, as the game shows it. */
 function cell(pen: CanvasRenderingContext2D, art: Drawings, look: string, rows: string[], x: number, y: number) {
@@ -139,7 +139,7 @@ export function PuzzleEditor({ art, look: game, ...props }: LevelEditorProps<Boa
       {(board, n, put) => {
         const look = lookOf(board, n, game)
         return <>
-          <p className="muted small">{summary(board)}. The way out opens when every gem is found and every plate has a crate. Crates can be pushed, never pulled, and only one at a time.</p>
+          <p className="muted small">{summary(board)}. The way out opens when every gem is found and every plate has a crate. Crates can be pushed, never pulled, and only one at a time. Enemies go one cell over floor after each move.</p>
           <div className="gs-form" key={n}>
             <label className="field">Name<input value={board.name} maxLength={24} onChange={(e) => put({ name: e.target.value })} /></label>
             <label className="field">Look<select value={board.look} onChange={(e) => put({ look: e.target.value })}>{LOOKS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></label>

@@ -105,7 +105,7 @@ def logic_checks(build: Any, spec: PuzzleSpec) -> tuple[list[dict[str, Any]], di
 
 
 # ------------------------------------------------------------------ pictures and texts
-_TILE = dict(zip((2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15), THINGS, strict=False))
+_TILE = dict(zip((2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 19), THINGS, strict=False))
 
 
 def draw_board(c: Cover, rows: list[str], look: str, x: int, y: int, scale: int = 2) -> None:
@@ -190,12 +190,18 @@ def manual(spec: PuzzleSpec) -> str:
         ("G", "Gate", "Open as long as a crate stands on every plate"),
         ("^v<>", "Arrow", "Can only be entered the way it points. Crates can't go there"),
         ("@", "Teleporter", "Step on it and you stand on the other one. Crates can't go there"),
+        ("WwMm", "Enemy", "Goes one cell over floor after each of your moves, or turns round. Crates and ice stop it"),
         ("E", "Way out", "Its door is open when it shines white"),
     )
     clock = (
         "There are no lives to lose, but there is a clock at the top right. When it is at 0:00, the board begins again."
         if spec.seconds
         else "There is no time limit and there are no lives to lose."
+    )
+    caught = (
+        "\n- When an enemy gets you, that move is taken back. You can't walk into one: it stands in the way like a wall."
+        if set("WwMm") & set(cells)
+        else ""
     )
     things = "\n".join(f"| {n} | {what} |" for letters, n, what in known if any(c in cells for c in letters))
     return f"""# {spec.title}
@@ -207,7 +213,7 @@ def manual(spec: PuzzleSpec) -> str:
 ## Play
 
 - The joystick moves you one cell at a time.
-- **Fire takes a move back.** Hold it to take back more. Nothing is ever lost.
+- **Fire takes a move back.** Hold it to take back more. Nothing is ever lost.{caught}
 - Find every gem, then go to the way out. {clock}
 - RUN/STOP stops the game: fire goes on, up begins the board again, down goes back to the title.
 - On the title, left and right choose the board you begin with. There are {spec.levels}.
@@ -236,6 +242,7 @@ def listing(spec: PuzzleSpec) -> dict[str, str]:
     cells = "".join("".join(x["rows"]) for x in lv)
     kinds = (
         *(("i*b", "ice"), ("BbX", "crates"), ("x", "cracked floor"), ("G", "gates"), ("^v<>", "arrows"), ("@", "teleporters")),
+        ("WwMm", "enemies"),
         ("o*", "gems"),
     )
     things = [name for letters, name in kinds if any(c in cells for c in letters)] or ["walls"]

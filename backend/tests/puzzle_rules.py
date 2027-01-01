@@ -27,6 +27,10 @@ def boards(many: int = 40) -> list[list[str]]:
             spots = [(y, x) for y in range(1, 7) for x in range(1, 9) if line[y][x] not in "PE"]
             for y, x in r.sample(spots, 2):
                 line[y][x] = "@"
+        if n % 4 > 1:
+            spots = [(y, x) for y in range(1, 7) for x in range(1, 9) if line[y][x] not in "PE@"]
+            for y, x in r.sample(spots, 3):
+                line[y][x] = r.choice("WwMm")
         out.append(["".join(x) for x in line])
     return out
 

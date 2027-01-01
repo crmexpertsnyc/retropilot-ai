@@ -34,7 +34,7 @@ from ...spec import (
 )
 from ..common.words import fits, level_names, plain, sections_of, title_of
 from .layout import PIECES, make
-from .model import COLS, ROWS, TILES, solved
+from .model import COLS, MOST_ENEMIES, ROWS, TILES, solved
 
 GENRE = "puzzle"
 WORDS = r"\bpuzzles?\b|\bpuzzlers?\b|\bcrates?\b|\bboxes\b|\bplates?\b|\bslid(?:e|es|ing)\b|\bice\b|\bbrain.?teasers?\b|\blogic\b"
@@ -48,7 +48,9 @@ CLOCK += r"(?! ?(?:tower|maker|shop|work|face))"
 USUAL_SECONDS = 6
 Look = Literal["auto", "store", "frost", "garden", "ruins", "station"]
 LOOKS: tuple[Look, ...] = ("store", "frost", "garden", "ruins", "station")
-Piece = Literal["ice", "crates", "cracks", "gates", "arrows", "pads"]
+Piece = Literal["ice", "crates", "cracks", "gates", "arrows", "pads", "enemies"]
+# what boards are made of when nobody asks for more: enemies are only in games that want them
+USUAL = tuple(p for p in PIECES if p != "enemies")
 LOOK_WORDS = (
     ("frost", r"\bsnow\w*|\bicy\b|\bice (?:cave|palace|world|castle|land)s?\b|\bfrozen\b|\bfrost\w*|\bwinter\b|\bglacier\b"),
     ("garden", r"\bgardens?\b|\bhedges?\b|\bwoods?\b|\bforests?\b|\bjungle\b|\bparks?\b|\bmeadows?\b"),
@@ -63,9 +65,11 @@ PIECE_WORDS = {
     "gates": r"\bgates?\b",
     "arrows": r"\barrows?\b|\bone.way\b",
     "pads": r"\bteleport\w*|\bportals?\b|\bwarps?\b",
+    "enemies": r"\benem(?:y|ies)\b|\bmonsters?\b|\bghosts?\b|\bguards?\b|\bbeetles?\b|\bpatrols?\b",
 }
 LABELS = {
     "ice": "Ice", "crates": "Crates", "cracks": "Cracked floor", "gates": "Gates", "arrows": "Arrows", "pads": "Teleporters",
+    "enemies": "Enemies",
 }  # fmt: skip
 HINTS = {
     "": "FIND ALL GEMS, THEN THE WAY OUT",
@@ -75,6 +79,7 @@ HINTS = {
     "gates": "PLATES OPEN THE GATES",
     "arrows": "ARROWS CAN BE CROSSED ONE WAY ONLY",
     "pads": "STEP ON A PAD, COME OUT AT THE OTHER",
+    "enemies": "WHEN YOU MOVE, THEY MOVE",
 }
 NAMES = {
     "store": ("THE STOREROOM", "NIGHT DELIVERY", "TOO MANY CRATES", "THE BACK DOOR"),
@@ -84,7 +89,7 @@ NAMES = {
     "station": ("DECK ONE", "LOW POWER", "THE AIRLOCK", "LAST ORBIT"),
 }
 NOT_YET = (
-    (r"\benem\w+|\bmonsters?\b|\bghosts?\b", "enemies"),
+    (r"\bshoot\w*|\bfight\w*|\bkill\w*", "fighting enemies: they can only be avoided or shut out"),
     (r"\btetris\b|\bfalling (?:block|piece)s?\b|\bmatch.?(?:3|three)\b", "falling blocks and matching colors"),
     (r"two.?player|2.?player|co-?op\b|multiplayer", "two players"),
     (r"leader.?boards?", "online leaderboards"),
@@ -104,7 +109,8 @@ class Board(BaseModel):
         "steps on it slides on, * gem on ice, B crate, b crate on ice, X crate on a plate, T plate, O hole that a crate fills, "
         "x cracked floor that breaks behind the player, G gate, open while a crate stands on every plate, ^ v < > floor that "
         "can only be entered this way, @ teleporter (none or two): who steps on one stands on the "
-        "other. The outermost cells are # or space.",
+        "other, W w M m an enemy that goes up, down, left, right first: after each move it goes one cell over floor, "
+        "and where it can't it turns round; at most 6. The outermost cells are # or space.",
     )
 
     @field_validator("name", "hint")
@@ -126,6 +132,8 @@ class Board(BaseModel):
             raise ValueError("a board needs one start and one way out")
         if line.count("@") not in (0, 2):
             raise ValueError("a board has two teleporters or none")
+        if sum(line.count(c) for c in "WwMm") > MOST_ENEMIES:
+            raise ValueError(f"a board has at most {MOST_ENEMIES} enemies")
         if sum(line.count(c) for c in "o*") > MOST_GEMS:
             raise ValueError(f"a board has at most {MOST_GEMS} gems")
         return v
@@ -150,7 +158,7 @@ class PuzzleSpec(BaseModel):
     use: Literal["personal", "commercial"] = "personal"
     difficulty: Difficulty = "normal"
     levels: int = Field(10, ge=1, le=MAX_LEVELS, description="how many boards")
-    pieces: list[Piece] = Field(list(PIECES), max_length=6, description="what boards made by the studio are built from")
+    pieces: list[Piece] = Field(list(USUAL), max_length=len(PIECES), description="what boards made by the studio are built from")
     look: Look = Field("auto", description="how the boards look; auto: another look each time")
     seconds: int = Field(0, ge=0, le=20, description="a clock: seconds for each move of the goal, and ten more; 0: no time limit")
     palette: Palette = "ocean"
@@ -307,7 +315,9 @@ def _pieces(low: str) -> list[str]:
     """What a sentence wants its boards to be made of. Everything, if it names nothing."""
     gone = [p for p, w in PIECE_WORDS.items() if re.search(rf"\b(?:no|without)(?: any| the)? (?:{w})", low)]
     named = [p for p, w in PIECE_WORDS.items() if re.search(w, low) and p not in gone]
-    return named or [p for p in PIECES if p not in gone]
+    if named in ([], ["enemies"]):  # a game with enemies has more in it than these
+        return [p for p in PIECES if p not in gone and (p in USUAL or p in named)]
+    return named
 
 
 def from_text(text: str) -> tuple[PuzzleSpec, list[str]]:
@@ -348,7 +358,7 @@ def from_text(text: str) -> tuple[PuzzleSpec, list[str]]:
     if re.search(r"\b(no|without)( any)? (sound|sfx|effects)", low):
         v["sound_effects"] = False
     about = re.sub(r"[\"“][^\"”]*[\"”]", " ", low)
-    v["pieces"] = _pieces(about) if not long else list(PIECES)
+    v["pieces"] = _pieces(about) if not long else [*USUAL, *(["enemies"] if "enemies" in _pieces(about) else [])]
     if not long:
         if not re.search(_ABOUT, about) and (look := _look(about)):
             v["look"] = look
@@ -393,6 +403,8 @@ def describe(x: Board) -> str:
     moves = solved(tuple(x.rows)).moves
     more = [_s(gems, "gem")] if gems else []
     more += [_s(crates, "crate")] if crates else []
+    if foes := sum(line.count(c) for c in "WwMm"):
+        more.append("1 enemy" if foes == 1 else f"{foes} enemies")
     return ", ".join([*more, _s(len(moves), "move") if moves else "no way out yet"])
 
 

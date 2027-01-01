@@ -6,6 +6,7 @@ A board is 20 by 11 cells in one row of bytes. A cell is what lies on the ground
 
 from __future__ import annotations
 
+import re
 from collections import deque
 from dataclasses import dataclass
 from functools import lru_cache
@@ -15,16 +16,20 @@ COLS, ROWS = 20, 11
 FLOOR, WALL, ICE, PLATE, HOLE, CRACK, GATE, EXIT = range(8)
 ARROWS = 8  # to 11: up, down, left, right
 GEM, ICEGEM, VOID, PAD = 12, 13, 14, 15
+ENEMY = 16  # to 19: one that goes up, down, left, right next
+MOST_ENEMIES = 6
 CRATE = 128
 KINDS = {
     ".": FLOOR, "#": WALL, "i": ICE, "T": PLATE, "O": HOLE, "x": CRACK, "G": GATE, "E": EXIT, "^": 8, "v": 9, "<": 10, ">": 11,
     "o": GEM, "*": ICEGEM, " ": VOID, "P": FLOOR, "B": FLOOR | CRATE, "b": ICE | CRATE, "X": PLATE | CRATE, "@": PAD,
+    "W": 16, "w": 17, "M": 18, "m": 19,
 }  # fmt: skip
 TILES = "".join(KINDS)
 UP, DOWN, LEFT, RIGHT = range(4)
 STEP = (-COLS, COLS, -1, 1)
 MOST_STATES, MOST_MOVES = 200_000, 250
-SHUT = frozenset({WALL, VOID, HOLE})
+SHUT = frozenset({WALL, VOID, HOLE, *range(ENEMY, ENEMY + 4)})
+_ENEMIES = re.compile(b"[\x10-\x13]")
 _CARRIES = frozenset({FLOOR, ICE, PLATE, HOLE})  # where a crate can go
 
 
@@ -53,7 +58,31 @@ def other(cells: bytes | bytearray, at: int) -> int:
 
 
 def turn(cells: bytes, at: int, way: int) -> tuple[bytes, int] | None:
-    """One push of the joystick: the board and the place after everything has come to rest. None: nothing moved."""
+    """One push of the joystick: the board and the place after everything has come to rest. None: nothing moved, or an enemy
+    got the player, and the game took the move back."""
+    new = _go(cells, at, way)
+    if new is None or not _ENEMIES.search(new[0]) or new[0][new[1]] == EXIT and ready(new[0]):
+        return new
+    now = patrol(new[0], new[1])
+    return now and (now, new[1])
+
+
+def patrol(cells: bytes, at: int) -> bytes | None:
+    """Every enemy goes one cell on, over floor only. Where it can't, it turns round and goes the other way, if it can. None: one
+    of them got the player."""
+    now = bytearray(cells)
+    for m in _ENEMIES.finditer(cells):
+        for way in (cells[m.start()] - ENEMY, cells[m.start()] - ENEMY ^ 1):
+            to = m.start() + STEP[way]
+            if now[to] == FLOOR:
+                now[m.start()], now[to] = FLOOR, ENEMY + way
+                if to == at:
+                    return None
+                break
+    return bytes(now)
+
+
+def _go(cells: bytes, at: int, way: int) -> tuple[bytes, int] | None:
     d = STEP[way]
     to = at + d
     if cells[to] >= CRATE:
