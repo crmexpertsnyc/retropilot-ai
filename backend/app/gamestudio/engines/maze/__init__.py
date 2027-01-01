@@ -39,7 +39,9 @@ PICTURES = {
     "med": "Health",
     "ammo": "Charge",
     "key": "Key",
+    "heavy": "Heavy blaster, on the floor",
     "gun": "What you hold",
+    "heavygun": "The heavy blaster in your hand",
     "flash": "Its light",
     "cross": "Cross to aim",
 }
@@ -47,7 +49,7 @@ FIRST_PICTURE, BUFFERS = 108, 96  # sprites; before them twelve that are put tog
 LAST = 0xC000  # the engine's own memory begins here
 # for each enemy: hits, steps before it shoots, rest after that, speed, health a shot costs, and a touch; points in hundreds
 ENEMIES = {"g": (2, 35, 60, 4, 8, 6, 2), "c": (1, 15, 35, 7, 0, 9, 1), "w": (5, 40, 50, 3, 14, 15, 5)}
-BOSS_COLOR = 4
+BOSS_COLOR, HEAVY_COLOR = 4, 3
 HARM = {"easy": 0.6, "normal": 1.0, "hard": 1.5}
 
 
@@ -66,6 +68,7 @@ def levels(spec: MazeSpec) -> list[dict[str, Any]]:
                 "locks": [n for c, n in (("R", "red"), ("B", "blue")) if c in cells],
                 "boss": spec.boss_name or "THE KEEPER" if model.BOSS in cells else "",
                 "hidden": cells.count("S"),
+                "blaster": model.BLASTER in cells,
                 "steps": model.look(tuple(x.rows)).steps,
             }
         )
@@ -87,7 +90,7 @@ def colors(spec: MazeSpec) -> dict[str, int]:
     return dict(zip(COLORS, first, strict=True)) | spec.colors
 
 
-OWNER = {"sentry": "sentry", "crawler": "crawler", "warden": "warden", "gun": "tool"}
+OWNER = {"sentry": "sentry", "crawler": "crawler", "warden": "warden", "gun": "tool", "heavygun": "heavy"}
 
 
 def drawings(spec: MazeSpec) -> dict[str, Any]:
@@ -95,7 +98,7 @@ def drawings(spec: MazeSpec) -> dict[str, Any]:
     first, now = assets.read_art(HERE / "art.txt", None), assets.with_own(HERE / "art.txt", None, spec.sprites)
     paint = colors(spec)
     names = ("Shared dark", "Shared light", "Sentry", "Crawler", "Warden", "What you hold")
-    fixed = {"junk": 12, "gem": 13, "med": 10, "ammo": 7, "key": 10, "flash": 7, "cross": 15}
+    fixed = {"junk": 12, "gem": 13, "med": 10, "ammo": 7, "key": 10, "flash": 7, "cross": 15, "heavy": HEAVY_COLOR}
     called = {n: PICTURES[n] for n in fixed}
     return {
         "colors": [{"id": i, "label": n, "color": paint[i]} for i, n in zip(COLORS, names, strict=True)]
@@ -135,9 +138,9 @@ def _sprites(art: dict[str, list[str]]) -> tuple[list[bytes], dict[str, int]]:
         add(f"{who}_aim", view.man(art[f"{who}_aim"], art[f"{who}_low"]))
     for name in ("crawler", "crawler_step"):
         add(name, view.man(empty, art[name]))
-    for name in ("junk", "gem", "med", "ammo", "key"):
+    for name in ("junk", "gem", "med", "ammo", "key", "heavy"):
         add(name, view.thing(art[name]))
-    for name in ("gun", "flash", "cross"):
+    for name in ("gun", "heavygun", "flash", "cross"):
         add(name, [assets.sprite(art[name])])
     return out, at
 
@@ -187,6 +190,7 @@ def generate(spec: MazeSpec, first: int = 0) -> str:
         ("TGOTRED", 0, None, 2, "YOU HAVE THE RED KEY"),
         ("TGOTBLUE", 0, None, 6, "YOU HAVE THE BLUE KEY"),
         ("THIDDEN", 0, None, 7, "A HIDDEN DOOR: 500 POINTS"),
+        ("THEAVY", 0, None, 3, "HEAVY BLASTER: EACH HIT COUNTS TWICE"),
         ("TBOSS", 0, None, 7, f"{boss} IS AWAKE"),
         ("TCALL", 0, None, 2, f"{boss} CALLS THE OTHERS"),
         ("TSHUT", 0, None, 7, f"SHUT UNTIL {boss} FALLS"),
@@ -226,6 +230,7 @@ def generate(spec: MazeSpec, first: int = 0) -> str:
         "LOWAMMO": 5,
         "BOSSHITS": spec.boss_hits,
         "BOSSCOL": BOSS_COLOR,
+        "HEAVYCOL": HEAVY_COLOR,
         "BARAT": 24 * 40 + 20 - spec.boss_hits // 2,
         "SHOTTIME": 14,
         "TOONEAR": view._log(0.3),
@@ -246,6 +251,7 @@ def generate(spec: MazeSpec, first: int = 0) -> str:
         "TSAVEROW": 18,
         "SPBUF": BUFFERS,
         "SPGUN": pic["gun"],
+        "SPHEAVY": pic["heavygun"],
         "SPFLASH": pic["flash"],
         "SPCROSS": pic["cross"],
     }
@@ -295,8 +301,8 @@ def generate(spec: MazeSpec, first: int = 0) -> str:
         rows("runpic", [0, pic["sentry_step"], pic["crawler_step"], pic["warden_step"]]),
         rows("aimpic", [0, pic["sentry_aim"], pic["crawler_step"], pic["warden_aim"]]),
         rows("fallpic", [0, *[pic["junk"]] * 3]),
-        rows("thpic", [pic["gem"], pic["med"], pic["ammo"], pic["key"], pic["key"]]),
-        rows("ocol", [paint["sentry"], paint["crawler"], paint["warden"], 13, 10, 7, 10, 14]),
+        rows("thpic", [pic["gem"], pic["med"], pic["ammo"], pic["key"], pic["key"], pic["heavy"]]),
+        rows("ocol", [paint["sentry"], paint["crawler"], paint["warden"], 13, 10, 7, 10, 14, HEAVY_COLOR]),
         rows("manoff", view.MAN_AT),
         rows("two", view.MAN_TWO),
         rows("thingoff", view.THING_AT),
@@ -350,4 +356,6 @@ def spec_hint(x: dict[str, Any]) -> str:
         return "ONE OF THE WALLS IS A DOOR"
     if x["locks"]:
         return f"THERE {'IS A' if len(x['locks']) == 1 else 'ARE A'} {' AND A '.join(x['locks']).upper()} KEY"
+    if x["blaster"]:
+        return "SOMETHING STRONGER LIES IN HERE"
     return f"{x['enemies']} MACHINES ARE AWAKE" if x["enemies"] > 1 else "NOBODY IS HERE. OR IS THERE?"

@@ -1,6 +1,6 @@
 # Maze engine for the C64: a shooter seen from inside
 
-Version 1.3.0, MIT license, original code and art. The player walks through mazes that are seen through their own eyes, shoots machines, finds
+Version 1.4.0, MIT license, original code and art. The player walks through mazes that are seen through their own eyes, shoots machines, finds
 keys and looks for the way out. Nothing in it comes from another game: no map, picture, name, tune or line of code.
 
 ## Files
@@ -31,6 +31,7 @@ keys and looks for the way out. Nothing in it comes from another game: no map, p
 | `E` | the way out, in place of a wall | `o` | crystal, 250 points |
 | `P` | the start | `h` `a` | health, charge with 10 shots |
 | `S` | hidden door | `K` | the boss, at most one |
+| `H` | heavy blaster | | |
 
 A hidden door looks like the wall beside it, in the maze and on the map; walking against it opens it and gives 500 points. The way out and its keys
 may never need one. `hidden` puts a room behind one into mazes made by lot (`layout.hide`), where there is a room nobody has to go through.
@@ -41,6 +42,9 @@ names every maze that is open at the outside, has no start or no way out, or has
 The boss is a warden in another color that takes `boss_hits` shots (4 to 20), and nothing spoils its aim. The way out stays shut until it falls; that
 gives 2,000 points. At half of its strength it wakes everybody in the maze. Stars in the last line show what it still takes. `boss` puts it on
 the way out of the last maze made by lot (`layout.guard`).
+
+The heavy blaster (`H`) makes every hit count twice, also on the boss, and gives 10 shots. It is kept from maze to maze until a life is lost. `blaster`
+puts one into the middle maze made by lot (`layout.arm`), always where nobody needs a hidden door.
 
 ## How the picture is made
 

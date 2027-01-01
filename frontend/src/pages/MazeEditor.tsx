@@ -11,7 +11,7 @@ const DOTS = 24, WIDE = 320, HIGH = 144
 type Art = Drawings & { maze: Inside }
 /** Pictures of what stands in a maze, the upper half first. */
 const PARTS: Record<string, string[]> = {
-  g: ['sentry_top', 'sentry_low'], c: ['crawler'], w: ['warden_top', 'warden_low'], K: ['warden_top', 'warden_low'], o: ['gem'], h: ['med'], a: ['ammo'], r: ['key'], b: ['key'],
+  g: ['sentry_top', 'sentry_low'], c: ['crawler'], w: ['warden_top', 'warden_low'], K: ['warden_top', 'warden_low'], o: ['gem'], h: ['med'], a: ['ammo'], H: ['heavy'], r: ['key'], b: ['key'],
 }
 const OWN: Record<string, number> = { b: 14, K: 4 }
 

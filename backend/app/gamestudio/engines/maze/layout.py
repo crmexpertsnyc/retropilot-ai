@@ -5,7 +5,7 @@ from __future__ import annotations
 import random
 from functools import lru_cache
 
-from .model import BOSS, ENEMIES, MOST_THINGS, SIZE, THINGS, WAYS, look, reached, way
+from .model import BLASTER, BOSS, ENEMIES, MOST_THINGS, SIZE, THINGS, WAYS, look, reached, way
 
 LAST = SIZE - 1
 
@@ -152,6 +152,22 @@ def guard(rows: tuple[str, ...]) -> tuple[str, ...]:
         at = next(i for i, c in enumerate(flat) if c in ENEMIES + "oha")
         flat = flat[:at] + "." + flat[at + 1 :]
     return _rows(flat)
+
+
+def arm(rows: tuple[str, ...]) -> tuple[str, ...]:
+    """The same maze with a heavy blaster where nobody needs a hidden door: in place of a charge, else beside the way out."""
+    flat = "".join(rows)
+    if BLASTER in flat:
+        return rows
+    start = flat.index("P")
+    there, path = sorted(reached(flat, start)), way(flat, start, "E") or []
+    full = sum(c in THINGS for c in flat) >= MOST_THINGS
+    places = [i for i in there if flat[i] == "a"]
+    places = places or [i for i in there if flat[i] == ("o" if full else ".") and i not in path and i != start]
+    if not places:
+        return rows
+    at = random.Random(flat).choice(places)
+    return _rows(flat[:at] + BLASTER + flat[at + 1 :])
 
 
 def _rows(flat: str) -> tuple[str, ...]:

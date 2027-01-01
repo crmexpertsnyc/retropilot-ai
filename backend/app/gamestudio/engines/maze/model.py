@@ -8,9 +8,10 @@ from typing import NamedTuple
 
 SIZE, MOST_THINGS = 16, 24
 CELLS = {"#": 1, "2": 2, "3": 3, "4": 4, "+": 5, "R": 6, "B": 7, "E": 8, "S": 9}  # what stands in a cell; anything else is free
-THINGS = {"g": 1, "c": 2, "w": 3, "o": 4, "h": 5, "a": 6, "r": 7, "b": 8, "K": 9}  # enemies first
+THINGS = {"g": 1, "c": 2, "w": 3, "o": 4, "h": 5, "a": 6, "r": 7, "b": 8, "K": 9, "H": 10}  # enemies first
 ENEMIES = "gcw"
 BOSS = "K"
+BLASTER = "H"
 TILES = {
     ".": "nothing",
     "#": "wall",
@@ -30,6 +31,7 @@ TILES = {
     "o": "crystal",
     "h": "health",
     "a": "charge",
+    "H": "heavy blaster",
     "r": "red key",
     "b": "blue key",
 }

@@ -12,7 +12,7 @@ from app.gamestudio.build import BuildError, assemble, build, trial
 from app.gamestudio.engines import from_text, maze
 from app.gamestudio.engines.maze.design import Maze, MazeSpec, auto_plan, change, look_of, problem
 from app.gamestudio.engines.maze.layout import make
-from app.gamestudio.engines.maze.model import SIZE, THINGS, look, way
+from app.gamestudio.engines.maze.model import SIZE, THINGS, look, reached, way
 from app.gamestudio.engines.maze.pilot import Player, run
 from app.gamestudio.spec import Unsupported
 
@@ -347,6 +347,59 @@ def test_a_boss_by_wish_and_what_is_wrong_with_one():
     assert "get to the boss" in problem(drawn(FULL, "#P.............E", "#S#", "#K#"))
     with_one = change(without, "add a boss")[0]
     assert "The stars" in ENGINE.studio.manual(with_one) and "The stars" not in ENGINE.studio.manual(without)
+
+
+@pytest.mark.parametrize("pal", [True, False])
+def test_the_heavy_blaster_makes_hits_count_twice_until_a_life_is_lost(pal):
+    m, _ = playing(drawn(FULL, "#PH...w........#", "#..............E"), pal=pal, shots=85)
+    y, mem = m.symbols, m.memory
+    assert mem[y["okind"]] == 9 and not mem[y["heavy"]]
+    for _ in range(40):
+        m.frame(logic.UP)
+    assert mem[y["heavy"]] == 1 and mem[y["ammo"]] == 90 and mem[y["ost"]] == 0
+    hits, was = [], mem[y["ohp"] + 1]
+    for n in range(3000):
+        mem[y["health"]] = 100
+        m.frame(tap(n))
+        if (now := mem[y["ohp"] + 1]) != was:
+            hits.append(was - now)
+            was = now
+        if not was:
+            break
+    assert hits == [2, 2, 1] and m.report().kills == 1 and mem[y["lkills"]] == 1
+    mem[y["health"]] = 0
+    until(m, "ready")
+    assert not mem[y["heavy"]]
+
+
+def test_the_boss_wakes_the_others_also_when_hits_count_twice():
+    m, _ = playing(drawn(FULL, "#P....K.......E#", "#+##############", "#......g.......#"), boss_hits=6)
+    y = m.symbols
+    m.memory[y["heavy"]] = 1
+    _against(m, 2)
+    assert m.memory[y["ost"] + 1] == 1
+    _against(m, 2)  # from 4 over 3, the half, to 2
+    assert m.memory[y["ost"] + 1] == 2 and m.memory[y["ohp"]] == 2
+    _against(m, 2)
+    m.frame()
+    assert m.memory[y["chief"]] == 255
+
+
+def test_a_second_weapon_by_wish():
+    spec, _ = from_text("a first-person shooter with 3 mazes")
+    assert spec.blaster and ["H" in "".join(x.rows) for x in auto_plan(spec)] == [False, True, False]
+    assert not from_text("a first-person shooter without a second weapon")[0].blaster and not MazeSpec().blaster
+    for seed in range(8):
+        one = auto_plan(MazeSpec(levels=1, boss=True, hidden=True, blaster=True, layout_seed=seed))[0]
+        cells = "".join(one.rows)
+        assert cells.count("H") == cells.count("K") == 1 and not problem(one) and sum(c in THINGS for c in cells) <= 24
+        assert cells.index("H") in reached(cells, cells.index("P"))
+    old = engines.load(ENGINE.example)
+    without, said = change(old, "no heavy blaster")
+    assert said and all("H" not in "".join(x.rows) for x in without.plan)
+    assert "H" in "".join(change(without, "add a second weapon")[0].plan[2].rows)
+    assert "H" in "".join(change(without, "add a heavy blaster to maze 2")[0].plan[1].rows)
+    assert "Heavy blaster" in ENGINE.studio.manual(old) and "Heavy blaster" not in ENGINE.studio.manual(without)
 
 
 # ------------------------------------------------------------------ words

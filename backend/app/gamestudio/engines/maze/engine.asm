@@ -1,4 +1,4 @@
-; RetroPilot engine: maze seen from inside, version 1.1.0. Copyright (c) the RetroPilot authors, MIT license.
+; RetroPilot engine: maze seen from inside, version 1.4.0. Copyright (c) the RetroPilot authors, MIT license.
 ; A maze of 16 by 16 cells on the Commodore 64: walk, shoot, find keys, open doors, reach the way out.
 ; One picture takes two to four pictures of the television. "tick" keeps the time, the music and the button in between.
 ; The part below "GENERATED" (settings, mazes, art, tables, music, texts) is written for each game from its design.
@@ -164,6 +164,7 @@ aimdep  = $9A
 way     = $98
 wh      = $99
 chief   = $9C           ; the boss of this maze, 255: none, or it is beaten
+heavy   = $9D           ; 1: every hit counts twice
 fast    = $9B           ; not 0: a processor with a speed register, and it runs at full speed
 
 STITLE  = 0
@@ -680,6 +681,7 @@ ng1:    STA score,X
         BPL ng1
         STA done
         STA kills
+        STA heavy
         LDA begin
         STA level
         LDA #NLIVES
@@ -756,9 +758,12 @@ be3:    CPX nobj
         BEQ be5
         LDA (tptr),Y
         CMP #9                  ; the boss is a warden that takes more
-        BNE be8
+        BNE be10
         STX chief
         LDA #3
+        BNE be8
+be10:   BCC be8
+        LDA #9                  ; the heavy blaster
 be8:    STA okind,X
         INY
         LDA (tptr),Y
@@ -1037,6 +1042,8 @@ golost: LDA #7
         JSR sfx
         DEC lives
         BEQ gl1
+        LDA #0
+        STA heavy
         LDA #FIRSTAMMO
         STA ammo
         JMP goready
@@ -1520,6 +1527,9 @@ co2:    LDA ost,X
         BEQ comed
         CMP #6
         BEQ coamm
+        CMP #9
+        BEQ coheavy
+        SEC
         SBC #6                  ; keys, 7 and 8: bits 1 and 2
         ORA keys
         STA keys
@@ -1570,6 +1580,24 @@ co6:    LDA #1
         LDA #4
         JMP sfx
 co9:    RTS
+; the heavy blaster, and ten shots. It is kept until a life is lost
+coheavy:
+        LDA #1
+        STA heavy
+        STA hud
+        LDA #0
+        STA ost,X
+        LDA ammo
+        CLC
+        ADC #10
+        CMP #91
+        BCC co7
+        LDA #90
+co7:    STA ammo
+        LDA #5
+        JSR sfx
+        LDX #THEAVY
+        JMP message
 
 ; ---------------------------------------------------------------- shooting
 shoot:  LDA cool
@@ -1601,10 +1629,14 @@ sh1:    DEC ammo
         BEQ shno
         LDA #6
         STA ofl,X
-        DEC ohp,X
-        CPX chief
+        JSR harm
+        LDA heavy
+        BEQ sh5
+        LDA ohp,X
+        BEQ sh5
+        JSR harm
+sh5:    CPX chief
         BNE sh3
-        JSR bosshit
         LDA ohp,X
         BEQ sh2
         LDA #3                  ; nothing spoils its aim
@@ -1645,6 +1677,12 @@ sh4:    LDA okind,X
         JSR points
         LDA #9
         JMP sfx
+
+; one hit. Keeps X
+harm:   DEC ohp,X
+        CPX chief
+        BEQ bosshit
+        RTS
 
 ; the boss was hit. With half of its strength gone it wakes all others. X: the boss, before and after
 bosshit:
@@ -2638,6 +2676,13 @@ weapon: LDA #1
         STA shy
         LDA #SPGUN
         STA shp
+        LDA heavy
+        BEQ wp4
+        LDA #HEAVYCOL
+        STA shc
+        LDA #SPHEAVY
+        STA shp
+wp4:
         LDA joy                 ; it moves a little with the steps
         AND #3
         BEQ wp1

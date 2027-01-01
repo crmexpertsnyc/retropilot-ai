@@ -515,3 +515,12 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
 - "With a time limit", "against the clock", "8 seconds per move", "more time", "no time limit". Games saved before have no clock.
 - Checked: puzzle tests on PAL and NTSC (time up, pause, four boards won with 3 seconds for each move), and VICE on both.
 - Not checked: whether the usual six seconds feel right. That needs people.
+
+### A second weapon in the 3D Studio (after 0.40.0, not released)
+
+- Maze engine 1.4.0: letter `H`, a heavy blaster. Every hit counts twice, also on the boss; it is kept from maze to maze until a life is lost, and gives
+  10 shots. In the hand it has two barrels and its own color. Both pictures are original and can be drawn again.
+- New games have one in their middle maze, NIGHT CIRCUIT has one in DOCKING RING, other saved games stay as they were. "Add a second weapon", "add a heavy
+  blaster to maze 2", "no second weapon".
+- Checked: maze tests and page tests, VICE on PAL and NTSC (picked up, used, maze finished, ten checks each).
+- Not checked: whether it makes the boss too easy. That needs people.
