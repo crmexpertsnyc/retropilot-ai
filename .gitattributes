@@ -5,3 +5,5 @@
 *.data binary
 *.png binary
 *.jpg binary
+# Pictures for a website are not needed in the installed app
+docs/images/website export-ignore

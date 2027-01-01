@@ -1,0 +1,324 @@
+[
+ {
+  "file": "game-page.png",
+  "alt": "The page of a game in Game Studio",
+  "width": 1600,
+  "height": 1000,
+  "group": "Making games"
+ },
+ {
+  "file": "all-fields.png",
+  "alt": "Every setting of a game, as plain fields",
+  "width": 1600,
+  "height": 1000,
+  "group": "Making games"
+ },
+ {
+  "file": "puzzle-editor.png",
+  "alt": "The puzzle editor, which says in how many moves a board can be solved",
+  "width": 1600,
+  "height": 1000,
+  "group": "Making games"
+ },
+ {
+  "file": "track-editor.png",
+  "alt": "The track editor for racing games, which drives the race itself to check it",
+  "width": 1600,
+  "height": 1000,
+  "group": "Making games"
+ },
+ {
+  "file": "music.png",
+  "alt": "Choosing a tune for a game",
+  "width": 1600,
+  "height": 1000,
+  "group": "Making games"
+ },
+ {
+  "file": "adventure-map.png",
+  "alt": "The rooms of an adventure and how they connect",
+  "width": 1600,
+  "height": 1000,
+  "group": "Making games"
+ },
+ {
+  "file": "adventure-conversations.png",
+  "alt": "Writing a conversation in an adventure",
+  "width": 1600,
+  "height": 1000,
+  "group": "Making games"
+ },
+ {
+  "file": "adventure-events.png",
+  "alt": "What happens when a player uses things in an adventure",
+  "width": 1600,
+  "height": 1000,
+  "group": "Making games"
+ },
+ {
+  "file": "adventure-story.png",
+  "alt": "The beginning of an adventure and its main character",
+  "width": 1600,
+  "height": 1000,
+  "group": "Making games"
+ },
+ {
+  "file": "game-night-circuit.png",
+  "alt": "Night Circuit, a first-person maze shooter",
+  "width": 1152,
+  "height": 816,
+  "group": "C64 games made with it"
+ },
+ {
+  "file": "game-cavern-keys.png",
+  "alt": "Cavern Keys, a platform game",
+  "width": 1408,
+  "height": 864,
+  "group": "C64 games made with it"
+ },
+ {
+  "file": "game-last-ferry-at-midnight.png",
+  "alt": "Last Ferry at Midnight, a point-and-click adventure",
+  "width": 1408,
+  "height": 864,
+  "group": "C64 games made with it"
+ },
+ {
+  "file": "game-night-at-the-archive.png",
+  "alt": "Night at the Archive, a small adventure to start from",
+  "width": 1408,
+  "height": 864,
+  "group": "C64 games made with it"
+ },
+ {
+  "file": "game-star-patrol.png",
+  "alt": "Star Patrol, a space shooter",
+  "width": 1408,
+  "height": 864,
+  "group": "C64 games made with it"
+ },
+ {
+  "file": "game-the-quiet-depot.png",
+  "alt": "The Quiet Depot, a board puzzle with ice",
+  "width": 1408,
+  "height": 864,
+  "group": "C64 games made with it"
+ },
+ {
+  "file": "game-puzzle-enemies.png",
+  "alt": "A board puzzle with an enemy that moves when you move",
+  "width": 1152,
+  "height": 816,
+  "group": "C64 games made with it"
+ },
+ {
+  "file": "game-crm-the-game.png",
+  "alt": "CRM: The Game, a lane game",
+  "width": 1408,
+  "height": 864,
+  "group": "C64 games made with it"
+ },
+ {
+  "file": "super-crm-brothers-title.png",
+  "alt": "The title screen with the heroes",
+  "width": 1600,
+  "height": 1000,
+  "group": "Super CRM Brothers, the included browser game"
+ },
+ {
+  "file": "super-crm-brothers-menu.png",
+  "alt": "The menu",
+  "width": 1600,
+  "height": 1000,
+  "group": "Super CRM Brothers, the included browser game"
+ },
+ {
+  "file": "super-crm-brothers-ferry.png",
+  "alt": "The opening scene on the Staten Island Ferry",
+  "width": 1600,
+  "height": 1000,
+  "group": "Super CRM Brothers, the included browser game"
+ },
+ {
+  "file": "super-crm-brothers-story.png",
+  "alt": "The story",
+  "width": 1600,
+  "height": 1000,
+  "group": "Super CRM Brothers, the included browser game"
+ },
+ {
+  "file": "super-crm-brothers-level.png",
+  "alt": "The first level in New York",
+  "width": 1600,
+  "height": 1000,
+  "group": "Super CRM Brothers, the included browser game"
+ },
+ {
+  "file": "home-daytime.png",
+  "alt": "The home page in the afternoon",
+  "width": 1600,
+  "height": 1000,
+  "group": "The app"
+ },
+ {
+  "file": "library.png",
+  "alt": "The game library",
+  "width": 1600,
+  "height": 1000,
+  "group": "The app"
+ },
+ {
+  "file": "arcade-games.png",
+  "alt": "Small games to play in the browser",
+  "width": 1600,
+  "height": 1000,
+  "group": "The app"
+ },
+ {
+  "file": "virtual-controller.png",
+  "alt": "The joystick and keyboard for the C64 in the browser",
+  "width": 1600,
+  "height": 1000,
+  "group": "The app"
+ },
+ {
+  "file": "byte-school.png",
+  "alt": "Byte School, a 30-day course in C64 programming",
+  "width": 1600,
+  "height": 1000,
+  "group": "The app"
+ },
+ {
+  "file": "handbook.png",
+  "alt": "The C64 handbook",
+  "width": 1600,
+  "height": 1000,
+  "group": "The app"
+ },
+ {
+  "file": "handbook-quiz.png",
+  "alt": "The C64 quiz",
+  "width": 1600,
+  "height": 1000,
+  "group": "The app"
+ },
+ {
+  "file": "toy-box-tune-maker.png",
+  "alt": "The tune maker in the toy box",
+  "width": 1600,
+  "height": 1000,
+  "group": "The app"
+ },
+ {
+  "file": "toy-box-petscii.png",
+  "alt": "Drawing with the C64's own characters",
+  "width": 1600,
+  "height": 1000,
+  "group": "The app"
+ },
+ {
+  "file": "toy-box-title-maker.png",
+  "alt": "Making a title in C64 letters",
+  "width": 1600,
+  "height": 1000,
+  "group": "The app"
+ },
+ {
+  "file": "toy-box-maze.png",
+  "alt": "The famous one-line maze",
+  "width": 1600,
+  "height": 1000,
+  "group": "The app"
+ },
+ {
+  "file": "repair-assistant.png",
+  "alt": "The repair assistant for old machines",
+  "width": 1600,
+  "height": 1000,
+  "group": "The app"
+ },
+ {
+  "file": "settings-look.png",
+  "alt": "The looks you can choose from",
+  "width": 1600,
+  "height": 1000,
+  "group": "Looks"
+ },
+ {
+  "file": "theme-night-monitor.png",
+  "alt": "The look Night monitor",
+  "width": 1600,
+  "height": 1000,
+  "group": "Looks"
+ },
+ {
+  "file": "theme-arcade-hall.png",
+  "alt": "The look Arcade hall",
+  "width": 1600,
+  "height": 1000,
+  "group": "Looks"
+ },
+ {
+  "file": "theme-amber-office.png",
+  "alt": "The look Amber office",
+  "width": 1600,
+  "height": 1000,
+  "group": "Looks"
+ },
+ {
+  "file": "theme-paper.png",
+  "alt": "The look Paper, a light one",
+  "width": 1600,
+  "height": 1000,
+  "group": "Looks"
+ },
+ {
+  "file": "phone-welcome.png",
+  "alt": "The welcome page on a phone",
+  "width": 780,
+  "height": 1560,
+  "group": "On a phone"
+ },
+ {
+  "file": "phone-library.png",
+  "alt": "The library on a phone",
+  "width": 780,
+  "height": 1560,
+  "group": "On a phone"
+ },
+ {
+  "file": "phone-controller.png",
+  "alt": "The joystick on a phone",
+  "width": 780,
+  "height": 1560,
+  "group": "On a phone"
+ },
+ {
+  "file": "phone-game-studio.png",
+  "alt": "Game Studio on a phone",
+  "width": 780,
+  "height": 1560,
+  "group": "On a phone"
+ },
+ {
+  "file": "phone-arcade.png",
+  "alt": "The arcade on a phone",
+  "width": 780,
+  "height": 1560,
+  "group": "On a phone"
+ },
+ {
+  "file": "phone-handbook.png",
+  "alt": "The C64 handbook on a phone",
+  "width": 780,
+  "height": 1560,
+  "group": "On a phone"
+ },
+ {
+  "file": "phone-web-game.png",
+  "alt": "A C64 game as a web page, with touch controls",
+  "width": 1170,
+  "height": 1992,
+  "group": "On a phone"
+ }
+]
