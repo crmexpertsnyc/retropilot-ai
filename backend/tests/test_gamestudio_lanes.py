@@ -857,7 +857,8 @@ def test_a_person_draws_a_picture_again(web, engine):
     new = r.json()
     assert new["spec"]["sprites"] == {pic["id"]: square} and new["version"] == 2  # what is like the original is not kept
     assert any(pic["id"] in c for c in new["versions"][-1]["changes"] + new["versions"][0]["changes"])
-    before, after = (assemble(engines.ENGINES[engine].generate(engines.load(x["spec"])))[0] for x in (g, new))
+    kind = engines.ENGINES[engine]
+    before, after = (assemble(kind.generate(engines.load(x["spec"])), kind)[0] for x in (g, new))
     assert before != after and bytes([0xAA] * 3) * 3 in after
     assert release.cover(engines.load(g["spec"])) != release.cover(engines.load(new["spec"]))
     again = web.get(f"{at}/drawings").json()
