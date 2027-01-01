@@ -571,7 +571,7 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
 - Fixed on the way: the quick check could call a sound 3D game broken ("wrote into the program itself") when the one byte the sounds keep among the
   code stood above `$2000`. That depended only on how large the game was. The game itself was fine.
 
-### Enemies in puzzle games (after 0.41.0, not released)
+### Enemies in puzzle games (0.41.0)
 
 - Puzzle engine 1.3.0: after each move of the player every enemy goes one cell over floor, or turns round. They stand in the way like a wall. When one
   gets the player, the game says so and takes that move back. At most six on a board.

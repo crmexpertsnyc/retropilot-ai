@@ -42,7 +42,7 @@ picture model (C). A and most of B and C can be built without them.
 | **Steps to the side** in the 3D Studio | Built in 0.41.0 |
 | **Two players who take turns** in the 3D Studio | Built in 0.41.0 |
 | **A time limit** in puzzle games | Built in 0.41.0 |
-| **Enemies** in puzzle games | Built after 0.41.0, not released yet |
+| **Enemies** in puzzle games | Built in 0.41.0 |
 | **Teleporters** in puzzle games | Built in 0.41.0 |
 | **A boss** in the 3D Studio | Built in 0.41.0 |
 | **Hidden doors** in the 3D Studio | Built in 0.41.0 |

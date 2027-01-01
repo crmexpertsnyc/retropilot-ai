@@ -29,8 +29,8 @@ Not affiliated with Commodore. *Formerly C64 Ultimate AI Console.*
 |---|---|
 | ![The keeper of the last gate is hit by a shot in a 3D maze, with stars for the hits it still takes](docs/images/screens/new-3d-boss.png) | ![A car in FIVE ROADS HOME shoots at the cars in front of it](docs/images/screens/new-racing.png) |
 | **3D Studio: a boss at the way out**, hidden doors, a heavy blaster, steps to the side, and two players who take turns. | **Racing: shots that make a rival spin**, and fuel with filling stations on the road. |
-| ![The puzzle board THE SHORT CUT with two teleporters](docs/images/screens/new-puzzle.png) | **Ask for it in a sentence.** "A first-person shooter with a boss, hidden doors and strafing", "a race with 5 shots and fuel", "a puzzle with teleporters and a time limit". Games you saved before stay as they are until you ask for more. |
-| **Puzzles: teleporters**, and a time limit for each move if you want one. | |
+| ![The puzzle board THE SHORT CUT with two teleporters](docs/images/screens/new-puzzle.png) | **Ask for it in a sentence.** "A first-person shooter with a boss, hidden doors and strafing", "a race with 5 shots and fuel", "a puzzle with teleporters and enemies". Games you saved before stay as they are until you ask for more. |
+| **Puzzles: teleporters, enemies that move when you move**, and a time limit if you want one. | |
 
 The pictures are from the VICE emulator; the 3D one shows a small room made for it. [All releases](https://github.com/crmexpertsnyc/retropilot-ai/releases)
 
