@@ -169,8 +169,10 @@ def generate(spec: MazeSpec, first: int = 0) -> str:
     many, boss = range(len(lv)), spec.boss_name or "THE KEEPER"
     two = spec.two_players and not first  # to try a maze, one player is enough
     help_ = ["UP AND DOWN: WALK", "LEFT AND RIGHT: TURN", "FIRE: SHOOT"]
+    if spec.sidestep:
+        help_[2] = "FIRE: SHOOT - DOWN AND SIDE: SIDESTEP"
     if two:  # room for the choice below
-        help_ = ["UP, DOWN: WALK - LEFT, RIGHT: TURN", "FIRE: SHOOT"]
+        help_ = ["UP, DOWN: WALK - LEFT, RIGHT: TURN", help_[2]]
     # ---- texts: row, column (None: in the middle), color, text. While playing only the colors 0 to 7 are possible
     title = [
         (1, None, grey, spec.presents or " "),
@@ -274,7 +276,7 @@ def generate(spec: MazeSpec, first: int = 0) -> str:
         "SPCROSS": pic["cross"],
     }
     const |= {m[0]: len(title) + i for i, m in enumerate(more) if m[0]}
-    engine = source(HERE / "engine.asm", "two" if two else "one")
+    engine = source(HERE / "engine.asm", "two" if two else "one", "side" if spec.sidestep else "")
     engine = engine.replace("; <DDA>\n", view.rays()).replace("; <DRAW>\n", view.columns())
     look = [LOOK[x["look"]] for x in lv]
     songs = [music.compose(spec.music_seed, spec.mood, 8), music.compose(spec.music_seed + 1, spec.mood, 8)]

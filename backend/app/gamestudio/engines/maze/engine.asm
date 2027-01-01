@@ -1,4 +1,4 @@
-; RetroPilot engine: maze seen from inside, version 1.5.0. Copyright (c) the RetroPilot authors, MIT license.
+; RetroPilot engine: maze seen from inside, version 1.6.0. Copyright (c) the RetroPilot authors, MIT license.
 ; A maze of 16 by 16 cells on the Commodore 64: walk, shoot, find keys, open doors, reach the way out.
 ; One picture takes two to four pictures of the television. "tick" keeps the time, the music and the button in between.
 ; The part below "GENERATED" (settings, mazes, art, tables, music, texts) is written for each game from its design.
@@ -1383,6 +1383,33 @@ wk9:    LDA my
         RTS
 
 move:   LDA joy
+; if side
+        AND #2                  ; down with left or right: a step to that side
+        BEQ mv0
+        LDA joy
+        AND #12
+        BEQ mv0
+        LDA hdh
+        LSR A
+        LDA hdl
+        ROR A
+        TAX
+        LDA #0                  ; when it turns again, slowly at first
+        STA turn
+        LDA joy
+        AND #8
+        BEQ ms1
+        TXA
+        CLC
+        ADC #64
+        JMP ms2
+ms1:    TXA
+        SEC
+        SBC #64
+ms2:    TAX
+        JMP mv4
+mv0:    LDA joy
+; endif
         AND #4
         BEQ mv1
         LDA hdl

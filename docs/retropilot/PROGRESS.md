@@ -562,3 +562,11 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
   has three for each race. A game without shots plays as before, with fire as gas.
 - The studio's own driver never shoots, so every track can still be finished well enough without a hit.
 - Not checked: people playing it, and how strong a hit should be.
+
+### Steps to the side in the 3D Studio (after 0.40.0, not released)
+
+- Maze engine 1.6.0: the joystick down together with left or right steps to that side. Fire with left or right still turns, because that is how one aims.
+- On in new games and in NIGHT CIRCUIT. Saved games keep walking back in a curve until somebody asks ("add sidesteps") or ticks the box.
+- Not checked: people playing it.
+- Fixed on the way: the quick check could call a sound 3D game broken ("wrote into the program itself") when the one byte the sounds keep among the
+  code stood above `$2000`. That depended only on how large the game was. The game itself was fine.

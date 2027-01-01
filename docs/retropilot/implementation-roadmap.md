@@ -39,6 +39,7 @@ picture model (C). A and most of B and C can be built without them.
 | **A second weapon** in the 3D Studio | Built after 0.40.0, not released yet |
 | **Shots** in the Racing Studio | Built after 0.40.0, not released yet |
 | **Fuel** in the Racing Studio | Built after 0.40.0, not released yet |
+| **Steps to the side** in the 3D Studio | Built after 0.40.0, not released yet |
 | **Two players who take turns** in the 3D Studio | Built after 0.40.0, not released yet |
 | **A time limit** in puzzle games | Built after 0.40.0, not released yet |
 | **Teleporters** in puzzle games | Built after 0.40.0, not released yet |

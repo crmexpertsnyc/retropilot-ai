@@ -1,6 +1,6 @@
 # Maze engine for the C64: a shooter seen from inside
 
-Version 1.5.0, MIT license, original code and art. The player walks through mazes that are seen through their own eyes, shoots machines, finds
+Version 1.6.0, MIT license, original code and art. The player walks through mazes that are seen through their own eyes, shoots machines, finds
 keys and looks for the way out. Nothing in it comes from another game: no map, picture, name, tune or line of code.
 
 ## Files
@@ -46,6 +46,11 @@ the way out of the last maze made by lot (`layout.guard`).
 
 The heavy blaster (`H`) makes every hit count twice, also on the boss, and gives 10 shots. It is kept from maze to maze until a life is lost. `blaster`
 puts one into the middle maze made by lot (`layout.arm`), always where nobody needs a hidden door.
+
+## Steps to the side
+
+With `sidestep` down together with left or right moves the player at a right angle to where they look, as fast as walking and with the same test for
+walls. Nobody turns meanwhile. Without it down and left walks back in a curve, as games before version 1.6.0 do.
 
 ## Two players
 
