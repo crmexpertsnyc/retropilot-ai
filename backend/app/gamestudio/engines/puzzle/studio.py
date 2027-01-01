@@ -191,6 +191,11 @@ def manual(spec: PuzzleSpec) -> str:
         ("^v<>", "Arrow", "Can only be entered the way it points. Crates can't go there"),
         ("E", "Way out", "Its door is open when it shines white"),
     )
+    clock = (
+        "There are no lives to lose, but there is a clock at the top right. When it is at 0:00, the board begins again."
+        if spec.seconds
+        else "There is no time limit and there are no lives to lose."
+    )
     things = "\n".join(f"| {n} | {what} |" for letters, n, what in known if any(c in cells for c in letters))
     return f"""# {spec.title}
 
@@ -202,7 +207,7 @@ def manual(spec: PuzzleSpec) -> str:
 
 - The joystick moves you one cell at a time.
 - **Fire takes a move back.** Hold it to take back more. Nothing is ever lost.
-- Find every gem, then go to the way out. There is no time limit and there are no lives to lose.
+- Find every gem, then go to the way out. {clock}
 - RUN/STOP stops the game: fire goes on, up begins the board again, down goes back to the title.
 - On the title, left and right choose the board you begin with. There are {spec.levels}.
 
@@ -235,7 +240,8 @@ def listing(spec: PuzzleSpec) -> dict[str, str]:
     return {
         "kind": "puzzle game",
         "tags": "commodore-64, puzzle, retro, 8-bit, brain-teaser, homebrew",
-        "content": f"{spec.levels} boards with {told}, solved in {moves[0]} to {moves[-1]} moves",
+        "content": f"{spec.levels} boards with {told}, solved in {moves[0]} to {moves[-1]} moves"
+        + (", against the clock" if spec.seconds else ""),
     }
 
 

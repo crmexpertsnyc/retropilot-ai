@@ -37,8 +37,8 @@ const KINDS: Record<string, GameKind> = {
   },
   'puzzle': {
     texts: [...TITLE, ['presents', 'Line above the title', 38]], lists: [['win_lines', (i) => `When you win, line ${i + 1}`, 4, 38]],
-    numbers: [['levels', 'Boards', 1, 20]], extraLife: '', wish: 'Board 3 should be harder',
-    hint: '“add 2 boards”, “make board 3 harder”, “another board 4”, “without cracks” or “make board 2 look like a garden”', levels: 'Boards',
+    numbers: [['levels', 'Boards', 1, 20], ['seconds', 'Seconds for each move (0: no time limit)', 0, 20]], extraLife: '', wish: 'Board 3 should be harder',
+    hint: '“add 2 boards”, “make board 3 harder”, “another board 4”, “without cracks”, “with a time limit” or “make board 2 look like a garden”', levels: 'Boards',
   },
   'racing': {
     texts: [...TITLE, ['presents', 'Line above the title', 38]], lists: [['win_lines', (i) => `When you win, line ${i + 1}`, 4, 38]],
