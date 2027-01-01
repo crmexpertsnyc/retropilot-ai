@@ -3,6 +3,7 @@
 import hashlib
 import json
 import random
+import re
 import shutil
 import subprocess
 
@@ -900,13 +901,22 @@ def test_a_level_tells_what_it_teaches_when_it_is_done():
 
 
 def test_the_largest_game_still_fits():
+    """Twelve heroes, twelve levels of eight screens, everything a game can have, and as many lines of text as are allowed."""
     plan = []
     for x in crm().plan[:4] * 3:
-        rooms = [list(r) for r in x.rooms]
-        plan.append({**x.model_dump(), "signs": [], "rooms": (rooms[:1] + rooms[1:-1] * 8)[:7] + rooms[-1:]})
-    d = {**crm().model_dump(), "plan": plan, "levels": 12, "heroes": CREW}
+        plain = [[r.replace("D", ".") for r in q] for q in x.rooms]
+        rooms = [list(q) for q in (plain[:1] + plain[1:-1] * 8)[:7] + plain[-1:]]
+        for n in (0, 7):  # two hidden doors on the ground, beside the start and the exit
+            at = rooms[n][8].index("P") + 1 if n == 0 else rooms[n][8].index("E") - 1
+            rooms[n][8] = rooms[n][8][:at] + "D" + rooms[n][8][at + 1 :]
+        own = {"signs": [], "rooms": rooms, "lesson": ["A" * 38] * 3, "secrets": [["B" * 36] * 3] * 2}
+        plan.append({**x.model_dump(), **own})
+    d = {**crm().model_dump(), "plan": plan, "levels": 12, "heroes": CREW, "two_players": True, "throwing": True}
     assert len(CREW) == 12  # as many as the engine takes
-    assert len(build(PlatformSpec(**d)).prg) < 0x9800
+    made = build(PlatformSpec(**d))
+    assert 0x9800 < len(made.prg) < 0xB800  # it goes on behind the BASIC ROM
+    texts = [k for k in made.symbols if re.fullmatch(r"tx\d+", k)]
+    assert 200 < len(texts) <= 256  # a number of a text is one byte
 
 
 # ------------------------------------------------------------------ two players

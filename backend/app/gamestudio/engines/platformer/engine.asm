@@ -1159,6 +1159,10 @@ goready:
         STA bspeed
         LDA #0
         STA allgot
+; if secrets
+        STA secf
+        STA insec
+; endif
 ; if two
         JSR goeson
 ; else
@@ -1267,6 +1271,12 @@ dp0:    LDA pdead
         JMP trouble
 dp1:    JSR clock
         INC rtime
+; if secrets
+        JSR dosecret
+        BCC dp7
+        JMP dp3
+dp7:
+; endif
         JSR jump
         JSR climber
         BCS dp6
@@ -1306,7 +1316,12 @@ dp3:    JSR hud
 dp4:    RTS
 
 ; one second less every 50 steps
-clock:  DEC ticks
+clock:
+; if secrets
+        LDA insec
+        BNE ck9
+; endif
+        DEC ticks
         BNE ck9
         LDA #50
         STA ticks
@@ -1397,6 +1412,10 @@ goclear:
         JSR points
 gc1:    LDA #5
         JSR sfx
+; if quiz
+        LDA #0
+        STA qst
+; endif
         JSR clear
         LDX #TCLEAR
         JSR printall
@@ -1441,6 +1460,12 @@ gc4:    LDA num+1,X
         RTS
 
 doclear:
+; if quiz
+        LDA qst
+        BEQ cl5
+        JMP doquiz
+cl5:
+; endif
         LDA timer
         CMP #200                ; not at once: somebody may still be hitting the button
         BCS cl1
@@ -1454,7 +1479,14 @@ cl1:
 ; endif
         DEC timer
         BNE cl3
-cl2:    INC level
+cl2:
+; if quiz
+        LDX level
+        LDA qzright,X           ; 255: nothing is asked here
+        BMI onward
+        JMP goquiz
+; endif
+onward: INC level
         LDA level
         CMP #NLEVELS
         BEQ gowin

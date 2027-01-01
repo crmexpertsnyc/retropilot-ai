@@ -7,7 +7,8 @@
  "presents": "CRM EXPERTS ONLINE PRESENTS",
  "author": "A RETROPILOT.AI PRODUCTION",
  "difficulty": "easy",
- "lives": 5, "two_players": true,
+ "lives": 5,
+ "two_players": true,
  "scroll": true,
  "ladders": true,
  "moving_platforms": true,
@@ -155,7 +156,7 @@
      "............K.......",
      "..........=====.....",
      "....o...............",
-     "...====.........o...",
+     "...====.........o.D.",
      "..............=====.",
      ".........w..........",
      "########....########",
@@ -165,7 +166,7 @@
      "....................",
      "....................",
      "....................",
-     "......ooo...........",
+     "......oooD..........",
      ".....=====..........",
      ".............o......",
      "............====....",
@@ -222,6 +223,32 @@
     "CRM EXPERTS ONLINE",
     "WE HELP YOU BUILD YOUR",
     "CRM AND ERP SYSTEM"
+   ],
+   "quiz": {
+    "ask": [
+     "WHO HELPS YOU BUILD YOUR CRM",
+     "AND ERP SYSTEM?"
+    ],
+    "answers": [
+     "KING EXCELIUS",
+     "CRM EXPERTS ONLINE",
+     "A BIGGER SPREADSHEET"
+    ],
+    "right": 1
+   },
+   "secrets": [
+    [
+     "SYSTEMS INTEGRATION",
+     "CRM EXPERTS ONLINE CONNECTS THE",
+     "TOOLS YOU HAVE, SO THEY SHARE",
+     "THEIR DATA."
+    ],
+    [
+     "MANAGED SERVICES",
+     "CRM EXPERTS ONLINE LOOKS AFTER YOUR",
+     "CRM AND ERP WHEN THE PROJECT",
+     "IS DONE."
+    ]
    ]
   },
   {
@@ -261,7 +288,7 @@
      "....................",
      "....................",
      "....................",
-     ".....ooo............",
+     ".....oooD...........",
      "....=====H..........",
      ".........H.....o....",
      ".........H....====..",
@@ -274,7 +301,7 @@
      "....................",
      "....................",
      "....................",
-     "..........K.........",
+     "..........K.D.......",
      ".........====.......",
      "....oo..............",
      "...====..f..........",
@@ -338,6 +365,30 @@
     "ENGAGEPROCRM.AI",
     "RUNS YOUR STORE FOR YOU: GOOGLE",
     "REVIEWS, E-MAILS, WEBSITE AND MORE"
+   ],
+   "quiz": {
+    "ask": [
+     "WHAT DOES ENGAGEPROCRM DO",
+     "FOR A STORE?"
+    ],
+    "answers": [
+     "IT COUNTS THE CHAIRS",
+     "IT HIDES THE REVIEWS",
+     "IT AUTOMATES THE DAILY WORK"
+    ],
+    "right": 2
+   },
+   "secrets": [
+    [
+     "OFFLINE FOUNDER",
+     "IT KEEPS A BUSINESS WORKING WHEN",
+     "THE INTERNET OR THE CLOUD IS DOWN."
+    ],
+    [
+     "RETROPILOT",
+     "IT HELPS PEOPLE MAKE NEW GAMES IN",
+     "THE OLD STYLE. THIS IS ONE OF THEM."
+    ]
    ]
   },
   {
@@ -364,7 +415,7 @@
      "....................",
      "....................",
      "....................",
-     ".......K............",
+     "......DK............",
      "......===H..........",
      ".........H..........",
      "..o......H......o...",
@@ -377,7 +428,7 @@
      "....................",
      "....................",
      "....................",
-     "........o.o.........",
+     "........o.oD........",
      ".......=====........",
      "....................",
      "...o.........m......",
@@ -434,6 +485,31 @@
     "CRMCOPILOT.AI",
     "FINDS YOUR NEXT CUSTOMER ON THE WEB",
     "AND PUTS THE LEAD IN YOUR CRM"
+   ],
+   "quiz": {
+    "ask": [
+     "WHAT DOES CRMCOPILOT FIND",
+     "FOR YOU?"
+    ],
+    "answers": [
+     "YOUR NEXT CUSTOMER",
+     "YOUR LOST PAPERCLIPS",
+     "MORE THINGS TO TYPE"
+    ],
+    "right": 0
+   },
+   "secrets": [
+    [
+     "SIGNAL STUDIO",
+     "A PART OF CRMCOPILOT. IT WATCHES FOR",
+     "BUYING SIGNALS AND SHOWS WHO MAY",
+     "NEED YOU NEXT."
+    ],
+    [
+     "DATACOPILOT",
+     "IN DEVELOPMENT: IT WILL CLEAN, CHECK",
+     "AND COMPLETE YOUR CUSTOMER DATA."
+    ]
    ]
   },
   {
@@ -476,7 +552,7 @@
      "..o.................",
      ".===......u.........",
      "....................",
-     "..............oo....",
+     "..............ooD...",
      ".............====...",
      ".....s..............",
      "########....########",
@@ -502,7 +578,7 @@
      "........o.o.........",
      ".......=====........",
      "....................",
-     "...o..........oo....",
+     "...o..........ooD...",
      "..===........====...",
      "........f.......E...",
      "####################",
@@ -550,6 +626,30 @@
     "OUTREACHCOPILOT.AI",
     "TURNS BUYING SIGNALS INTO",
     "PERSONAL LINKEDIN MESSAGES"
+   ],
+   "quiz": {
+    "ask": [
+     "WHAT DOES OUTREACHCOPILOT HELP",
+     "YOU WITH?"
+    ],
+    "answers": [
+     "SENDING FAXES",
+     "STARTING A CONVERSATION",
+     "SORTING PIVOT TABLES"
+    ],
+    "right": 1
+   },
+   "secrets": [
+    [
+     "ANSWER ENGINE OPTIMIZATION",
+     "PEOPLE ASK AI WHAT TO BUY. AEO HELPS",
+     "YOUR BUSINESS TO BE IN THE ANSWER."
+    ],
+    [
+     "FOUNDERS ON AIR",
+     "A PODCAST STUDIO AND A COMMUNITY FOR",
+     "FOUNDERS: FOUNDERSONAIR.CLUB"
+    ]
    ]
   },
   {
@@ -576,7 +676,7 @@
      "....................",
      "....................",
      "....................",
-     ".....K..............",
+     "....DK..............",
      "....====H...........",
      "........H.....oo....",
      "........H....====...",
@@ -592,7 +692,7 @@
      "......ooo...........",
      ".....=====..........",
      ".............L......",
-     "...oo.......====....",
+     "..Doo.......====....",
      "..====..............",
      ".........j..........",
      "####################",
@@ -639,6 +739,31 @@
     "REVENUE OS BY ELEVAIT IQ",
     "AI AGENTS, AUTOMATION AND YOUR CRM",
     "WORK AS ONE SYSTEM"
+   ],
+   "quiz": {
+    "ask": [
+     "WHAT WORKS TOGETHER",
+     "IN REVENUE OS?"
+    ],
+    "answers": [
+     "AGENTS, AUTOMATION AND CRM",
+     "SLIMES, TWINS AND GOBLINS",
+     "20 YEARS OF SPREADSHEETS"
+    ],
+    "right": 0
+   },
+   "secrets": [
+    [
+     "AI AGENT STUDIO",
+     "ELEVAIT IQ BUILDS AND RUNS AI AGENTS",
+     "FOR SALES, MARKETING, FINANCE, IT",
+     "AND MORE, WITH PEOPLE IN CHARGE."
+    ],
+    [
+     "ELEVAIT OS",
+     "IN DEVELOPMENT: ALL YOUR COMPUTERS",
+     "AND AI AGENTS ON ONE SCREEN."
+    ]
    ]
   }
  ]

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { beep } from './beep'
+import { onC64 } from '../services/webGame'
 import { GAMES, H, INK, NO_PAD, W, text } from './games'
 import type { Game, Pad, World } from './games'
 import { keep, kept } from './kept'
@@ -126,6 +127,7 @@ export function ArcadePage() {
         <a className="arcade-big" href="/games/super-crm-brothers/index.html">
           <img src="/intro/ferry.webp" width={960} height={600} alt="" />
           <span><strong>Super CRM Brothers</strong> The big one: twelve heroes, New York, and a story. Opens on its own page.</span></a>
+        <p><Link className="btn" to={onC64('super-crm-brothers')}>Play it on my C64 Ultimate</Link></p>
         <div className="arcade-list">{GAMES.map((g) => { const m = medalOf(g.id, mine.best[g.id] ?? 0); return (
           <Link key={g.id} to={`?game=${g.id}`} className="arcade-game"><Still game={g} /><strong>{g.name}{m && <> <MedalSign medal={m} /></>}</strong>
             <span className="muted small">{g.text}{mine.best[g.id] ? ` Best: ${mine.best[g.id]}` : ''}</span></Link>) })}</div>

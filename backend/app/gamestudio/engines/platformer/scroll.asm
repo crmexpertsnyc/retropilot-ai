@@ -367,13 +367,24 @@ dr1:    STA est,X
         INX
         CPX #NFOE
         BNE dr1
+; if secrets
+        JSR secdoors
+; else
         JSR putsigns
+; endif
         LDY level
         LDX lvtheme,Y
         LDA thbdlo,X
         STA bdptr
         LDA thbdhi,X
         STA bdptr+1
+; if secrets
+        LDA insec               ; nothing far behind a secret room
+        BEQ dr1b
+        LDA #0
+        STA bdptr+1
+dr1b:
+; endif
         JSR setsplit
         LDA #39
         STA colno

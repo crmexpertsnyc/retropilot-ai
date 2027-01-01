@@ -402,3 +402,21 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
   Pipeline Run stays as it was. A game without it is the same, byte for byte, as in 0.35.0.
 - The picture of what is thrown can be drawn again and colored in the picture editor.
 - **Open:** seen in VICE (PAL) and in the test machine (PAL and NTSC); not played by people, sound not heard.
+
+## Super CRM Brothers: the way to the C64 (0.37.0)
+
+- The owner looked for a way to play the browser game on a C64 Ultimate and found none, although CRM Quest: Pipeline Run exists. Now the title page of the
+  browser game has a button "Play on your C64 Ultimate" (only inside RetroPilot, not in copies on the web, never during play), and there are links in the
+  Arcade, on the start page, in the Game Studio and in the search.
+- The page `/play-on-c64/super-crm-brothers` builds the example once, starts it on the connected C64, or gives the files for a USB stick. It says what
+  the C64 game does not have. No new API: it uses the example, build, start and copy that were there.
+- Platformer engine 1.8.0, `quiz.asm`: a level can end with a question about its lesson. Up and down choose, fire answers; right at the first try gives
+  1,000 points, a wrong answer can be tried again, and without one the game goes on after about 20 seconds. CRM Quest: Pipeline Run asks one after each
+  of its five levels. The level editor of the Game Studio changes, adds and removes them. This runs on every C64.
+- A platform game may now go on behind the BASIC ROM (up to $BFFF, as racing games do): twelve levels with twelve questions and twelve heroes did not
+  fit before. Seen in VICE with the last question behind the ROM. The test player answers the questions too.
+- `secret.asm`: a hidden door (`D`) in a level that scrolls leads to a secret room with coins and a card. CRM Quest has two in each of its five levels,
+  with the ten cards of the browser game. The studio refuses a door that can't be reached. Doors are drawn in the level editor like any block.
+- All this fits into ordinary memory, with about 13 KB left in CRM Quest. The extra memory of the Ultimate is meant for what does not fit: large
+  pictures between the levels, for example.
+- **Open:** tried with the simulated C64 only. A larger version for the C64 Ultimate alone, with its extra memory, is asked for and not built.

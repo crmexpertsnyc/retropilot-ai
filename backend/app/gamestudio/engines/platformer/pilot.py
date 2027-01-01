@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 
-from ...logic import Machine
+from ...logic import DOWN, FIRE, UP, Machine
 from .model import BOSS, COIN, COLS, DOOR, KEY, LIFT_X, LIFTS, ROWS, WIDTH, Body, Boss, Foe, Scene, Wide, meets_boss, way, width
 
 
@@ -127,11 +127,21 @@ def _plan_wide(here: Body, there: Scene, first: bool) -> list[int]:
     return [0] * 10
 
 
+def answer(mem: bytearray, y: dict[str, int]) -> int:
+    """The right answer to the question after a level. The joystick rests in between: only a new push counts."""
+    if mem[y["joy"]] & 31:
+        return 0
+    at, right = mem[y["qat"]], mem[y["qzright"] + mem[y["level"]]]
+    return DOWN if at < right else UP if at > right else FIRE
+
+
 def pilot(m: Machine) -> int:
     y, mem = m.symbols, m.memory
     if "way" not in m.__dict__:
         m.__dict__["way"] = Way()
     me: Way = m.__dict__["way"]
+    if mem[y["state"]] == 3 and "qst" in y and mem[y["qst"]] == 1:
+        return answer(mem, y)
     if mem[y["state"]] != 2 or mem[y["pdead"]]:
         me.todo, me.expect, me.last = [], None, (-1, -1, -1)
         return 0

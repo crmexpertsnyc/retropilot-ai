@@ -11,6 +11,7 @@ from . import HERE, LOOKS, PALETTES, THING_COLORS, THINGS, colors, drawings, lev
 from .design import PlatformLevel, PlatformSpec, auto_plan, change, from_text, level_changes, matches, short, unnamed
 from .pilot import pilot, plan
 
+MOST_BYTES = 0xC000 - 0x0801  # its memory begins there; the program uses the RAM behind the BASIC ROM
 Spec, Level = PlatformSpec, PlatformLevel
 # id, what the test says, joystick, pictures, and whether the place grows
 MOVES = (

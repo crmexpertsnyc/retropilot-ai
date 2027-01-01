@@ -86,6 +86,7 @@ export function CommandPalette({ canInput }: { canInput: boolean }) {
     add('fixes', 'Known fixes', 'games that had a problem', say('known fixes'))
     if (status?.connected) add('release', 'Release all keys and joysticks', '', say('release all'))
     add('lucky', 'Surprise me', 'a random arcade game', go(`/arcade?game=${GAMES[Math.floor(Math.random() * GAMES.length)].id}`))
+    add('crm-c64', 'Play Super CRM Brothers on my C64', 'CRM Quest: Pipeline Run', go('/play-on-c64/super-crm-brothers'))
     add('look', 'Change the look', 'font, light or dark, colour, text size', show('look'))
     add('daily', 'Game of the day', 'arcade', go('/arcade?daily=1'))
     if (look().ui !== 'legacy') add('saver', 'Start the screen saver', 'any key ends it', () => { setOpen(false); window.setTimeout(startSaver) })

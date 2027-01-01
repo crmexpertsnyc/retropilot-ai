@@ -79,7 +79,8 @@ export function WelcomePage() {
             <p>All your C64 games in one library, with covers and saved games. Start one on the real C64 Ultimate{BROWSER_PLAY ? ' or in the browser' : ''}.
               Super CRM Brothers is included, with twelve heroes to choose from.</p>
             {go('/library', 'Open the library')}{' '}
-            {ready !== false && <a href="/games/super-crm-brothers/index.html">Play Super CRM Brothers</a>}
+            {ready !== false && <a href="/games/super-crm-brothers/index.html">Play Super CRM Brothers</a>}{' '}
+            {ready !== false && go('/play-on-c64/super-crm-brothers', 'Play it on your C64')}
           </div>
         </section>
 

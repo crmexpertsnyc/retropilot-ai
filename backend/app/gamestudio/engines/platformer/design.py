@@ -11,7 +11,7 @@ import zlib
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
 from ... import assets
 from ...spec import (
@@ -42,7 +42,7 @@ WORDS += r"|\bsprings?\b|\bcoins?\b|\bkeys?\b|\bcaves?\b|\bcastles?\b|\bside.?vi
 SURE = r"\bplatform(?:er|ers| games?)\b|\b(?:run and jump|jump and run|jump'?n'?run)\b"
 MAX_LEVELS, MAX_ROOMS, MAX_FOES, MAX_COINS, MAX_KEYS = 12, 5, 6, 99, 9
 MAX_WIDE = 8  # screens in a level that scrolls
-TILES = ".#=^oKESLPwjfsHmuB"
+TILES = ".#=^oKESLPwjfsHmuBD"
 Theme = Literal["auto", "woods", "cave", "castle", "snow", "works", "city", "harbor"]
 THEMES: tuple[Theme, ...] = ("woods", "cave", "castle", "snow", "works", "city", "harbor")
 IN_TURN = THEMES[:5]  # what "auto" goes through
@@ -50,6 +50,8 @@ SKYLINES = ("city", "harbor")  # those with something far behind them, when the 
 MOST_LOOKS = 4  # in one game, when a skyline is among them: there are only 256 characters
 MOST_HEROES, MOST_SIGNS, SIGN_CELLS = 12, 24, 240
 MOST_LESSON, LESSON_WIDE = 4, 38
+ANSWER_WIDE = 28
+MOST_SECRETS, SECRET_WIDE = 2, 36  # hidden doors in a level, and the letters in a line of what stands behind them
 HERO_PICTURES = ("hero0", "hero1", "hero2", "herojump", "herodead", "heroclimb")
 COPIES = {f"{p}_{n}": p for n in range(2, MOST_HEROES + 1) for p in HERO_PICTURES}  # the other heroes begin as the first one
 THEME_WORDS = (
@@ -117,6 +119,33 @@ class Sign(BaseModel):
         return (max(map(len, self.text.split("|"))) + 1) // 2
 
 
+class Quiz(BaseModel):
+    """A question after a level, about what it taught."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ask: list[str] = Field(min_length=1, max_length=2, description="the question, one or two lines of at most 38 letters")
+    answers: list[str] = Field(min_length=2, max_length=3, description="at most 28 letters each")
+    right: int = Field(0, ge=0, le=2, description="which answer is right, from 0")
+
+    @field_validator("ask", "answers")
+    @classmethod
+    def _letters(cls, v: list[str], info: ValidationInfo) -> list[str]:
+        most = LESSON_WIDE if info.field_name == "ask" else ANSWER_WIDE
+        v = [" ".join(assets.clean(x).split()) for x in v]
+        if not v[0] or info.field_name == "answers" and not all(v):
+            raise ValueError("a question and each answer need letters")
+        if any(len(x) > most for x in v):
+            raise ValueError(f"at most {most} letters in a line")
+        return v
+
+    @model_validator(mode="after")
+    def _there(self) -> Quiz:
+        if self.right >= len(self.answers):
+            raise ValueError("the right answer has to be one of the answers")
+        return self
+
+
 class PlatformLevel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -127,13 +156,18 @@ class PlatformLevel(BaseModel):
     boss_hits: int = Field(3, ge=1, le=6, description="how often a boss (B) has to be jumped on")
     signs: list[Sign] = Field([], max_length=MOST_SIGNS, description="letters behind the level, in games that scroll")
     lesson: list[str] = Field([], max_length=MOST_LESSON, description="what the player learns, shown when the level is done")
+    secrets: list[list[str]] = Field(
+        [], max_length=MOST_SECRETS, description="what stands in the secret rooms behind the hidden doors (D), from left to right"
+    )
+    quiz: Quiz | None = Field(None, description="a question about what the player learned, asked after the level")
     rooms: list[list[str]] = Field(
         min_length=1,
         max_length=MAX_WIDE,
         description="screens from left to right, each 11 rows of 20 letters: . nothing, # ground, = platform to jump through "
         "from below, ^ spikes, o coin, K key, E door (last screen), S spring, L life, P start (first screen), "
         "w walker, j jumper, f flyer, s spiky, H ladder, m platform that moves to the sides, u platform that moves up and down, "
-        "B boss, at most one, in the last screen, with ground below it",
+        "B boss, at most one, in the last screen, with ground below it, D hidden door to a secret room, at most two, only "
+        "in games that scroll",
     )
 
     @field_validator("name")
@@ -148,6 +182,14 @@ class PlatformLevel(BaseModel):
         if any(len(x) > LESSON_WIDE for x in v):
             raise ValueError(f"a line of what the player learns has at most {LESSON_WIDE} letters")
         return v if any(v) else []
+
+    @field_validator("secrets")
+    @classmethod
+    def _cards(cls, v: list[list[str]]) -> list[list[str]]:
+        v = [[" ".join(assets.clean(x).split()) for x in card] for card in v]
+        if any(len(card) > MOST_LESSON or any(len(x) > SECRET_WIDE for x in card) for card in v):
+            raise ValueError(f"a secret room has at most {MOST_LESSON} lines of {SECRET_WIDE} letters")
+        return v
 
     @field_validator("rooms")
     @classmethod
@@ -168,6 +210,8 @@ class PlatformLevel(BaseModel):
             raise ValueError("a level needs one start, in its first screen")
         if [x.count("E") for x in everything] != [0] * (len(v) - 1) + [1]:
             raise ValueError("a level needs one door, in its last screen")
+        if sum(x.count("D") for x in everything) > MOST_SECRETS:
+            raise ValueError(f"a level has at most {MOST_SECRETS} hidden doors")
         if any("B" in x for x in everything[:-1]) or everything[-1].count("B") > 1:
             raise ValueError("a level has at most one boss, in its last screen")
         for r, line in enumerate(v[-1]):
@@ -279,7 +323,7 @@ class PlatformSpec(BaseModel):
             looks = {theme_of(self, x, i) for i, x in enumerate(self.plan)}
             if looks & set(SKYLINES) and len(looks) > MOST_LOOKS:
                 raise ValueError(f"a game with the city or the harbor can have at most {MOST_LOOKS} different looks")
-            if len(sign_cells(self.plan)) > SIGN_CELLS:
+            if len(sign_cells(self.plan)) + 2 * any(doors_of(x.rooms) for x in self.plan) > SIGN_CELLS:
                 raise ValueError("the signs of this game have too many letters")
         for n, level in enumerate(self.plan, 1):
             if not self.scroll and len(level.rooms) > MAX_ROOMS:
@@ -307,6 +351,12 @@ class PlatformSpec(BaseModel):
             for x in plan:
                 x["rooms"] = _fewer(x["rooms"], v["enemies"] / self.enemies)
         return PlatformSpec(**{**v, "plan": plan})
+
+
+def doors_of(rooms: list[list[str]]) -> list[list[int]]:
+    """The hidden doors of a level from left to right: screen, from 0, column and row."""
+    cells = ((n, c, r, x) for n, room in enumerate(rooms) for r, line in enumerate(room) for c, x in enumerate(line))
+    return sorted(at for *at, x in cells if x == "D")
 
 
 def sign_cells(plan: list[PlatformLevel]) -> dict[tuple[str, int], int]:
@@ -487,6 +537,7 @@ def describe(x: PlatformLevel) -> str:
     )
     more = (f", {_s(ladders, 'ladder')}" if ladders else "") + (f", {_s(lifts, 'moving platform')}" if lifts else "")
     more += ", a boss" if "B" in cells else ""
+    more += f", {_s(cells.count('D'), 'hidden door')}" if "D" in cells else ""
     return f"{_s(len(x.rooms), 'screen')}, {_s(cells.count('K'), 'key')}, {_s(cells.count('o'), 'coin')}{more}, " + (
         "no enemies" if not foes else f"{foes} enemies" if foes > 1 else "1 enemy"
     )
@@ -506,6 +557,10 @@ def level_changes(old: PlatformSpec, new: PlatformSpec) -> list[str]:
             more.append(_s(len(x.signs), "sign"))
         if before and x.lesson != before.lesson:
             more.append("another lesson")
+        if before and x.secrets != before.secrets:
+            more.append("something else in the secret rooms")
+        if before and x.quiz != before.quiz:
+            more.append("another question" if x.quiz else "no question")
         if x.name and (before is None or x.name != before.name):
             more.append(f"called {x.name}")
         if before and x.theme != before.theme:
@@ -521,8 +576,9 @@ def level_changes(old: PlatformSpec, new: PlatformSpec) -> list[str]:
 
 
 def unnamed(spec: PlatformSpec) -> dict[str, Any]:
-    """For a game that begins as a copy of this one: no names of heroes, no signs, no lessons."""
-    plan = [{**x.model_dump(), "name": f"LEVEL {n}", "signs": [], "lesson": []} for n, x in enumerate(spec.plan, 1)]
+    """For a game that begins as a copy of this one: no names of heroes, no signs, no lessons, questions or secrets."""
+    none = {"signs": [], "lesson": [], "quiz": None, "secrets": []}
+    plan = [{**x.model_dump(), "name": f"LEVEL {n}", **none} for n, x in enumerate(spec.plan, 1)]
     return {"heroes": [f"HERO {n}" for n in range(1, len(spec.heroes) + 1)], "plan": plan}
 
 

@@ -11,6 +11,9 @@ turnat: .byte level,lives,score,score+1,score+2,score+3,score+4,score+5,got,beat
 ; if heroes
         .byte hero
 ; endif
+; if secrets
+        .byte secf
+; endif
 ; if scroll
         .byte cpc,cprm
 ; endif
