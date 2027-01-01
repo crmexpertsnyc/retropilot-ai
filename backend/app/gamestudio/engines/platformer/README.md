@@ -11,6 +11,7 @@ reaches the door. The screens change at the side, or the picture follows the pla
 | `scroll.asm`, `scroll.py` | What only a game that scrolls gets: the camera, two pictures, the copying loops |
 | `turns.asm` | Two players who take turns; only in games that want it |
 | `throw.asm` | Something to throw; only in games that want it |
+| `moves.asm` | The special moves of the heroes; only in games that have some |
 | `page.asm`, `pack.py` | A picture after a level, and how it is packed; only in games that have some |
 | `secret.asm` | Hidden doors and the rooms behind them; only in games that have some |
 | `quiz.asm` | A question after a level; only in games that ask |
@@ -79,6 +80,13 @@ jump as before, so `model.py` and the check that a level can be finished stay as
 of 6 dots; it ends at ground, at the side of the picture and when it hits. It beats every enemy, also a spiky, for 100 points (a jump gives
 200), and is a hit for the boss. It uses a sprite nobody needs; when there is none, it and the boss are shown in turn. A game without it is the
 same, byte for byte, as with version 1.6.0.
+
+## Special moves
+
+`moves` gives each hero one, in the order of `heroes`, and only when the game scrolls: `slow` (enemies and moving platforms at half speed),
+`reveal` (an arrow beside the name of the level points to the nearest coin, key, heart or hidden door; hidden doors blink) or `agents`
+(helpers bring coins, keys and hearts that are up to six blocks away, in steps of one thing). Down and fire together begin it, when the star
+is shown. It lasts 250 steps and is ready again after 752 (`moves.asm`). Not in a secret room.
 
 ## Pictures after a level
 

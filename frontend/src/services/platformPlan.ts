@@ -1,4 +1,8 @@
 /** Levels of a platform game: screens of 20 by 11 blocks, one letter for each. The rules are those of the engine's design.py. */
+/** What a hero can do with down and fire, in a game that scrolls. */
+export const HERO_MOVES = [['none', 'None'], ['slow', 'Slow time'], ['reveal', 'Discovery (find things)'], ['agents', 'Helpers (bring things)']] as const
+export const withMove = (moves: string[], at: number, move: string) => Array.from({ length: Math.max(moves.length, at + 1) }, (_, i) => (i === at ? move : moves[i] ?? 'none'))
+
 export interface PlatformLevel { name: string; theme: string; time: number; speed: number; boss_hits: number; rooms: string[][]; signs?: Sign[]; lesson?: string[]; quiz?: Quiz | null; secrets?: string[][]; picture?: string }
 /** Asked after a level: one or two lines, two or three answers, and which is right. */
 export interface Quiz { ask: string[]; answers: string[]; right: number }

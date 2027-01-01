@@ -427,6 +427,8 @@ Stage 4 of [CRM: THE GAME](crm-the-game.md), for every C64 game the studio build
   Run together take about 4 KB. They run on every C64 and need neither a disk nor extra memory, so they also come along with a start over the network.
 - Level editor: an image file becomes the picture of a level and is shown as the C64 shows it (`POST /api/gamestudio/level-picture`, stores
   nothing). Never sent to a model; not in a template; named in the list of origins.
+- Special moves (`moves.asm`): down and fire. Slow time, discovery or helpers, one for each hero, the same as in the browser game. Chosen in
+  Game Studio under "All fields". At most 6,700 of 19,656 cycles in a step while one is used; seen in VICE, PAL and NTSC.
 - `scripts/make_postcards.py` draws the five pictures; original.
 - Checked: simulator (every character, color and shape; the tiles are the same bytes afterwards), VICE PAL and NTSC, turning pages and scrolling.
 - Extra memory (REU), tried in VICE with a small program that is not part of the app: found and measured right with none, 512 KB and 16 MB. Not

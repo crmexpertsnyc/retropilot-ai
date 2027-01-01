@@ -33,6 +33,20 @@
   "LIAM",
   "OMER"
  ],
+ "moves": [
+  "slow",
+  "reveal",
+  "agents",
+  "slow",
+  "agents",
+  "reveal",
+  "slow",
+  "agents",
+  "reveal",
+  "reveal",
+  "agents",
+  "slow"
+ ],
  "colors": {
   "dark": 0,
   "light": 10,

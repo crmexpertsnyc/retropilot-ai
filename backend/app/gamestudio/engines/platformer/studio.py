@@ -12,6 +12,11 @@ from .design import PlatformLevel, PlatformSpec, auto_plan, change, from_text, l
 from .pack import page
 from .pilot import pilot, plan
 
+MOVE_WORDS = {
+    "slow": "Slow time: enemies and moving platforms at half speed.",
+    "reveal": "Discovery: an arrow points to the nearest coin, key, heart or hidden door, and hidden doors blink.",
+    "agents": "Helpers: they bring coins, keys and hearts that are near.",
+}
 MOST_BYTES = 0xC000 - 0x0801  # its memory begins there; the program uses the RAM behind the BASIC ROM
 Spec, Level = PlatformSpec, PlatformLevel
 # id, what the test says, joystick, pictures, and whether the place grows
@@ -165,7 +170,13 @@ one 2,000 more. Hits count even when you lose a life.
     if len(spec.heroes) > 1:
         names = [x.capitalize() if len(x) > 2 else x for x in spec.heroes]
         who = f"{', '.join(names[:-1])} or {names[-1]}"
-        way = f"- Choose who plays on the title, with left and right: {who}. All can do the same.\n{way}"
+        same = "" if spec.scroll and any(x != "none" for x in spec.moves) else " All can do the same."
+        way = f"- Choose who plays on the title, with left and right: {who}.{same}\n{way}"
+    if spec.scroll and (used := [x for x in MOVE_WORDS if x in spec.moves[: max(1, len(spec.heroes))]]):
+        way += (
+            "\n- When there is a star beside the name of the level, pull down and press fire for the special move. It lasts "
+            "5 seconds and is ready again after 15.\n" + "\n".join(f"  - {MOVE_WORDS[x]}" for x in used)
+        )
     if spec.throwing:
         way = f"- Pull the joystick down to throw something straight ahead, one at a time. At a ladder, down climbs.\n{way}"
         foes = foes.replace("can't be beaten, keep away |", "don't jump on it, throw: 100 |")
@@ -219,6 +230,8 @@ def listing(spec: PlatformSpec) -> dict[str, str]:
     things = ["keys", "coins", *(name for letters, name in more if any(x in cells for x in letters))]
     if spec.throwing:
         things.append("things to throw")
+    if spec.scroll and any(x != "none" for x in spec.moves):
+        things.append("special moves")
     return {
         "kind": "platform game",
         "tags": "commodore-64, platformer, retro, 8-bit, arcade, homebrew",

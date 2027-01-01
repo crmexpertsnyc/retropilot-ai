@@ -237,6 +237,8 @@ class PlatformLevel(BaseModel):
 
 ART = Path(__file__).with_name("art.txt")
 COLORS = ("dark", "light", "player", "walker", "jumper", "flyer", "spiky", "lift", "boss", "throw")
+MOVES = ("none", "slow", "reveal", "agents")  # enemies at half speed, where things are, helpers bring things
+Move = Literal["none", "slow", "reveal", "agents"]
 HERO_COLORS = ("player", *(f"player_{n}" for n in range(2, MOST_HEROES + 1)))
 
 
@@ -266,6 +268,9 @@ class PlatformSpec(BaseModel):
     two_players: bool = Field(False, description="on the title, one can choose two players who take turns with one joystick")
     throwing: bool = Field(False, description="the player throws something at enemies: joystick down, away from ladders")
     heroes: list[str] = Field([], max_length=MOST_HEROES, description="names to choose from on the title; empty: one player")
+    moves: list[Move] = Field(
+        [], max_length=MOST_HEROES, description="what each hero can do with down and fire, in their order; only when it scrolls"
+    )
     boss: bool = Field(False, description="a boss at the end of the last level the studio makes")
     extra_life: bool = True
     palette: Palette = "ocean"

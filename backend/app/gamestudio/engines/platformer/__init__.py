@@ -15,6 +15,8 @@ from .design import (
     HERO_COLORS,
     HERO_PICTURES,
     MAX_FOES,
+    MAX_WIDE,
+    MOVES,
     SKYLINES,
     THEMES,
     PlatformSpec,
@@ -101,6 +103,8 @@ SECRET_ROOMS = tuple(
 DOOR_AT, DOOR_COLOR = 27, 3
 # 16 by 16 dots, one color: an arch with an arrow that points down. Left and right half above, then below
 HIDDEN_DOOR = "030F1C3830606060 C0F0381C0C060606 6163636361606060 86C6C6C686060606"
+MOVE_NAMES = ("", "SLOW TIME", "DISCOVERY", "HELPERS")  # as MOVES in design.py
+MOVE_SIGNS = {42: "00187EFF7E3C6600", 60: "0818387838180800", 62: "10181C1E1C181000"}  # a star and two arrows
 SECRET_START, SECRET_DOOR = 2, (17, 8)
 THROWN = ("throw0", "throw1")  # only in games where the player throws, behind the pictures to the left
 FIRST_TILE = 96
@@ -353,6 +357,9 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
         kinds.append("pages")
     if spec.scroll and any(doors_of(x["rooms"]) for x in lv):
         kinds.append("secrets")
+    moves = [MOVES.index(x) for x in spec.moves[: max(1, len(spec.heroes))]]
+    if spec.scroll and any(moves):
+        kinds.append("moves")
     if two := spec.two_players and not first:
         kinds.append("two")
     if spec.throwing:
@@ -366,6 +373,8 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
     help_line = "FIRE JUMPS, UP AND DOWN ON LADDERS" if climbs else "LEFT, RIGHT, AND FIRE OR UP TO JUMP"
     if spec.throwing:
         help_line = "FIRE JUMPS, DOWN THROWS"
+    if "moves" in kinds:
+        help_line = "FIRE JUMPS, DOWN THROWS, BOTH: SPECIAL" if spec.throwing else "FIRE JUMPS, DOWN AND FIRE: SPECIAL"
     # ---- texts: row, column (None: in the middle), color, text
     title = [
         (1, None, grey, spec.presents or " "),
@@ -432,8 +441,11 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
     texts = title + [m[1:] for m in more] + [(1, None, 1, x["name"] or " ") for x in lv]
     heroes = spec.heroes if len(spec.heroes) > 1 else []
     first_hero = len(texts)
+    named = heroes
+    if "moves" in kinds:
+        named = [f"{x}: {MOVE_NAMES[m]}" if m else x for x, m in zip(heroes, moves + [0] * 12, strict=False)]
     dark = (0, 2, 6, 8, 9, 11)  # hard to read on black
-    texts += [(14, None, 1 if paint[HERO_COLORS[i]] in dark else paint[HERO_COLORS[i]], x) for i, x in enumerate(heroes)]
+    texts += [(14, None, 1 if paint[HERO_COLORS[i]] in dark else paint[HERO_COLORS[i]], x) for i, x in enumerate(named)]
     lessons = []  # where the texts of each level begin and end
     for x in lv:
         lessons.append((len(texts), len(texts) + len(x["lesson"])))
@@ -500,7 +512,9 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
     }
     if spec.scroll:
         const |= {"backdrop": "$3400", "backdropsize": 1024}  # the second picture, which the game draws itself
-    if "pages" in kinds:  # and the tiles, when a picture takes their place
+    if "moves" in kinds:
+        const["DOORAT"] = DOOR_AT
+    if "pages" in kinds or "moves" in kinds:  # and the tiles, when a picture takes their place or hidden doors blink
         const |= {"backdrop": "$3400" if spec.scroll else "$3800", "backdropsize": 3072 if spec.scroll else 2048}
     if "secrets" in kinds:
         const |= {"SECRET": 16 + max(1, len(sign_cells(spec.plan))), "SECCOL": SECRET_START}
@@ -576,6 +590,9 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
     chars[85 * 8 : 86 * 8] = bytes.fromhex("0066FFFFFF7E3C18")  # a heart
     if "secrets" in kinds:
         chars[DOOR_AT * 8 : DOOR_AT * 8 + 32] = bytes.fromhex(HIDDEN_DOOR)
+    if "moves" in kinds:
+        for n, shape in MOVE_SIGNS.items():
+            chars[n * 8 : n * 8 + 8] = bytes.fromhex(shape)
     for n in (*THINGS, *(f"{t}{i}" for t in themes for i in range(4))):
         chars += tile_chars(art[n])
     # what stands far away: behind the other tiles, then where characters are free
@@ -635,6 +652,12 @@ def generate(spec: PlatformSpec, first: int = 0) -> str:
             rows("qzend", [b for _, b in questions]),
             rows("qzmany", [len(x["quiz"]["answers"]) if x["quiz"] else 0 for x in lv]),
             rows("qzright", [x["quiz"]["right"] if x["quiz"] else 255 for x in lv]),
+        ]
+    if "moves" in kinds:
+        out += [
+            source(HERE / "moves.asm", *kinds),
+            rows("heromove", moves + [0] * (max(1, len(heroes)) - len(moves))),
+            rows("mvcols", [(n + 1) * COLS for n in range(MAX_WIDE)]),
         ]
     if "pages" in kinds:
         shown = [page(x["picture"]) if x["picture"] else (0, b"") for x in lv]
