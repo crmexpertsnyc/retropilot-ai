@@ -37,6 +37,7 @@ picture model (C). A and most of B and C can be built without them.
 |---|---|
 | **First-person maze shooter** as a kind of game in the Game Studio | Built in 0.39.0 (`engines/maze`), about 20 pictures a second; the [prototype](prototype-first-person/README.md) stays as a record |
 | **A second weapon** in the 3D Studio | Built after 0.40.0, not released yet |
+| **Shots** in the Racing Studio | Built after 0.40.0, not released yet |
 | **Fuel** in the Racing Studio | Built after 0.40.0, not released yet |
 | **Two players who take turns** in the 3D Studio | Built after 0.40.0, not released yet |
 | **A time limit** in puzzle games | Built after 0.40.0, not released yet |

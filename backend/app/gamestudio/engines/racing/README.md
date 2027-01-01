@@ -1,6 +1,6 @@
 # Racing engine for the C64
 
-Version 1.2.0, MIT license, original code and art. A race seen from above: laps on a winding road against up to six rivals. The road scrolls
+Version 1.3.0, MIT license, original code and art. A race seen from above: laps on a winding road against up to six rivals. The road scrolls
 dot by dot over the whole picture while the cars drive up.
 
 ## Files
@@ -17,7 +17,7 @@ dot by dot over the whole picture while the cars drive up.
 | `ground.py` | The road as characters, with kerbs and cut corners |
 | `pilot.py` | The test player: it drives like `model.drive` and compares the memory of the C64 with `model.py` |
 | `studio.py` | What the studio needs: checks, steps for VICE, cover, manual, store text |
-| `art.txt`, `tiles.txt` | 9 sprites of 12 x 21 dots; pictures of the ground, 8 x 16 dots, in five looks |
+| `art.txt`, `tiles.txt` | 10 sprites of 12 x 21 dots; pictures of the ground, 8 x 16 dots, in five looks |
 | `engine.json`, `example.json` | Facts for the Engine Registry; the example game "FIVE ROADS HOME", five tracks |
 
 **The rules exist three times: `engine.asm`, `model.py` and `frontend/src/services/trackPlan.ts`.** Whoever changes one changes all. The
@@ -52,6 +52,13 @@ studio does not build such a game.
   the next pump. Rivals need no fuel. The line leads over every pump, and the driver of the studio with it.
 - Rivals keep to the line that `line_of` finds, each a little beside it. Who drives into one from behind is slowed and pushed aside.
 - The place at the finish decides: good enough goes on, too late costs a try. Points: 3,000, 2,000, 1,000, then 500.
+
+## Shots
+
+With `shots` (1 to 9 for each race) the button fires instead of being gas. One shot flies at a time, straight up the screen and 5 dots a step
+faster than the car. It goes over trees and houses. A rival that is hit stands for 80 steps (`rwait`, the same counter as after a bump) and is
+shown spinning. Rivals don't shoot. These rules stand only in `engine.asm`: the driver of the studio never shoots, so a track it finishes well enough
+can be finished without a shot, and the comparison with `model.py` holds.
 
 ## Two players
 

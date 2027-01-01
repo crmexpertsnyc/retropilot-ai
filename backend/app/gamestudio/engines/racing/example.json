@@ -13,6 +13,7 @@
  "rivals": 5,
  "tries": 3,
  "two_players": true,
+ "shots": 3,
  "pieces": [
   "oil",
   "boosts",

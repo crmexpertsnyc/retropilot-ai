@@ -1,4 +1,4 @@
-; RetroPilot engine: racing from above, version 1.2.0. Copyright (c) the RetroPilot authors, MIT license.
+; RetroPilot engine: racing from above, version 1.3.0. Copyright (c) the RetroPilot authors, MIT license.
 ; A road that scrolls down the whole picture on the Commodore 64: laps, up to six rivals, oil, ice, boosts, trees and water.
 ; "model.py" has the same rules, number for number: whoever changes one changes the other too.
 ; The part below "GENERATED" (settings, tracks, art, music, texts) is written for each game from its design.
@@ -21,6 +21,12 @@ who     = $73           ; whose turn it is: 0 or 1
 tank    = $74           ; rows the fuel still lasts, and how many a full tank does: 0 for a track without fuel
 full    = $75
 low     = $76
+; endif
+; if shots
+ammo    = $77           ; shots left in this race
+shotx   = $78           ; the one that flies: place across, and how far before the car. 0: none
+shoty   = $79
+trig    = $7A           ; the button in the step before
 ; endif
 tele    = $0340         ; what the game tells a tester (see README.md)
 shx     = $0368         ; the sprites of the next picture
@@ -662,16 +668,16 @@ sp2:    STA $D800+880,X
         LDA nriv
         CLC
         ADC #49
-        STA panel+890
+        STA PPLACE+2
         LDA laps
         ORA #48
-        STA panel+901
+        STA PLAP+2
         JMP plain
 
 numbers:
         LDA place
         ORA #48
-        STA panel+888
+        STA PPLACE
         LDA lap
         CMP laps
         BCC nu1
@@ -679,19 +685,24 @@ numbers:
         SBC #1
 nu1:    CLC
         ADC #49
-        STA panel+899
+        STA PLAP
         LDA clock+3
         ORA #48
-        STA panel+911
+        STA PTIME
         LDA clock+2
         ORA #48
-        STA panel+913
+        STA PTIME+2
         LDA clock+1
         ORA #48
-        STA panel+914
+        STA PTIME+3
         LDA clock
         ORA #48
-        STA panel+916
+        STA PTIME+5
+; if shots
+        LDA ammo
+        ORA #48
+        STA PSHOTS
+; endif
         LDA msgt
         BEQ nu3
         DEC msgt
@@ -1009,6 +1020,14 @@ settrack:
         LSR A
         STA low
 ; endif
+; if shots
+        LDA #NSHOTS
+        STA ammo
+        LDA #16                 ; the button that began the race does not count
+        STA trig
+        LDA #0
+        STA shoty
+; endif
         LDA lvmaplo,X
         STA map
         STA rowp
@@ -1163,6 +1182,9 @@ dp0:    INC rtime
         CMP laps
         BEQ goend
         JSR rivals
+; if shots
+        JSR shoot
+; endif
         LDA rtime
         STA rdone
         JSR count
@@ -1199,6 +1221,10 @@ dz3:    JSR clear
 goend:  JSR count
         LDA #SCLEAR
         STA state
+; if shots
+        LDA #0
+        STA shoty
+; endif
         LDA #1
         STA ended
         LDA #100
@@ -1614,7 +1640,11 @@ dr9:    LDX #NPUSH
         BNE dr10
         LDX #NACC
         LDA joy
+; if shots
+        AND #1                  ; the button is for something else
+; else
         AND #17
+; endif
         BNE dr10
         LDX #NDRAG
         JSR slower
@@ -1992,6 +2022,73 @@ knockl: .byte <NKNOCK,<NKNOCKM
 knockh: .byte >NKNOCK,>NKNOCKM
 aside:  .byte 248,8
 
+; if shots
+; ---------------------------------------------------------------- the shot, one step
+shoot:  LDA trig
+        EOR #$FF
+        AND joy
+        AND #16
+        TAY                     ; the button goes down now
+        LDA joy
+        AND #16
+        STA trig
+        LDA shoty
+        BNE sht2
+        TYA
+        BEQ sht9
+        LDA crash
+        ORA spin
+        BNE sht9
+        LDA ammo
+        BEQ sht9
+        DEC ammo
+        LDA px
+        STA shotx
+        LDA #14
+        STA shoty
+        LDA #7
+        JMP sfx
+sht2:    CLC
+        ADC #NFLY
+        CMP #154
+        BCC sht3
+        LDA #0                  ; out of sight
+sht3:    STA shoty
+        BEQ sht9
+        LDX #0
+sht4:    LDA rdl,X
+        SEC
+        SBC distl
+        STA rel
+        LDA rdh,X
+        SBC disth
+        BNE sht6
+        LDA rel                 ; a car is as long as 20 dots
+        SEC
+        SBC shoty
+        CLC
+        ADC #14
+        CMP #28
+        BCS sht6
+        LDA rx,X                ; and 9 pairs of dots wide
+        SEC
+        SBC shotx
+        CLC
+        ADC #8
+        CMP #17
+        BCS sht6
+        LDA #NHIT
+        STA rwait,X
+        LDA #0
+        STA shoty
+        LDA #3
+        JMP sfx
+sht6:    INX
+        CPX nriv
+        BNE sht4
+sht9:    RTS
+
+; endif
 ; ---------------------------------------------------------------- what the sprites show
 ; 0: smoke, water or fire, 1: the player, 2 to 7: the rivals
 setsprites:
@@ -2064,7 +2161,27 @@ ss7:    STY shp
         LDA shade
 ss71:   LDY #188
         BNE ss9
-ss8:    LDA boost
+ss8:
+; if shots
+        LDA shoty               ; a shot is more important than the flame of a boost
+        BEQ ss8b
+        LDA #188
+        SEC
+        SBC shoty
+        STA shy
+        LDA #SPSHOT
+        STA shp
+        LDA #7
+        STA shc
+        LDA #1
+        STA shon
+        LDA shotx
+        LDX #0
+        JSR across
+        JMP ss10
+ss8b:
+; endif
+        LDA boost
         BEQ ss10
         AND #2
         BEQ ss10
@@ -2109,6 +2226,18 @@ ss13:   LDA #188
         STA shc+2,X
         LDA rvpic,X
         STA shp+2,X
+; if shots
+        LDA rwait,X             ; hit: it turns on the spot
+        CMP #NWAIT+1
+        BCC ss14
+        LSR A
+        LSR A
+        AND #7
+        TAY
+        LDA turns,Y
+        STA shp+2,X
+ss14:
+; endif
         INC shon+2,X
         TXA
         TAY

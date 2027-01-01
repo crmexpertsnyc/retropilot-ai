@@ -187,6 +187,13 @@ def manual(spec: RacingSpec) -> str:
         if any(x["tank"] for x in lv)
         else ""
     )
+    gas = "**Up**" if spec.shots else "**Up or fire**"
+    shots = (
+        f"- **Fire** shoots straight ahead, {spec.shots} time{'' if spec.shots == 1 else 's'} in each race. A car that is hit "
+        "spins and stands still for a moment. You can't shoot while you spin yourself. Nobody shoots at you.\n"
+        if spec.shots
+        else ""
+    )
     points = "\n".join(f"| {i} | {p * 100:,} |" for i, p in enumerate(POINTS[:4], 1))
     two = (
         "\n## Two players\n\nOn the title, push the joystick up or down to choose two players. You take turns with the same "
@@ -203,10 +210,10 @@ def manual(spec: RacingSpec) -> str:
 
 ## Play
 
-- **Up or fire** is the gas, **down** the brake. Left and right steer. The faster you are, the wider the bend: brake in time.
+- {gas} is the gas, **down** the brake. Left and right steer. The faster you are, the wider the bend: brake in time.
 - You start last. Finish well enough and you go on to the next track; if not, you lose one of {spec.tries} tries and race again.
 - Touching a car in front of you costs speed and pushes you aside. One that comes from behind has to wait.
-{fuel}- RUN/STOP stops the game: fire goes on, down goes back to the title.
+{shots}{fuel}- RUN/STOP stops the game: fire goes on, down goes back to the title.
 - On the title, left and right choose the track you begin with. There are {spec.levels}.
 
 Below the road you see your place, the lap, the time, your score, the tries you have left, and your speed.

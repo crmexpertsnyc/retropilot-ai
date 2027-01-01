@@ -42,9 +42,9 @@ const KINDS: Record<string, GameKind> = {
   },
   'racing': {
     texts: [...TITLE, ['presents', 'Line above the title', 38]], lists: [['win_lines', (i) => `When you win, line ${i + 1}`, 4, 38]],
-    numbers: [['levels', 'Tracks', 1, 8], ['laps', 'Laps', 1, 5], ['rivals', 'Rivals', 1, 6], ['tries', 'Tries', 1, 5]], extraLife: '',
+    numbers: [['levels', 'Tracks', 1, 8], ['laps', 'Laps', 1, 5], ['rivals', 'Rivals', 1, 6], ['tries', 'Tries', 1, 5], ['shots', 'Shots for each race (0: none)', 0, 9]], extraLife: '',
     wish: 'Track 2 should be longer',
-    hint: '“add 2 tracks”, “make track 3 harder”, “another track 4”, “4 laps”, “without oil”, “add fuel” or “make track 2 look like a desert”', levels: 'Tracks',
+    hint: '“add 2 tracks”, “make track 3 harder”, “another track 4”, “4 laps”, “without oil”, “add fuel”, “5 shots” or “make track 2 look like a desert”', levels: 'Tracks',
   },
   'first-person-shooter': {
     texts: [...TITLE, ['presents', 'Line above the title', 38], ['boss_name', 'The boss is called', 16]], lists: [['win_lines', (i) => `When you win, line ${i + 1}`, 4, 38]],
