@@ -17,6 +17,7 @@ import type { Level } from '../services/levelPlan'
 import { HERO_MOVES, withMove } from '../services/platformPlan'
 import type { PlatformLevel } from '../services/platformPlan'
 import type { Board } from '../services/puzzlePlan'
+import type { Maze } from '../services/mazePlan'
 import type { Track } from '../services/trackPlan'
 import type { Drawings } from '../services/sprites'
 import type { Design, GameBuild, GameProject, Match, StudioOverview, TestKind } from '../services/gameStudio'
@@ -27,6 +28,7 @@ import { AdventureEditor } from './AdventureEditor'
 import { LaneEditor, LevelEditor } from './LevelEditor'
 import { PlatformEditor } from './PlatformEditor'
 import { PuzzleEditor } from './PuzzleEditor'
+import { MazeEditor } from './MazeEditor'
 import { TrackEditor } from './TrackEditor'
 import { CoverPicker } from './CoverPicker'
 import { SpriteEditor } from './SpriteEditor'
@@ -71,7 +73,7 @@ export function GameStudioPage() {
         <h1>Game Studio</h1>
         <Card title="Make your own C64 games">
           <p>Describe a game in a sentence. The studio makes a design, builds a real program for the Commodore 64, tests it and packs it.</p>
-          <p className="muted">It is new, so it starts switched off. It works without AI and without internet. It makes space shooters, platform games, puzzles, races, point-and-click adventures, and lane games, where you serve customers at counters.</p>
+          <p className="muted">It is new, so it starts switched off. It works without AI and without internet. It makes space shooters, platform games, puzzles, races, first-person shooters, point-and-click adventures, and lane games, where you serve customers at counters.</p>
           <button className="btn btn-primary" disabled={!!busy} onClick={() => run('on', async () => { await api.saveSettings({ GAME_STUDIO_ENABLED: true }); await load() })}>Switch on</button>
         </Card>
       </div>
@@ -250,7 +252,7 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
   const { busy, run } = useJob()
   const [params] = useSearchParams(), aiFirst = params.get('ai') === '1'
   const version = g?.version
-  const needArt = artOpen || levelsOpen && ['blocks', 'world', 'board', 'track'].includes(g?.engine.editor ?? '')
+  const needArt = artOpen || levelsOpen && ['blocks', 'world', 'board', 'track', 'maze'].includes(g?.engine.editor ?? '')
   useEffect(() => { if (needArt && version) gameStudio.drawings(id).then((data) => setArt({ version, data }), (e) => setProblem(errorMessage(e))) }, [needArt, id, version])
   const reload = useCallback(() => gameStudio.game(id).then(setG, (e) => setProblem(errorMessage(e))), [id])
   useEffect(() => { void reload() }, [reload])
@@ -261,7 +263,7 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
   const s = form ?? g.spec
   const kind = gameKind(g.spec.genre)
   const { editor, actions } = g.engine, lanes = editor === 'lanes'
-  const showLevel = (level: number, plan: unknown[]) => run('try', async () => { const r = await gameStudio.tryLevel(id, level, plan); setTrial({ level, src: `/emulator/play.html?try=${id}&v=${r.sha256}&port=${r.joystickPort}`, ...(editor === 'board' && { title: `Board ${level}`, note: 'Fire starts the board. Arrow keys, a gamepad or touch move. While you play, fire (Space) takes a move back; Run/Stop pauses.' }), ...(editor === 'track' && { title: `Track ${level}`, note: 'Fire starts the race. Push up or hold fire (Space) to speed up, down to brake, left and right to steer. Run/Stop pauses.' }) }) })
+  const showLevel = (level: number, plan: unknown[]) => run('try', async () => { const r = await gameStudio.tryLevel(id, level, plan); setTrial({ level, src: `/emulator/play.html?try=${id}&v=${r.sha256}&port=${r.joystickPort}`, ...(editor === 'board' && { title: `Board ${level}`, note: 'Fire starts the board. Arrow keys, a gamepad or touch move. While you play, fire (Space) takes a move back; Run/Stop pauses.' }), ...(editor === 'track' && { title: `Track ${level}`, note: 'Fire starts the race. Push up or hold fire (Space) to speed up, down to brake, left and right to steer. Run/Stop pauses.' }), ...(editor === 'maze' && { title: `Maze ${level}`, note: 'Fire starts the maze. Up and down walk, left and right turn, fire (Space) shoots. Run/Stop pauses and shows the map.' }) }) })
   const playWorld = (world: World, level: number, given: Record<string, number> | null, name: string) => void run('try', async () => {
     const r = await gameStudio.tryWorld(id, world, level, given ?? undefined)
     const test = given && Object.keys(given).length > 0
@@ -359,6 +361,7 @@ function Game({ id, studio, back }: { id: string; studio: StudioOverview; back: 
           {editor === 'world' ? art?.data.kit ? <AdventureEditor id={id} world={g.spec.world as World} version={g.version} art={art.data} busy={!!busy || !!form} onDirty={setDrawn} play={BROWSER_PLAY ? playWorld : undefined}
             save={(world, base) => new Promise<number>((done, failed) => { void act('levels', async () => { try { const r = await gameStudio.saveWorld(id, world, base); done(r.version); return r } catch (e) { failed(e); throw e } }) })} /> : <p className="muted">Loading…</p> : editor === 'blocks' ? <PlatformEditor {...levelProps<PlatformLevel>()} art={art?.version === g.version ? art.data : null} theme={String(g.spec.theme)} scroll={!!g.spec.scroll} />
             : editor === 'board' ? <PuzzleEditor {...levelProps<Board>()} art={art?.version === g.version ? art.data : null} look={String(g.spec.look)} />
+            : editor === 'maze' ? <MazeEditor {...levelProps<Maze>()} art={art?.version === g.version ? art.data : null} look={String(g.spec.look)} />
             : editor === 'track' ? <TrackEditor {...levelProps<Track>()} art={art?.version === g.version ? art.data : null} look={String(g.spec.look)} />
             : lanes ? <LaneEditor {...levelProps<LaneLevel>()} guests={[...g.spec.guest_names as string[], ...(g.spec.extra_names as string[] | undefined ?? [])]} hazards={[...g.spec.hazard_names as string[], ...(g.spec.extra_hazards as string[] | undefined ?? [])]} /> : <LevelEditor {...levelProps<Level>()} />}
         </details>

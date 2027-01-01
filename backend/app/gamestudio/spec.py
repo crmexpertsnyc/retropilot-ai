@@ -410,9 +410,10 @@ OTHER_GENRES = {
 }
 SHOOTER = r"shoot|shmup|\bspace|\baliens?\b|galax|\bstar(s|ship|ships)?\b"
 KINDS_OF_GAMES = (
-    "The studio can make space shooters, platform games, lane games where you serve customers at counters, puzzles, races, and "
-    "point-and-click adventures. Use words like “space shooter”, “platform game with 5 levels”, “serve customers in four lanes”, "
-    "“puzzle with ice and crates”, “racing game with 5 tracks” or “adventure game”."
+    "The studio can make space shooters, platform games, lane games where you serve customers at counters, puzzles, races, "
+    "first-person shooters in a maze, and point-and-click adventures. Use words like “space shooter”, "
+    "“platform game with 5 levels”, “serve customers in four lanes”, “puzzle with ice and crates”, "
+    "“racing game with 5 tracks”, “first-person shooter” or “adventure game”."
 )
 OTHER_PLATFORMS = r"\b(amiga|nes|nintendo|game ?boy|atari|ms-?dos|genesis|mega ?drive|mega65|zx|spectrum|snes)\b"
 PALETTE_WORDS = {

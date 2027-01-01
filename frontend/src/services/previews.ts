@@ -28,6 +28,11 @@ export const PREVIEWS: Record<string, Preview> = {
     features: ['Boards the studio solves before you do', 'Ice, cracks, arrows, plates and gates', 'Take back moves or start the board again', 'Stars for short solutions'],
     picture: 'A board with crates, plates and gates',
   },
+  'c64-maze-shooter': {
+    does: 'You walk through a maze seen through your own eyes, shoot machines and look for the way out.',
+    features: ['Walls and doors in real perspective', 'Mazes you draw, and walk through on the page', 'Three kinds of machines that hunt you', 'Keys, locked doors and a map in the pause'],
+    picture: 'A corridor with a machine at its end',
+  },
   'c64-racing': {
     does: 'You steer from above, overtake your rivals and try to finish every road in front.',
     features: ['Tracks you draw row by row', 'Up to six rivals and several laps', 'Oil, ice, water and boosts', 'Five landscapes, from coast to city'],

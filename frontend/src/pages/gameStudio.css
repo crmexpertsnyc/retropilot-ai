@@ -155,4 +155,5 @@
 .gs-road .gs-track { flex: 1; min-width: 0; height: auto; aspect-ratio: 5 / 4; }
 .gs-map { width: 3rem; flex: none; align-self: stretch; height: auto; min-height: 0; image-rendering: pixelated; touch-action: none; cursor: pointer; border: 1px solid var(--line); object-fit: fill; contain: size; }
 .gs-track { max-width: 640px; }
+.gs-maze { max-width: 576px; }
 .gs-part { max-width: 640px; }

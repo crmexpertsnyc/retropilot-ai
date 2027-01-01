@@ -1,3 +1,4 @@
+import type { Inside } from './mazePlan'
 import type { Kit } from './roomPicture'
 /** Pictures of a game as rows of dots: "." see-through, "1" and "3" colors that all pictures share, "2" the picture's own. */
 export interface Picture { id: string; label: string; mirror: boolean; color: string; below?: string | null; rows: string[]; original: string[] }
@@ -10,6 +11,8 @@ export interface Drawings {
   skylines?: Record<string, { tiles: Record<string, [string, number]>; rows: string[] }>
   /** Only adventures: what the room editor draws with. */
   kit?: Kit
+  /** Only first-person shooters: how the engine shows a maze from inside. */
+  maze?: Inside
 }
 export type Dot = '.' | '1' | '2' | '3'
 
