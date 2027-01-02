@@ -53,7 +53,8 @@ def test_every_place_in_the_data_folder_is_decided():
 
 def test_your_answers_are_in_the_backup(app_client, tmp_path):
     dest = tmp_path / "backups"
-    kept = {"tidy/answers.json", "library/zips.json", "finder/found.json", "rights/note.txt"}
+    kept = {"tidy/answers.json", "library/zips.json", "finder/found.json", "rights/note.txt",
+            "gamestudio/game.prg", "c64-roms/kernal.bin"}
     with app_client(BACKUP_DIR=str(dest)) as c:
         cont = c.app.state.container
         for name in (*kept, "auth.key"):

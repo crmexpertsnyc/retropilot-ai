@@ -2,7 +2,8 @@
 
 * What: the library database (game list, ratings, profiles, achievements, collection, events you added…), Browser
   Play saves, imported games, screenshots, recordings, box art, recaps, problem reports, your answers in Tidy my
-  games, what Games on this PC found and handled, permission notes and settings. Databases are
+  games, games made in the Game Studio, C64 ROMs you added, what Games on this PC found and handled,
+  permission notes and settings. Databases are
   copied with SQLite's online backup, so a backup taken while the console runs is consistent.
 * Not included (they come back by themselves): the catalog download cache, product photos, magazine covers, logs.
   The magazine search index is big but rebuildable: it goes into the weekly "full" backup only.
@@ -32,7 +33,7 @@ log = logging.getLogger("c64.backup")
 
 FOLDERS = ("savestates", "imports", "screenshots", "recordings", "art", "recaps", "issues", "storage", "projects",
            "hardware-settings", "vault", "manuals", "course", "archive", "nfc-art",
-           "tidy", "library", "finder", "rights")
+           "tidy", "library", "finder", "rights", "gamestudio", "c64-roms")
 FILES = ("settings.json", "recommendations.json", "nfc-cards.json", "disk-plans.json")
 DATABASES = ("c64console.db", "manuals.db")
 FULL_ONLY = ("magazines.db",)
