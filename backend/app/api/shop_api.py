@@ -19,10 +19,11 @@ router = APIRouter(tags=["shop"])
 
 @router.get("/api/shop/catalog", summary="The hardware catalog (built-in or from your website)")
 async def catalog(category: str | None = None, tag: str | None = None, q: str | None = Query(None, max_length=60),
+                  system: Literal["c64", "amiga"] | None = None,
                   c: Container = Depends(get_container)):
     await c.shop.refresh_remote()
     cat = c.shop.catalog()
-    return {**cat, "items": c.shop.items(category, [tag] if tag else None, q)}
+    return {**cat, "items": c.shop.items(category, [tag] if tag else None, q, system)}
 
 
 @router.post("/api/shop/catalog/refresh", summary="Fetch the website's catalog now")

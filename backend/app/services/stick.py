@@ -450,7 +450,7 @@ class StickService:
         if PLACE_OF[vol.kind] != "c64":
             raise StorageError("Only games on the C64's own stick or SD card can be started here.")
         if mine:
-            return await self.c.launcher.launch(mine, source=source)
+            return (await self.c.targets.c64u.start(mine, source=source)).job
         out: list[dict[str, Any]] = []
         for n, (path, _, size) in enumerate(files, 1):
             entry = await vol.find(path)

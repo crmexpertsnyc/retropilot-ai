@@ -126,7 +126,7 @@ class RepairService:
         if shop is None or not tags:
             return []
         want = list(dict.fromkeys(t for t in tags if t))
-        return shop.items(tags=want)[:8]
+        return shop.items(tags=want, system="c64")[:8]
 
     def _services(self, tags: list[str]) -> list[dict[str, Any]]:
         shop = getattr(self.c, "shop", None)

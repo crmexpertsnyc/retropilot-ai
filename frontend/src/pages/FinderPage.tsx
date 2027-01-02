@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ArchivesNote } from '../components/ArchivesNote'
 import { Card, Empty, Spinner, formatBytes } from '../components/common'
 import { useToast } from '../components/Toasts'
 import { api, errorMessage } from '../services/api'
 import { finder } from '../services/finder'
 import type { FinderStatus, FoundFolder } from '../services/finder'
+import { releases } from '../services/releases'
 import './finder.css'
 
 const n = (v: number) => v.toLocaleString()
@@ -27,9 +29,11 @@ export function FinderPage() {
   // while a folder is read into the library
   useEffect(() => {
     if (!adding) return
-    const t = window.setInterval(() => void api.scanStatus().then((s) => {
+    const t = window.setInterval(() => void api.scanStatus().then(async (s) => {
       if (s.running) return
-      const made = (s.results ?? []).reduce((a: number, r: { games_created: number }) => a + r.games_created, 0)
+      const zips = await releases.archives()         // asked after the scan has ended: by then the zips have started
+      if (zips.running) return
+      const made = (s.results ?? []).reduce((a: number, r: { games_created: number }) => a + r.games_created, 0) + zips.added
       if (s.error) toast(s.error, 'error')
       else toast(`${many(made, 'title')} added to your library`, 'ok')
       setAdding(null)
@@ -46,7 +50,10 @@ export function FinderPage() {
     finder.add(f.path, f.cloud > 0).then((s) => { setSt(s); setAdding(f.path) }).catch(fail)
   }
   const hide = (f: FoundFolder, hidden: boolean) => finder.hide(f.path, hidden).then(setSt).catch(fail)
-  const open = st.found.filter((f) => !f.added && !f.hidden)
+  const left = st.found.filter((f) => !f.added && !f.hidden)
+  const known = left.filter((f) => f.files > 0 && f.new === 0 && !f.zips)      // nothing in it that the library lacks
+  const open = left.filter((f) => !known.includes(f))
+  const row = (f: FoundFolder) => <Folder key={f.path} f={f} busy={adding !== null} adding={adding === f.path} onAdd={() => add(f)} onHide={() => hide(f, true)} />
   const hidden = st.found.filter((f) => f.hidden && !f.added)
   return (
     <div className="page">
@@ -65,14 +72,16 @@ export function FinderPage() {
       </Card>
       {st.at && !running && (
         <Card title={open.length ? `${many(open.length, 'folder')} found` : 'Found folders'}>
-          {!open.length && <Empty>{st.found.length ? 'Nothing left to decide.' : 'No other folders with C64 games were found.'}</Empty>}
-          <ul className="found">{open.map((f) => <Folder key={f.path} f={f} busy={adding !== null} adding={adding === f.path} onAdd={() => add(f)} onHide={() => hide(f, true)} />)}</ul>
+          {!open.length && <Empty>{st.found.length ? 'Nothing new was found.' : 'No other folders with C64 games were found.'}</Empty>}
+          <ul className="found">{open.map(row)}</ul>
+          {known.length > 0 && <details><summary>{many(known.length, 'folder')} with files your library seems to have already</summary><ul className="found">{known.map(row)}</ul></details>}
           {st.few > 0 && <p className="muted small">{many(st.few, 'more C64 file')} {st.few === 1 ? 'sits' : 'sit'} among other files, so no folder is suggested for {st.few === 1 ? 'it' : 'them'}. <Link to="/settings#library">Add a folder by hand</Link>.</p>}
           {st.closed > 0 && <p className="muted small">Windows did not let the app look into {many(st.closed, 'folder')}.</p>}
           {hidden.length > 0 && <details><summary>{many(hidden.length, 'folder')} you don't want</summary>
             {hidden.map((f) => <div key={f.path} className="found-hidden"><span>{f.path}</span><button className="btn btn-sm" onClick={() => hide(f, false)}>Show again</button></div>)}</details>}
         </Card>)}
       <Card title="Already in your library">
+        <ArchivesNote running={adding !== null} />
         {!st.library.length ? <Empty>No folders yet.</Empty> : st.library.map((p) => <p key={p} className="found-path">{p}</p>)}
         <p className="muted small"><Link to="/settings#library">Change these in Settings</Link></p>
       </Card>
@@ -91,12 +100,11 @@ function Folder({ f, busy, adding, onAdd, onHide }: { f: FoundFolder; busy: bool
         {f.files > 0 && f.new < f.files && <div className="small">{f.new ? `${n(f.files - f.new)} of them look` : 'All of them look'} like files your library already has.</div>}
         {f.cloud > 0 && <div className="small found-note">{many(f.cloud, 'file')} only in the cloud. Adding the folder downloads {f.cloud === 1 ? 'it' : 'them'}.</div>}
         {f.removable && f.files > 0 && <div className="small found-note">On a removable drive: these games only play here while it's plugged in.</div>}
-        {f.files > 0 && f.zips > 0 && <div className="muted small">The {many(f.zips, 'zip file')} here won't be added.</div>}
-        {!f.files && <div className="small">The library doesn't read zip files yet. <Link to="/tidy">Tidy my games</Link> can show what's in them.</div>}
+        {f.zips > 0 && <div className="small">{f.files > 0 && `Also ${many(f.zips, 'zip file')}. `}Games inside zip files are copied to the app's own folder; the zip files stay as they are.</div>}
         {!f.there && <div className="small found-note">Not there right now.</div>}
       </div>
       <div className="row-actions">
-        {f.files > 0 && <button className="btn btn-primary btn-sm" disabled={busy || !f.there} onClick={onAdd} title="The files stay where they are">{adding ? 'Adding…' : 'Add to my library'}</button>}
+        {(f.files > 0 || f.zips > 0) && <button className="btn btn-primary btn-sm" disabled={busy || !f.there} onClick={onAdd} title="Your files stay where they are">{adding ? 'Adding…' : 'Add to my library'}</button>}
         <button className="btn btn-sm" disabled={busy} onClick={onHide}>Not this one</button>
       </div>
     </li>

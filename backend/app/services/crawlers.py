@@ -285,6 +285,13 @@ def find_event_dates(page: str, today: date, horizon_days: int = 548,
     return None
 
 
+def refuses(exc: BaseException) -> bool:
+    """True when a site answered but turns automatic readers away ("prove you are a person" pages, 401, 403).
+    That is its choice: it is named as such, never worked around, and not asked again early."""
+    r = getattr(exc, "response", None)
+    return r is not None and (r.status_code in (401, 403, 451) or r.headers.get("cf-mitigated") == "challenge")
+
+
 def page_text(page: str, limit: int = 6000) -> str:
     """Readable text around the dates on a page (for the AI fallback)."""
     text = html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"<(script|style)\b.*?</\1>", " ", page, flags=re.S | re.I)))
@@ -299,8 +306,7 @@ C64_RELEVANT = re.compile(r"\b(c64|c-64|c128|commodore|1541|1571|1581|sid|vic-?2
                           r"easyflash|kernal|jiffy|petscii|breadbin|amiga)\b", re.I)
 
 PRODUCT_FEEDS: list[dict[str, Any]] = [
-    {"key": "go4retro", "seller": "Retro Innovations", "kind": "bigcommerce-rss",
-     "url": "https://store.go4retro.com/rss.php?action=newproducts&type=rss", "filter": False},
+    # Retro Innovations is not read: its robots.txt turns every automatic reader away. The Hardware shop links to it.
     {"key": "vgp", "seller": "VideoGamePerfection", "kind": "woo-store",
      "url": "https://videogameperfection.com/wp-json/wc/store/products?per_page=50&orderby=date&order=desc", "filter": True},
     {"key": "fusion", "seller": "Fusion Retro Books", "kind": "shopify",

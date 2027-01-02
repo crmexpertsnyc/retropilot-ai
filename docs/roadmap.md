@@ -1,5 +1,8 @@
 # Roadmap
 
+This is the one list of what comes next. Details of the Game Studio's goals are in
+[retropilot/implementation-roadmap.md](retropilot/implementation-roadmap.md).
+
 Product direction: a **lightweight, browser-based way to play, capture and stream Commodore software**
 from any screen (PC, tablet, phone, TV). Copying games to the C64, blank disks and a small BASIC studio are in scope since
 [unified-platform](unified-platform/PROGRESS.md). Memory editing, changing hardware settings and debug tracing are not.
@@ -22,21 +25,38 @@ from any screen (PC, tablet, phone, TV). Copying games to the C64, blank disks a
 | Get it on itch.io | Opens the game's page; the download you make there is unpacked, added to the library and copied to the C64's stick by itself (only in a browser on the PC the app runs on; works with a real itch.io download) |
 | Devices | Machines, drives, capability report, read-only hardware settings, input inspector |
 | Create | Byte School: write, check and load Commodore BASIC |
+| Two computers, one C64 | The C64's picture and sound on two computers that run RetroPilot, see [streaming.md](streaming.md#two-copies-of-retropilot-and-one-c64) |
+| Amiga | Amiga games in the browser (emulator added with one button), a list of games with their rights, computer and rights labels in the library |
+| Where a game runs | The play buttons say where a game can start, and why not |
+| Game Studio | Makes C64 games from a sentence: space shooter, lanes, platform, puzzle, racing, adventure and 3D maze, with tests, covers, seven file formats and a package for itch.io |
+| Offline mode | One switch that keeps the app off the internet |
 
-## Business track (suggested order)
 
-1. **Open-source the home app.** Add a license, clean out secrets and personal data (hosts, keys, saved
-   settings, the database, save states, logs, screenshots), and write install docs.
-2. **Launch the website as the public C64 hub.** News, new releases, videos, the hardware shop and guides. It reuses
-   the app's news monitor (`app/services/news.py`) and shop catalog (`app/services/shop.py`, whose catalog JSON the
-   website publishes through `SHOP_CATALOG_URL`). Checkout, seller accounts and affiliate tracking live on the
-   website, never in the home app.
-3. **"Connect my console".** An outbound link from the home app to the website, plus accounts and sync. Remote access
-   becomes a paid tier and replaces the Tailscale setup for regular users.
+## Next (in this order)
 
-## Next
+### 1. Try it on a real C64 Ultimate
+Most of what was built since December 2026 has only met the simulator and emulators. Nothing else is worth more than one evening with these lists:
 
-### 1. Multi-device: one console, many Commodores
+- The picture on two computers: [checklist](streaming.md#checklist-for-a-real-c64-ultimate). The picture was confirmed on 2026-12-25; sound, and what
+  happens when a computer or the C64 goes away, were not.
+- Games of the Game Studio, and the faster 3D games: [checklist](retropilot/hardware-compatibility.md). A playtest by a person is also what the
+  release gates wait for.
+- Network keyboard, joystick and menu (Commodore firmware 1.2.0) and mouse (1.2.1). They switch on by themselves when the firmware has them.
+- Files, devices and settings: [hardware test sheet](unified-platform/TEST_MATRIX.md#hardware-test-sheet-complete-workflows).
+
+### 2. First free demo on itch.io
+The upload is built and was never used. Needed from the owner: an account with its key, a playtest, and a title checked for trademarks.
+
+### 3. Games that use the C64 Ultimate's extra memory
+A larger Super CRM Brothers is the first wish. The limits have to be read on a real machine first (part of step 1).
+
+### 4. Amiga
+- The copilot knows Amiga games and their rights, and says where a game can run.
+- Not tried yet: an own Kickstart ROM, games with several disks, mouse and gamepad in a game, phones.
+- MultiCore on the C64 Ultimate only as "prepare the files for it", off by default. RetroPilot never installs it: it can break the device.
+
+### 5. More machines and polish
+#### Multi-device: one console, many Commodores
 Grow from "C64 Ultimate console" into a hardware-agnostic front end:
 
 ```
@@ -50,7 +70,7 @@ The backend already isolates hardware behind a transport + typed client + **capa
 the rest of the app only asks "can this device do X?". A new device type means a new client adapter
 that reports its capabilities; library, catalog, commands, AI, gallery and streaming stay as they are.
 
-### 2. TeensyROM integration (original C64 / C128)
+#### TeensyROM integration (original C64 / C128)
 [TeensyROM](https://github.com/SensoriumEmbedded/TeensyROM) is a cartridge that adds USB/Ethernet/MIDI
 to real C64/C128 hardware. [TeensyROM-Web](https://github.com/MetalHexx/TeensyROM-Web) (MIT, .NET 9 +
 Angular) already controls it from a browser: it discovers devices over TCP port 2112 or USB serial,
@@ -68,15 +88,22 @@ Plan:
 Caveats to resolve: no video/audio stream from a real C64 (capture would need a USB video grabber),
 and keyboard/joystick injection availability (not stated in TeensyROM-Web's docs).
 
-### 3. MiSTer FPGA (research)
+#### MiSTer FPGA (research)
 Investigate remote-launch options for the MiSTer C64 core (e.g. MiSTer Remote / MiSTer's command
 interfaces) and whether video/audio can be captured for streaming.
 
-### 4. Play polish
+#### Play polish
 - SID jukebox basics: next/previous tune, subsongs, simple queue.
 - Box art from Gamebase screenshots where licensing allows.
 - Private voice recognition via a Whisper model on the Spark (LiteLLM), replacing browser speech.
 
-### To verify on a real C64 Ultimate
-- Network keyboard/joystick/menu (Commodore firmware 1.2.0) and mouse (1.2.1). All are built, switch on
-  automatically when the firmware has them, and have only run against the simulator.
+## Business track (suggested order)
+
+1. **Open-source the home app.** Done: it is public under the MIT license.
+2. **Launch the website as the public C64 hub.** News, new releases, videos, the hardware shop and guides. It reuses
+   the app's news monitor (`app/services/news.py`) and shop catalog (`app/services/shop.py`, whose catalog JSON the
+   website publishes through `SHOP_CATALOG_URL`). Checkout, seller accounts and affiliate tracking live on the
+   website, never in the home app.
+3. **"Connect my console".** An outbound link from the home app to the website, plus accounts and sync. Remote access
+   becomes a paid tier and replaces the Tailscale setup for regular users.
+4. **Hosted service, then a marketplace.** Both need a decision by the owner, a security review and legal and tax advice first.

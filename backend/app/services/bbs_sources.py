@@ -6,9 +6,10 @@ Sources (checked October 2026):
   Address, Port, Comment, optional ScreenMode). Only telnet entries are used (the relay doesn't do SSH/rlogin).
   On by default (BBS_SOURCE_SYNCTERM).
 * **Telnet BBS Guide** — https://www.telnetbbsguide.com, the largest monthly list (``bbslist.csv`` inside the monthly
-  ZIP). Its terms ask software authors to request permission before including the list, and forbid merging it into
-  another publication without written consent — so it is OFF by default (BBS_SOURCE_TBG) until you have that
-  permission (info at telnetbbsguide dot com).
+  ZIP until autumn 2026; since then the full listing ``full_<month>.txt``, with names from its ``syncterm.lst``;
+  the boards' own descriptions are not copied). Its terms ask software authors to request permission before
+  including the list, and forbid merging it into another publication without written consent — so it is OFF by
+  default (BBS_SOURCE_TBG) until you have that permission (info at telnetbbsguide dot com).
 * **The Oasis BBS Commodore BBS Listing** — https://theoasisbbs.com/commodore-bbs-listing/, a hand-kept list of
   active Commodore 64/128 (and Amiga) boards: one small table per board (BBS, Sysop, Running, Telnet). No feed or
   API, and the site is "All Rights Reserved" — OFF by default (BBS_SOURCE_OASIS) until its owners say it's fine.
@@ -33,6 +34,8 @@ import httpx
 
 from app import net
 
+from .crawlers import refuses
+
 UA = "C64-AI-Console/1.0 (BBS directory; monthly)"
 SYNCTERM_URL = "https://syncterm.bbsdev.net/syncterm.lst"
 TBG_SITE = "https://www.telnetbbsguide.com"
@@ -47,7 +50,7 @@ _HOST = re.compile(r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-
 
 
 class SourceError(Exception):
-    pass
+    refused = False                 # the site answered, but turns automatic readers away
 
 
 @dataclass
@@ -125,7 +128,11 @@ async def _get(url: str, http: httpx.AsyncClient | None) -> bytes:
         r.raise_for_status()
         return r.content
     except httpx.HTTPError as exc:
-        raise SourceError(f"{url} — {net.why(exc)}") from exc
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        err = SourceError(f"{url} — " + ("this site turns automatic readers away" if refuses(exc) else
+                                         f"answered {status}" if status else net.why(exc)))
+        err.refused = refuses(exc)
+        raise err from exc
     finally:
         if http is None:
             await client.aclose()
@@ -214,6 +221,53 @@ def parse_tbg_csv(text: str, url: str, updated: str | None = None) -> list[Recor
     return out
 
 
+def parse_tbg_full(text: str, url: str, updated: str | None = None, names: str = "") -> list[Record]:
+    """The monthly full listing: a block per board (name, "Telnet:", "WEB:", "Location:", "Software:"), between rulers.
+    ``names`` is the ZIP's syncterm.lst, which spells the names normally (the listing prints them in capitals)."""
+    spelled = {(r.host, r.port): r.name for r in parse_syncterm(re.sub(r"(?m)^(\s+[A-Za-z]+) +=", r"\1=", names))}
+    out = Rows()
+    for block in re.split(r"(?m)^-{60,}\s*$", text):
+        telnet = re.search(r"(?m)^ *Telnet: *(\S*)", block)
+        if not telnet or not telnet.group(1) or not re.search(r"(?m)^ *Software:", block):   # the introduction, or SSH only
+            continue
+
+        def value(label: str, block: str = block) -> str | None:
+            m = re.search(rf"(?m)^ *{label}: *(.*?)(?: {{2,}}.*)?$", block)
+            return (m.group(1).strip() or None) if m else None
+        host, _, port_text = telnet.group(1).partition(":")
+        host, port = normalize_host(host), port_of(port_text or None)
+        if not host or port is None:
+            out.skipped += 1
+            continue
+        title = next(line.strip() for line in block.splitlines() if line.strip()).removeprefix("*").strip()
+        web, sw = value("WEB"), value("Software")
+        if web and "://" not in web and "." in web and normalize_host(web.split("/")[0]):          # often just "www.example.org"
+            web = f"http://{web}"
+        rec = Record(name=(spelled.get((host, port)) or title)[:120], host=host, port=port, source="tbg",
+                     source_label="Telnet BBS Guide", source_url=url, location=value("Location"), software=sw,
+                     website=web if web and re.match(r"https?://", web) else None, listing_updated=updated)
+        if (hint := petscii_hint(block, sw)):
+            rec.petscii, rec.compat_note = "unverified", hint
+        out.append(rec)
+    return out
+
+
+def read_tbg_zip(data: bytes, updated: str) -> list[Record]:
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        names = {n.lower(): n for n in z.namelist()}
+        if "bbslist.csv" in names:
+            recs = parse_tbg_csv(z.read(names["bbslist.csv"]).decode("latin-1"), TBG_SITE, updated)
+        else:
+            full = next((n for low, n in names.items() if re.fullmatch(r"full_\w+\.txt", low)), None)
+            if full is None:
+                raise SourceError(f"the {updated} list has none of the files this app knows (its layout changed)")
+            spelled = z.read(names["syncterm.lst"]).decode("latin-1") if "syncterm.lst" in names else ""
+            recs = parse_tbg_full(z.read(full).decode("latin-1"), TBG_SITE, updated, spelled)
+    if not recs:
+        raise SourceError(f"no boards found in the {updated} list (its layout may have changed)")
+    return recs
+
+
 class TbgSource:
     name, label, url = "tbg", "Telnet BBS Guide", TBG_SITE
     terms = ("Free monthly list. Its terms ask software authors to request permission before including it and forbid "
@@ -223,7 +277,7 @@ class TbgSource:
 
     async def fetch(self, http: httpx.AsyncClient | None = None) -> list[Record]:
         now = datetime.now(UTC)
-        last = SourceError("no list found")
+        problem: SourceError | None = None        # of the newest list that was there: the older one is often gone
         for back in (0, 1):                       # this month's list, or last month's early in the month
             y, m = now.year, now.month - back
             if m < 1:
@@ -231,12 +285,15 @@ class TbgSource:
             url = TBG_ZIP.format(mm=f"{m:02d}", yy=f"{y % 100:02d}")
             try:
                 data = await _get(url, http)
-                with zipfile.ZipFile(io.BytesIO(data)) as z:
-                    text = z.read("bbslist.csv").decode("latin-1")
-                return parse_tbg_csv(text, TBG_SITE, f"{y}-{m:02d}")
-            except (SourceError, zipfile.BadZipFile, KeyError) as exc:
-                last = exc if isinstance(exc, SourceError) else SourceError(f"{url} — {exc}")
-        raise last
+            except SourceError as exc:
+                problem = problem or exc
+                continue
+            try:
+                return read_tbg_zip(data, f"{y}-{m:02d}")
+            except (SourceError, zipfile.BadZipFile) as exc:
+                problem = exc if isinstance(exc, SourceError) else SourceError(f"{url} — {exc}")
+                break
+        raise problem or SourceError("no list found")
 
 
 # ------------------------------------------------------------------ The Oasis BBS

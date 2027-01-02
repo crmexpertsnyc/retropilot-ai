@@ -13,7 +13,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import net
@@ -36,6 +36,7 @@ from app.config import ConfigStore
 from app.container import Container
 from app.logging_setup import setup_logging
 from app.services.launcher import LaunchError
+from app.services.play_targets import TargetNotReady
 from app.services.storage import NeedsReset, StorageError
 from app.ultimate.client import (
     UltimateAuthError,
@@ -62,6 +63,7 @@ def create_app(config: ConfigStore | None = None, start_device: bool = True) -> 
     async def lifespan(app: FastAPI):
         container = Container(config)
         app.state.container = container
+        container.browser_play.dist = getattr(app.state, "frontend_dist", None)
         if start_device:
             await container.start()
         log.info(APP_NAME + " ready (device=%s, simulate=%s, ai=%s, mcp=%s)",
@@ -105,6 +107,10 @@ def create_app(config: ConfigStore | None = None, start_device: bool = True) -> 
     @app.exception_handler(LegacyStateError)
     async def _legacy(_: Request, exc: LegacyStateError):
         return err(409, exc, "unsafe_state")
+
+    @app.exception_handler(TargetNotReady)
+    async def _not_ready(_: Request, exc: TargetNotReady):
+        return err(503, exc, "not_ready")
 
     @app.exception_handler(LaunchError)
     async def _launch(_: Request, exc: LaunchError):
@@ -180,6 +186,8 @@ def _mount_frontend(app: FastAPI, config: ConfigStore) -> None:
     if (dist / "assets").is_dir():
         app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
 
+    app.state.frontend_dist = dist
+
     def build_id() -> str:
         # The hashed bundle name changes with every `npm run build`; browsers compare it to reload stale tabs.
         names = sorted(p.name for p in (dist / "assets").glob("index-*.js"))
@@ -197,8 +205,18 @@ def _mount_frontend(app: FastAPI, config: ConfigStore) -> None:
             # (browsers revalidate; unchanged files are cheap to confirm).
             fresh = f.suffix == ".html" or path.startswith("emulator/") or path in ("sw.js", "manifest.json")
             return FileResponse(f, headers={"Cache-Control": "no-cache"} if fresh else None)
+        player = app.state.container.browser_play
+        if path.startswith("emulator/data/") and (f := player.file(path.removeprefix("emulator/data/"))):   # added on request
+            return FileResponse(f, headers={"Cache-Control": "no-cache"})
+        if path.startswith("emulator/amiga/") and (f := app.state.container.amiga_play.file(path[15:])):
+            return FileResponse(f, headers={"Cache-Control": "no-cache"},
+                                media_type={".js": "text/javascript", ".wasm": "application/wasm"}.get(f.suffix))
         if path.startswith(("emulator/", "assets/")):  # missing static file: 404, not the app shell
             return JSONResponse({"detail": "Not Found"}, status_code=404)
+        if not player.included:         # frontend/src/edition.ts: the page offers to add the emulator, or to remove it
+            shell = (dist / "index.html").read_text(encoding="utf-8")
+            mark = f'<head><script>window.browserPlay = "{"added" if player.added else "missing"}"</script>'
+            return HTMLResponse(shell.replace("<head>", mark, 1), headers={"Cache-Control": "no-cache"})
         # Never cache the HTML shell, so a refresh always picks up the latest build.
         return FileResponse(dist / "index.html", headers={"Cache-Control": "no-cache"})
 

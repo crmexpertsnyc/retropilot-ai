@@ -16,6 +16,7 @@ if the UDP ports cannot be bound the stream is reported unavailable.
 from __future__ import annotations
 
 import asyncio
+import errno
 import io
 import logging
 import socket
@@ -100,17 +101,25 @@ class VideoAssembler:
         if start + len(pixels) <= len(self.buffer):
             self.buffer[start:start + len(pixels)] = pixels
         if last:
-            self.height = min(PAL_HEIGHT, line + lpp)
-            self.frame = bytes(self.buffer[: WIDTH * self.height])
-            self.frame_number = frame
-            self.frames += 1
-            self.last_frame_at = time.time()
+            height = min(PAL_HEIGHT, line + lpp)
+            self._show(bytes(self.buffer[: WIDTH * height]), height, frame)
             self.assembly_ms = (self.last_frame_at - self._started_at) * 1000 if self._started_at else 0.0
-            self._completions.append(self.last_frame_at)
-            self.new_frame.set()
-            self.new_frame = asyncio.Event()
             return True
         return False
+
+    def _show(self, frame: bytes, height: int, number: int) -> None:
+        self.frame, self.height, self.frame_number = frame, height, number
+        self.frames += 1
+        self.last_frame_at = time.time()
+        self._completions.append(self.last_frame_at)
+        self.new_frame.set()
+        self.new_frame = asyncio.Event()
+
+    def accept(self, frame: bytes, height: int, number: int) -> None:
+        """A whole frame that another copy of RetroPilot received from the C64."""
+        if 0 < height <= PAL_HEIGHT and len(frame) == WIDTH * height:
+            self.assembly_ms = 0.0
+            self._show(frame, height, number)
 
 
 def frame_to_jpeg(frame: bytes, height: int, quality: int = 80, scale: int = 2) -> bytes:
@@ -188,6 +197,9 @@ def detect_local_ip(device_host: str) -> str:
             return "127.0.0.1"
 
 
+SHARED = "shared"       # in StreamService.active: another copy of RetroPilot passes the stream on
+
+
 class StreamService:
     def __init__(self, video_port: int = 11000, audio_port: int = 11001):
         self.video_port = video_port
@@ -197,6 +209,7 @@ class StreamService:
         self._transports: dict[str, asyncio.DatagramTransport] = {}
         self.active: dict[str, str] = {}  # stream -> target sent to the device
         self.errors: dict[str, str] = {}
+        self.port_taken: set[str] = set()               # another program on this computer has the port
 
     async def bind(self, kind: str) -> bool:
         if kind in self._transports:
@@ -204,14 +217,28 @@ class StreamService:
         loop = asyncio.get_running_loop()
         port = self.video_port if kind == "video" else self.audio_port
         handler = self.video.feed if kind == "video" else self.audio.feed
+
+        async def listen():  # noqa: ANN202
+            return await loop.create_datagram_endpoint(lambda: _Proto(handler), local_addr=("0.0.0.0", port))
         try:
-            transport, _ = await loop.create_datagram_endpoint(lambda: _Proto(handler), local_addr=("0.0.0.0", port))
+            try:
+                transport, _ = await listen()
+            except OSError as exc:
+                if exc.errno != errno.EADDRINUSE:
+                    raise
+                await asyncio.sleep(.2)                 # Windows frees a port a moment after it was closed here
+                if kind in self._transports:            # somebody else was faster in the meantime
+                    return True
+                transport, _ = await listen()
         except OSError as exc:
             self.errors[kind] = f"cannot bind UDP {port}: {exc}"
+            if exc.errno == errno.EADDRINUSE:
+                self.port_taken.add(kind)
             log.warning(self.errors[kind])
             return False
         self._transports[kind] = transport  # type: ignore[assignment]
         self.errors.pop(kind, None)
+        self.port_taken.discard(kind)
         return True
 
     def unbind(self, kind: str) -> None:

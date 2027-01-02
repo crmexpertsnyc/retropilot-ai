@@ -16,12 +16,25 @@ It is also the easiest way to enjoy the C64 Ultimate you have:
 
 *Eight C64 games that come with RetroPilot, played by its own test player. Open any of them and make it yours.*
 
-[What is new](#new-in-0410) · [Install](#install-one-command) · [Make a game](#from-a-sentence-to-your-c64) · [What you can make](#what-you-can-make) ·
+[What is new](#new-in-0420) · [Install](#install-one-command) · [Make a game](#from-a-sentence-to-your-c64) · [What you can make](#what-you-can-make) ·
 [How the AI works](#how-the-ai-works) ·
 [Your C64 on any screen](#your-c64-ultimate-on-any-screen) · [Discover](#discover-find-it-play-it-keep-it) · [What is tested](#what-is-tested-and-what-is-not)
 
 Runs on Windows, Linux and macOS, on your own computer. No account. No C64 yet? It has a simulated one, and the games play in the browser.
 Not affiliated with Commodore. *Formerly C64 Ultimate AI Console.*
+
+## New in 0.42.0
+
+* **Amiga games in the browser.** Disk images (.adf, and zips with several disks) play in an emulator you add with one button. It starts with the
+  free AROS ROM; your own Kickstart file works too and never leaves your computer.
+* **Know what you may play.** Every title says whether it is yours, free to have, for sale or a link only, and the play buttons say where a game can
+  run now and why not.
+* **Two computers, one C64.** Connected copies of RetroPilot show the same C64's screen and play its sound at the same time.
+* **Tidy my games** asks you when it isn't sure, remembers your answers, and adds the versions you pick to your library.
+* **More covers, steadier news, a fuller backup.** Games without a cover are looked for again by themselves, a check that missed a site tries again
+  soon, and the nightly backup includes the games you made.
+
+The Amiga player and the new play buttons were tested with simulated machines, not yet on a real C64 Ultimate.
 
 ## New in 0.41.0
 

@@ -3,11 +3,11 @@ import type { NewsItem } from '../pages/NewsPage'
 
 // 🛒 shop ----------------------------------------------------------------
 export interface ShopLink { seller: string; sellerName: string; url: string; affiliate: boolean; price: number | null; currency: string | null }
-export interface ShopItem { id: string; name: string; description: string; category: string; tags: string[]; image: string | null; imageUrl: string | null; links: ShopLink[] }
+export interface ShopItem { id: string; name: string; description: string; category: string; systems: string[]; fits: string; tags: string[]; image: string | null; imageUrl: string | null; links: ShopLink[] }
 export interface ShopService { name: string; url: string; region: string; tags: string[]; note: string }
 export interface Catalog {
   version: string; updated: string; disclosure: string; source: 'built-in' | 'website'; error: string | null
-  categories: Record<string, string>; items: ShopItem[]; services: ShopService[]
+  categories: Record<string, string>; systems: Record<string, string>; items: ShopItem[]; services: ShopService[]
   sellers: { id: string; name: string; url: string | null; country: string; affiliate: boolean }[]
   ebay: { configured: boolean; affiliate: boolean }
 }

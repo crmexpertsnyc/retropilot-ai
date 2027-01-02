@@ -510,6 +510,10 @@ th, td { padding: .5rem .5rem; border-bottom: 1px solid var(--line); vertical-al
 .video-wrap { position: relative; }
 .video-wrap canvas.video { display: block; width: 100%; height: auto; image-rendering: pixelated; }
 .video-wait { position: absolute; inset: 0; display: grid; place-items: center; }
+.video-notice { position: absolute; inset: 0; z-index: 2; overflow: auto; padding: 16px; display: flex; flex-direction: column;
+  align-items: center; justify-content: safe center; gap: 8px; text-align: center; background: #14141c; color: #eee; cursor: default; }
+.video-notice p { margin: 0; max-width: 56ch; }
+.video-notice a { color: #9ecbff; }
 .latency { display: grid; grid-template-columns: minmax(180px, auto) 1fr; gap: 1rem 1.5rem; align-items: start; }
 .latency > p { grid-column: 1 / -1; margin: 0; }
 .latency-big { font: 800 2.6rem/1 var(--mono); }
@@ -637,6 +641,9 @@ details.advanced[open] { display: grid; gap: 1rem; }
 .emu-error { color: var(--text); padding: 2rem; text-align: center; }
 .emu-keys { position: absolute; top: 5.5rem; right: .6rem; z-index: 5; width: min(520px, calc(100% - 1.2rem)); max-height: calc(100% - 7rem);
   overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 0; padding: .8rem; }
+.emu-page .emu-bar .emu-title { min-width: 6rem; }
+.amiga-settings { display: grid; gap: .6rem; }
+.amiga-settings p { margin: 0; }
 .emu-keys table { width: 100%; border-collapse: collapse; font-size: .85rem; }
 .emu-keys th, .emu-keys td { text-align: left; padding: .25rem .4rem; border-bottom: 1px solid var(--line); }
 .emu-keys td:first-child { font-weight: 600; white-space: nowrap; }

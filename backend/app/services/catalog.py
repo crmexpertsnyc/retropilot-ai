@@ -316,10 +316,12 @@ def variant_penalty(r: dict[str, Any], variant: str | None) -> int:
 
 def extract_playable(data: bytes, folder: Path, max_files: int = MAX_MEMBERS,
                      max_bytes: int = MAX_TOTAL_BYTES) -> list[str]:
-    """Extract only C64-playable files from a ZIP into ``folder`` (flattened, safe names, size-
+    """Extract only playable C64 and Amiga files from a ZIP into ``folder`` (flattened, safe names, size-
     and count-limited, so a malformed archive can't write elsewhere or fill the disk)."""
     import io
     import zipfile
+
+    from app.library.formats import AMIGA_FORMATS
 
     from .assembly64 import PLAYABLE_ORDER
     out: list[str] = []
@@ -334,10 +336,10 @@ def extract_playable(data: bytes, folder: Path, max_files: int = MAX_MEMBERS,
     used: dict[str, str] = {}
     for info in members:
         ext = Path(info.filename).suffix.lower().lstrip(".")
-        if ext not in PLAYABLE_ORDER:
+        if ext not in PLAYABLE_ORDER and ext not in AMIGA_FORMATS:
             continue
         if len(out) >= max_files:       # half a game is worse than a clear no
-            raise Assembly64Error(f"the archive has more than {max_files} C64 files; unpack it into a library folder instead")
+            raise Assembly64Error(f"the archive has more than {max_files} game files; unpack it into a library folder instead")
         total += info.file_size
         if total > max_bytes:
             raise Assembly64Error("archive contents are too large")

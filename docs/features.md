@@ -28,7 +28,12 @@ For the Game Studio see the [README](../README.md) and [docs/retropilot](retropi
   automatically. **TV mode** (double‑click / F), **screenshots** (📷 / S), **⏱ latency readout**,
   the Ultimate menu side panel, and **Go live** (Twitch/YouTube RTMP) / **⏺ Record** (MP4).
 * **Library sync** — two copies of RetroPilot at home (say, the Windows app and the browser version) share games, favorites and
-  ratings, both ways, without an account. Nothing is deleted, and nothing leaves your network.
+  ratings, both ways, without an account. Nothing is deleted, and nothing leaves your network. Both can show the same C64's
+  screen and play its sound at the same time.
+* **Amiga games** — disk images (.adf, and zips with several disks) play in the browser, in an emulator you add with one button. It starts
+  with the free AROS ROM; your own Kickstart file works too and never leaves your computer. Play → Amiga games lists games to add, buy or
+  look at, and every title says whether it is yours, free to have, for sale or a link only.
+* **Where a game can run** — the play buttons say which places can start a game now, and why not ([play-targets.md](play-targets.md)).
 * **Look** — a hard 8-bit surface: pixel frames, an icon and a colour for every part of the menu, and moving pixel landscapes at the top
   of the pages. Settings → Look has eight themes for one click, light and dark, seven colours, monitor lines, a still landscape or none,
   seven fonts, a pet in the menu, button sounds and a screen saver. The **Look** button at the top of every page has the most used of these, and keeps the page

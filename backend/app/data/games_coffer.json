@@ -1,0 +1,110 @@
+{
+ "site": "https://gamescoffer.co.uk",
+ "read": "2026-12-25",
+ "about": "Titles from two pages of Games Coffer (licenceware and commercial). A letter means: the rights holder's own published reply covers this title and no other publisher is named. Everything else is a link.",
+ "letters": {
+  "philruston": {
+   "holder": "Phil Ruston",
+   "quote": "feel free to add my old games"
+  },
+  "leebamber": {
+   "holder": "Lee Bamber",
+   "quote": "Yes you have my permission"
+  },
+  "gordonmiller": {
+   "holder": "Gordon Miller",
+   "quote": "Sure, go ahead"
+  },
+  "scorpius": {
+   "holder": "Mark Sheeky (Scorpius)",
+   "quote": "Yes, but could I have a \"courtesy of\""
+  },
+  "adriancummings": {
+   "holder": "Adrian Cummings",
+   "quote": "please feel free to proceed with that"
+  },
+  "uds": {
+   "holder": "UDS",
+   "quote": "Please feel free to upload Obsession to your site"
+  },
+  "marksibly": {
+   "holder": "Mark Sibly (Acid Software)",
+   "quote": "Fine with me!"
+  },
+  "microids2": {
+   "holder": "Microids",
+   "quote": "you can propose the old Microids titles on your website"
+  },
+  "artworx": {
+   "holder": "Artworx",
+   "quote": "We have released the games as freeware"
+  }
+ },
+ "games": [
+  {"id": "aquakon", "title": "Aquakon", "year": null, "holder": "Lee Bamber", "image": "amiga/screens/aquakon.gif", "letter": "leebamber"},
+  {"id": "aquanaut", "title": "Aquanaut", "year": 1995, "holder": "Phil Ruston", "image": "amiga/screens/aquanaut.gif", "letter": "philruston"},
+  {"id": "archermacleanpool", "title": "Archer Maclean Pool", "year": null, "holder": "Archer Maclean/Virgin", "image": "amiga/screens/archermacleanpool.gif"},
+  {"id": "armymoves", "title": "Army Moves", "year": null, "holder": "M. Dawson/Ocean", "image": "amiga/screens/armymoves.gif"},
+  {"id": "basejumpers", "title": "Base Jumpers", "year": 1995, "holder": "Shadow/Rasputin", "image": "amiga/screens/basejumpers.gif"},
+  {"id": "bckid", "title": "BC Kid", "year": null, "holder": "Factor 5", "image": "amiga/screens/bckid.gif"},
+  {"id": "beneath", "title": "Beneath A Steel Sky", "year": 1994, "holder": "Revolution / Virgin", "image": "amiga/screens/beneath.gif"},
+  {"id": "bouncy", "title": "Bouncy", "year": 1997, "holder": "Gordon Miller", "image": "amiga/screens/bouncy.gif", "letter": "gordonmiller"},
+  {"id": "britishmanager", "title": "British Manager", "year": 1996, "holder": "Gordon Miller", "image": "amiga/screens/britishmanager.gif", "letter": "gordonmiller"},
+  {"id": "bugbash", "title": "Bug Bash", "year": 1990, "holder": "A. Cummings/Microtec", "image": "amiga/screens/bugbash.gif"},
+  {"id": "casino", "title": "Casino", "year": 1996, "holder": "Gordon Miller", "image": "amiga/screens/casino.gif", "letter": "gordonmiller"},
+  {"id": "castlekingdoms", "title": "Castle Kingdoms", "year": 1997, "holder": "A. Cummings/Mutation", "image": "amiga/screens/castlekingdoms.gif", "letter": "adriancummings"},
+  {"id": "cyberpunks", "title": "Cyberpunks", "year": 1993, "holder": "A. Cummings/Core", "image": "amiga/screens/cyberpunks.gif"},
+  {"id": "dailydouble", "title": "Daily Double", "year": null, "holder": "Artworx", "image": "amiga/screens/dailydouble.gif", "letter": "artworx"},
+  {"id": "doodlebug", "title": "Doodle Bug-Bug Bash 2", "year": 1992, "holder": "A. Cummings/Core", "image": "amiga/screens/doodlebug.gif"},
+  {"id": "eaglesrider", "title": "Eagles Rider", "year": 1990, "holder": "Microids", "image": "amiga/screens/eaglesrider.gif", "letter": "microids2"},
+  {"id": "fortress", "title": "Fortress", "year": null, "holder": "Lee Bamber", "image": "amiga/screens/fortress.gif", "letter": "leebamber"},
+  {"id": "giddy2", "title": "Giddy II", "year": 1994, "holder": "Phil Ruston", "image": "amiga/screens/giddy2.gif", "letter": "philruston"},
+  {"id": "gloom", "title": "Gloom", "year": 1995, "holder": "Mark Sibly/Guildhall", "image": "amiga/screens/gloom1.gif"},
+  {"id": "guardian", "title": "Guardian", "year": null, "holder": "Acid Software", "image": "amiga/screens/guardian.gif", "letter": "marksibly"},
+  {"id": "hideous", "title": "Hideous", "year": null, "holder": "Scorpius", "image": "amiga/screens/hideous.gif", "letter": "scorpius"},
+  {"id": "hilt", "title": "Hilt", "year": 1994, "holder": "Scorpius", "image": "amiga/screens/hilt.gif", "letter": "scorpius"},
+  {"id": "hilt2", "title": "Hilt II", "year": 1996, "holder": "Scorpius", "image": "amiga/screens/hilt2.gif", "letter": "scorpius"},
+  {"id": "ikplus", "title": "IK+", "year": null, "holder": "Archer Maclean", "image": "amiga/screens/ikplus.gif"},
+  {"id": "jetstrike", "title": "Jetstrike", "year": 1993, "holder": "Shadow/Rasputin", "image": "amiga/screens/jetstrike.gif"},
+  {"id": "jetstrikeaga", "title": "Jetstrike AGA", "year": 1994, "holder": "Shadow/Rasputin", "image": "amiga/screens/jetstrikeaga.gif"},
+  {"id": "jetstrikejunior", "title": "Jetstrike Junior", "year": 1991, "holder": "Shadow/Rasputin", "image": "amiga/screens/jetstrikejunior.gif"},
+  {"id": "jimmywhites", "title": "Jimmy White Snooker", "year": null, "holder": "Archer Maclean/Virgin", "image": "amiga/screens/jimmywhitessnooker.gif"},
+  {"id": "jumpem", "title": "Jump Em", "year": 1995, "holder": "Scorpius", "image": "amiga/screens/jumpem.gif", "letter": "scorpius"},
+  {"id": "kidchaos", "title": "Kid Chaos", "year": null, "holder": "Magnetic Fields", "image": "amiga/screens/kidchaos.gif"},
+  {"id": "killerball", "title": "Killerball", "year": 1991, "holder": "Microids", "image": "amiga/screens/killerball.gif", "letter": "microids2"},
+  {"id": "lotus1", "title": "Lotus Turbo Chall. 1", "year": null, "holder": "Magnetic Fields", "image": "amiga/screens/lotus1.gif"},
+  {"id": "lotus2", "title": "Lotus Turbo Chall. 2", "year": null, "holder": "Magnetic Fields", "image": "amiga/screens/lotus2.gif"},
+  {"id": "lotus3", "title": "Lotus Turbo Chall. 3", "year": 1992, "holder": "Magnetic Fields/Gremlin", "image": "amiga/screens/lotus3.gif"},
+  {"id": "lure", "title": "Lure Of The Temptress", "year": 1992, "holder": "Revolution / Virgin", "image": "amiga/screens/lure.gif"},
+  {"id": "magicforest2", "title": "Magic Forest 2", "year": 1991, "holder": "Shadow Software", "image": "amiga/screens/magicforest2.gif"},
+  {"id": "mortonstrikesback", "title": "Morton Strikes Back", "year": null, "holder": "Confused Pelican", "image": "amiga/screens/mortonstrikesback.gif"},
+  {"id": "mortonstrikesbackaga", "title": "Morton Strikes Back AGA", "year": 1994, "holder": "Confused Pelican", "image": "amiga/screens/mortonstrikesbackaga.gif"},
+  {"id": "nickyboom", "title": "Nicky Boom", "year": 1992, "holder": "Microids", "image": "amiga/screens/nickyboom.gif", "letter": "microids2"},
+  {"id": "nicky2", "title": "Nicky II", "year": null, "holder": "Microids", "image": "amiga/screens/nicky2full.gif", "letter": "microids2"},
+  {"id": "nucleus", "title": "Nucleus", "year": 1990, "holder": "A. Cummings/Microtec", "image": "amiga/screens/nucleus.gif"},
+  {"id": "obliteratives", "title": "Obliteratives", "year": null, "holder": "Lee Bamber", "image": "amiga/screens/obliteratives.gif", "letter": "leebamber"},
+  {"id": "obsession", "title": "Obsession Pinball", "year": null, "holder": "UDS", "image": "amiga/screens/obsessionpinball.gif", "letter": "uds"},
+  {"id": "ogaga", "title": "Og AGA", "year": null, "holder": "Dave Parsons", "image": "amiga/screens/ogaga.gif"},
+  {"id": "opfire", "title": "Operation Firestorm", "year": null, "holder": "Phil Ruston", "image": "amiga/screens/opfire.gif", "letter": "philruston"},
+  {"id": "outliner", "title": "Outliner", "year": 1996, "holder": "Scorpius", "image": "amiga/screens/outliner.gif", "letter": "scorpius"},
+  {"id": "portsofcall", "title": "Ports Of Call", "year": 1987, "holder": "Rolf-Dieter Klein/Aegis", "image": "amiga/screens/portsofcall.gif"},
+  {"id": "puttysquad", "title": "Putty Squad", "year": null, "holder": "System 3", "image": "amiga/screens/puttysquad.gif"},
+  {"id": "rtype", "title": "R-Type", "year": null, "holder": "Factor 5", "image": "amiga/screens/rtype.gif"},
+  {"id": "relicsofdeldroneye", "title": "Relics of Deldroneye", "year": null, "holder": "Lee Bamber", "image": "amiga/screens/relicsofdeldroneye.gif", "letter": "leebamber"},
+  {"id": "returntozantis", "title": "Return To Zantis", "year": 1995, "holder": "Digital Ninja", "image": "amiga/screens/returntozantis.gif", "letter": "leebamber"},
+  {"id": "shadowfighter", "title": "Shadow Fighter", "year": 1995, "holder": "Napstream/Gremlin", "image": "amiga/screens/shadowfighter.gif"},
+  {"id": "skidmarks", "title": "Skidmarks", "year": null, "holder": "ACID Software", "image": "amiga/screens/skidmarks.gif"},
+  {"id": "sliders", "title": "Sliders", "year": 1990, "holder": "Microids", "image": "amiga/screens/sliders.gif", "letter": "microids2"},
+  {"id": "sorcerorsapprentice", "title": "Sorcerors Apprentice", "year": 1988, "holder": "M.Sibly/Art Computer", "image": "amiga/screens/sorcerorsapprentice.gif"},
+  {"id": "supercars", "title": "Super Cars", "year": 1990, "holder": "Magnetic Fields/Gremlin", "image": "amiga/screens/supercars.gif"},
+  {"id": "supercars2", "title": "Super Cars 2", "year": null, "holder": "Magnetic Fields/Gremlin", "image": "amiga/screens/supercars2.gif"},
+  {"id": "superski", "title": "Super Ski", "year": 1988, "holder": "Microids", "image": "amiga/screens/superski.gif", "letter": "microids2"},
+  {"id": "superski2", "title": "Super Ski II", "year": 1992, "holder": "Microids", "image": "amiga/screens/superski2.gif", "letter": "microids2"},
+  {"id": "tintoyadventure", "title": "Tin Toy Adventure", "year": 1996, "holder": "A. Cummings/Mutation", "image": "amiga/screens/tintoyadventure.gif", "letter": "adriancummings"},
+  {"id": "tommygun", "title": "Tommy Gun", "year": 1996, "holder": "A. Cummings/Mutation", "image": "amiga/screens/tommygun.gif", "letter": "adriancummings"},
+  {"id": "turrican", "title": "Turrican", "year": 1990, "holder": "Factor 5/Rainbow Arts", "image": "amiga/screens/turrican.gif"},
+  {"id": "turrican2", "title": "Turrican 2", "year": 1991, "holder": "Factor 5/Rainbow Arts", "image": "amiga/screens/turrican2.gif"},
+  {"id": "zeron", "title": "Zeron", "year": 1991, "holder": "Mark Sibly/Acid", "image": "amiga/screens/zeron.gif", "letter": "marksibly"},
+  {"id": "zoolaga", "title": "Zool AGA", "year": 1992, "holder": "Gremlin", "image": "amiga/screens/zoolaga.gif"}
+ ]
+}

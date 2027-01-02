@@ -231,7 +231,7 @@ class BbsService:
             try:
                 records = await src.fetch(self.http)
             except SourceError as exc:
-                results[name] = {"error": str(exc)[:200]}
+                results[name] = {"error": str(exc)[:200], **({"refused": True} if exc.refused else {})}
                 continue
             dedup: dict[tuple[str, int], Record] = {}
             for r in records:
@@ -261,9 +261,12 @@ class BbsService:
             s.add(BbsImportRun(at=now, results=results))
             s.commit()
         added = sum(v.get("added", 0) for v in results.values())
-        errors = [k for k, v in results.items() if v.get("error")]
+        labels = {k: getattr(self.sources.get(k), "label", k) for k in results}
+        errors = [labels[k] for k, v in results.items() if v.get("error") and not v.get("refused")]
+        refused = [labels[k] for k, v in results.items() if v.get("refused")]
         return {"added": added, "updated": sum(v.get("updated", 0) for v in results.values()),
-                "results": results, **({"errors": errors} if errors else {})}
+                "results": results, **({"errors": errors} if errors else {}),
+                **({"refused": refused} if refused else {})}
 
     def import_records(self, records: list[Record]) -> dict[str, int]:
         """Merge records directly (tests and fixtures)."""
@@ -457,7 +460,8 @@ class BbsService:
             s.commit()
 
     async def check_due(self, limit: int = CHECKS_PER_RUN, spacing: float = CHECK_SPACING) -> dict[str, Any]:
-        """A few boards per run, oldest first, never more often than weekly (backing off on failures)."""
+        """A few boards per run, oldest first, never more often than weekly (backing off on failures).
+        Of the boards never looked at, the ones that may speak PETSCII go first: a big list takes weeks."""
         if self.why_no_checks():
             return {"checked": 0, "off": True}
         if self._checking:
@@ -466,10 +470,10 @@ class BbsService:
         try:
             now = datetime.now(UTC)
             with self.c.sf() as s:
-                rows = s.execute(select(BbsBoard.id, BbsBoard.host, BbsBoard.port, BbsBoard.next_check_at)
+                rows = s.execute(select(BbsBoard.id, BbsBoard.host, BbsBoard.port, BbsBoard.next_check_at, BbsBoard.petscii)
                                  .where(BbsBoard.review != "rejected", BbsBoard.listed.is_(True))).all()
             due = [r for r in rows if r.next_check_at is None or _aware(r.next_check_at) <= now]
-            due.sort(key=lambda r: _aware(r.next_check_at) or datetime.min.replace(tzinfo=UTC))
+            due.sort(key=lambda r: (_aware(r.next_check_at) or datetime.min.replace(tzinfo=UTC), r.petscii == "unknown"))
             ok = 0
             for i, r in enumerate(due[:limit]):
                 if i and spacing:

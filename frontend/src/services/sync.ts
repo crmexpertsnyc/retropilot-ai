@@ -2,14 +2,14 @@ import { get, patch, post, request } from './api'
 
 export interface SyncPeer {
   id: number; name: string; url: string | null; auto: boolean; lastAt: string | null
-  last: { ok: boolean; text: string; problems: string[]; at: string } | null
+  last: { ok: boolean; text: string; problems: string[]; at: string; notHere?: string[]; notThere?: string[] } | null
 }
 export interface SyncStatus {
   name: string; running: boolean; peers: SyncPeer[]; timetable: boolean; connected?: number
   progress: { peer: number; done: number; total: number; title: string | null } | null
 }
 export interface SyncPart { count: number; bytes: number; titles: string[] }
-export interface SyncPreview { get: SyncPart; put: SyncPart; goneHere: SyncPart; goneThere: SyncPart; both: number }
+export interface SyncPreview { get: SyncPart; put: SyncPart; goneHere: SyncPart; goneThere: SyncPart; notHere: SyncPart; notThere: SyncPart; both: number }
 export interface Nearby { url: string; name: string; connected?: boolean; tooOld?: boolean }
 
 const at = '/api/sync'

@@ -63,6 +63,8 @@ function Peer({ p, s, act }: { p: SyncPeer; s: SyncStatus; act: Act }) {
           {mine && <p className="small" role="status">{mine.total ? `Copying ${Math.min(mine.done + 1, mine.total)} of ${mine.total}${mine.title ? `: ${mine.title}` : ''}` : 'Comparing the libraries…'}</p>}
           {!mine && p.last && <p className={`small ${p.last.ok ? '' : 'error-text'}`} role="status">{new Date(p.last.at).toLocaleString()}: {p.last.text}{/[.?]$/.test(p.last.text) ? '' : '.'}</p>}
           {!mine && p.last?.problems.map((x) => <p key={x} className="small error-text">{x}</p>)}
+          {!mine && <Waiting titles={p.last?.notThere} where="here" who="the other RetroPilot" />}
+          {!mine && <Waiting titles={p.last?.notHere} where="there" who="this RetroPilot" />}
           {p.url && <label className="toggle small"><input type="checkbox" checked={p.auto} onChange={(e) => void act(() => sync.change(p.id, { auto: e.target.checked }))} /> Sync by itself, about once an hour</label>}
           {p.auto && !s.timetable && <p className="banner banner-warn small">Background checks are switched off in Settings, so it only syncs when you press Sync now.</p>}
         </div>
@@ -76,6 +78,8 @@ function Peer({ p, s, act }: { p: SyncPeer; s: SyncStatus; act: Act }) {
         <Part label="Would come here" p={plan.get} />
         <Part label="Would go there" p={plan.put} />
         <p className="small muted">{games(plan.both)} on both sides already.</p>
+        <Part label="Stay here: the other RetroPilot can't use these files yet" p={plan.notThere} />
+        <Part label="Stay there: this RetroPilot can't use these files yet" p={plan.notHere} />
         <Part label="Removed here, stay only there" p={plan.goneHere} />
         <Part label="Removed there, stay only here" p={plan.goneThere} />
         {plan.goneHere.count + plan.goneThere.count > 0 && <button className="btn btn-sm" onClick={() => void act(() => sync.change(p.id, { bringBack: true })).then((x) => x && look())}>Copy the removed ones again</button>}
@@ -87,6 +91,14 @@ function Peer({ p, s, act }: { p: SyncPeer; s: SyncStatus; act: Act }) {
       </Modal>
     </div>
   )
+}
+
+/** Games of a kind that one side is too old for. Not a problem: they follow after an update. */
+function Waiting({ titles, where, who }: { titles?: string[]; where: string; who: string }) {
+  if (!titles?.length) return null
+  const one = titles.length === 1
+  return <p className="small muted">{games(titles.length)} {one ? 'stays' : 'stay'} {where} for now: {titles.slice(0, 5).join(', ')}{titles.length > 5 ? ' …' : ''}.
+    The version of {who} can't use {one ? 'this kind of file' : 'these kinds of files'} yet. {one ? 'It follows' : 'They follow'} by {one ? 'itself' : 'themselves'} after an update that can.</p>
 }
 
 function Part({ label, p }: { label: string; p: SyncPart }) {
@@ -122,6 +134,7 @@ function Connect({ act }: { act: Act }) {
             : !n.tooOld && <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => void go(n.url)}>Connect</button>}
         </div>))}
       <h3>On another computer at home</h3>
+      <p className="muted small">Connected copies that use the same C64 also share its screen: both show the picture and sound at the same time.</p>
       <p className="muted small">On the other computer, open Library sync there and press Show a code. Then type its address and the code here.</p>
       <form className="col-add" onSubmit={(e) => { e.preventDefault(); void go(url, code) }}>
         <input value={url} maxLength={300} onChange={(e) => setUrl(e.target.value)} placeholder="192.168.1.20:8064" aria-label="Address of the other RetroPilot" />

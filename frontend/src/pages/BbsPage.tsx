@@ -332,7 +332,9 @@ function ManageTab({ data, reload }: { data: BbsList; reload: () => void }) {
     setBusy('refresh')
     try {
       const r = await bbsApi.refresh()
-      toast(r.errors?.length ? `Couldn't reach ${r.errors.join(', ')}` : `${r.added} new, ${r.updated} updated`, r.errors?.length ? 'error' : 'ok')
+      const trouble = [r.errors?.length ? `Couldn't reach ${r.errors.join(', ')}` : '',
+        r.refused?.length ? `Turned away by ${r.refused.join(', ')}` : ''].filter(Boolean)
+      toast([`${r.added} new, ${r.updated} updated`, ...trouble].join(' · '), trouble.length ? 'error' : 'ok')
       reload()
     } catch (e) { toast(errorMessage(e), 'error') } finally { setBusy('') }
   }
@@ -368,7 +370,7 @@ function ManageTab({ data, reload }: { data: BbsList; reload: () => void }) {
   return (
     <div className="bbs-manage">
       <Card title="Directory sources" actions={<button className="btn btn-primary btn-sm" onClick={refresh} disabled={!!busy}>{busy === 'refresh' ? <Spinner /> : null} Refresh now</button>}>
-        <p className="muted small">Refreshed monthly by itself (Settings → Updates). {data.lastImport ? `Last refresh ${ago(data.lastImport.at)}.` : 'Never refreshed yet.'}</p>
+        <p className="muted small">Refreshed weekly by itself (Settings → Updates). {data.lastImport ? `Last refresh ${ago(data.lastImport.at)}.` : 'Never refreshed yet.'}</p>
         <ul className="bbs-sources">
           {data.sources.map((s) => {
             const res = data.lastImport?.results?.[s.name]

@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
+from datetime import UTC, datetime, timedelta
 from typing import Any
+
+import httpx
 
 from app import net
 from app.ai.engine import CommandEngine
@@ -20,6 +24,7 @@ from app.services.device import DeviceService
 from app.services.events import EventHub
 from app.services.launcher import Launcher
 from app.services.live import LiveService
+from app.services.play_targets import PlayTargets
 from app.services.screenshots import ScreenshotService
 
 log = logging.getLogger("c64.container")
@@ -44,6 +49,7 @@ class Container:
         self.audit = AuditService(self.sf, self.hub)
         self.device = DeviceService(config, self.hub, self.audit)
         self.launcher = Launcher(self.device, self.sf, self.hub, self.audit)
+        self.targets = PlayTargets(self)        # where a game can run; every start goes through one of them
         self.device.session_provider = lambda: self.launcher.session.to_dict()
         from app.services.softpatch import SoftPatch
         self.softpatch = SoftPatch(self.device, lambda: self.config.settings,
@@ -52,6 +58,7 @@ class Container:
         self.engine = CommandEngine(self.provider)
         self.catalog = CatalogService(lambda: self.config.settings, self.sf)
         self.router = CommandRouter(self.device, self.launcher, self.engine, self.sf, self.audit, self.catalog)
+        self.router.targets = self.targets
         from app.logging_setup import register_secret
         from app.services.ask import AskService
         register_secret(s.BRAVE_API_KEY)
@@ -113,13 +120,18 @@ class Container:
             if svc is not None:
                 svc.rest = self.rest
         self.boxart = BoxArtService(lambda: self.config.settings.data_path)
+        self.boxart_amiga = BoxArtService(lambda: self.config.settings.data_path, "amiga")
+        from app.services.itch_art import ItchArt
+        self.itch_art = ItchArt(self)
         self.launcher.after_launch.append(self._auto_cover)
         self.launcher.after_launch.append(self._taste_play)
         self.catalog.cover_hook = self.ensure_cover
         self.cover_state: dict[str, Any] = {"running": False, "total": 0, "done": 0, "found": 0, "problem": None}
         self._cover_task: asyncio.Task | None = None
         self._archives: list[str] = []
-        self.archive_state: dict[str, Any] = {"running": False, "waiting": 0, "done": 0, "added": 0, "problems": []}
+        self.archive_state: dict[str, Any] = {"running": False, "waiting": 0, "done": 0, "added": 0, "already": 0, "problems": []}
+        from app.services.zips import Handled
+        self.zips = Handled(s.data_path / "library" / "zips.json")
         self._archive_task: asyncio.Task | None = None
         self.scan_state: dict[str, Any] = {"running": False, "results": [], "error": None}
         self._scan_task: asyncio.Task | None = None
@@ -133,6 +145,7 @@ class Container:
         await self.device.connect()
         self.device.start()
         await self.device.configure_bridge()
+        self.screen_share.start()
         self.platform.on_start()
         self.scheduler.start()                  # news, events, magazines, hardware, firmware… (follows NEWS_MONITOR)
 
@@ -197,15 +210,16 @@ class Container:
         return self.provider.describe()
 
     # ------------------------------------------------------------------ scan
-    def start_scan(self, paths: list[str]) -> dict[str, Any]:
+    def start_scan(self, paths: list[str], zips_too: bool = False) -> dict[str, Any]:
+        """``zips_too``: the person said yes to the ZIP files in these folders as well, so they follow by themselves."""
         if self._scan_task and not self._scan_task.done():
             raise RuntimeError("a scan is already running")
         self.scan_state = {"running": True, "results": [], "error": None, "paths": paths}
-        self._scan_task = asyncio.create_task(self._scan(paths), name="library-scan")
+        self._scan_task = asyncio.create_task(self._scan(paths, zips_too), name="library-scan")
         self.hub.publish("scan", self.scan_state)
         return self.scan_state
 
-    async def _scan(self, paths: list[str]) -> None:
+    async def _scan(self, paths: list[str], zips_too: bool = False) -> None:
         def run() -> list[ScanResult]:
             out = []
             for p in paths:
@@ -214,12 +228,18 @@ class Container:
             return out
         try:
             results = await asyncio.to_thread(run)
-            self._archives = [a for r in results for a in r.archives]
-            self.archive_state = {"running": False, "waiting": len(self._archives), "done": 0, "added": 0, "problems": []}
+            found = [a for r in results for a in r.archives]
+            self._archives = found if zips_too else await asyncio.to_thread(self.zips.waiting, found)
+            busy = bool(self._archive_task and not self._archive_task.done())
+            if not busy:
+                self.archive_state = {"running": False, "waiting": len(self._archives), "done": 0, "added": 0, "already": 0,
+                                      "problems": []}
             self.scan_state["results"] = [{**r.__dict__, "archives": len(r.archives)} for r in results]
             await asyncio.to_thread(self.releases.refresh)
             if any(r.games_created for r in results) and not (self._cover_task and not self._cover_task.done()):
                 self.start_cover_refresh()
+            if zips_too and self._archives and not busy:
+                self.start_archives()
         except Exception as exc:  # noqa: BLE001
             log.exception("scan failed")
             self.scan_state["error"] = str(exc)
@@ -234,24 +254,39 @@ class Container:
         if not self._archives:
             raise RuntimeError("the last scan found no ZIP files that still wait")
         todo, self._archives = self._archives, []
-        state = self.archive_state = {"running": True, "waiting": len(todo), "done": 0, "added": 0, "problems": []}
+        state = self.archive_state = {"running": True, "waiting": len(todo), "done": 0, "added": 0, "already": 0,
+                                      "problems": []}
 
         async def run() -> None:
             from pathlib import Path
+
+            from app.services.imports import ImportError_
+            from app.services.zips import all_here, only_in_cloud
+            handled: list[str] = []
             try:
                 for path in todo:
                     name = Path(path).name
                     try:
+                        if only_in_cloud(path):
+                            raise ValueError("only in the cloud, not on this PC")
                         if Path(path).stat().st_size > 40 * 1024 * 1024:
                             raise ValueError("too large")
-                        await self.imports.import_bytes(name, await asyncio.to_thread(Path(path).read_bytes), source="archive")
-                        state["added"] += 1
+                        data = await asyncio.to_thread(Path(path).read_bytes)
+                        if await asyncio.to_thread(all_here, self.sf, data):
+                            state["already"] += 1
+                        else:
+                            await self.imports.import_bytes(name, data, source="archive")
+                            state["added"] += 1
+                        handled.append(path)
                     except Exception as exc:  # noqa: BLE001 - one bad archive must not stop the others
                         log.info("archive not added: %s", exc)
                         state["problems"] = [*state["problems"], {"file": name, "why": str(exc)[:160]}][:100]
+                        if isinstance(exc, ImportError_):           # nothing for a C64 in it, or damaged: no use asking again
+                            handled.append(path)
                     state["done"] += 1
                 await asyncio.to_thread(self.releases.refresh)
             finally:
+                self.zips.add(handled)
                 state.update(running=False, waiting=0)
                 self.hub.publish("archives", dict(state))
 
@@ -259,9 +294,11 @@ class Container:
         return state
 
     # ------------------------------------------------------------ cover art
-    # Cover priority: a cover the user chose > box art > title screen (libretro thumbnails) >
+    # Cover priority: a cover the user chose > the picture of the itch.io page it came from > box art >
+    # title screen (libretro thumbnails) >
+    # an itch.io game with the same title >
     # CSDB screenshot that passes the quality check > best in-game frame captured while playing.
-    STRONG_SOURCES = ("user", "boxart", "title")
+    STRONG_SOURCES = ("user", "boxart", "title", "itch")
 
     def _set_cover(self, game_id: int, url: str | None, source: str | None) -> None:
         from app.models.db import Game
@@ -274,10 +311,16 @@ class Container:
             db.commit()
         self.hub.publish("cover", {"gameId": game_id, "coverUrl": url, "source": source})
 
+    def _itch_cover(self, game_id: int, path) -> dict[str, Any]:  # noqa: ANN001
+        url = f"/api/art/file/{path.name}"
+        self._set_cover(game_id, url, "itch")
+        return {"gameId": game_id, "source": "itch", "coverUrl": url}
+
     async def ensure_cover(self, game_id: int, force: bool = False) -> dict[str, Any]:
         """Find the best available cover for one title. Returns {"gameId", "source", "coverUrl"}."""
         from PIL import Image
 
+        from app.library.formats import platform_of
         from app.models.db import Game
         from app.services.screenshots import CSDB_CATEGORIES, image_quality
         with self.sf() as db:
@@ -287,12 +330,17 @@ class Container:
             title, alts = g.title, list(g.alternate_names or [])
             extra = dict(g.extra or {})
             current, source = g.cover_url, extra.get("coverSource")
+            platform = platform_of(g.format)
         if current and source in self.STRONG_SOURCES and not force:
             return {"gameId": game_id, "source": source, "coverUrl": current}
         online = self.settings.COVER_ART_ONLINE and not net.offline()
+        # The game's own page knows best: a new game can share its title with an old one.
+        path = await self.itch_art.linked(game_id, extra) if online else None
+        if path:
+            return self._itch_cover(game_id, path)
         # 1-2. Box art / title screen.
         try:
-            art = await self.boxart.art_for(title, alts) if online else None
+            art = await (self.boxart_amiga if platform == "amiga" else self.boxart).art_for(title, alts) if online else None
         except Exception as exc:  # noqa: BLE001 - network art is optional
             log.info("box art lookup failed for %s: %s", title, exc)
             art = None
@@ -301,10 +349,14 @@ class Container:
             url = f"/api/art/file/{path.name}"
             self._set_cover(game_id, url, kind)
             return {"gameId": game_id, "source": kind, "coverUrl": url}
+        path = await self.itch_art.by_title([title, *alts], platform) if online else None
+        if path:
+            return self._itch_cover(game_id, path)
         # 3. CSDB screenshot, only if it is a real picture (not a directory listing).
         a64 = extra.get("assembly64") or {}
-        if online and a64 and int(a64.get("category", -1)) in CSDB_CATEGORIES:
-            release = str(a64.get("id"))
+        from_csdb = a64 and int(a64.get("category", -1)) in CSDB_CATEGORIES
+        release = str(a64.get("id")) if from_csdb else await asyncio.to_thread(self._csdb_release, game_id)
+        if online and release:
             path = await self.screenshots.csdb_art(release)
             if path is not None:
                 q = await asyncio.to_thread(lambda: image_quality(Image.open(path)))
@@ -313,6 +365,13 @@ class Container:
                     url = f"/api/art/csdb/{release}"
                     self._set_cover(game_id, url, "csdb")
                     return {"gameId": game_id, "source": "csdb", "coverUrl": url}
+        # 4. No picture at all: a CSDb release with exactly this title.
+        if online and not current and platform == "c64" and (extra.get("import") or {}).get("source") != "itch":
+            release = await self._csdb_by_title(title)
+            if release:
+                url = f"/api/art/csdb/{release}"
+                self._set_cover(game_id, url, "csdb")
+                return {"gameId": game_id, "source": "csdb", "coverUrl": url}
         # A weak automatic cover (loading/BASIC screen) is worse than the generated tile.
         if current and source in (None, "auto", "csdb"):
             q = self.screenshots.cover_quality(current)
@@ -320,6 +379,71 @@ class Container:
                 self._set_cover(game_id, None, None)
                 return {"gameId": game_id, "source": None, "coverUrl": None}
         return {"gameId": game_id, "source": source, "coverUrl": current}
+
+    def _csdb_release(self, game_id: int) -> str | None:
+        """The CSDb release this game was got from in What's new, or None."""
+        from sqlalchemy import select
+
+        from app.models.db import NewsItem
+        with self.sf() as db:
+            urls = db.scalars(select(NewsItem.url).where(NewsItem.game_id == game_id)).all()
+        return next((m[1] for u in urls if (m := re.match(r"https://csdb\.dk/release/\?id=(\d+)$", u))), None)
+
+    async def _csdb_by_title(self, title: str) -> str | None:
+        """The CSDb release with this very title and the best picture. Games first; anything else only when all of
+        them are by one group, so that a demo that happens to share the title is not taken for it."""
+        from PIL import Image
+
+        from app.library.titles import loose_key
+        from app.services.assembly64 import Assembly64Error
+        from app.services.screenshots import CSDB_CATEGORIES, image_quality
+        if not self.catalog.configured or len(key := loose_key(title)) < 3:
+            return None
+        try:
+            found = await self.catalog.search(title, "all")
+        except (Assembly64Error, httpx.HTTPError) as exc:
+            log.info("no catalog to look for a cover of %s: %s", title, exc)
+            return None
+        same = [r for r in found if r["category"] in CSDB_CATEGORIES and r["kind"] != "music" and loose_key(r["name"]) == key]
+        games = [r for r in same if r["kind"] == "game"]
+        if not games and len({r.get("group") for r in same}) > 1:
+            return None
+        best: tuple[float, str] | None = None
+        for r in (games or same)[:4]:
+            path = await self.screenshots.csdb_art(r["id"])
+            if path is None:
+                continue
+            try:
+                q = await asyncio.to_thread(lambda p=path: image_quality(Image.open(p)))
+            except (OSError, ValueError):
+                continue
+            if q["ok"] and (best is None or q["score"] > best[0]):
+                best = (q["score"], r["id"])
+        return best[1] if best else None
+
+    async def find_missing_covers(self, gap: float = 1.0) -> dict[str, Any]:
+        """The daily look for games without a real cover: new ones (two weeks) every day, the others once a week.
+        A picture that wasn't there when a game was added is found later, without anyone pressing "Find covers"."""
+        from sqlalchemy import select
+
+        from app.models.db import Game
+        if self._cover_task and not self._cover_task.done():
+            return {"found": 0, "checked": 0}
+        now = datetime.now(UTC)
+        with self.sf() as db:
+            rows = db.execute(select(Game.id, Game.cover_url, Game.extra, Game.created_at).order_by(Game.id.desc())).all()
+        day = now.toordinal() % 7
+        ids = [i for i, url, extra, at in rows if not (url and (extra or {}).get("coverSource") in self.STRONG_SOURCES)
+               and (i % 7 == day or now - at.replace(tzinfo=UTC) < timedelta(days=14))]
+        had = {i: url for i, url, *_ in rows}
+        found = 0
+        for n, gid in enumerate(ids):
+            if n and gap:
+                await asyncio.sleep(gap)
+            got = (await self.ensure_cover(gid)).get("coverUrl")
+            found += bool(got and got != had[gid])
+        lost = ids and (self.boxart.out_of_reach or self.boxart_amiga.out_of_reach)
+        return {"found": found, "checked": len(ids), **({"errors": ["the cover collection"]} if lost else {})}
 
     def start_cover_refresh(self, game_ids: list[int] | None = None, force: bool = False) -> dict[str, Any]:
         from sqlalchemy import select

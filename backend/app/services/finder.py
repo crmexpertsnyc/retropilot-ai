@@ -291,17 +291,16 @@ class FinderService:
         self._save(data | {"hidden": rest + [path] if hidden else rest})
 
     def add(self, path: str, cloud_too: bool = False) -> None:
-        """Yes to one suggestion: the library reads the folder where it is. No file is copied, moved or changed."""
+        """Yes to one suggestion: the library reads the folder where it is. No file in it is moved or changed; games inside
+        ZIP files are copied to the app's own folder."""
         row = next((f for f in self._load()["found"] if _key(f["path"]) == _key(path)), None)
         if row is None:
             raise ValueError("That folder is not in the list any more. Search again.")
         if not os.path.isdir(path):
             raise ValueError("That folder is not there right now. Is the drive plugged in?")
-        if not row["files"]:
-            raise ValueError("There are only zip files in this folder, and the library does not read those.")
         if row["cloud"] and not cloud_too:
             raise ValueError(f"{row['cloud']} files are only in the cloud. Adding the folder would download them.")
-        self.c.start_scan([row["path"]])                                # says no while another scan is running
+        self.c.start_scan([row["path"]], zips_too=bool(row["zips"]))     # says no while another scan is running
         paths = list(dict.fromkeys([*self.c.settings.library_paths, row["path"]]))
         self.c.config.update({"LIBRARY_PATHS": ";".join(paths)})
 

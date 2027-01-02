@@ -55,6 +55,13 @@ jobs:
           mkdir -p "dist/$name"
           git archive HEAD | tar -x -C "dist/$name"
           cp -R frontend/dist "dist/$name/frontend/dist"
+          # The C64 player is inside, with free ROMs (frontend/scripts/c64-roms.mjs). The Amiga emulator is not: people add it
+          # with one button (app/services/amiga_play.py).
+          rm -rf "dist/$name/frontend/dist/emulator/amiga"
+          # libunrar.wasm is the C64 player's own unpacker, no emulator.
+          if find "dist/$name" -type f \( -name '*.wasm' -o -iname '*.rom' -o -iname '*.adf' \) ! -path '*/emulator/data/compression/libunrar.wasm' | grep .; then
+            echo "::error::emulator or ROM files are in the package"; exit 1
+          fi
           (cd dist && zip -qr "$name.zip" "$name" && tar -czf "$name.tar.gz" "$name")
       - uses: softprops/action-gh-release@v2
         with:

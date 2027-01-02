@@ -1,6 +1,8 @@
 import asyncio
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
+from app.models.scheduler import CrawlJob
+from app.services.crawlers import PRODUCT_FEEDS
 from app.services.scheduler import DAY, Job, summarize
 
 
@@ -59,3 +61,49 @@ def test_a_newer_version_is_looked_for_again_after_a_restart(app_client):
         assert sch._due() == ["app-update"]
         box.app_update.state["checkedAt"] = datetime.now(UTC).isoformat()
         assert sch._due() == []
+
+
+def test_a_daily_job_that_missed_a_site_tries_again_soon(app_client):
+    """A shop that was busy for a minute is not left out for a day (or a week)."""
+    with app_client() as c:
+        sch = c.app.state.container.scheduler
+        answers = {"busy": {"added": 0, "errors": ["Shop"]}, "fine": {"added": 1}}
+        now = {"do": "busy"}
+
+        def work():
+            if now["do"] == "broken":
+                raise RuntimeError("no network")
+            return answers[now["do"]]
+
+        for key, every in (("t-day", DAY), ("t-week", 7 * DAY), ("t-hour", 3600), ("t-paid", 7 * DAY)):
+            sch.add(Job(key, key, "news", every, work, again=key != "t-paid"))
+
+        def run(key, do="busy"):
+            now["do"] = do
+            asyncio.run(sch.run_job(key))
+            return wait(key)
+
+        def wait(key):
+            j = next(j for j in sch.status() if j["key"] == key)
+            secs = (datetime.fromisoformat(j["nextAt"]) - datetime.fromisoformat(j["lastAt"])).total_seconds()
+            return secs, j["again"]
+
+        assert run("t-day") == (3600, True) and "t-day" not in sch._due()
+        assert run("t-day", "broken") == (6 * 3600, True)
+        assert run("t-day") == (DAY, False), "after two tries it waits its turn"
+        assert run("t-day") == (3600, True), "and then it may try again"
+        assert run("t-day", "fine") == (DAY, False)
+        assert run("t-week") == (3600, True)
+        assert run("t-hour") == (3600, False)
+        assert run("t-paid") == (7 * DAY, False) and run("t-paid", "broken") == (7 * DAY, False)
+        sch._missed.clear()                                       # a restart: what the last run missed is still known
+        assert wait("t-week") == (3600, True) and run("t-week") == (6 * 3600, True)
+        with sch.sf() as s:
+            s.get(CrawlJob, "t-week").last_at = datetime.now(UTC) - timedelta(hours=7)
+            s.commit()
+        assert "t-week" in sch._due()
+        assert sch.jobs["events-research"].again is False, "web research with AI costs money"
+
+
+def test_shops_that_refuse_readers_are_not_read():
+    assert not [f for f in PRODUCT_FEEDS if "go4retro" in f["url"]]

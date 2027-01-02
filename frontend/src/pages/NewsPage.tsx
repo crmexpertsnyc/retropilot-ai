@@ -38,7 +38,9 @@ export interface NewsList {
   items: NewsItem[]
   counts: Record<string, number>
   state: { checkedAt: string | null; running: boolean; errors: Record<string, string>; intervalMinutes: number; stale?: boolean
-    feeds: { source: string; label: string; kind: string; country?: string | null; lastOk?: string | null; old?: boolean }[] }
+    later?: string | null
+    closed?: { label: string; since: string; url: string }[]
+    feeds: { source: string; label: string; kind: string; country?: string | null; lastOk?: string | null; old?: boolean; closed?: boolean }[] }
 }
 export interface Digest { headline: string; intro: string; picks: { item: NewsItem; why: string }[]; madeAt: string }
 
@@ -244,6 +246,11 @@ export function NewsPage() {
       {st && Object.keys(st.errors).length > 0 && (
         <p className="muted small">Couldn't reach {Object.keys(st.errors).slice(0, 4).join(', ')}{Object.keys(st.errors).length > 4 ? ` and ${Object.keys(st.errors).length - 4} more` : ''} this time — it's tried again on the next check.</p>
       )}
+      {st?.later && <p className="muted small">{st.later}.</p>}
+      {!!st?.closed?.length && (
+        <p className="muted small">No longer {st.closed.length === 1 ? 'shares its' : 'share their'} news with apps like this one: {st.closed.map((c, n) => (
+          <span key={c.label}>{n > 0 && ', '}<a href={c.url} target="_blank" rel="noopener noreferrer">{c.label} ↗</a></span>))}. The console asks once a day whether that has changed.</p>
+      )}
 
       {tab !== 'news' && sort !== 'newest' && (
         <p className="muted small">{sort === 'popular'
@@ -300,8 +307,8 @@ export function NewsPage() {
                   <PlayChoice busy={busy === r.id} onC64={() => play(r, 'c64')} onBrowser={() => play(r, 'browser')} />
                 ) : r.source.startsWith('store:') ? (
                   <a className="btn btn-sm btn-primary" href={r.url} target="_blank" rel="noopener noreferrer" title={`Buy it from ${r.sourceLabel} (new tab)`}>Buy ↗</a>
-                ) : r.url.includes('.itch.io/') ? (r.source === 'itch-amiga' || r.stats?.webOnly ? (
-                  <a className="btn btn-sm" href={r.url} target="_blank" rel="noopener noreferrer" title="Play, download or support the developer on itch.io (new tab)">{r.stats?.webOnly ? '▶ Play on itch.io ↗' : '▶ On itch.io ↗'}</a>
+                ) : r.url.includes('.itch.io/') ? (r.stats?.webOnly ? (
+                  <a className="btn btn-sm" href={r.url} target="_blank" rel="noopener noreferrer" title="Play, download or support the developer on itch.io (new tab)">▶ Play on itch.io ↗</a>
                 ) : <GetOnItch title={r.title} url={r.url} newsId={r.id} />
                 ) : null}
                 {(r.playable || r.source === 'csdb' || r.source === 'pouet') && <a className="btn btn-ghost btn-sm" href={r.url} target="_blank" rel="noopener noreferrer">{r.source === 'pouet' ? 'Pouët' : 'CSDb'} ↗</a>}
@@ -331,7 +338,7 @@ function SourceList({ feeds, hidden, onHide, onShow }: { feeds: NewsList['state'
           <div key={kind}><strong>{label}</strong>
             <ul className="small">{feeds.filter((f) => f.kind === kind).map((f) => (
               <li key={f.label}>{f.label}{f.country && <span className="muted"> · {f.country}</span>}
-                {f.old && <span className="muted"> · last answered {ago(f.lastOk ?? null)}</span>}{' '}
+                {f.closed ? <span className="muted"> · closed to apps</span> : f.old && <span className="muted"> · last answered {ago(f.lastOk ?? null)}</span>}{' '}
                 {!hidden.some((h) => h.kind === 'source' && h.key === f.source) && <button className="linklike" onClick={() => onHide(f)}>Hide</button>}</li>))}</ul></div>
         ))}
         {hidden.length > 0 && <div><strong>Hidden by you</strong><ul className="small">{hidden.map((h) => (

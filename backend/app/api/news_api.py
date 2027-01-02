@@ -36,7 +36,7 @@ async def new_since(since: datetime, c: Container = Depends(get_container)):
 @router.post("/api/news/refresh", summary="Check every feed now")
 async def refresh(c: Container = Depends(get_container)):
     net.need_internet()
-    result = await c.news.refresh()
+    result = await c.news.refresh(by_person=True)
     c.scheduler.request("news-directory")   # the web directory's feeds follow in the background
     c.news.start_stats()                 # downloads / votes / ratings of new releases, in the background
     return result

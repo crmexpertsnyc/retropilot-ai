@@ -15,8 +15,11 @@
 .tidy-tools { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-bottom: .5rem; }
 .tidy-tools input { flex: 1; min-width: 11rem; }
 .tidy-game { border-bottom: 1px solid var(--line); }
-.tidy-game > summary { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.5fr) auto; gap: .9rem; padding: .7rem .3rem; cursor: pointer; align-items: center; }
+.tidy-game > summary { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.3fr) auto minmax(9.5rem, auto); gap: .9rem; padding: .7rem .3rem; cursor: pointer; align-items: center; }
 .tidy-game > summary b { overflow-wrap: anywhere; }
+.tidy-add { text-align: right; white-space: nowrap; }
+.tidy-pick { list-style: none; margin: .5rem 0; padding: 0; max-height: 45vh; overflow: auto; }
+.tidy-pick label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .6rem; padding: .5rem .2rem; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; cursor: pointer; }
 .tidy-ok { color: var(--ok); white-space: nowrap; }
 .tidy-maybe { color: var(--warn); white-space: nowrap; }
 .tidy-vers { display: grid; gap: .5rem; padding: 0 .3rem .9rem; }
@@ -25,8 +28,10 @@
 .tidy-ver code { display: block; }
 .tidy-q { padding: .75rem .3rem; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .tidy-q code { display: block; }
+.tidy-q .row-actions { margin-top: .5rem; }
 @media (max-width: 640px) {
   .tidy-game > summary { grid-template-columns: minmax(0, 1fr) auto; }
   .tidy-game > summary .why { grid-column: 1 / -1; grid-row: 2; }
+  .tidy-game > summary .tidy-add { grid-column: 1 / -1; text-align: left; }
   .tidy-sum strong { font-size: 1.9rem; }
 }

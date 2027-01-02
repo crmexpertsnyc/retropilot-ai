@@ -310,3 +310,38 @@ def test_deciding():
     games = [{"shas": {"a", "blank"}}, {"shas": {"b"}}]
     index = {"a": [0], "blank": [0], "b": [1]}
     assert best({"b"}, games, index) is games[1] and best({"c", "blank"}, games, index) is None
+
+
+def test_games_that_one_side_cannot_use_wait_there(two, monkeypatch):
+    """0.8.0 syncs but knows no Amiga disks: the game is not sent every hour to be refused."""
+    a, b = two
+    add(a, "Moss Garden", ("moss.prg", b"\x01\x08moss"))
+    add(a, "Reef", ("reef.adf", b"DOS\x00" + bytes(901_116)))
+    there, real = b.box.library_sync, b.box.library_sync.library
+    monkeypatch.setattr(there, "library", lambda: {k: v for k, v in real().items() if k != "takes"})
+    arrived, take = [], there.receive
+
+    async def receive(data):
+        arrived.append(len(data))
+        return await take(data)
+    monkeypatch.setattr(there, "receive", receive)
+    peer = connect(a, b)
+    p = a.get(f"/api/sync/peers/{peer}/preview").json()
+    assert p["put"]["titles"] == ["Moss Garden"] and p["notThere"]["titles"] == ["Reef"]
+    last = sync(a, peer)
+    assert last["ok"] and last["text"] == "0 games came here, 1 game went there"
+    assert last["problems"] == [] and last["notThere"] == ["Reef"] and last["notHere"] == []
+    assert sync(a, peer)["notThere"] == ["Reef"] and len(arrived) == 1 and titles(b) == ["Moss Garden"]
+
+    monkeypatch.setattr(there, "library", real)             # the other one was updated: it follows by itself
+    last = sync(a, peer)
+    assert last["text"] == "0 games came here, 1 game went there" and last["notThere"] == []
+    assert titles(b) == ["Moss Garden", "Reef"]
+
+
+def test_a_kind_of_file_from_a_newer_copy_stays_there(two, monkeypatch):
+    a, b = two
+    add(b, "Reef", ("reef.adf", b"DOS\x00" + bytes(901_116)))
+    monkeypatch.setattr(mod, "TAKES", mod.OLD_TAKES)
+    last = sync(a, connect(a, b))
+    assert last["notHere"] == ["Reef"] and last["problems"] == [] and titles(a) == []

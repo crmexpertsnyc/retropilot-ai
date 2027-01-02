@@ -282,3 +282,117 @@ def test_cancel_keeps_the_last_report(local, tmp_path, monkeypatch):
     assert local.post("/api/tidy/scan", json={"folders": [str(src)]}).status_code == 409
     local.post("/api/tidy/cancel")
     assert _wait(local)["report"] == first
+
+
+# ---------------------------------------------------------------- answers
+def open_questions(client):
+    return client.get("/api/tidy/games", params={"show": "questions"}).json()["items"]
+
+
+def ask(client, titles):
+    return next(q for q in open_questions(client) if set(q["titles"]) == set(titles))
+
+
+def answer(client, titles, what):
+    r = client.post("/api/tidy/answer", json={"question": ask(client, titles)["id"], "answer": what})
+    assert r.status_code == 200, r.text
+    rep = r.json()["report"]
+    assert sum(rep["counts"].values()) == rep["files"], "every file is counted exactly once"
+    return rep
+
+
+def games(client):
+    return {g["title"]: g for g in client.get("/api/tidy/games").json()["items"]}
+
+
+UNSURE = {"Silver Falcon.prg": prg("1"), "Silver Falcom.prg": prg("2"), "Pinball (1983)(Acme).prg": prg("3"),
+          "Pinball (1989)(Zenith).prg": prg("4"), "Red Fort.prg": prg("5"), "Blue Harbour.prg": prg("5"),
+          "Quest A.d64": d64("6"), "Quest B.d64": make_d64("Q", [])}
+
+
+def _scanned(client, src):
+    assert client.post("/api/tidy/scan", json={"folders": [str(src)]}).status_code == 200
+    return _wait(client)["report"]
+
+
+def test_answers_change_the_report_and_survive_moved_files(local, tmp_path):
+    src = tmp_path / "games"
+    put(src, **UNSURE)
+    before = {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in src.iterdir()}
+    assert _scanned(local, src)["questions"] == 4
+    answer(local, ["Silver Falcon", "Silver Falcom"], "Silver Falcon")
+    pinball = next(q["titles"] for q in open_questions(local) if q["kind"] == "same-title")
+    answer(local, pinball, "join")
+    answer(local, ["Red Fort", "Blue Harbour"], "Red Fort")
+    rep = answer(local, ["Quest A", "Quest B"], "join")
+    assert (rep["questions"], rep["answered"], rep["games"]) == (0, 4, 4)
+    g = games(local)
+    assert set(g) == {"Silver Falcon", "Pinball", "Red Fort", "Quest"}
+    assert len(g["Silver Falcon"]["versions"]) == 2 and len(g["Red Fort"]["versions"][0]["copies"]) == 1
+    assert names(g["Quest"]["versions"][0]) == ["Quest A.d64", "Quest B.d64"] and g["Quest"]["state"] == "ready"
+    assert {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in src.iterdir()} == before, "the files are only read"
+
+    src.rename(tmp_path / "moved")                                       # another place, and one more file
+    put(tmp_path / "moved", **{"old/Silver Falcom (1).prg": prg("7")})
+    rep = _scanned(local, tmp_path / "moved")
+    assert (rep["questions"], rep["answered"], rep["games"]) == (0, 4, 4)
+    assert len(games(local)["Silver Falcon"]["versions"]) == 3
+
+
+def test_apart_is_remembered_and_can_be_taken_back(local, tmp_path):
+    src = tmp_path / "games"
+    put(src, **UNSURE)
+    _scanned(local, src)
+    for q in open_questions(local):
+        assert "apart" in [o["answer"] for o in q["options"]]
+        rep = answer(local, q["titles"], "apart")
+    assert (rep["questions"], rep["games"]) == (0, 8), "nothing was joined"
+    assert _scanned(local, src)["questions"] == 0
+    mine = local.get("/api/tidy/games", params={"show": "answered"}).json()["items"]
+    for a in mine:
+        assert local.post("/api/tidy/answer", json={"question": a["id"], "answer": None}).status_code == 200
+    rep = local.get("/api/tidy").json()["report"]
+    assert (rep["questions"], rep["answered"]) == (4, 0)
+    assert local.post("/api/tidy/answer", json={"question": mine[0]["id"], "answer": None}).status_code == 404
+
+
+def test_a_joined_title_still_asks_about_another_maker(local, tmp_path):
+    src = tmp_path / "games"
+    put(src, **{"Silver Falcon (1983)(Acme).prg": prg("1"), "Silver Falcom (1989)(Zenith).prg": prg("2")})
+    _scanned(local, src)
+    rep = answer(local, ["Silver Falcon", "Silver Falcom"], "Silver Falcon")
+    assert (rep["questions"], rep["games"]) == (1, 2)
+
+
+def test_one_question_for_the_same_disks_in_two_folders(local, tmp_path):
+    src = tmp_path / "games"
+    pair = {"Quest A.d64": UNSURE["Quest A.d64"], "Quest B.d64": UNSURE["Quest B.d64"]}
+    put(src, **{f"{d}/{k}": v for d in ("one", "two") for k, v in pair.items()})
+    assert _scanned(local, src)["questions"] == 1
+    assert len(ask(local, ["Quest A", "Quest B"])["files"]) == 4
+    rep = answer(local, ["Quest A", "Quest B"], "join")
+    assert rep["games"] == 1 and len(games(local)["Quest"]["versions"][0]["copies"]) == 1
+
+
+def test_wrong_answers_are_refused(local, app_client, tmp_path):
+    src = tmp_path / "games"
+    put(src, **UNSURE)
+    post = lambda q, a: local.post("/api/tidy/answer", json={"question": q, "answer": a}).status_code  # noqa: E731
+    assert post("x", "join") == 400
+    _scanned(local, src)
+    q = ask(local, ["Silver Falcon", "Silver Falcom"])["id"]
+    assert post("x", "join") == 404 and post(q, "Another Game") == 400
+    svc = local.app.state.container.tidy
+    svc.state["running"] = True
+    assert post(q, "apart") == 409
+    svc.state["running"] = False
+    svc.file.with_name("answers.json").write_text("{", encoding="utf-8")    # damaged
+    svc._answers = None
+    assert local.get("/api/tidy").json()["report"]["answered"] == 0
+    svc._files.unlink()                                                  # a report made by an older version
+    assert post(q, "apart") == 400 and local.get("/api/tidy").json()["report"]["answered"] == 0
+
+
+def test_another_device_cannot_answer(app_client):
+    with app_client() as client:
+        assert client.post("/api/tidy/answer", json={"question": "x", "answer": "join"}).status_code == 403

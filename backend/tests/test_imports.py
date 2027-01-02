@@ -22,7 +22,7 @@ def test_upload_adds_a_playable_game(app_client):
 def test_upload_rejects_non_c64_files(app_client):
     with app_client() as c:
         r = c.post("/api/library/import", params={"filename": "setup.exe"}, content=b"MZ....")
-        assert r.status_code == 400 and "not a C64 file" in r.json()["detail"]
+        assert r.status_code == 400 and "not a C64 or Amiga file" in r.json()["detail"]
         assert c.post("/api/library/import", params={"filename": "empty.prg"}, content=b"").status_code == 400
 
 

@@ -1,4 +1,3 @@
-import { BROWSER_PLAY } from '../edition'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { PixelPet } from '../scene/PixelPet'
@@ -16,6 +15,7 @@ export const ICONS: Record<string, PixelName> = {
   '/on-this-pc': 'folder',
   '/tidy': 'tidy',
   '/catalog': 'lens',
+  '/amiga-games': 'disk',
   '/downloads': 'down',
   '/sync': 'sync',
   '/emulate': 'play',
@@ -44,7 +44,7 @@ export const ICONS: Record<string, PixelName> = {
   '/shop': 'parts',
   '/repair': 'wrench',
 }
-interface Item { to: string; label: string; hint?: string; needsInput?: boolean; browserPlay?: boolean; also?: string[] }
+interface Item { to: string; label: string; hint?: string; needsInput?: boolean; also?: string[] }
 interface Group { id: string; label: string; items: Item[] }
 
 const HOME: Item = { to: '/', label: 'Home', hint: "What's playing, your C64 and quick play" }
@@ -56,9 +56,10 @@ const GROUPS: Group[] = [
     { to: '/on-this-pc', label: 'Games on this PC', hint: 'Find folders with C64 games and add the ones you want' },
     { to: '/tidy', label: 'Tidy my games', hint: 'See what is in your folders: copies, versions, gaps' },
     { to: '/catalog', label: 'Find games', hint: 'The online catalog', also: ['/assembly64'] },
+    { to: '/amiga-games', label: 'Amiga games', hint: 'Amiga games to add, buy or look at' },
     { to: '/downloads', label: 'Auto downloads', hint: 'Wish list and rules: new games come to your library by themselves' },
     { to: '/sync', label: 'Library sync', hint: 'Share one library between two copies of RetroPilot at home' },
-    { to: '/emulate', label: 'Browser Play', hint: 'Play in the emulator, anywhere', browserPlay: true },
+    { to: '/emulate', label: 'Browser Play', hint: 'Play in the emulator, anywhere' },
     { to: '/playlists', label: 'Playlists', hint: 'Game nights' },
     { to: '/compatibility', label: 'Compatibility', hint: "What worked and what didn't, and sharing it" },
     { to: '/gallery', label: 'Gallery', hint: 'Screenshots & recordings' },
@@ -76,7 +77,7 @@ const GROUPS: Group[] = [
   { id: 'discover', label: 'Discover', items: [
     { to: '/news', label: "What's new", hint: 'News, releases, videos, new hardware' },
     { to: '/handbook', label: 'C64 handbook', hint: 'BASIC commands, keys, colours, history, quiz' },
-    { to: '/store', label: 'Game Store', hint: 'Buy new C64 games from publishers worldwide' },
+    { to: '/store', label: 'Game Store', hint: 'Buy new C64 and Amiga games from publishers worldwide' },
     { to: '/directory', label: 'Web directory', hint: 'Sites, communities and archives; load popular titles' },
     { to: '/events', label: 'Events' },
     { to: '/magazines', label: 'Magazines' },
@@ -114,7 +115,7 @@ export function SideNav({ online, canInput, fresh }: { online: boolean; canInput
   const { pins } = useLook()
   const legacy = useLegacy()
   const version = useAppUpdate().st?.version
-  const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => (!i.needsInput || canInput) && (BROWSER_PLAY || !i.browserPlay)) }))
+  const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => !i.needsInput || canInput) }))
   const here = (all: boolean) => groups.find((g) => g.items.some((i) => (all || !pins.includes(i.to)) && matches(i, pathname)))?.id ?? null
   const current = here(false)
   const [opened, setOpened] = useState(() => stored(KEY))

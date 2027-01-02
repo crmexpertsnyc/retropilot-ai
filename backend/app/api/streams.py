@@ -24,7 +24,9 @@ BOUNDARY = "c64frame"
 
 @router.get("/api/streams")
 async def streams_status(c: Container = Depends(get_container)):
-    return {**c.device.streams.status(), "simulated": c.device.simulator is not None,
+    share = c.screen_share
+    status = {k: {**v, "via": share.via(k), "notice": await share.notice(k)} for k, v in c.device.streams.status().items()}
+    return {**status, "simulated": c.device.simulator is not None,
             "targetHost": None if c.device.simulator else c.device.stream_target_host()}
 
 
@@ -34,6 +36,8 @@ async def stream_control(kind: Literal["video", "audio"], action: Literal["start
     try:
         async with c.audit.action(source, f"streams.{kind}.{action}") as rec:
             result = await (c.device.start_stream(kind) if action == "start" else c.device.stop_stream(kind))
+            if (kind, action) == ("video", "start") and c.device.held("audio") == "taken":
+                result = await c.device.start_stream("audio")       # "Show it here instead" means the sound too
             rec.set_response(result)
             return result
     except UltimateError as exc:
@@ -119,7 +123,7 @@ async def video_ws(ws: WebSocket, fps: int = 50):
     try:
         await c.device.join_stream("video")
     except (UltimateError, ValueError) as exc:
-        await ws.send_json({"type": "error", "detail": str(exc)})
+        await ws.send_json({"type": "error", "detail": str(exc), "notice": await c.screen_share.notice("video")})
         await ws.close()
         return
 
@@ -132,8 +136,13 @@ async def video_ws(ws: WebSocket, fps: int = 50):
     reader = asyncio.create_task(pinger())
     last = -1
     last_sent = 0.0
+    told = None
     try:
         while not reader.done():
+            why = c.screen_share.reason("video")
+            if why != told:                         # no picture, and why; or there is one again
+                told = why
+                await ws.send_json({"type": "notice", "notice": await c.screen_share.notice("video")})
             if c.device.simulator is not None:
                 await asyncio.sleep(0.2)
                 t0 = time.time()

@@ -1,7 +1,9 @@
 """💾 Backups of everything that is yours and can't be downloaded again.
 
 * What: the library database (game list, ratings, profiles, achievements, collection, events you added…), Browser
-  Play saves, imported games, screenshots, recordings, box art, recaps, problem reports and settings. Databases are
+  Play saves, imported games, screenshots, recordings, box art, recaps, problem reports, your answers in Tidy my
+  games, games made in the Game Studio, C64 ROMs you added, what Games on this PC found and handled,
+  permission notes and settings. Databases are
   copied with SQLite's online backup, so a backup taken while the console runs is consistent.
 * Not included (they come back by themselves): the catalog download cache, product photos, magazine covers, logs.
   The magazine search index is big but rebuildable: it goes into the weekly "full" backup only.
@@ -30,10 +32,16 @@ from app.version import APP_NAME, PACKAGED
 log = logging.getLogger("c64.backup")
 
 FOLDERS = ("savestates", "imports", "screenshots", "recordings", "art", "recaps", "issues", "storage", "projects",
-           "hardware-settings", "vault", "manuals", "course", "archive", "nfc-art")
+           "hardware-settings", "vault", "manuals", "course", "archive", "nfc-art",
+           "tidy", "library", "finder", "rights", "gamestudio", "c64-roms")
 FILES = ("settings.json", "recommendations.json", "nfc-cards.json", "disk-plans.json")
 DATABASES = ("c64console.db", "manuals.db")
 FULL_ONLY = ("magazines.db",)
+# Left out on purpose. Anything new in the data folder belongs in one of these lists (tests/test_backup.py checks).
+LEFT_OUT = ("assembly64", "bbs-art", "home-assembly", "shop_images", "shop_catalog.json", "sidcache", "softpatch",
+            "amiga_games.json", "game_store.json", "directory.json", "news-state.json", "browser-play", "magazine_covers",
+            "site-rest.json", "logs",                                    # come back by themselves
+            "auth.key")                                # signs people in; a new one is made
 FULL_KEEP = 4
 MANIFEST = "checksums.json"
 

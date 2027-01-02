@@ -56,6 +56,15 @@ def feeds() -> list[dict[str, Any]]:
     return [{"label": e["name"], **e["feed"]} for e in entries() if e.get("feed")]
 
 
+def site_of(feed: dict[str, Any]) -> str:
+    """The page a person opens for this feed: the site's address in the directory, else the feed's own site."""
+    for e in entries():
+        if feed["source"] in (e.get("source"), (e.get("feed") or {}).get("source")):
+            return e["url"]
+    at = urlparse(feed["url"])
+    return f"{at.scheme}://{at.netloc}/"
+
+
 def host(url: str) -> str:
     return (urlparse(url).hostname or "").lower().removeprefix("www.")
 

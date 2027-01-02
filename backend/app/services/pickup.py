@@ -40,6 +40,7 @@ PACKED = {".7z", ".rar", ".gz", ".tar", ".lha", ".lzh"}
 PAPERS = {".txt", ".md", ".nfo", ".pdf", ".png", ".jpg", ".jpeg", ".gif"}       # manuals and pictures, next to the game
 ITCH_PAGE = re.compile(r"^https://[a-z0-9-]+\.itch\.io/[a-z0-9_-]+/?(\?[^#]*)?$", re.I)
 Seen = dict[str, tuple[int, int]]
+GAMES = EXTENSIONS.keys() | {".adf"}                # Amiga disks go to the library too, never to the C64
 
 
 def downloads_folder() -> Path | None:
@@ -70,7 +71,7 @@ def look(folder: Path) -> Seen:
     out: Seen = {}
     with os.scandir(folder) as entries:
         for e in entries:
-            if Path(e.name).suffix.lower() in EXTENSIONS.keys() | PACKED | {".zip"}:
+            if Path(e.name).suffix.lower() in GAMES | PACKED | {".zip"}:
                 try:
                     st = e.stat()
                 except OSError:
@@ -80,10 +81,22 @@ def look(folder: Path) -> Seen:
     return out
 
 
+def amiga_only(name: str, data: bytes) -> bool:
+    """An Amiga disk, or a zip with Amiga disks and nothing for a C64."""
+    if not name.lower().endswith(".zip"):
+        return name.lower().endswith(".adf")
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            kinds = {Path(i.filename).suffix.lower() for i in z.infolist() if not i.is_dir()}
+    except zipfile.BadZipFile:
+        return False
+    return ".adf" in kinds and not kinds & EXTENSIONS.keys()
+
+
 def unpack(path: Path, data: bytes) -> Path | None:
-    """The C64 files, manuals and pictures of a zip, in a new folder beside it. Never writes into a folder that exists."""
+    """The C64 and Amiga files, manuals and pictures of a zip, in a new folder beside it. Never an existing folder."""
     with zipfile.ZipFile(io.BytesIO(data)) as z:
-        want = [i for i in z.infolist() if not i.is_dir() and Path(i.filename).suffix.lower() in EXTENSIONS.keys() | PAPERS
+        want = [i for i in z.infolist() if not i.is_dir() and Path(i.filename).suffix.lower() in GAMES | PAPERS
                 and not i.filename.startswith("__MACOSX")]
         if not want or len(want) > MAX_UNPACK_FILES or sum(i.file_size for i in want) > MAX_UNPACK:
             return None
@@ -224,11 +237,12 @@ class PickupService:
             if path.suffix.lower() in PACKED:
                 raise Refused(f"The app can't open {path.suffix} files. Unpack it, then add the game in the Library")
             if mark[0] > MAX_TOTAL_BYTES:
-                raise Refused("It is too large to be a C64 game")
+                raise Refused("It is too large to be a C64 or Amiga game")
             data = await asyncio.to_thread(path.read_bytes)
-            inside = await asyncio.to_thread(look_inside, [(path.name, data)])
+            amiga = amiga_only(path.name, data)
+            inside = [] if amiga else await asyncio.to_thread(look_inside, [(path.name, data)])
             have = [await asyncio.to_thread(self.c.collect._have, f) for f in inside]
-            owned = all(h is not None for h in have)
+            owned = bool(have) and all(h is not None for h in have)
             before = self.c.collect.copy.newest_file()
             async with self.c.audit.action("pickup", "pickup.add", w["title"], {"file": path.name}) as rec:
                 game_id = have[0] if owned else await self.c.imports.import_bytes(
@@ -249,11 +263,12 @@ class PickupService:
                 log.info("unpacking %s failed: %s", path.name, exc)
         if w["news"]:
             self.c.news.link_game(w["news"], game_id)
-        w["item"] = self._record(w, path, mark, game_id, before, owned)
+        w["item"] = self._record(w, path, mark, game_id, before, owned, to_c64=not amiga)
         if self.c.collect.copy.config()["enabled"]:
             self.c.collect.copy.start()
 
-    def _record(self, w: dict[str, Any], path: Path, mark: tuple[int, int], game_id: int, before: int, owned: bool) -> int:
+    def _record(self, w: dict[str, Any], path: Path, mark: tuple[int, int], game_id: int, before: int, owned: bool,
+                to_c64: bool) -> int:
         """In the list of automatic downloads, under the key that its folder watch uses: it won't be added twice."""
         key = "folder:" + hashlib.sha256(f"{path}:{mark[0]}:{mark[1]}".encode()).hexdigest()[:40]
         with self.c.sf() as s:
@@ -263,7 +278,7 @@ class PickupService:
             i.state, i.note, i.game_id = "owned" if owned else "done", w["note"], game_id
             i.size, i.done_at = mark[0], time.time()
             s.add(i)
-            if not owned:
+            if not owned and to_c64:
                 self.c.collect.copy.mark(s, i, before)
             s.commit()
             return i.id

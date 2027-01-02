@@ -224,7 +224,7 @@
 {"section": "YouTube channels", "name": "Longplay Archive", "url": "https://www.youtube.com/@longplayarchive", "feed": {"source": "youtube:longplay-archive", "kind": "video", "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCM8XzXipyTsylZ_WsGKmdKQ"}},
 {"section": "YouTube channels", "name": "World of Longplays", "url": "https://www.youtube.com/@worldoflongplays"},
 {"section": "YouTube channels", "name": "Retro Game Corps", "url": "https://www.youtube.com/@RetroGameCorps", "feed": {"source": "youtube:retro-game-corps", "kind": "video", "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCoZQiN0o7f36H7PaW4fVhFw"}},
-{"section": "Reddit communities", "name": "Commodore 64", "url": "https://www.reddit.com/r/c64/", "source": "reddit-c64"},
+{"section": "Reddit communities", "name": "Commodore 64", "url": "https://www.reddit.com/r/c64/"},
 {"section": "Reddit communities", "name": "Amiga", "url": "https://www.reddit.com/r/amiga/"},
 {"section": "Reddit communities", "name": "Commodore", "url": "https://www.reddit.com/r/commodore/"},
 {"section": "Reddit communities", "name": "Retro Computing", "url": "https://www.reddit.com/r/retrocomputing/"},

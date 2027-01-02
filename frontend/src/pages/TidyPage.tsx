@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Card, Empty, SortBy, Spinner, formatBytes } from '../components/common'
+import { AddGames, useTidyLibrary } from '../components/TidyAdd'
+import type { TidyLibrary } from '../components/TidyAdd'
 import { FolderPicker } from '../components/FolderPicker'
 import { useToast } from '../components/Toasts'
 import { api, errorMessage } from '../services/api'
 import type { SortOrder } from '../services/api'
 import { tidy } from '../services/tidy'
-import type { Show, TidyGame, TidyQuestion, TidyReport, TidyStatus, TidyUnreadable } from '../services/tidy'
+import type { Show, TidyAnswered, TidyGame, TidyQuestion, TidyReport, TidyStatus, TidyUnreadable } from '../services/tidy'
 import './tidy.css'
 
 const n = (v: number) => v.toLocaleString()
@@ -52,7 +55,7 @@ export function TidyPage() {
       <div className="page-head"><h1>Tidy my games</h1></div>
       <Card title="Your folders">
         <p className="muted">Add every folder with C64 files, even the messy ones, and see what's really in there. Your files are only read:
-          nothing is moved, renamed, deleted or sent anywhere.</p>
+          nothing is moved, renamed, deleted or sent anywhere. Games join your library only when you press <b>Add to my library</b>.</p>
         {folders.map((f) => (
           <div className="tidy-folder" key={f}><b>{f}</b>
             <button className="btn btn-sm" disabled={running} onClick={() => setFolders(folders.filter((x) => x !== f))} aria-label={`Remove ${f}`}>Remove</button>
@@ -83,7 +86,7 @@ export function TidyPage() {
         )}
         {s.error && <p className="error-text" role="alert">{s.error}</p>}
       </Card>
-      {st.report && !running && <Report r={st.report} key={st.report.at} />}
+      {st.report && !running && <Report r={st.report} key={st.report.at} onChange={setSt} />}
     </div>
   )
 }
@@ -96,7 +99,8 @@ const PARTS = [
   ['unreadable', 'var(--bad)', 'could not be read'],
 ] as const
 
-function Report({ r }: { r: TidyReport }) {
+function Report({ r, onChange }: { r: TidyReport; onChange: (s: TidyStatus) => void }) {
+  const lib = useTidyLibrary(r.revised)
   const left = [
     r.notes.music && many(r.notes.music, 'music file'),
     r.notes.notOpened && many(r.notes.notOpened, 'file') + ' of a kind this scan does not open, such as .rar, .7z or .tap',
@@ -121,12 +125,15 @@ function Report({ r }: { r: TidyReport }) {
         <p className="muted small">One good version of each of the {n(r.ready)} ready games takes {formatBytes(r.pickedBytes)}. Scanned {new Date(r.at).toLocaleString()}.
           {left.length > 0 && ` Left out: ${left.join('; ')}.`}</p>
       </Card>
-      <Games r={r} />
+      {r.games > 0 && <AddGames lib={lib} />}
+      <Games r={r} lib={lib} onChange={onChange} />
     </>
   )
 }
 
-function Games({ r }: { r: TidyReport }) {
+function Games({ r, lib, onChange }: { r: TidyReport; lib: TidyLibrary; onChange: (s: TidyStatus) => void }) {
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
   const [show, setShow] = useState<Show>('all')
   const [q, setQ] = useState('')
   const [sort, setSort] = useState<SortOrder>('title')
@@ -139,7 +146,12 @@ function Games({ r }: { r: TidyReport }) {
       tidy.rows(show, q, 0, sort).then((x) => { if (live) { setRows({ show, ...x }); setError(null) } }).catch((e) => { if (live) setError(errorMessage(e)) })
     }, q ? 250 : 0)
     return () => { live = false; window.clearTimeout(t) }
-  }, [show, q, sort])
+  }, [show, q, sort, r.revised])
+  const answer = (question: string, what: string | null) => {
+    setBusy(true)
+    tidy.answer(question, what).then((s) => { onChange(s); toast(what === null ? 'Answer taken back' : 'Answer saved', 'ok') })
+      .catch((e) => toast(errorMessage(e), 'error')).finally(() => setBusy(false))
+  }
   const next = () => {
     if (!rows) return
     setMore(true)
@@ -148,34 +160,47 @@ function Games({ r }: { r: TidyReport }) {
   }
   const items = rows?.show === show ? rows.items : null
   return (
-    <Card title="Games">
+    <Card title="Games" actions={r.questions > 0 && show !== 'questions'
+      ? <button className="btn btn-sm btn-primary" onClick={() => { setShow('questions'); setQ('') }}>Answer {many(r.questions, 'question')}</button> : undefined}>
       <div className="tidy-tools">
         <select value={show} onChange={(e) => setShow(e.target.value as Show)} aria-label="Show">
           <option value="all">All games ({n(r.games)})</option>
           <option value="versions">With copies or versions</option>
           <option value="maybe">May not work ({n(r.games - r.ready)})</option>
           <option value="questions">Unsure matches ({n(r.questions)})</option>
+          {(r.answered > 0 || show === 'answered') && <option value="answered">Your answers ({n(r.answered)})</option>}
           <option value="unreadable">Unreadable files ({n(r.counts.unreadable)})</option>
         </select>
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search the report" />
-        {show !== 'questions' && show !== 'unreadable' && <SortBy value={sort} onChange={setSort} />}
+        {['all', 'versions', 'maybe'].includes(show) && <SortBy value={sort} onChange={setSort} />}
         {rows && items && <span className="muted small" role="status">{n(rows.total)} found</span>}
       </div>
       {error && <p className="error-text">{error}</p>}
-      {!items ? <Spinner /> : !items.length ? <Empty>Nothing here.</Empty>
+      {show === 'questions' && r.questions > 0 && <p className="muted small">Your answers are remembered for every later scan, and you can take them back. Your files are not changed.</p>}
+      {!items ? <Spinner /> : !items.length ? <Empty>{show === 'questions' && !q ? 'No open questions.' : 'Nothing here.'}</Empty>
         : show === 'questions' ? (items as TidyQuestion[]).map((x) => (
-          <div className="tidy-q" key={x.kind + x.files.join()}><b>{x.titles.join(' / ')}</b><div className="muted">{x.text}</div>
+          <div className="tidy-q" key={x.id ?? x.kind + x.files.join()}><b>{x.titles.join(' / ')}</b><div className="muted">{x.text}</div>
             {x.files.slice(0, 6).map((f) => <code key={f} className="small">{f}</code>)}
-            {x.files.length > 6 && <span className="muted small">and {n(x.files.length - 6)} more</span>}</div>))
+            {x.files.length > 6 && <span className="muted small">and {n(x.files.length - 6)} more</span>}
+            {x.id && x.options ? (
+              <div className="row-actions" role="group" aria-label={`${x.titles.join(' / ')}: ${x.text}`}>
+                {x.options.map((o) => <button key={o.answer} className="btn btn-sm" disabled={busy} onClick={() => answer(x.id!, o.answer)}>{o.label}</button>)}
+              </div>
+            ) : <div className="muted small">Scan again to answer this.</div>}</div>))
+        : show === 'answered' ? (items as TidyAnswered[]).map((x) => (
+          <div className="tidy-q" key={x.id}><b>{x.titles.join(' / ')}</b><div className="muted">{x.text}</div>
+            <div className="row-actions"><span>Your answer: <b>{x.label}</b></span>
+              <button className="btn btn-sm" disabled={busy} onClick={() => answer(x.id, null)} aria-label={`Take back: ${x.titles.join(' / ')}`}>Take back</button></div></div>))
         : show === 'unreadable' ? (items as TidyUnreadable[]).map((x) => (
           <div className="tidy-q" key={x.path}><code>{x.path}</code><div className="muted">{x.why}</div></div>))
-        : (items as TidyGame[]).map((g) => <GameRow g={g} key={g.id} />)}
+        : (items as TidyGame[]).map((g) => <GameRow g={g} lib={lib} key={g.id} />)}
       {rows && items && items.length < rows.total && <div className="row-actions"><button className="btn" disabled={more} onClick={next}>Show more</button></div>}
     </Card>
   )
 }
 
-function GameRow({ g }: { g: TidyGame }) {
+function GameRow({ g, lib }: { g: TidyGame; lib: TidyLibrary }) {
+  const has = lib.plan?.inLibrary[g.id]
   const copies = g.versions.reduce((sum, v) => sum + v.copies.length, 0)
   const extra = [g.versions.length > 1 && many(g.versions.length, 'version'), copies > 0 && many(copies, 'copy', 'copies')].filter(Boolean).join(', ')
   return (
@@ -184,8 +209,15 @@ function GameRow({ g }: { g: TidyGame }) {
         <span><b>{g.title}</b>{g.year && <span className="muted"> {g.year}</span>}{extra && <span className="muted small"> · {extra}</span>}</span>
         <span className="muted why">{g.why}</span>
         <span className={g.state === 'ready' ? 'tidy-ok' : 'tidy-maybe'}>{g.state === 'ready' ? 'Ready' : 'May not work'}</span>
+        {/* a click here must not open or close the row */}
+        <span className="tidy-add" onClick={(e) => { if (!(e.target as HTMLElement).closest('a')) e.preventDefault() }}>
+          {has ? <Link to={`/games/${has.gameId}`} title={has.how === 'same' ? 'The same files are in your library' : 'Your library has another version of this title'}>✓ In library</Link>
+            : lib.plan && !lib.plan.scanAgain && <button className="btn btn-sm" disabled={lib.busy} onClick={() => lib.add([g.id])}>Add to my library</button>}
+        </span>
       </summary>
       <div className="tidy-vers">
+        {has?.how === 'title' && <div className="row-actions small"><span>Your library has another version of this title: <Link to={`/games/${has.gameId}`}>{has.title}</Link></span>
+          <button className="btn btn-sm" disabled={lib.busy} onClick={() => lib.add([g.id])}>Add this version too</button></div>}
         {g.versions.map((v, i) => (
           <div className={`tidy-ver ${i === 0 ? 'pick' : ''}`} key={v.files.join()}>
             <b className="small">{i === 0 ? 'Picked' : 'Other version'}</b>

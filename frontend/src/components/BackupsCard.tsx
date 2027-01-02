@@ -29,8 +29,8 @@ export function BackupsCard({ dir, keep, onDir, onKeep }: {
     .then((r) => setSaid(`Unpacked and checked in ${r.folder}. To use it, stop the console, rename ${r.inUse} and give the new folder its name.`)).catch((e) => toast(errorMessage(e), 'error'))
   return (
     <Card title="Backups" actions={<button className="btn btn-sm" onClick={now}>Back up now</button>}>
-      <p className="muted small">Every night the console saves your library, {BROWSER_PLAY && 'Browser Play saves, '}imported games, screenshots, recordings, box art and
-        settings to a folder (Sundays also the magazine search index). Covers and catalog downloads aren't included — they come back by themselves.
+      <p className="muted small">Every night the console saves your library, {BROWSER_PLAY && 'Browser Play saves, '}imported games, games you made in the Game Studio, screenshots, recordings, box art,
+        your answers in Tidy my games and settings to a folder (Sundays also the magazine search index). Covers and catalog downloads aren't included — they come back by themselves.
         The backup includes your API keys, so keep the folder private. Restore unpacks a backup into a new folder, so your present data stays as it is.</p>
       <div className="form-grid">
         <label className="field field-wide"><span>Backup folder</span>

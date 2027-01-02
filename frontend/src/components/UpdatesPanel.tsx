@@ -7,7 +7,7 @@ import { UpdateButton } from './UpdateBanner'
 interface UpdateJob {
   key: string; label: string; area: string; note: string; every: number; everyDefault: number; enabled: boolean
   blocked: string | null; running: boolean; queued: boolean; lastAt: string | null; lastOk: boolean | null
-  lastSummary: string | null; lastError: string | null; lastSeconds: number | null; runs: number; nextAt: string | null
+  lastSummary: string | null; lastError: string | null; lastSeconds: number | null; runs: number; nextAt: string | null; again?: boolean
 }
 interface Updates { jobs: UpdateJob[]; choices: Record<string, number>; enabled: boolean; running: string | null }
 
@@ -60,7 +60,7 @@ export function UpdatesPanel() {
               <span className="small">
                 {j.running ? <><Spinner /> checking now…</> : j.queued ? 'queued' : <>Last checked {ago(j.lastAt)}
                   {j.lastOk === false ? <span className="error-text"> — failed: {j.lastError}</span> : j.lastSummary ? ` — ${j.lastSummary}` : ''}
-                  {j.blocked ? <span className="muted"> · {j.blocked}</span> : j.enabled && j.nextAt ? <span className="muted"> · next {until(j.nextAt)}</span> : ''}</>}
+                  {j.blocked ? <span className="muted"> · {j.blocked}</span> : j.enabled && j.nextAt ? <span className="muted"> · {j.again ? 'tries again' : 'next'} {until(j.nextAt)}</span> : ''}</>}
               </span>
             </div>
             <div className="updates-ctl">

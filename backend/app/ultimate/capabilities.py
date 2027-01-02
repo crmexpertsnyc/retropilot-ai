@@ -291,9 +291,10 @@ class CapabilityProber:
         await self._probe(m, "runCrt", "PUT", "/v1/runners:run_crt")
         await self._probe(m, "sidPlayback", "PUT", "/v1/runners:sidplay")
         await self._probe(m, "modPlayback", "PUT", "/v1/runners:modplay")
-        # Stopping a stream that is not running has no effect.
-        await self._probe(m, "videoStream", "PUT", "/v1/streams/video:stop")
-        await self._probe(m, "audioStream", "PUT", "/v1/streams/audio:stop")
+        # Without the required "ip" the firmware refuses the start before anything happens. Not ":stop": that ends the
+        # picture for everybody, also for another copy of RetroPilot that is showing it.
+        await self._probe(m, "videoStream", "PUT", "/v1/streams/video:start")
+        await self._probe(m, "audioStream", "PUT", "/v1/streams/audio:start")
         await self._probe(m, "configApi", "GET", "/v1/configs")
         await self._probe(m, "fileApi", "GET", "/v1/files/Temp:info")
 

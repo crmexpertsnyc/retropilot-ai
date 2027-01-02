@@ -248,7 +248,7 @@ class NfcCards:
         if way["how"] == "teensyrom":
             await self.c.platform.launch_cartridge(way["locationId"], source)
         else:
-            await self.c.launcher.launch(way["gameId"], source=source, user_command=f"card: {got['card']['label']}")
+            await self.c.targets.c64u.start(way["gameId"], source=source, user_command=f"card: {got['card']['label']}")
         return {**got, "started": True, "message": f"Starting {got['card']['label']}."}
 
     def import_cards(self, items: Any) -> int:
