@@ -61,7 +61,7 @@ def archive_of(game: dict[str, Any]) -> str | None:
 
 
 def stamp(r: dict[str, Any]) -> str:
-    """Names one state of the report. An answer makes the report again and numbers its games anew, so the scan's time is not enough."""
+    """Names one state of the report. An answer numbers the games anew, so the scan's time is not enough."""
     return r.get("revised") or r["at"]
 
 
